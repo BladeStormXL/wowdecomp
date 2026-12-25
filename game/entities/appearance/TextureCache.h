@@ -2,6 +2,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <memory>
 #include <vector>
 #include <windows.h>
 #include "engine/graphics/images/Types.h"
@@ -26,8 +27,11 @@ void TextureCacheDestroyTexture(HTEXTURECACHE handle);
  */
 bool TextureCacheGetPixels(HTEXTURECACHE handle, uint32_t mipLevel, uint32_t firstRow, uint32_t rowCount, std::vector<C4Pixel>& pixels);
 int32_t TextureCacheGetInfo(HTEXTURECACHE handle, TCTEXTUREINFO& info, BOOL wait);
-/** The bytes of the file, whole. Null while it is read and when it cannot be. */
-const void* TextureCacheGetFile(HTEXTURECACHE handle, uint32_t& size);
+/**
+ * The bytes of the file, whole, for whoever reads them for longer than the texture lives. Nobody writes in them. Null
+ * while it is read and when it cannot be.
+ */
+std::shared_ptr<void> TextureCacheShareFile(HTEXTURECACHE handle, uint32_t& size);
 const char* TextureCacheGetFileName(HTEXTURECACHE handle);
 void* TextureCacheGetMip(HTEXTURECACHE handle, uint32_t mipLevel);
 BlpPalPixel* TextureCacheGetPal(HTEXTURECACHE handle);

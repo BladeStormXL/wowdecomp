@@ -1,10 +1,15 @@
 #include "game/entities/appearance/CharacterSheet.h"
 #include <algorithm>
+#include <condition_variable>
 #include <cstring>
+#include <deque>
+#include <mutex>
 #include <unordered_map>
 #include <utility>
 #include "engine/base/Handle.h"
+#include "engine/base/Processor.h"
 #include "engine/base/Profile.h"
+#include "engine/base/Prop.h"
 #include "engine/blizzard-core/files/SFile2-Core.h"
 #include "engine/graphics/device/Gx.h"
 #include "engine/graphics/device/gpu-resources/CGxTexFlags.h"
@@ -12,12 +17,80 @@
 #include "engine/graphics/images/blp.h"
 #include "engine/graphics/textures/Texture.h"
 #include "engine/services/AsyncFile.h"
+#include "engine/storm/SThread.h"
 #include "engine/storm/storm.h"
 #include "game/entities/appearance/CharacterComponent.h"
 
 // See CharacterSheet.h.
 
 namespace {
+
+/// The threads that put the sheets together. They start with the first one. As many as the processor has for what goes on
+/// beside the frame, and four at most: a sheet takes about 11 MB while it is made.
+struct Makers {
+    std::mutex lock;
+    std::condition_variable wake;
+    std::deque<std::function<void()>> waiting;
+    bool stop = false;
+    std::vector<SThread> threads;
+    HPROPCONTEXT propContext = nullptr;
+};
+
+Makers s_makers;
+
+uint32_t STORMAPI MakerThread(void* param) {
+    Makers& makers = *static_cast<Makers*>(param);
+    PropSelectContext(makers.propContext);
+
+    while (true) {
+        std::function<void()> work;
+        {
+            std::unique_lock lock(makers.lock);
+            makers.wake.wait(lock, [&makers] { return makers.stop || !makers.waiting.empty(); });
+
+            if (makers.stop) {
+                return 0;
+            }
+
+            work = std::move(makers.waiting.front());
+            makers.waiting.pop_front();
+        }
+
+        work();
+    }
+}
+
+/// Runs work on one of the threads, or here when there are none.
+void RunOnMaker(std::function<void()> work) {
+    if (CCharacterComponent::s_bComponentThread && s_makers.threads.empty()) {
+        s_makers.stop = false;
+        s_makers.propContext = PropGetSelectedContext();
+        s_makers.threads = std::vector<SThread>(std::clamp(Processor::GetBackgroundThreadCount(), 1u, 4u));
+
+        for (size_t i = 0; i < s_makers.threads.size(); i++) {
+            if (!SThread::Create(&MakerThread, &s_makers, s_makers.threads[i], const_cast<char*>("Characters"), 0)) {
+                s_makers.threads.resize(i);
+                break;
+            }
+        }
+    }
+
+    if (s_makers.threads.empty()) {
+        work();
+        return;
+    }
+
+    {
+        std::lock_guard lock(s_makers.lock);
+        s_makers.waiting.push_back(std::move(work));
+    }
+
+    s_makers.wake.notify_one();
+}
+
+void FreeBytes(void* bytes) {
+    SMemFree(bytes, __FILE__, __LINE__, 0);
+}
 
 /// The pictures that are being read or that a sheet waits for, by path.
 std::unordered_map<std::string, std::weak_ptr<CharacterPicture>> s_pictures;
@@ -124,7 +197,7 @@ std::vector<Between> Stretch(int32_t from, int32_t to) {
 void LayPicture(const CharacterPictureBytes& bytes, const CharacterSheetLayer& layer, C4Pixel* sheet, uint32_t sheetWidth) {
     CBLPFile file;
 
-    if (!file.Source(bytes.data, bytes.size)) {
+    if (!file.Source(bytes.data.get(), bytes.size)) {
         return;
     }
 
@@ -143,19 +216,26 @@ void LayPicture(const CharacterPictureBytes& bytes, const CharacterSheetLayer& l
         return;
     }
 
-    const auto rowOf = [&](int32_t y) { return static_cast<const C4Pixel*>(static_cast<const void*>(data + static_cast<size_t>(stride) * y)); };
+    // A row of the picture, as pixels.
+    const auto read = [&](int32_t y, std::vector<C4Pixel>& row) { memcpy(row.data(), data + static_cast<size_t>(stride) * y, sizeof(C4Pixel) * row.size()); };
+    std::vector<C4Pixel> above(static_cast<size_t>(width));
 
     if (width == layer.width && height == layer.height) {
         for (int32_t y = 0; y < height; y++) {
-            Lay(layer.blend, sheet + static_cast<size_t>(layer.y + y) * sheetWidth + layer.x, rowOf(y), width);
+            read(y, above);
+            Lay(layer.blend, sheet + static_cast<size_t>(layer.y + y) * sheetWidth + layer.x, above.data(), width);
         }
     } else {
         const std::vector<Between> columns = Stretch(width, layer.width), rows = Stretch(height, layer.height);
-        std::vector<C4Pixel> row(static_cast<size_t>(layer.width));
+        std::vector<C4Pixel> below(static_cast<size_t>(width)), row(static_cast<size_t>(layer.width));
 
         for (int32_t y = 0; y < layer.height; y++) {
-            const C4Pixel* above = rowOf(rows[y].first);
-            const C4Pixel* below = rowOf(rows[y].second);
+            // A stretched picture has the same two rows for several of the sheet.
+            if (!y || rows[y].first != rows[y - 1].first) {
+                read(rows[y].first, above);
+                read(rows[y].second, below);
+            }
+
             const uint32_t down = rows[y].part;
 
             for (int32_t x = 0; x < layer.width; x++) {
@@ -194,19 +274,21 @@ void Halve(const C4Pixel* from, uint32_t fromWidth, uint32_t fromHeight, C4Pixel
     }
 }
 
-/// Packs a level in DXT1 blocks. A block that goes over the edge repeats the last pixels.
-void Pack(const C4Pixel* pixels, uint32_t width, uint32_t height, void* out) {
-    uint32_t* blocks = static_cast<uint32_t*>(out);
-
-    for (uint32_t y = 0; y < height; y += 4) {
-        for (uint32_t x = 0; x < width; x += 4, blocks += 2) {
-            alignas(16) C4Pixel block[16];
+/// Packs a level in DXT1 blocks. A block that goes over the edge repeats the last pixels. Stops when it is given up.
+void Pack(const C4Pixel* pixels, uint32_t width, uint32_t height, C4Pixel* out, const std::atomic<bool>& givenUp) {
+    for (uint32_t y = 0; y < height && !givenUp.load(std::memory_order_relaxed); y += 4) {
+        // A block is two words, as many bytes as two pixels.
+        for (uint32_t x = 0; x < width; x += 4, out += 2) {
+            alignas(16) uint8_t block[16 * sizeof(C4Pixel)];
+            uint32_t packed[2];
+            static_assert(sizeof(packed) == 2 * sizeof(C4Pixel));
 
             for (uint32_t i = 0; i < 16; i++) {
-                block[i] = pixels[static_cast<size_t>(std::min(y + (i >> 2), height - 1)) * width + std::min(x + (i & 3), width - 1)];
+                memcpy(block + i * sizeof(C4Pixel), &pixels[static_cast<size_t>(std::min(y + (i >> 2), height - 1)) * width + std::min(x + (i & 3), width - 1)], sizeof(C4Pixel));
             }
 
-            CompressBlockSSE(static_cast<const uint8_t*>(static_cast<const void*>(block)), sizeof(C4Pixel) * 4, blocks);
+            CompressBlockSSE(block, sizeof(C4Pixel) * 4, packed);
+            memcpy(out, packed, sizeof(packed));
         }
     }
 }
@@ -215,7 +297,7 @@ void Pack(const C4Pixel* pixels, uint32_t width, uint32_t height, void* out) {
 
 struct CharacterSheet::Work {
     struct Layer {
-        std::shared_ptr<CharacterPictureBytes> bytes;
+        CharacterPictureBytes bytes;
         CharacterSheetLayer place;
     };
 
@@ -226,13 +308,11 @@ struct CharacterSheet::Work {
     /// The levels, the largest first.
     Pixels pixels;
     std::atomic<bool> done = false;
+    /// Whether a thread has it: the main thread makes the one it waits for itself when none does.
+    std::atomic<bool> taken = false;
+    /// Whether its sheet no longer wants it: it is left where it is.
+    std::atomic<bool> givenUp = false;
 };
-
-CharacterPictureBytes::~CharacterPictureBytes() {
-    if (this->data) {
-        SMemFree(this->data, __FILE__, __LINE__, 0);
-    }
-}
 
 std::shared_ptr<CharacterPicture> CharacterPicture::Of(const std::string& path) {
     std::weak_ptr<CharacterPicture>& known = s_pictures[path];
@@ -249,27 +329,28 @@ std::shared_ptr<CharacterPicture> CharacterPicture::Of(const std::string& path) 
 
 std::shared_ptr<CharacterPicture> CharacterPicture::Of(HTEXTURECACHE texture) {
     uint32_t size = 0;
-    const void* data = TextureCacheGetFile(texture, size);
+    std::shared_ptr<void> data = TextureCacheShareFile(texture, size);
 
     if (!data) {
         return nullptr;
     }
 
-    // Another path than the file: a picture that is copied is not for the others.
+    // Another path than the file, which is of the pictures that are read here.
     std::shared_ptr<CharacterPicture> picture = std::make_shared<CharacterPicture>(std::string("*") + TextureCacheGetFileName(texture));
-    picture->m_bytes = std::make_shared<CharacterPictureBytes>();
-    picture->m_bytes->data = SMemAlloc(size, __FILE__, __LINE__, 0);
-    picture->m_bytes->size = size;
-    memcpy(picture->m_bytes->data, data, size);
+    picture->m_bytes = { std::move(data), size };
     return picture;
 }
 
 CharacterPicture::CharacterPicture(std::string path) : m_path(std::move(path)) {}
 
 CharacterPicture::~CharacterPicture() {
-    if (this->m_reading && !AsyncFile::Cancel(this->m_reading, &FreeGivenUp)) {
-        // The thread of the files writes in it: FreeGivenUp frees it.
-        this->m_beingRead->data = nullptr;
+    if (this->m_reading) {
+        void* bytes = this->m_reading->buffer;
+
+        // When the thread of the files writes in it, FreeGivenUp frees it.
+        if (AsyncFile::Cancel(this->m_reading, &FreeGivenUp)) {
+            FreeBytes(bytes);
+        }
     }
 
     const auto known = s_pictures.find(this->m_path);
@@ -293,14 +374,11 @@ void CharacterPicture::Start() {
         return;
     }
 
-    this->m_beingRead = std::make_shared<CharacterPictureBytes>();
-    this->m_beingRead->data = SMemAlloc(size, __FILE__, __LINE__, 0);
-    this->m_beingRead->size = size;
     this->m_reading = AsyncFileReadAllocObject();
     this->m_reading->userArg = this;
     this->m_reading->userPostloadCallback = &CharacterPicture::Read;
     this->m_reading->file = file;
-    this->m_reading->buffer = this->m_beingRead->data;
+    this->m_reading->buffer = SMemAlloc(size, __FILE__, __LINE__, 0);
     this->m_reading->size = size;
     // As the pictures of the 3.3.5 characters.
     this->m_reading->priority = 130;
@@ -309,15 +387,14 @@ void CharacterPicture::Start() {
 
 void CharacterPicture::Read(void* param) {
     CharacterPicture* picture = static_cast<CharacterPicture*>(param);
+    CharacterPictureBytes bytes = { std::shared_ptr<void>(picture->m_reading->buffer, &FreeBytes), static_cast<uint32_t>(picture->m_reading->size) };
     const bool failed = picture->m_reading->readFailed;
     AsyncFileReadDestroyObject(picture->m_reading);
     picture->m_reading = nullptr;
 
     if (!failed) {
-        picture->m_bytes = picture->m_beingRead;
+        picture->m_bytes = std::move(bytes);
     }
-
-    picture->m_beingRead.reset();
 }
 
 bool CharacterPicture::IsReady(bool wait) {
@@ -331,11 +408,37 @@ bool CharacterPicture::IsReady(bool wait) {
 CharacterSheet::CharacterSheet(std::function<void()> lost) : m_lost(std::move(lost)) {}
 
 CharacterSheet::~CharacterSheet() {
+    this->GiveUpWork();
+
     if (this->m_texture) {
         // The model may hold the texture for longer than this.
         GxTexSetCannotUpdate(TextureGetGxTex(this->m_texture, 1, nullptr));
         TextureClose(this->m_texture);
     }
+}
+
+void CharacterSheet::GiveUpWork() {
+    if (this->m_work) {
+        this->m_work->givenUp.store(true, std::memory_order_relaxed);
+        this->m_work.reset();
+    }
+}
+
+void CharacterSheet::StopThreads() {
+    {
+        std::lock_guard lock(s_makers.lock);
+        s_makers.stop = true;
+        s_makers.waiting.clear();
+    }
+
+    s_makers.wake.notify_all();
+
+    for (SThread& thread : s_makers.threads) {
+        thread.Wait(0xFFFFFFFF);
+        thread.Close();
+    }
+
+    s_makers.threads.clear();
 }
 
 std::string CharacterSheet::Key(uint32_t width, uint32_t height, const std::vector<CharacterSheetLayer>& layers) const {
@@ -364,7 +467,7 @@ void CharacterSheet::Ask(uint32_t width, uint32_t height, EGxTexFormat format, s
     this->m_height = height;
     this->m_format = format;
     this->m_layers = std::move(layers);
-    this->m_work.reset();
+    this->GiveUpWork();
     this->m_state = State::Reading;
 }
 
@@ -397,14 +500,20 @@ bool CharacterSheet::Prepare(bool wait) {
         this->m_layers.clear();
         this->m_state = State::Working;
 
-        if (wait) {
-            Compose(*this->m_work);
-        } else {
-            CCharacterComponent::RunOnThread([work = this->m_work] { Compose(*work); });
+        if (!wait) {
+            RunOnMaker([work = this->m_work] {
+                if (!work->taken.exchange(true)) {
+                    Compose(*work);
+                }
+            });
         }
     }
 
     if (this->m_state == State::Working) {
+        if (wait && !this->m_work->taken.exchange(true)) {
+            Compose(*this->m_work);
+        }
+
         if (!this->m_work->done.load(std::memory_order_acquire)) {
             if (!wait) {
                 return false;
@@ -447,12 +556,22 @@ void CharacterSheet::Give() {
 
 void CharacterSheet::Compose(Work& work) {
     PROFILE_ZONE_N("Character sheet");
+    const auto isGivenUp = [&work] { return work.givenUp.load(std::memory_order_relaxed); };
+
+    if (isGivenUp()) {
+        return;
+    }
+
     Pixels pixels(MippedImgAllocA(PIXEL_ARGB8888, work.width, work.height, __FILE__, __LINE__));
     C4Pixel* sheet = pixels.get()[0].mip[0];
     std::fill_n(sheet, static_cast<size_t>(work.width) * work.height, C4Pixel{ 0, 0, 0, 255 });
 
     for (const Work::Layer& layer : work.layers) {
-        LayPicture(*layer.bytes, layer.place, sheet, work.width);
+        if (isGivenUp()) {
+            return;
+        }
+
+        LayPicture(layer.bytes, layer.place, sheet, work.width);
     }
 
     work.layers.clear();
@@ -467,7 +586,7 @@ void CharacterSheet::Compose(Work& work) {
         Pixels packed(MippedImgAllocA(PIXEL_DXT1, work.width, work.height, __FILE__, __LINE__));
 
         for (uint32_t level = 0; level < levels; level++) {
-            Pack(pixels.get()[level].mip[0], side(work.width, level), side(work.height, level), packed.get()[level].mip[0]);
+            Pack(pixels.get()[level].mip[0], side(work.width, level), side(work.height, level), packed.get()[level].mip[0], work.givenUp);
         }
 
         pixels = std::move(packed);

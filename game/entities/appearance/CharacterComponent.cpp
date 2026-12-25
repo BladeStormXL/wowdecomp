@@ -8,9 +8,7 @@
 #include <cstdint>
 #include <cmath>
 #include <cstring>
-#include <deque>
 #include <emmintrin.h>
-#include <functional>
 #include <new>
 #include <utility>
 #include <typeinfo>
@@ -43,6 +41,7 @@
 #include "engine/math/CImVector.h"
 #include "engine/math/crandom.h"
 #include "game/entities/appearance/ComponentUtils.h"
+#include "game/entities/appearance/CharacterSheet.h"
 #include "game/entities/appearance/NewerCharacter.h"
 #include "game/entities/appearance/TextureCache.h"
 #include "game/data/db/DBClient.h"
@@ -94,9 +93,6 @@ static TSExplicitList<CComponentMipBits, offsetof(CComponentMipBits, m_link)> s_
 static TSExplicitList<CComponentMipBits, offsetof(CComponentMipBits, m_link)> s_mipBitsCompressedFreeList;
 
 void (CCharacterComponent::*CCharacterComponent::s_requestFunc[NUM_COMPONENT_SECTIONS])();
-
-/// What RunOnThread was given. Guarded by s_requestListCritSect.
-static std::deque<std::function<void()>> s_threadWork;
 
 static HPROPCONTEXT s_threadPropContext;
 
@@ -4778,19 +4774,7 @@ uint32_t STORMAPI CCharacterComponent::ThreadProc(void* param) {
                 request->m_link.Unlink();
             }
 
-            std::function<void()> work;
-
-            if (!request && !s_threadWork.empty()) {
-                work = std::move(s_threadWork.front());
-                s_threadWork.pop_front();
-            }
-
             s_requestListCritSect.Leave();
-
-            if (work) {
-                work();
-                continue;
-            }
 
             if (!request) {
                 break;
@@ -4837,18 +4821,6 @@ uint32_t STORMAPI CCharacterComponent::ThreadProc(void* param) {
     }
 
     return 0;
-}
-
-void CCharacterComponent::RunOnThread(std::function<void()> work) {
-    if (!CCharacterComponent::s_bComponentThread) {
-        work();
-        return;
-    }
-
-    s_requestListCritSect.Enter();
-    s_threadWork.push_back(std::move(work));
-    s_requestListCritSect.Leave();
-    s_threadBeginEvent.Set();
 }
 
 void CCharacterComponent::RenderPrepSections() {
@@ -5259,6 +5231,8 @@ bool CCharacterComponent::Destroy() {
     if (CCharacterComponent::s_bComponentThread) {
         CCharacterComponent::ThreadDestroy();
     }
+
+    CharacterSheet::StopThreads();
 
     if (CCharacterComponent::s_textureBuffer) {
         TextureFreeMippedImg(CCharacterComponent::s_textureBuffer, PIXEL_ARGB8888, s_textureSize, s_textureSize);

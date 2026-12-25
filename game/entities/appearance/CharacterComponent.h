@@ -2,7 +2,6 @@
 
 #include <cstddef>
 #include <cstdint>
-#include <functional>
 #include <memory>
 #include <windows.h>
 #include "game/data/records/CharSectionsRec.h"
@@ -199,8 +198,6 @@ class CCharacterComponent {
     static void RemoveHandItem(CM2Model* model, INVENTORY_SLOTS invSlot, SHEATHE_TYPE sheatheType, bool shield);
     static void RemoveLinkpt(CM2Model* model, MODEL_ATTACHMENT_ID link);
     static void RemoveVisuals(CM2Model* model);
-    /** Runs work on the thread that puts the textures of characters together, or here when the setting asks for none. */
-    static void RunOnThread(std::function<void()> work);
     static void ReplaceMonsterSkin(CM2Model* model, const CreatureDisplayRow* displayRec, const CreatureModelRow* modelRec);
     static void ThreadDestroy();
     static int32_t ThreadInitialize();

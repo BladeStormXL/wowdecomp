@@ -21,18 +21,19 @@
  * nothing of it is seen; Give hands the result to the card, in the texture the model may wear already. The pixels are
  * kept until then alone: when the card loses the texture, its owner is told, and asks again.
  *
- * All of it is of the main thread.
+ * The functions here are called from the main thread. The pictures are read by the thread of the files, and laid and
+ * packed by a few threads of their own, several sheets at once, unless the setting of the thread of characters asks for
+ * none. What these threads work on is theirs until it is done: the bytes of the pictures are shared, and only read.
  */
 
 /// The bytes of a file. Freed with the last one who has them, on any thread.
 struct CharacterPictureBytes {
-    void* data = nullptr;
+    std::shared_ptr<void> data;
     uint32_t size = 0;
 
-    CharacterPictureBytes() = default;
-    ~CharacterPictureBytes();
-    CharacterPictureBytes(const CharacterPictureBytes&) = delete;
-    CharacterPictureBytes& operator=(const CharacterPictureBytes&) = delete;
+    explicit operator bool() const {
+        return this->data != nullptr;
+    }
 };
 
 /// A picture file. The characters that wait for the same one share it.
@@ -41,7 +42,7 @@ class CharacterPicture {
     /** The picture of a path. It starts to be read here, unless another character has it. */
     static std::shared_ptr<CharacterPicture> Of(const std::string& path);
 
-    /** The picture a texture of the 3.3.5 files holds, copied. Null when it was not read or cannot be. */
+    /** The picture a texture of the 3.3.5 files holds, whose bytes both have. Null when it was not read or cannot be. */
     static std::shared_ptr<CharacterPicture> Of(HTEXTURECACHE texture);
 
     explicit CharacterPicture(std::string path);
@@ -56,8 +57,8 @@ class CharacterPicture {
         return this->m_path;
     }
 
-    /** Null until it is ready, and when the file cannot be read. */
-    const std::shared_ptr<CharacterPictureBytes>& Bytes() const {
+    /** None until it is ready, and when the file cannot be read. */
+    const CharacterPictureBytes& Bytes() const {
         return this->m_bytes;
     }
 
@@ -67,8 +68,7 @@ class CharacterPicture {
 
     std::string m_path;
     CAsyncObject* m_reading = nullptr;
-    std::shared_ptr<CharacterPictureBytes> m_beingRead;
-    std::shared_ptr<CharacterPictureBytes> m_bytes;
+    CharacterPictureBytes m_bytes;
 };
 
 /// One picture on a sheet, stretched to its rectangle.
@@ -112,6 +112,9 @@ class CharacterSheet {
     /** Has the texture show what Prepare made. The card has to be there. Does nothing without that. */
     void Give();
 
+    /** Ends the threads that put the sheets together, at the end of the program. What waits for them is not made. */
+    static void StopThreads();
+
     /** Null until the first sheet is shown. */
     HTEXTURE Texture() const {
         return this->m_texture;
@@ -130,6 +133,8 @@ class CharacterSheet {
     };
 
     static void Compose(Work& work);
+    /// The one that is made is no longer wanted.
+    void GiveUpWork();
     static void Fill(EGxTexCommand command, uint32_t width, uint32_t height, uint32_t face, uint32_t level, void* userArg, uint32_t& texelStrideInBytes, const void*& texels);
     std::string Key(uint32_t width, uint32_t height, const std::vector<CharacterSheetLayer>& layers) const;
 
