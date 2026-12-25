@@ -756,7 +756,7 @@ bool FillModelSurface(const SceneFrame& frame, const ModelMaterial& material, co
 
     SurfaceBlock block;
     TakeFogs(frame, state.fogs, state.fogCount, share, block);
-    block.grid.w = (IsBlended(material.blend) || !material.writesDepth) && !material.unfogged && quality.fogGrid ? SWITCH_ON : 0.0f;
+    block.grid.w = (IsBlended(material.blend) || !material.writesDepth) && quality.fogGrid ? SWITCH_ON : 0.0f;
     UseFogs(material.blend, share > 0.0f && !(frame.frame.fogs.empty() && frame.groupFogs.empty()), block);
 
     block.fade.y = state.drawnShare;

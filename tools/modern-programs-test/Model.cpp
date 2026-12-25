@@ -618,7 +618,7 @@ void CheckSurface() {
     Expect(FloatAt(Surface(frame, material), 1, 3) == 1.0f, "a batch without a depth reads the grid");
     material.unfogged = true;
     surface = Surface(frame, material);
-    Expect(FloatAt(surface, 1, 3) == 0.0f && FloatAt(surface, 25, 2) == 0.0f, "a material without fog takes none");
+    Expect(FloatAt(surface, 1, 3) == 1.0f && FloatAt(surface, 25, 2) == 0.0f, "a material without fog takes the grid alone");
     material.unfogged = false;
     ModelQuality quality;
     quality.fogGrid = false;

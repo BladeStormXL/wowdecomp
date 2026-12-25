@@ -121,7 +121,8 @@ struct ModelMaterial {
     /// The flags of the material: 0x1 no light. The 3.3.5 client sets it for every blend from Multiplied on, whatever the file
     /// says; the filling does what is given here.
     bool unlit = false;
-    /// 0x2: no fog, of either kind.
+    /// 0x2: none of the fogs of the frame or of the group. The grid of lit fog stays: a pass puts it over all that writes a
+    /// depth whatever its flags, so the batches that read it themselves do as well.
     bool unfogged = false;
     /// 0x1000: the edge fades where it comes near what is behind it. Blended batches alone.
     bool softEdge = false;
@@ -264,7 +265,9 @@ struct ModelKind {
     bool glow = false;
     ModelQuality quality;
     SceneWays ways;
-    /// The pass that writes depth and normals before the colours, and the one that writes how far each pixel moved.
+    /// The pass that writes depth and normals before the colours, and the one that writes how far each pixel moved. A pass of
+    /// this kind over CutOut batches has to take the pixel container of their colours, chosen with the same quality: the
+    /// blocks name the shader by its place in that container, and another one cuts elsewhere or not at all.
     bool prepass = false;
     bool motion = false;
 
