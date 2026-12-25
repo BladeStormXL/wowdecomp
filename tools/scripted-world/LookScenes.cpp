@@ -532,14 +532,26 @@ static std::map<uint64_t, OnFoot> s_onFoot;
 static std::set<uint64_t> s_sits;
 static std::set<uint64_t> s_appearing;
 
+// The server takes the last of its mount from this unit now: the three seconds it has to keep nothing start here, not
+// at the next look.
+static void OnFootNow(uint64_t guid) {
+    CGUnit_C* unit = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(WOWGUID{ guid }, TYPE_UNIT, __FILE__, __LINE__));
+
+    if (unit) {
+        s_onFoot[guid] = { unit->m_entity, SceneTime() };
+    } else {
+        s_onFoot.erase(guid);
+    }
+}
+
 // The cast that has a mount appear under this unit starts, or ends in whatever way: from its end the unit has three
 // seconds to keep nothing of it.
 static void Appears(uint64_t guid, bool running) {
-    s_onFoot.erase(guid);
-
     if (running) {
+        s_onFoot.erase(guid);
         s_appearing.insert(guid);
     } else {
+        OnFootNow(guid);
         s_appearing.erase(guid);
     }
 }
@@ -1166,8 +1178,9 @@ static void StepsAppear(Script& script, const char* text, uint32_t afterMs, cons
     script.After(50, text, [] { StartsToAppear(s_friend); });
     script.After(afterMs, "while the mount appears", [] { CheckAppearing(s_friend); });
     script.After(50, endText, [end] {
-        end();
+        // Before the end: a unit that goes is no longer found by its GUID.
         Appears(s_friend.guid, false);
+        end();
     });
     script.After(100, "the client took it", [] {});
     script.When("the models asked for are read", Loaded, 60000);
@@ -1236,7 +1249,10 @@ static void SceneLooks4(Script& script) {
         SendGo(s_friend.guid, s_appearSpell);
         Change(s_friend, F_UNIT_MOUNTDISPLAYID, s_horseDisplay);
     });
-    Step(script, 4000, "the friend dismounts", [] { Change(s_friend, F_UNIT_MOUNTDISPLAYID, 0); });
+    Step(script, 4000, "the friend dismounts", [] {
+        Change(s_friend, F_UNIT_MOUNTDISPLAYID, 0);
+        OnFootNow(s_friend.guid);
+    });
     StepsAppear(script, "the friend casts it again", 700, "the cast fails", [] { SendSpellFailure(s_friend.guid, 0, s_appearSpell, 0); });
     StepsAppear(script, "the friend casts it again", 700, "the friend goes out of range", [] { Update().OutOfRange({ s_friend.guid }).Send(); });
     Step(script, 2000, "the friend returns", [] { Update().Create(s_friend).Send(); });
