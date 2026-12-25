@@ -94,7 +94,8 @@ enum class ModelNumbering : uint8_t {
 
 constexpr uint32_t MODEL_MAX_PICTURES = 4;
 /// For a texture that a file does not name or that cannot be read: the filling puts the flat picture that changes nothing. In
-/// place of the first one the batch adds nothing, multiplies by nothing or is not seen, and an opaque one is grey.
+/// place of the first one the batch adds nothing, multiplies by nothing or is not seen; one that hides what is behind it is
+/// grey.
 constexpr uint32_t MODEL_NO_PICTURE = UINT32_MAX;
 /// For a transform that moves no texture of a batch (ModelMovedPictures).
 constexpr uint32_t MODEL_NOT_MOVED = MODEL_MAX_PICTURES;

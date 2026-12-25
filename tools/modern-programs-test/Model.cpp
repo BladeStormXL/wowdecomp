@@ -652,6 +652,7 @@ void CheckSurface() {
         ModelState one;
         surface = Surface(grouped, material, one);
         ExpectOf(FloatAt(surface, 1, 3) == 1.0f && FloatAt(surface, 2, 0) == BY_GRID[number] && FloatAt(surface, 0, 2) == 0.0f, "a fog of a group that the state does not name", number);
+        one.fogs[0] = GroupFog(grouped, 0);
         one.fogCount = 1;
         surface = Surface(grouped, material, one);
         ExpectOf(FloatAt(surface, 1, 3) == 0.0f && FloatAt(surface, 2, 0) == 0.0f && FloatAt(surface, 0, 2) == COLOURS[number], "a fog of a group that the state names", number);
@@ -941,7 +942,7 @@ void CheckRecords() {
     }
 
     // The first texture, by the blend: what adds nothing, multiplies by nothing, or is not seen.
-    constexpr uint32_t FIRST[] = { GREY, GREY, GREY, BLACK, GREY, WHITE, GREY, BLACK };
+    constexpr uint32_t FIRST[] = { GREY, GREY, GREY, BLACK, BLACK, WHITE, GREY, BLACK };
 
     for (uint32_t i = 0; i < std::size(BLENDS); i++) {
         ModelMaterial some = SomeMaterial(0x0010, 1, BLENDS[i]);

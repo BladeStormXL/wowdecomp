@@ -12,7 +12,8 @@
 
 namespace ModernPrograms {
 
-/// Where the opaque and the cut out batches find their local lights.
+/// Where the opaque and the cut out batches find their local lights. Those of models that write no depth do as the blended
+/// ones do.
 enum class LightSource : uint8_t {
     /// In two pictures of the size of the screen, Frame::light0 and light1, which a pass before made for all things at once.
     Screen,
@@ -47,7 +48,8 @@ struct SceneFrame {
     /// which is 0.5, or 0.218 (0.5 to the power 2.2) with Light::linear.
     uint32_t white = 0;
     uint32_t greyTwice = 0;
-    /// A flat picture of three dimensions, black. Read by blended batches with the lightCells of a quality.
+    /// A flat picture of three dimensions, black. Read with the lightCells of a quality by the batches that add their
+    /// lights up from the lists.
     uint32_t blackVolume = 0;
     /// Slots in the shared sampler array, for the materials that do not repeat: clamped along the first axis only, along
     /// the second only, and along both. They filter as Frame::layerSampler does, anisotropy included: the sampler of the

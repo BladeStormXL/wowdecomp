@@ -632,6 +632,7 @@ uint32_t FlatPicture(const SceneFrame& frame, Role role, AlphaOf alpha, ModelBle
 
     // The batch itself then: by its blend, nothing where that can be, and grey where it hides what is behind it.
     switch (blend) {
+        case ModelBlend::Added:
         case ModelBlend::AddedWhole:
         case ModelBlend::AddedOver:
             return frame.black;
