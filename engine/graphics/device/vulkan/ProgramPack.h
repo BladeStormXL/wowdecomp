@@ -98,9 +98,10 @@ class ProgramPack {
     };
 
     /**
-     * @param deflateLevel  of zlib, 1 to 9: how small the modules are written
+     * @param deflateLevel  of zlib, 1 to 9: how small the modules are written. The lowest by default: of the time a start
+     *     takes to make the pack on few threads, a higher level takes more than the translation itself, for a tenth of the file
      */
-    explicit ProgramPack(int32_t deflateLevel = 6);
+    explicit ProgramPack(int32_t deflateLevel = 1);
     ~ProgramPack();
     ProgramPack(const ProgramPack&) = delete;
     ProgramPack& operator=(const ProgramPack&) = delete;
