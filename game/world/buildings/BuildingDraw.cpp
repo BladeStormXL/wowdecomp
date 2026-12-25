@@ -401,7 +401,7 @@ BuildingDrawData::Material* FindMaterial(WorldRenderer& renderer, CMapObj& build
     const uint32_t replacements = TextureReplacements();
     drawn.frame = s_frame.number;
     drawn.glow = {};
-    drawn.surface = 0;
+    drawn.surfaces = {};
 
     if (drawn.ready && drawn.replacements == replacements) {
         return &drawn;
@@ -616,8 +616,10 @@ bool BuildingDraw::AddGroup(CMapObjGroup& group, uint32_t index) {
         draw.indexCount = batch.count;
 
         if (s_frame.hasScene) {
-            if (!drawn->surface) {
-                drawn->surface = s_frame.scene.AddSurface(material, BlendOf(material), drawn->words) + 1;
+            uint32_t& surface = drawn->surfaces[fogged];
+
+            if (!surface) {
+                surface = s_frame.scene.AddSurface(material, BlendOf(material), drawn->words, fogged) + 1;
             }
 
             // As the shader the file names reads them, whatever ours do.
@@ -626,7 +628,7 @@ bool BuildingDraw::AddGroup(CMapObjGroup& group, uint32_t index) {
             }
 
             part.batch = &batch;
-            part.surface = drawn->surface - 1;
+            part.surface = surface - 1;
             part.light = FindSceneLight(group, lighting);
             part.layers = draw.layers;
             part.firstIndex = draw.firstIndex;

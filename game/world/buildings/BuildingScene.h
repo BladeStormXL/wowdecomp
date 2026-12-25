@@ -44,7 +44,8 @@ class BuildingScene {
     /// @param toWorld  of the building, relative to the camera
     uint32_t AddPlace(const C44Matrix& toWorld);
     /// @param textures  WorldRenderer::TextureWord of each, 0 for none
-    uint32_t AddSurface(const BuildingMaterial& material, EGxBlend blend, std::span<const uint32_t> textures);
+    ///  fogged    the material alone does not say it: the game reads its flag for some batches only
+    uint32_t AddSurface(const BuildingMaterial& material, EGxBlend blend, std::span<const uint32_t> textures, bool fogged);
     uint32_t AddLight(const GroupLight& group);
     /**
      * The lamps the files of a building give one of its groups. Two groups may give the same one.
