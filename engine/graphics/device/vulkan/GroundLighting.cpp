@@ -97,7 +97,7 @@ VkPipeline GroundLighting::FindPipeline(uint32_t picture) {
     return this->m_pipelines->Get(desc);
 }
 
-void GroundLighting::MakeImages(uint32_t width, uint32_t height) {
+void GroundLighting::MakeImages(uint32_t width, uint32_t height, double time) {
     const auto isOther = [width, height](const Image& image) { return image.handle && (image.width != width || image.height != height); };
     const auto make = [this, width, height](Image& image, VkFormat format, VkImageUsageFlags usage, const char* name) {
         if (image.handle || this->m_refused) {
@@ -125,12 +125,16 @@ void GroundLighting::MakeImages(uint32_t width, uint32_t height) {
         this->Leave(this->m_depth);
     }
 
+    bool hasUse = false;
+
     for (uint32_t i = 0; i < PICTURES; i++) {
         State& state = this->m_pictures[i];
 
-        if (isOther(state.image)) {
+        if (isOther(state.image) || time - state.lastWanted > KEPT_SECONDS) {
             this->Leave(state.image);
         }
+
+        hasUse |= state.image.handle || state.wanted || state.wantedNext;
 
         if (state.wanted || state.wantedNext) {
             make(this->m_depth, this->m_context->m_depthFormat, VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT, "Ground lighting depth");
@@ -143,6 +147,10 @@ void GroundLighting::MakeImages(uint32_t width, uint32_t height) {
         }
 
         state.wantedNext = false;
+    }
+
+    if (!hasUse) {
+        this->Leave(this->m_depth);
     }
 }
 
@@ -158,9 +166,14 @@ void GroundLighting::Prepare(const GroundLightingView& view, std::span<const Gro
     this->m_pictures[Lamps].wanted = view.hasLamps && !chunks.empty();
     bool draws = false;
 
+    for (State& state : this->m_pictures) {
+        // The time that starts again is earlier than the last one.
+        state.lastWanted = state.wanted ? view.time : std::min(state.lastWanted, view.time);
+    }
+
     if (first) {
         const uint32_t most = this->m_context->m_properties.limits.maxImageDimension2D;
-        this->MakeImages(PictureSide(view.width, view.scale, most), PictureSide(view.height, view.scale, most));
+        this->MakeImages(PictureSide(view.width, view.scale, most), PictureSide(view.height, view.scale, most), view.time);
     }
 
     for (uint32_t i = 0; i < PICTURES; i++) {

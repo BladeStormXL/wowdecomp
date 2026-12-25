@@ -54,3 +54,14 @@ struct GroundFogList {
  *                   One that is not above 0 and finite leaves the end as it is.
  */
 GroundFogList MakeGroundFogs(const DayNight::LightState& state, float farClip);
+
+/**
+ * The fogs of a place with one more fog over all of them, as that of the room the camera is in: each fog of the place keeps what the
+ * other one leaves of its share, and the colours of the first one, which the programs take for all, go to those of the other by its share.
+ * So nothing jumps while the share grows from 0 to 1, but where the other one takes the last of four places: the smallest fog goes then.
+ *
+ * @param place  what MakeGroundFogs gives: the shares have a sum of 1 but for what past four fogs was left out
+ * @param other  an older fog, of one colour. Its weight is not read
+ * @param share  of the other one. From 1 on it is alone, and at 0 or less, or for what is no number, the place is
+ */
+GroundFogList MixGroundFogs(const GroundFogList& place, const ModernPrograms::GroundFog& other, float share);

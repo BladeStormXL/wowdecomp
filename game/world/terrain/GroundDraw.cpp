@@ -28,6 +28,7 @@
 #include "game/world/map/CMap.h"
 #include "game/world/map/Types.h"
 #include "game/world/terrain/CMapChunk.h"
+#include "game/world/terrain/GroundFogs.h"
 #include "game/world/terrain/MapRenderChunk.h"
 #include "game/world/terrain/TerrainChunkNotices.h"
 
@@ -224,28 +225,41 @@ GroundCamera MakeCamera(const C44Matrix& toView) {
     return camera;
 }
 
-/**
- * The fog of the client for programs with a fog of their own: a straight line between two distances, raised to a power, of one colour.
- *
- * @return  no fog when the client draws none
- */
-GroundFog MakeFog() {
+/// A fog of the client for programs with a fog of their own: a straight line between two distances, raised to a power, of one colour.
+GroundFog MakeOlderFog(const DNFogInfo& line, const CImVector& color) {
+    const ModernPrograms::GroundVector3 colour = Values(C3Vector(color));
     GroundFog fog;
+    fog.older = true;
+    fog.olderPower = line.density;
+    fog.start = line.start;
+    fog.end = line.end;
+    fog.nearColour = colour;
+    fog.farColour = colour;
+    fog.lowNearColour = colour;
+    fog.lowFarColour = colour;
+    return fog;
+}
 
-    if (g_theGxDevicePtr->MasterEnable(GxMasterEnable_Fog)) {
-        const DNFogInfo& now = DayNight::GetInfo()->fog;
-        const ModernPrograms::GroundVector3 colour = Values(C3Vector(now.color));
-        fog.older = true;
-        fog.olderPower = now.density;
-        fog.start = now.start;
-        fog.end = now.end;
-        fog.nearColour = colour;
-        fog.farColour = colour;
-        fog.lowNearColour = colour;
-        fog.lowFarColour = colour;
+/**
+ * The fogs of the view for programs with a fog of their own: those of the lights of the place, together with the one of the room the camera
+ * is in, or the fog of the client alone where something else gives it.
+ *
+ * @return  one that shows nothing when the client draws none
+ */
+GroundFogList MakeFogs() {
+    const DayNight::DNInfo& info = *DayNight::GetInfo();
+    const bool isShown = g_theGxDevicePtr->MasterEnable(GxMasterEnable_Fog);
+    const float part = isShown ? DayNight::FogPartOfPlace() : 0.0f;
+
+    if (part > 0.0f) {
+        // From inside of a room the client sees the ground outside through the distances of the fog of the room, in the colour of the place.
+        return MixGroundFogs(MakeGroundFogs(DayNight::State(), info.farClip), MakeOlderFog(info.fogGroup, info.fog.color), 1.0f - part);
     }
 
-    return fog;
+    GroundFogList list;
+    list.fogs[0] = isShown ? MakeOlderFog(info.fog, info.fog.color) : GroundFog();
+    list.count = 1;
+    return list;
 }
 
 /** The light the drawing of one chunk gives its programs, in the two forms GroundView has. The record has the fog too. */
@@ -281,10 +295,10 @@ void SetLight(GxVk::LightGpu& record, GroundLight& light) {
 }
 
 /**
- * @param[out] fog  what view.fogs points to
- * @return          false when there is no room for what the programs read
+ * @param[out] fogs  what view.fogs points to
+ * @return           false when there is no room for what the programs read
  */
-bool MakeView(GroundView& view, GroundFog& fog) {
+bool MakeView(GroundView& view, GroundFogList& fogs) {
     WorldRenderer* const world = g_theGxDevicePtr->World();
 
     if (!world) {
@@ -299,7 +313,7 @@ bool MakeView(GroundView& view, GroundFog& fog) {
     SetRows(viewRecord.toView, toView);
     GxVk::LightGpu lightRecord = {};
     SetLight(lightRecord, view.placeLight);
-    fog = MakeFog();
+    fogs = MakeFogs();
     // Without room for them the ground has no shadows, for one frame.
     lightRecord.shadow = AddShadowRecords(*world, toView).outside;
     // One is the sun.
@@ -317,7 +331,7 @@ bool MakeView(GroundView& view, GroundFog& fog) {
     const int32_t frame = g_theGxDevicePtr->m_frameCount;
     const bool goesOn = s_hasLastCamera && (frame == s_lastCameraFrame || frame == s_lastCameraFrame + 1) && (view.camera.place - s_lastCamera.place).SquaredMag() < CAMERA_JUMP * CAMERA_JUMP;
     view.lastCamera = goesOn ? s_lastCamera : view.camera;
-    view.fogs = std::span<const GroundFog>(&fog, 1);
+    view.fogs = fogs.View();
     view.time = World::texTime;
     CRect window = { 0.0f, 0.0f, 0.0f, 0.0f };
     g_theGxDevicePtr->CapsWindowSize(window);
@@ -416,8 +430,8 @@ std::span<CMapChunk* const> GroundDraw::Draw() {
     }
 
     GroundView view;
-    GroundFog fog;
-    const bool hasView = !s_kept.empty() && renderer && MakeView(view, fog);
+    GroundFogList fogs;
+    const bool hasView = !s_kept.empty() && renderer && MakeView(view, fogs);
     bool drawn = false;
 
     if (hasView) {

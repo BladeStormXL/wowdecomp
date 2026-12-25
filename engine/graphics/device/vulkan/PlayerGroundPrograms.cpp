@@ -125,7 +125,8 @@ class PlayerPrograms final : public GroundPrograms {
 
     /**
      * The block holds the size of the target, by which a pixel finds its place in the pictures of the screen. A second view of
-     * another size in the same submission has the size of the first: its pictures are drawn where it reads them (GroundLighting).
+     * another size in the same submission has the size of the first. A smaller one reads its pictures where GroundLighting drew them; a
+     * larger one reads past their edges, so the largest has to be the first.
      */
     void FillLayers(const GroundFrame& frame, const GroundChunkValues& chunk, std::span<uint8_t> to) const override {
         Modern::FillGroundLayers(ToModern(frame), ToModern(chunk, frame.view.time), std::as_writable_bytes(to));

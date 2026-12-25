@@ -383,3 +383,50 @@ GroundFogList MakeGroundFogs(const DayNight::LightState& state, float farClip) {
     list.fogs[0].sunColour = sun.colour;
     return list;
 }
+
+GroundFogList MixGroundFogs(const GroundFogList& place, const GroundFog& other, float share) {
+    const float part = Part(share);
+
+    if (part <= 0.0f) {
+        return place;
+    }
+
+    GroundFogList list;
+    GroundFog room = other;
+    room.weight = part;
+
+    if (part >= 1.0f) {
+        list.fogs[0] = room;
+        list.count = 1;
+        return list;
+    }
+
+    // It keeps to the near colour of the first fog, which may have a far one.
+    room.colourStart = NO_FAR_COLOUR;
+    bool isIn = false;
+
+    for (const GroundFog& given : place.View()) {
+        GroundFog fog = given;
+        fog.weight *= 1.0f - part;
+
+        if (!isIn && room.weight > fog.weight && list.count < list.fogs.size()) {
+            list.fogs[list.count++] = room;
+            isIn = true;
+        }
+
+        if (list.count < list.fogs.size()) {
+            list.fogs[list.count++] = fog;
+        }
+    }
+
+    if (!isIn && list.count < list.fogs.size()) {
+        list.fogs[list.count++] = room;
+    }
+
+    const GroundFog& first = place.fogs[0];
+    FogColours colours = { first.nearColour, first.farColour, first.lowNearColour, first.lowFarColour };
+    Blend(colours, { other.nearColour, other.farColour, other.lowNearColour, other.lowFarColour }, part);
+    SetColours(list.fogs[0], colours);
+    list.fogs[0].sunColour = first.sunColour;
+    return list;
+}

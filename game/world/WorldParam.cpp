@@ -81,9 +81,10 @@ void CWorldParam::SetDefaults(OPTION_PAGE page) {
         CWorldParam::cvar_shadowLevel->Set(value, true, false, false, true);
     }
 
+    // The table of video cards gives cards of its time a single light, which leaves the ground without its lamps. Every card that draws here
+    // has room for all of them: only the player takes them away.
     if (CWorldParam::cvar_maxLights) {
-        SStrPrintf(value, sizeof(value), "%d", defaults->numLights);
-        CWorldParam::cvar_maxLights->Set(value, true, false, false, true);
+        CWorldParam::cvar_maxLights->Default();
     }
 
     if (CWorldParam::cvar_specular) {

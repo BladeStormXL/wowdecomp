@@ -118,6 +118,7 @@ struct GroundView {
     double time = 0.0;
     /// Of the target. The blocks of the chunks have the size of the first view of a submission, for its other views too. When that is
     /// another than in the submission before they are written again as they are shown: two sizes that take turns cost that each time.
+    /// The pictures of the shadows and of the lamps have that size as well: the largest view has to be the first.
     uint32_t width = 0;
     uint32_t height = 0;
 };
