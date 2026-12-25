@@ -555,6 +555,26 @@ bool WorldBuildingInsidePoint(int32_t wanted, C3Vector& point, float& yaw) {
     return true;
 }
 
+void WorldPrintLight(const char* name) {
+    const DayNight::DNInfo& info = *DayNight::GetInfo();
+    const DayNight::LightState& place = DayNight::State();
+    const auto part = [](float value) { return static_cast<int>(value * 255.0f + 0.5f); };
+    const auto print = [](const char* what, const CImVector& color) { printf(", %s %u %u %u", what, color.r, color.g, color.b); };
+    const auto printParts = [&](const char* what, const C3Vector& color) { printf(", %s %d %d %d", what, part(color.x), part(color.y), part(color.z)); };
+    printf("%s light", name);
+    print("ambient", info.light1.ambient);
+    print("sun", info.light1.diffuse);
+    print("windows ambient", info.light1.mid1);
+    print("windows sun", info.light1.mid0);
+    printParts("horizon", place.horizonAmbient);
+    printParts("ground", place.groundAmbient);
+    printf(", glow %.2f, fog from %.0f to %.0f", info.curve0, info.fog.start, info.fog.end);
+    print("of", info.fog.color);
+    printf(", rooms from %.0f to %.0f", info.fogInterior.start, info.fogInterior.end);
+    print("of", info.fogInterior.color);
+    printf("\n");
+}
+
 void WorldPrintMemory(const char* name) {
     PROCESS_MEMORY_COUNTERS process = {};
     process.cb = sizeof(process);

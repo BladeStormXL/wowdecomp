@@ -19,7 +19,7 @@
 #include "third-party/lua-5.1/src/lua.h"
 #include "engine/storm/storm.h"
 #include "game/entities/game-objects/GameObject.h"
-#include "game/entities/game-objects/GameObject_C.h"
+#include "game/entities/game-objects/GameObjects.h"
 #include "game/entities/units/Unit_C.h"
 #include "game/entities/units/Unit.h"
 #include "game/entities/manager/ObjectMgrClient.h"
@@ -582,11 +582,9 @@ static int32_t ObjHealthUpdateHandler(WOWGUID guid, uint32_t fieldOffset, uint32
     CSimpleStatusBar* statusbar = static_cast<CSimpleStatusBar*>(param);
     STORM_ASSERT(statusbar);
 
-    CGGameObject_C* object = static_cast<CGGameObject_C*>(ClntObjMgrObjectPtr(guid, TYPE_GAMEOBJECT, __FILE__, __LINE__));
-
-    if (object) {
+    if (GameObject object = GameObject::Find(guid)) {
         statusbar->SetMinMaxValues(0.0f, 1.0f);
-        statusbar->SetValue(static_cast<float>(object->m_gameObject->m_animProgress) * ONE_OVER_255);
+        statusbar->SetValue(static_cast<float>(object.Fields().m_animProgress) * ONE_OVER_255);
     }
 
     return 1;
@@ -7623,7 +7621,7 @@ void CGTooltip::SetObject(const WOWGUID& guid) {
 
     this->ClearTooltip();
 
-    CGGameObject_C* object = static_cast<CGGameObject_C*>(ClntObjMgrObjectPtr(guid, TYPE_GAMEOBJECT, __FILE__, __LINE__));
+    GameObject object = GameObject::Find(guid);
 
     if (!object) {
         this->Hide();
@@ -7636,12 +7634,12 @@ void CGTooltip::SetObject(const WOWGUID& guid) {
         this->m_backdropGenerator->SetVertexColor(*reinterpret_cast<const CImVector*>(&s_tooltipObjectBackdropColor));
     }
 
-    this->AddLine(object->CGGameObject_C::GetObjectName(), nullptr, titleColor, titleColor, 0);
-    object->AddToolTipInfo(this);
+    this->AddLine(GameObjects::GetName(object), nullptr, titleColor, titleColor, 0);
+    GameObjects::AddToolTipInfo(object, this);
 
     char text[4096];
 
-    if (object->m_gameObject->m_flags & CGGameObjectData::FLAG_LOCKED) {
+    if (object.Fields().m_flags & CGGameObjectData::FLAG_LOCKED) {
         CImVector color = *reinterpret_cast<const CImVector*>(&s_skillColors[4]);
         int32_t spellId = 0;
         int32_t skillValue = 0;
@@ -7649,7 +7647,7 @@ void CGTooltip::SetObject(const WOWGUID& guid) {
         Item key;
         text[0] = '\0';
 
-        if (!object->IsLocked(&spellId, &skillValue, &requiredSkill, &key, nullptr)) {
+        if (!GameObjects::IsLocked(object, &spellId, &skillValue, &requiredSkill, &key, nullptr)) {
             if (spellId && !key) {
                 const char* suffix;
                 color = *GetSkillColor(requiredSkill, skillValue, &suffix);
@@ -7663,12 +7661,12 @@ void CGTooltip::SetObject(const WOWGUID& guid) {
         this->AddLine(FrameScript_GetText("LOCKED", -1, GENDER_NOT_APPLICABLE), nullptr, color, color, 0);
     }
 
-    LockRec* lock = object->GetLockRec();
+    LockRec* lock = GameObjects::GetLockRec(object);
 
-    if (lock && object->IsValidOpenAction(lock->m_Action[0])) {
+    if (lock && GameObjects::IsValidOpenAction(object, lock->m_Action[0])) {
         switch (lock->m_type[0]) {
             case LOCK_KEY_ITEM: {
-                WOWGUID requester = object->m_obj->m_guid;
+                WOWGUID requester = object.Guid();
                 ItemStats_C* stats = g_itemDBCache.GetRecord(lock->m_Index[0], requester, TooltipObjectCallback, this, true);
 
                 if (stats) {
@@ -7685,12 +7683,12 @@ void CGTooltip::SetObject(const WOWGUID& guid) {
                 CImVector color = textColor;
                 const char* suffix = "";
                 char format[128];
-                object->IsLocked(&spellId, &skillValue, &requiredSkill, nullptr, nullptr);
+                GameObjects::IsLocked(object, &spellId, &skillValue, &requiredSkill, nullptr, nullptr);
 
                 if (spellId) {
                     color = *GetSkillColor(requiredSkill, skillValue, &suffix);
                     FormatString("LOCKED_WITH_SPELL_KNOWN", -1, GENDER_NOT_APPLICABLE, format, sizeof(format));
-                } else if (!(object->m_gameObject->m_flags & CGGameObjectData::FLAG_LOCKED)) {
+                } else if (!(object.Fields().m_flags & CGGameObjectData::FLAG_LOCKED)) {
                     color.Set(1.0f, 1.0f, 0.0f, 0.0f);
                     FormatString("LOCKED_WITH_SPELL", -1, GENDER_NOT_APPLICABLE, format, sizeof(format));
                 } else {
@@ -7737,14 +7735,14 @@ void CGTooltip::SetObject(const WOWGUID& guid) {
 
             bool header = false;
 
-            if (CGQuestLog::GetQuestLeaderBoardForObject(quest->m_id, object->m_obj->m_entryID | QUEST_OBJECTIVE_GAMEOBJECT, &params)) {
+            if (CGQuestLog::GetQuestLeaderBoardForObject(quest->m_id, object.Entry() | QUEST_OBJECTIVE_GAMEOBJECT, &params)) {
                 this->AddLine(quest->m_name, nullptr, titleColor, titleColor, 0);
                 SStrPrintf(buffer, sizeof(buffer), " - %s", objective);
                 this->AddLine(buffer, nullptr, textColor, textColor, 0);
                 header = true;
             }
 
-            const GameObjectStats* stats = object->m_stats;
+            const GameObjectStats* stats = GameObjects::GetTemplate(object);
 
             if (!stats) {
                 continue;
@@ -7793,11 +7791,11 @@ void CGTooltip::SetObject(const WOWGUID& guid) {
         }
     }
 
-    if (this->m_statusBar && object->m_gameObject->m_typeID == TYPE_DESTRUCTIBLE_BUILDING) {
+    if (this->m_statusBar && object.Fields().m_typeID == TYPE_DESTRUCTIBLE_BUILDING) {
         this->m_healthGuid = this->m_objectGuid;
         ClntObjMgrSetObjMirrorHandler(this->m_healthGuid, ID_GAMEOBJECT, offsetof(CGGameObjectData, m_animProgress), sizeof(uint8_t), ObjHealthUpdateHandler, this->m_statusBar, HANDLER_PRIORITY_NORMAL, 0);
         this->m_statusBar->SetMinMaxValues(0.0f, 1.0f);
-        this->m_statusBar->SetValue(static_cast<float>(object->m_gameObject->m_animProgress) * ONE_OVER_255);
+        this->m_statusBar->SetValue(static_cast<float>(object.Fields().m_animProgress) * ONE_OVER_255);
         this->m_statusBar->Show();
         this->Show();
     } else {

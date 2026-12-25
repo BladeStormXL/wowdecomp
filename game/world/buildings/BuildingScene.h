@@ -11,7 +11,7 @@
 #include "game/world/lighting/ViewFrame.h"
 
 /**
- * What the programs of the player's files are told of the newer buildings of a frame: the frame of the view (ViewFrame), the places, the
+ * What the programs of the player's files are told of the buildings of a frame: the frame of the view (ViewFrame), the places, the
  * materials and the lights of the groups. BuildingDraw gathers it with its own records, and names what it added by the numbers given here,
  * from 0.
  */
@@ -37,8 +37,17 @@ class BuildingScene {
 
     /** What the flags of a material do to a batch. The material alone does not say it: the game hears them for some batches only. */
     struct SurfaceUse {
+        /// Of the values of Number.
+        static constexpr uint32_t COUNT = 16;
+
         bool isUnlit = false;
         bool isFogged = false;
+        /// The light a material gives by itself is seen.
+        bool hasGlow = true;
+        /// Nothing is seen through it, and nothing is cut out, however the material mixes.
+        bool isSolid = false;
+
+        uint32_t Number() const { return (this->isUnlit ? 1 : 0) + (this->isFogged ? 2 : 0) + (this->hasGlow ? 4 : 0) + (this->isSolid ? 8 : 0); }
     };
 
     /// Whether the shader the file names reads a BuildingLayersVertex.
@@ -52,14 +61,19 @@ class BuildingScene {
     void Open(const C44Matrix& toView);
     /// @param toWorld  of the building, relative to the camera
     uint32_t AddPlace(const C44Matrix& toWorld);
-    /// @param textures  WorldRenderer::TextureWord of each, 0 for none
-    uint32_t AddSurface(const BuildingMaterial& material, EGxBlend blend, std::span<const uint32_t> textures, const SurfaceUse& use);
+    /// Whether the programs have something for the way to mix.
+    static bool KnowsBlend(EGxBlend blend) { return blend <= GxBlend_Add; }
+    /**
+     * @param shader    BuildingMaterial::FileShader: that of the file, or another one for a material it does not fit
+     * @param textures  WorldRenderer::TextureWord of each, 0 for none
+     */
+    uint32_t AddSurface(const BuildingMaterial& material, uint32_t shader, EGxBlend blend, std::span<const uint32_t> textures, const SurfaceUse& use);
     uint32_t AddLight(const GroupLight& group);
 
     void Prepare(BuildingRenderer& renderer, std::span<const BuildingPart> parts);
     bool IsPrepared() const { return this->m_isPrepared; }
-    /// The frame of the view, with its fogs, for what else stands on the ground: good until the next Open.
-    const ModernPrograms::BuildingFrame& Frame() const { return this->m_view.Frame(); }
+    /// The frame of the view, with its fogs, for what else stands on the ground: as good as ViewFrame::OfView. After Open, as the next two.
+    const ModernPrograms::BuildingFrame& Frame() const { return this->m_view->Frame(); }
 
     /** What the passes over the screen do for the frame, told before Prepare. Open forgets it. */
     struct Passes {
@@ -71,14 +85,15 @@ class BuildingScene {
     };
 
     void SetPasses(const Passes& passes) { this->m_passes = passes; }
-    const BuildingSunMaps& Sun() const { return this->m_view.Sun(); }
+    const BuildingSunMaps& Sun() const { return this->m_view->Sun(); }
     /// The lamps whose light comes into the view, that of the player first, then the nearest; none where the settings have no lamps.
-    std::span<const ModernPrograms::Lamp> Lamps() { return this->m_view.Lamps(); }
+    std::span<const ModernPrograms::Lamp> Lamps() { return this->m_view->Lamps(); }
 
     private:
     bool m_isPrepared = false;
     Passes m_passes;
-    ViewFrame m_view;
+    /// That of the view, which the ground and the models share.
+    ViewFrame* m_view = nullptr;
     std::vector<ModernPrograms::BuildingPlacement> m_places;
     std::vector<BuildingViewSurface> m_surfaces;
     std::vector<ModernPrograms::BuildingLight> m_lights;

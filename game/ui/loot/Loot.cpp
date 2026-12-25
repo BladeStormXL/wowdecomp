@@ -5,7 +5,7 @@
 #include "game/data/db/DBClient.h"
 #include "game/data/cache/ItemStats.h"
 #include "game/entities/items/Bag_C.h"
-#include "game/entities/game-objects/GameObject_C.h"
+#include "game/entities/game-objects/GameObjects.h"
 #include "game/entities/items/Items.h"
 #include "game/entities/players/Player_C.h"
 #include "game/entities/units/Unit_C.h"

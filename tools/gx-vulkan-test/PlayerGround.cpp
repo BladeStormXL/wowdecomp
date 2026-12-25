@@ -488,6 +488,15 @@ void CheckChange(Test& test, const Made& made) {
     Expect(scene.Show(Camera::Above(300, 310), { 20 }) == 1 && scene.Shows(MIDDLE, MIDDLE, COLORS[1]) && scene.m_ground.WhoDraws({ false, GroundMix::Weights, true }) == Ground::DrawnBy::Own,
         "a kind they have no program for is drawn by ours");
 
+    // Nor are overbright layers, where they have to show.
+    Source bright(21, 300, 311);
+    bright.Add(scene.AddPicture(COLORS[1]));
+    bright.layers[0].overbright = true;
+    bright.showsOverbright = true;
+    scene.m_ground.ChunkMade(bright.Chunk());
+    Expect(scene.Show(Camera::Above(300, 311), { 21 }) == 1 && scene.m_ground.WhoDraws({ false, GroundMix::Weights, false, true }) == Ground::DrawnBy::Own && scene.m_ground.WhoDraws({ false, GroundMix::Weights }) == Ground::DrawnBy::Others,
+        "and so is a chunk whose overbright layer has to show, which leaves the others to them");
+
     // Ours alone, and back: as the tools do it.
     scene.m_ground.SetPrograms(nullptr);
     const bool forced = scene.Show(camera, all) == all.size() && AllDrawnBy(scene, kinds, Ground::DrawnBy::Own) && scene.Shows(MIDDLE, MIDDLE, COLORS[0]);
@@ -538,6 +547,34 @@ void CheckRefusedLater(Test& test, const Made& made) {
     _putenv_s("WOW_VK_REFUSE_GROUND", "");
     Expect(done && wereTheirs && !lost && !changedWithin && scene.Show(camera, all) == all.size() && scene.Shows(MIDDLE, MIDDLE, COLORS[0]) && s_logLines == lines,
         "a refusal only a second view meets gives the kinds to ours, in the next submission");
+}
+
+/// The driver refuses their pipelines, and the map draws one mix alone, as those of the stock files do.
+void CheckRefusedForStock(Test& test, const Made& made) {
+    Files files;
+    made.Give(files);
+    Scene scene(test);
+    const Camera camera = Camera::Above(300, 300);
+    _putenv_s("WOW_VK_REFUSE_GROUND", "all");
+    scene.m_ground.SetPrograms(MakePlayerGroundPrograms(MakePrograms(files)));
+    Source source(0, 300, 300);
+    source.mix = GroundMix::Over;
+    source.Add(scene.AddPicture(COLORS[0]), 0);
+    scene.m_ground.ChunkMade(source.Chunk());
+    const uint32_t chunk[] = { 0 };
+    const Clock::time_point start = Clock::now();
+    bool hadThem = false;
+
+    while (scene.m_ground.HasOthersForStock() && MillisecondsSince(start) < 20000.0) {
+        scene.Prepare(camera, chunk);
+        hadThem |= scene.m_ground.WhoDraws({ false, GroundMix::Over }) == Ground::DrawnBy::Others;
+        scene.EndFrame();
+        std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    }
+
+    _putenv_s("WOW_VK_REFUSE_GROUND", "");
+    Expect(hadThem && !scene.m_ground.HasOthersForStock() && scene.m_ground.WhoDraws({ false, GroundMix::Weights }) == Ground::DrawnBy::Others,
+        "a refusal of the one mix a stock map draws tells that its ground has no programs, though the other mix still has some");
 }
 
 /// The driver has no memory for pipelines, then it has.
@@ -680,6 +717,7 @@ void CheckRefused(Test& test, const Made& made) {
     Expect(change.done && !change.lost && AllDrawnBy(scene, kinds, Ground::DrawnBy::Own) && scene.Show(camera, all) == all.size() && scene.Shows(MIDDLE, MIDDLE, COLORS[0]) && s_logLines == lines,
         "nor when the driver refuses their pipelines");
     CheckRefusedLater(test, made);
+    CheckRefusedForStock(test, made);
     CheckNoMemory(test, made);
 #endif
 }

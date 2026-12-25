@@ -77,6 +77,8 @@ struct GroundChunk {
     std::span<const uint8_t> weights;
     /// A square, or nothing: 255 in the light, 0 in the shadow.
     std::span<const uint8_t> bakedShadow;
+    /// Its overbright layers have to show as such. The programs of others know no such layer: our own draw a chunk that has one.
+    bool showsOverbright = false;
 };
 
 /**
@@ -143,6 +145,11 @@ class GroundRenderer {
      * never asks for it. From the next submission on; the chunks are given back for some frames meanwhile.
      */
     virtual void UseOwnPrograms(bool own) = 0;
+    /**
+     * Whether others have programs for the plain ground of the stock files, which has few layers and is never mixed by heights: false once it
+     * is known that they have none for one of its mixes or that the card refuses them, and our own would draw that ground.
+     */
+    virtual bool HasProgramsForStock() = 0;
     /**
      * Memory for the squares of the next chunk: its weights, then its baked shadow. It may be written in any order, and holds until
      * ChunkMade returns. A chunk without squares need not ask for any.

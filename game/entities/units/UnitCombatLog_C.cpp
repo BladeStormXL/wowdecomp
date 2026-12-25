@@ -16,7 +16,7 @@
 #include "game/data/names/PetNameCache.h"
 #include "game/entities/game-objects/GameObject.h"
 #include "game/data/cache/ItemStats.h"
-#include "game/entities/game-objects/GameObject_C.h"
+#include "game/entities/game-objects/GameObjects.h"
 #include "game/entities/units/Unit_C.h"
 #include "game/entities/players/Player_C.h"
 #include "game/entities/manager/ObjectMgrClient.h"
@@ -638,7 +638,7 @@ uint32_t GetCombatLogFlags(const WOWGUID& guid) {
                 owner = *unit->GetOwnerGUID();
             }
         } else if (object->m_obj->m_type & TYPE_GAMEOBJECT) {
-            owner = static_cast<CGGameObject_C*>(object)->m_gameObject->m_createdBy;
+            owner = GameObject::From(object).Fields().m_createdBy;
         }
 
         if (owner != guid && !owner.IsPlayer()) {
@@ -3029,10 +3029,8 @@ void UnitCombatLogBuildingDamage(const WOWGUID& caster, const WOWGUID& owner, co
     QueueCombatLogEntry(entry, 0);
 
     if (owner == ClntObjMgrGetActivePlayer()) {
-        CGGameObject_C* object = static_cast<CGGameObject_C*>(ClntObjMgrObjectPtr(building, TYPE_GAMEOBJECT, __FILE__, __LINE__));
-
-        if (object) {
-            object->AddWorldDamageText(damage);
+        if (GameObject object = GameObject::Find(building)) {
+            GameObjects::AddWorldDamageText(object, damage);
         }
     }
 }
@@ -3053,10 +3051,8 @@ void UnitCombatLogBuildingHeal(const WOWGUID& caster, const WOWGUID& owner, cons
     QueueCombatLogEntry(entry, 0);
 
     if (owner == ClntObjMgrGetActivePlayer()) {
-        CGGameObject_C* object = static_cast<CGGameObject_C*>(ClntObjMgrObjectPtr(building, TYPE_GAMEOBJECT, __FILE__, __LINE__));
-
-        if (object) {
-            object->AddWorldHealingText(amount, &spell);
+        if (GameObject object = GameObject::Find(building)) {
+            GameObjects::AddWorldHealingText(object, amount);
         }
     }
 }

@@ -273,12 +273,13 @@ class CMapObj : public CMapObjIndex, public TSHashObject<CMapObj, HASHKEY_NONE> 
     uint16_t BuildLiquidVerts(CMapObjGroup* group, const C44Matrix& matrix, const CImVector* color, int32_t magma, float texCoord1U, const TSGrowableArray<uint8_t>* sharedVerts, uint32_t stride, C3Vector** position, C3Vector** normal, CImVector** vertexColor, C2Vector** texCoord0, C2Vector** texCoord1);
     void BuildLiquidIndices(CMapObjGroup* group, const TSGrowableArray<uint8_t>* sharedVerts, uint16_t** indices, uint16_t baseVertex);
     uint16_t ClipGroupGeometry(CMapObjGroup* group, const C44Matrix& matrix, const CImVector* color, int32_t magma, float texCoord1U, uint32_t stride, C3Vector** position, C3Vector** normal, CImVector** vertexColor, C2Vector** texCoord0, C2Vector** texCoord1, uint16_t** indices, uint16_t baseVertex);
+    /// Whether nothing of the batch is in the frusta of its group.
+    static bool CullBatch(BuildingBatch* batch);
     private:
     static uint32_t* occluderHeap;
 
     void ClassifyPortalPlane(const BuildingPortal* portal, SPortalExt* portalExt);
     void TransformPortal(const BuildingPortal* portal, SPortalExt* portalExt);
-    static bool CullBatch(BuildingBatch* batch);
     void UpdateMaterials();
     void RenderGroupLightmapTex(CMapObjGroup* group, uint32_t frustumCount);
     void RenderGroupColorTex(CMapObjGroup* group, uint32_t frustumCount);

@@ -97,7 +97,7 @@ enum Enables : uint32_t {
     Enable_Sky = 16,
     Enable_Culling = 32,
     Enable_Shadow = 64,
-    // 0.5.3 CWorldScene::RenderDoodads and CGGameObject_C::ObjectPostAnimate drew the doodads' collision. Unread in 3.3.5.
+    // The collision of the doodads, drawn. Nothing reads it.
     Enable_Collision = 128,
     Enable_MapObjs = 0x100,
     Enable_MapObjLight = 0x200,
