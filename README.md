@@ -81,6 +81,7 @@ logger off in `WowClient` with `-DWOWCLIENT_CRASH_LOG=OFF`.
 | `WOWCLIENT_CRASH_LOG` | `ON` | Build `WowClient` with the crash logger |
 | `WOWCLIENT_OUTPUT_OVERRIDE` | empty | Name the `WowClient` executable something other than `WowClient64` |
 | `WOWDECOMP_THIN_LTO` | `ON` | Optimize across files and libraries at the link of a Release build. `OFF`: the frame takes longer, but a changed file links in a second instead of five |
+| `WOWDECOMP_LTO_CACHE` | empty | Folder of the ThinLTO cache, which several build directories may share; also read from the environment variable of the same name. Empty: `lto-cache` in the build directory |
 | `WOWDECOMP_PROFILING` | `OFF` | Build the client with [Tracy](https://github.com/wolfpld/tracy) zones, see Profiling |
 
 ## Profiling
