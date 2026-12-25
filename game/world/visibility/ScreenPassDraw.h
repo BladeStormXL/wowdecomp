@@ -12,7 +12,7 @@ class BuildingScene;
  * and prepassDepthEqual for how the colours are tested after the prepass. With localLights at 0 each surface finds
  * its lamps itself as long as no other pass is drawn; with one drawn the lamps are in their picture. With all three passes off, on an
  * older map, in a view that is a part of the target, or without the programs, nothing is asked of the device: no picture is made, and
- * the view is drawn as without them. On the main thread.
+ * the view is drawn as without them: there is then no depth either for DepthBasedOpacity to fade anything against. On the main thread.
  */
 namespace ScreenPassDraw {
 

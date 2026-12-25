@@ -167,6 +167,9 @@ class Models {
 
         State state = State::Unasked;
         bool lightIsOfDraw = false;
+        /// False for a ready one as long as something of it is still on its way: the soft edge the hard one stands in for, or the one
+        /// that is drawn once there is a depth to fade against, or none any more.
+        bool isComplete = false;
         VkPipeline pipeline = VK_NULL_HANDLE;
         uint64_t askedIn = 0;
     };
@@ -225,8 +228,21 @@ class Models {
     bool MakeCommon();
     bool MakeFlatPictures();
     void ReleaseMemory();
-    /// @param ahead  as for GroundPipelines::Get
-    /// @param prepass  with the programs of the pass that writes depth and normals before the colours
+    /**
+     * Looks for the programs of a kind and for their pipeline, and asks for what is missing.
+     *
+     * @param ahead            as for GroundPipelines::Get
+     * @param asksRefused      asks again for programs that were refused
+     * @param[out] pipeline    set when the state is Ready
+     */
+    Choice::State FindPipeline(const ModernPrograms::ModelKind& kind, bool namesBones, ModelCover cover, const TargetFormats& targets, bool ahead, bool asksRefused, VkPipeline& pipeline);
+    /**
+     * What an item is drawn with. A blended one whose material asks for a soft edge has two pipelines, both asked for: with a hard edge
+     * it is drawn while the other is on its way, or refused.
+     *
+     * @param ahead    as for GroundPipelines::Get
+     * @param prepass  with the programs of the pass that writes depth and normals before the colours
+     */
     Choice FindChoice(const ModernPrograms::ModelMaterial& material, ModernPrograms::ModelVertices vertices, bool namesBones, ModelCover cover, const TargetFormats& targets, bool ahead = false, bool prepass = false);
     /// One line in the log, for the first kind that these programs do not draw.
     void Say(const ModernPrograms::ModelMaterial& material, const char* why);

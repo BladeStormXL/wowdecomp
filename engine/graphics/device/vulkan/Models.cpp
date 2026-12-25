@@ -396,7 +396,37 @@ PipelineDesc Models::Describe(const FoundPrograms& programs, const Modern::Model
     return desc;
 }
 
+Models::Choice::State Models::FindPipeline(const Modern::ModelKind& kind, bool namesBones, ModelCover cover, const TargetFormats& targets, bool ahead, bool asksRefused, VkPipeline& pipeline) {
+    Modern::ProgramPair names;
+
+    if (Modern::ChooseModelPrograms(kind, names) != Modern::ModelChoice::Chosen) {
+        return Choice::State::OtherShader;
+    }
+
+    auto pair = std::ranges::find(this->m_pairs, names, &Pair::names);
+
+    if (pair == this->m_pairs.end()) {
+        this->m_pairs.push_back({ names });
+        pair = this->m_pairs.end() - 1;
+    }
+
+    // Programs on their way are looked for again. So are refused ones when a refused kind is asked again, to no other end: the
+    // translated programs keep a refusal for the session.
+    if (pair->found.state == FoundPrograms::State::Later || (asksRefused && pair->found.state == FoundPrograms::State::Never)) {
+        pair->found = FindPlayerPrograms(*this->m_programs, this->m_maker, names);
+    }
+
+    bool isRefused = pair->found.state == FoundPrograms::State::Never;
+
+    if (pair->found.state == FoundPrograms::State::Ready) {
+        pipeline = this->m_maker.Get(this->Describe(pair->found, kind, namesBones, cover, targets), &isRefused, ahead);
+    }
+
+    return pipeline ? Choice::State::Ready : isRefused ? Choice::State::Refused : Choice::State::Loading;
+}
+
 Models::Choice Models::FindChoice(const Modern::ModelMaterial& material, Modern::ModelVertices vertices, bool namesBones, ModelCover cover, const TargetFormats& targets, bool ahead, bool prepass) {
+    using State = Choice::State;
     auto seen = std::ranges::find(this->m_targetsSeen, targets);
 
     if (seen == this->m_targetsSeen.end()) {
@@ -410,61 +440,49 @@ Models::Choice Models::FindChoice(const Modern::ModelMaterial& material, Modern:
         | static_cast<uint64_t>(seen - this->m_targetsSeen.begin()) << 34;
     Choice& choice = this->m_choices[key];
     const uint64_t now = this->m_frames->Current();
-    const bool wasRefused = choice.state == Choice::State::Refused;
+    const bool wasRefused = choice.state == State::Refused;
 
-    if (choice.state == Choice::State::Ready || choice.state == Choice::State::OtherShader || (choice.state != Choice::State::Unasked && choice.askedIn == now)) {
+    if ((choice.state == State::Ready && choice.isComplete) || choice.state == State::OtherShader || (choice.state != State::Unasked && choice.askedIn == now)) {
         return choice;
     }
 
     // What the card refused is asked for again now and then: the programs of a kind may be missing alone.
-    if (choice.state == Choice::State::Refused && now < choice.askedIn + ASK_EVERY) {
+    if (wasRefused && now < choice.askedIn + ASK_EVERY) {
         return choice;
     }
 
     choice.askedIn = now;
     Modern::ModelKind kind = Modern::MakeModelKind(material, vertices, this->m_quality, this->m_ways);
     kind.prepass = prepass;
-    Modern::ProgramPair names;
+    choice.pipeline = VK_NULL_HANDLE;
+    choice.state = this->FindPipeline(kind, namesBones, cover, targets, ahead, wasRefused, choice.pipeline);
+    choice.isComplete = true;
 
-    if (Modern::ChooseModelPrograms(kind, names) != Modern::ModelChoice::Chosen) {
-        choice.state = Choice::State::OtherShader;
+    if (!prepass && kind.softEdge && kind.blend >= Modern::ModelBlend::Blended) {
+        const bool standsIn = kind.quality.softEdges && choice.state != State::Ready;
+        Modern::ModelKind other = kind;
+        other.quality.softEdges = !kind.quality.softEdges;
+        VkPipeline pipeline = VK_NULL_HANDLE;
+        const State state = this->FindPipeline(other, namesBones, cover, targets, ahead || !standsIn, wasRefused, pipeline);
+        choice.isComplete = choice.state != State::Loading && state != State::Loading;
 
-        // What is blended is in no prepass, and its colours are drawn all the same.
-        if (!prepass) {
-            this->Say(material, "no programs are known for it");
+        // Without the depth the soft one has nothing to read, so it never stands in for the hard one.
+        if (standsIn && (state == State::Ready || state == State::Loading)) {
+            choice.state = state;
+            choice.pipeline = pipeline;
         }
-
-        return choice;
     }
 
-    auto pair = std::ranges::find(this->m_pairs, names, &Pair::names);
-
-    if (pair == this->m_pairs.end()) {
-        this->m_pairs.push_back({ names });
-        pair = this->m_pairs.end() - 1;
-    }
-
-    // Programs on their way are looked for again. So are refused ones when a refused kind is asked again, to no other end: the
-    // translated programs keep a refusal for the session.
-    if (pair->found.state == FoundPrograms::State::Later || (wasRefused && pair->found.state == FoundPrograms::State::Never)) {
-        pair->found = FindPlayerPrograms(*this->m_programs, this->m_maker, names);
-    }
-
-    bool isRefused = pair->found.state == FoundPrograms::State::Never;
-
-    if (pair->found.state == FoundPrograms::State::Ready) {
-        choice.pipeline = this->m_maker.Get(this->Describe(pair->found, kind, namesBones, cover, targets), &isRefused, ahead);
-    }
-
-    choice.lightIsOfDraw = Modern::ModelLightIsOfDraw(kind);
-    choice.state = choice.pipeline ? Choice::State::Ready : isRefused ? Choice::State::Refused : Choice::State::Loading;
-
-    if (choice.state == Choice::State::Refused && !prepass) {
+    // What is blended is in no prepass, and its colours are drawn all the same.
+    if (!prepass && choice.state == State::OtherShader) {
+        this->Say(material, "no programs are known for it");
+    } else if (!prepass && choice.state == State::Refused) {
         this->Say(material, "its programs are missing or refused");
     }
 
+    choice.lightIsOfDraw = Modern::ModelLightIsOfDraw(kind);
     this->m_askedIn = now;
-    this->m_hasNone = std::ranges::all_of(this->m_pairs, [](const Pair& pair) { return pair.found.state == FoundPrograms::State::Never; });
+    this->m_hasNone = !this->m_pairs.empty() && std::ranges::all_of(this->m_pairs, [](const Pair& pair) { return pair.found.state == FoundPrograms::State::Never; });
     return choice;
 }
 
@@ -694,11 +712,18 @@ uint32_t Models::Prepare(const ModelPass& pass, const TargetFormats& targets, st
     for (uint32_t i = 0; i < count; i++) {
         const ModelItem& item = items[i];
         Choice& choice = choices[i];
-        choice = this->FindChoice(pass.materials[item.material], item.vertices, item.namesBones, item.cover, targets, false, pass.prepass);
+        const Modern::ModelMaterial& material = pass.materials[item.material];
 
         // A depth without its colours, or one whose colours let what is behind through, would hide what is behind.
-        if (pass.prepass && choice.state == Choice::State::Ready
-            && (!pass.colours || item.cover != ModelCover::Whole || pass.states[item.state].drawnShare < 1.0f || this->FindChoice(pass.materials[item.material], item.vertices, item.namesBones, ModelCover::Whole, *pass.colours).state != Choice::State::Ready)) {
+        const bool isLeftOut = pass.prepass && (!pass.colours || item.cover != ModelCover::Whole || pass.states[item.state].drawnShare < 1.0f);
+
+        if (isLeftOut) {
+            choice.state = Choice::State::OtherShader;
+        } else {
+            choice = this->FindChoice(material, item.vertices, item.namesBones, item.cover, targets, false, pass.prepass);
+        }
+
+        if (pass.prepass && choice.state == Choice::State::Ready && this->FindChoice(material, item.vertices, item.namesBones, ModelCover::Whole, *pass.colours).state != Choice::State::Ready) {
             choice.state = Choice::State::OtherShader;
         }
 

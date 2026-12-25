@@ -343,13 +343,15 @@ bool CanFade(ModelRenderer& renderer, const Modern::ModelMaterial& material, con
 /**
  * How an element covers what is behind it. What is blended fades by its state. So does, by the share of its pixels, what cannot be faded
  * by the card yet: it is seen through a noise for as long.
+ *
+ * @param prepass  of the pass before the colours, which takes nothing that fades: nothing is asked for
  */
-ModelCover CoverOf(ModelRenderer& renderer, const M2Element& element, const ModelFileBatch& batch, const Skinning& skinning, Modern::ModelState& state) {
+ModelCover CoverOf(ModelRenderer& renderer, const M2Element& element, const ModelFileBatch& batch, const Skinning& skinning, bool prepass, Modern::ModelState& state) {
     if (batch.material.blend > Modern::ModelBlend::CutOut || element.m_alpha >= CM2Model::WHOLE_ALPHA) {
         return ModelCover::Whole;
     }
 
-    if (!CanFade(renderer, batch.material, skinning)) {
+    if (!prepass && !CanFade(renderer, batch.material, skinning)) {
         state.drawnShare = std::clamp(element.m_alpha, 0.0f, 1.0f);
         return ModelCover::Whole;
     }
@@ -440,7 +442,7 @@ void ShareRun(ModelFileSurfaces& file) {
     file.run = last;
 }
 
-void MakeParts(WorldRenderer& world, ModelRenderer& renderer, std::span<const M2Element> elements, std::span<const uint32_t> order) {
+void MakeParts(WorldRenderer& world, ModelRenderer& renderer, std::span<const M2Element> elements, std::span<const uint32_t> order, bool prepass) {
     const M2Element* before = nullptr;
     ModelFileSurfaces* fileBefore = nullptr;
     uint32_t most = 0;
@@ -475,7 +477,7 @@ void MakeParts(WorldRenderer& world, ModelRenderer& renderer, std::span<const M2
         const bool isJoined = element.m_flags & M2Element::FLAGS::OPTIMIZED;
         const Skinning skinning = SkinningOf(file, model, static_cast<uint32_t>(element.index));
         Modern::ModelState state = MakeState(element, batch);
-        const ModelCover cover = CoverOf(renderer, element, batch, skinning, state);
+        const ModelCover cover = CoverOf(renderer, element, batch, skinning, prepass, state);
         const float shown = cover == ModelCover::Faded ? element.m_alpha : 1.0f;
         const uint32_t surface = FindSurface(world, element, file, number);
         const Modern::Light* const light = FindRoomLight(*model.m_currentLighting);
@@ -825,7 +827,7 @@ void WriteParts(const CM2Scene& scene, const C44Matrix& toView, std::span<const 
         return;
     }
 
-    MakeParts(*world, *renderer, elements, order);
+    MakeParts(*world, *renderer, elements, order, prepass);
 
     for (uint32_t i = 0; i < s_parts.size(); i++) {
         const Part& drawn = s_drawn[i];
