@@ -43,8 +43,8 @@ extern Formats::Table<GroundEffectDoodadRow> g_groundEffectDoodadTable;
 extern Formats::Table<CreatureModelRow> g_creatureModelTable;
 extern Formats::Table<CreatureDisplayRow> g_creatureDisplayTable;
 extern Formats::Table<CreatureDisplayGeosetRow> g_creatureDisplayGeosetTable;
-/// The visuals of spells, where the data has their newer files: empty without them. The four tables both kinds of
-/// file have hold the rows of both, the newer row winning an id both have; the others have a newer file alone.
+/// The newer visuals of spells, where the data has their newer files: empty without them. Each holds the rows of its
+/// newer file alone, and the 3.3.5 files of the same names stay with the records the client reads them into.
 /// NewerVisuals.h says how they are played. The two tables of sounds are those a newer visual names its sounds in.
 extern Formats::Table<SpellVisualRow> g_spellVisualTable;
 extern Formats::Table<SpellVisualKitRow> g_spellVisualKitTable;

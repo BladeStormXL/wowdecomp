@@ -59,10 +59,10 @@ void EachTable(Each&& each) {
     each(TableRules::NewerWins<CreatureModelRow>());
     each(TableRules::NewerWins<CreatureDisplayRow>());
     each(TableRule<CreatureDisplayGeosetRow>{});
-    each(TableRules::NewerWins<SpellVisualRow>());
-    each(TableRules::NewerWins<SpellVisualKitRow>());
-    each(TableRules::NewerWins<SpellVisualKitModelAttachRow>());
-    each(TableRules::NewerWins<SpellVisualEffectNameRow>());
+    each(TableRule<SpellVisualRow>{});
+    each(TableRule<SpellVisualKitRow>{});
+    each(TableRule<SpellVisualKitModelAttachRow>{});
+    each(TableRule<SpellVisualEffectNameRow>{});
     each(TableRule<SpellVisualEventRow>{});
     each(TableRule<SpellVisualKitEffectRow>{});
     each(TableRule<SpellVisualMissileRow>{});

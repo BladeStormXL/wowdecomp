@@ -149,9 +149,9 @@ void ClientTables::Load() {
     LoadWhereNewer(g_creatureModelTable, locale);
     LoadWhereNewer(g_creatureDisplayTable, locale);
     LoadTable(g_creatureDisplayGeosetTable, locale);
-    // The visuals of spells. Without SpellVisual.db2 no spell names a newer visual, and none of these is read.
-    LoadWhereNewer(g_spellVisualTable, locale);
-    const bool newerVisuals = !g_spellVisualTable.Rows().empty();
+    // The newer visuals of spells, from their newer files alone. Without SpellVisual.db2 no spell names a newer
+    // visual, and none of the others is read.
+    LoadTable(g_spellVisualTable, locale, false, {});
     g_spellVisualKitTable = {};
     g_spellVisualKitModelAttachTable = {};
     g_spellVisualEffectNameTable = {};
@@ -163,17 +163,17 @@ void ClientTables::Load() {
     g_soundKitTable = {};
     g_soundKitEntryTable = {};
 
-    if (newerVisuals) {
-        LoadWhereNewer(g_spellVisualKitTable, locale);
-        LoadWhereNewer(g_spellVisualKitModelAttachTable, locale);
-        LoadWhereNewer(g_spellVisualEffectNameTable, locale);
-        LoadTable(g_spellVisualEventTable, locale);
-        LoadTable(g_spellVisualKitEffectTable, locale);
-        LoadTable(g_spellVisualMissileTable, locale);
-        LoadTable(g_spellVisualAnimTable, locale);
-        LoadTable(g_spellProceduralEffectTable, locale);
-        LoadTable(g_soundKitTable, locale);
-        LoadTable(g_soundKitEntryTable, locale);
+    if (!g_spellVisualTable.Rows().empty()) {
+        LoadTable(g_spellVisualKitTable, locale, false, {});
+        LoadTable(g_spellVisualKitModelAttachTable, locale, false, {});
+        LoadTable(g_spellVisualEffectNameTable, locale, false, {});
+        LoadTable(g_spellVisualEventTable, locale, false, {});
+        LoadTable(g_spellVisualKitEffectTable, locale, false, {});
+        LoadTable(g_spellVisualMissileTable, locale, false, {});
+        LoadTable(g_spellVisualAnimTable, locale, false, {});
+        LoadTable(g_spellProceduralEffectTable, locale, false, {});
+        LoadTable(g_soundKitTable, locale, false, {});
+        LoadTable(g_soundKitEntryTable, locale, false, {});
     }
 }
 
