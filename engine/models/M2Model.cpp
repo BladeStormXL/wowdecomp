@@ -5537,10 +5537,6 @@ int32_t CM2Model::InitializeLoaded() {
         }
     }
 
-    if (this->m_model30 && this->m_model30->m_boneSets) {
-        this->m_boneSets = std::make_unique<ModelBoneSets>(*this->m_model30->m_boneSets);
-    }
-
     if (sectionCount) {
         CM2Model* source = this->m_model30;
         this->m_skinSections = reinterpret_cast<uint32_t*>(cursor);
@@ -6267,6 +6263,11 @@ int32_t CM2Model::Initialize(CM2Scene* scene, CM2Shared* shared, CM2Model* sourc
 
     if (source) {
         source->m_refCount++;
+
+        // At once: the copy may be given a look of its own before it is loaded.
+        if (source->m_boneSets) {
+            this->m_boneSets = std::make_unique<ModelBoneSets>(*source->m_boneSets);
+        }
     }
 
     this->m_creationFlags = flags;

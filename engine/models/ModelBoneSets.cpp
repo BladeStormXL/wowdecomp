@@ -57,21 +57,21 @@ std::shared_ptr<ModelBoneSetFile> ModelBoneSetFile::Of(uint32_t number) {
 void ModelBoneSetFile::Start(const std::shared_ptr<ModelBoneSetFile>& self) {
     char name[260];
     WorldFileNames::Find(this->m_number, "bone", name, sizeof(name));
-    SFileImpl* file = nullptr;
-
-    if (!SFileOpenFile(name, &file)) {
-        CGxDevice::Log("Bone set refused: %s: the file is not there", name);
-        return;
-    }
-
     std::unique_ptr<Load> load = std::make_unique<Load>();
     load->set = self;
     load->fileName = name;
+    SFileImpl* file = nullptr;
+
+    if (!SFileOpenFile(name, &file)) {
+        CGxDevice::Log("Bone set refused: %s: the file is not there", load->fileName.c_str());
+        return;
+    }
+
     const uint32_t size = SFileGetFileSize(file, nullptr);
     CAsyncObject* const object = size && load->file.Make(size) ? AsyncFileReadAllocObject() : nullptr;
 
     if (!object) {
-        CGxDevice::Log("Bone set refused: %s: the file is empty, or there is no memory for it", name);
+        CGxDevice::Log("Bone set refused: %s: the file is empty, or there is no memory for it", load->fileName.c_str());
         SFileCloseFile(file);
         return;
     }
