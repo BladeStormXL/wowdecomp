@@ -13268,7 +13268,8 @@ static void RemakeUnit(CCharacterComponent& component) {
     }
 }
 
-/// The frames of the interface have copies of the model as it was.
+/// The frames of the interface have copies of the model as it was. A server that changes the hair of a player has them told
+/// at once, before the new look is there.
 static void ShowUnitInFrames(CCharacterComponent& component) {
     UpdateModelForUI(static_cast<const CGUnit_C*>(component.m_data.subject.owner)->m_obj->m_guid, UI_MODEL_UPDATE_ALL);
 }

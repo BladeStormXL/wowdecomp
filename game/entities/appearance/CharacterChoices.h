@@ -111,8 +111,13 @@ void Come(CCharacterComponent& component);
 /** A component goes away. */
 void Leave(CCharacterComponent& component);
 
-/** A component shows its look whole, for the first time or with another list. */
-void Shown(CCharacterComponent& component);
+/**
+ * A component shows a new look, whole.
+ *
+ * @param first        it showed none before
+ * @param otherList    the look follows another list than the one before
+ */
+void Shown(CCharacterComponent& component, bool first, bool otherList);
 
 /** Makes again the characters whose next body is read, and tells what was shown. Once a frame, between two frames. */
 void GoOn();

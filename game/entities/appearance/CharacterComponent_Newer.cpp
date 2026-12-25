@@ -533,11 +533,8 @@ bool CCharacterComponent::GoOnNewer(int64_t* room) {
     this->m_flags &= ~FLAGS::TEXTURES_DIRTY;
     this->m_dirtySections = 0;
 
-    if (!newer.shown || newer.shownRevision != newer.chosenRevision) {
-        newer.shown = true;
-        newer.shownRevision = newer.chosenRevision;
-        CharacterChoices::Shown(*this);
-    }
-
+    const bool first = !std::exchange(newer.shown, true);
+    const bool otherList = std::exchange(newer.shownRevision, newer.chosenRevision) != newer.chosenRevision;
+    CharacterChoices::Shown(*this, first, otherList);
     return true;
 }

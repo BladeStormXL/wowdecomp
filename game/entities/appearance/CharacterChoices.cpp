@@ -22,6 +22,9 @@ struct News {
     CCharacterComponent* component;
     uint64_t subject;
     uint32_t revision;
+    /// Whether the function of SetShown is told, and the owner of the component, which may have copies of the old look.
+    bool toFunction;
+    bool toOwner;
 };
 
 std::unordered_map<uint64_t, Given> s_lists;
@@ -213,9 +216,11 @@ void CharacterChoices::Leave(CCharacterComponent& component) {
     }
 }
 
-void CharacterChoices::Shown(CCharacterComponent& component) {
+void CharacterChoices::Shown(CCharacterComponent& component, bool first, bool otherList) {
     if (component.m_data.subject.kind == CharacterSubject::Kind::Itself) {
-        s_news.push_back({ &component, component.m_data.subject.guid, component.GetShownRevision() });
+        const uint32_t revision = component.GetShownRevision();
+        // The first look of a character that has a list may take the place of another body.
+        s_news.push_back({ &component, component.m_data.subject.guid, revision, first || otherList, !first || revision });
     }
 }
 
@@ -237,11 +242,11 @@ void CharacterChoices::GoOn() {
     for (size_t i = 0; i < s_told.size(); i++) {
         const News& news = s_told[i];
 
-        if (news.component && news.component->m_data.subject.shown && news.revision) {
+        if (news.toOwner && news.component && news.component->m_data.subject.shown) {
             news.component->m_data.subject.shown(*news.component);
         }
 
-        if (s_shown) {
+        if (news.toFunction && s_shown) {
             s_shown(news.subject, news.revision);
         }
     }

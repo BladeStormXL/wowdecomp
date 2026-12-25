@@ -30,7 +30,7 @@ struct CharacterSubject {
      * asked again at the next frame when it is still there. Null: it keeps its body.
      */
     void (*remake)(CCharacterComponent& component) = nullptr;
-    /// Another list of choices is now shown. Null: nobody has to know.
+    /// A new look is now shown, in place of another one: who has copies of the character makes them again. Null: nobody has any.
     void (*shown)(CCharacterComponent& component) = nullptr;
 };
 
