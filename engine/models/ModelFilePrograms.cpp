@@ -420,7 +420,7 @@ Modern::Vector3 AsideOf(const Modern::Vector3& side, const Modern::Vector3& sky,
 const Modern::Light* FindLight(const CM2Lighting& lighting) {
     const bool inRoom = (lighting.m_flags & CM2Lighting::INTERIOR) != 0;
 
-    if (!inRoom && !s_source.fitLight) {
+    if (!inRoom && !(s_source.ownLight && s_source.ownLight())) {
         return nullptr;
     }
 
@@ -443,8 +443,8 @@ const Modern::Light* FindLight(const CM2Lighting& lighting) {
         light.groundAmbient = AsideOf(light.groundAmbient, light.skyAmbient, lighting.m_sunAmbient);
         light.skyAmbient = Values(lighting.m_sunAmbient);
 
-        if (!s_source.fitLight(light)) {
-            return nullptr;
+        if (s_source.fitLight) {
+            s_source.fitLight(light);
         }
     }
 
@@ -668,6 +668,10 @@ Modern::ModelMaterial ModelFilePrograms::MaterialOf(const ModelData& data, const
         material.edgeFade = { drawnBatch.edgeFade->wholeCosine, drawnBatch.edgeFade->goneCosine, drawnBatch.edgeFade->power };
     }
 
+    if (drawnBatch.depthFade) {
+        material.depthFade = { drawnBatch.depthFade->rate, drawnBatch.depthFade->power };
+    }
+
     return material;
 }
 
@@ -846,6 +850,10 @@ ModelFilePrograms::Drawable ModelFilePrograms::FindDrawable(const CM2Scene& scen
 
 void ModelFilePrograms::SetSource(const Source& source) {
     s_source = source;
+}
+
+bool ModelFilePrograms::FindFrame(const CM2Scene& scene, const C44Matrix& toView, Modern::SceneFrame& frame) {
+    return s_source.applies && s_source.frame && s_source.applies(scene) && s_source.frame(toView, frame);
 }
 
 void ModelFilePrograms::SetEnabled(bool enabled) {

@@ -10,7 +10,7 @@
 struct lua_State;
 
 class CGPlayer_C;
-class CGItem_C;
+class Item;
 class ItemStats_C;
 
 struct InspectArenaTeam {
@@ -53,7 +53,7 @@ class CGCharacterInfo {
     static void SocketInventoryItem(int32_t slot);
     static void RequestInspectHonorData();
     static bool CanEquipItemInSlot(const ItemStats_C* stats, uint32_t slot);
-    static bool CanEquipItem(CGItem_C* item, uint32_t slot);
+    static bool CanEquipItem(Item item, uint32_t slot);
 };
 
 void GuildNameCallback(int32_t id, const WOWGUID& guid, void* param, bool success);

@@ -1,6 +1,6 @@
 #include "game/entities/game-objects/GameObject_C.h"
 #include "game/entities/objects/Types.h"
-#include "game/entities/items/Item_C.h"
+#include "game/entities/items/Items.h"
 #include <cmath>
 #include <cstring>
 #include "engine/base/CDataStore.h"
@@ -2462,7 +2462,7 @@ bool CGGameObject_C::IsValidTargetForSpell(const WOWGUID& item, int32_t spellId)
         return false;
     }
 
-    CGItem_C* key = static_cast<CGItem_C*>(ClntObjMgrObjectPtr(item, TYPE_ITEM, __FILE__, __LINE__));
+    Item key = Item::Find(item);
 
     for (uint32_t i = 0; i < NUM_SPELL_EFFECTS; i++) {
         if (spell.m_effect[i] != SPELL_EFFECT_OPEN_LOCK) {
@@ -2472,7 +2472,7 @@ bool CGGameObject_C::IsValidTargetForSpell(const WOWGUID& item, int32_t spellId)
         for (int32_t j = 0; j < NUM_LOCK_KEYS; j++) {
             switch (lock->m_type[j]) {
                 case LOCK_KEY_ITEM:
-                    if (!key || static_cast<int32_t>(key->m_obj->m_entryID) != lock->m_Index[j]) {
+                    if (!key || static_cast<int32_t>(key.Entry()) != lock->m_Index[j]) {
                         continue;
                     }
 
@@ -3261,7 +3261,7 @@ uint32_t CGGameObject_C::GetProperty(int32_t propertyId) const {
     return 0;
 }
 
-bool CGGameObject_C::IsLocked(int32_t* spellId, int32_t* skillValue, int32_t* requiredSkill, CGItem_C** key, uint32_t* entry) const {
+bool CGGameObject_C::IsLocked(int32_t* spellId, int32_t* skillValue, int32_t* requiredSkill, Item* key, uint32_t* entry) const {
     CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
 
     if (!player) {
@@ -3395,11 +3395,11 @@ bool CGGameObject_C::IsLocked(int32_t* spellId, int32_t* skillValue, int32_t* re
                 continue;
             }
 
-            CGItem_C* item = player->m_bag.FindItemOfType(lock->m_Index[i], BAG_SEARCH_NONE);
+            Item item = player->m_bag.FindItemOfType(lock->m_Index[i], BAG_SEARCH_NONE);
 
             if (item) {
                 if (spellId) {
-                    *spellId = item->GetEnchantmentSpell(SPELL_EFFECT_OPEN_LOCK);
+                    *spellId = Items::GetEnchantmentSpell(item, SPELL_EFFECT_OPEN_LOCK);
                 }
 
                 if (key) {
@@ -3762,7 +3762,7 @@ bool CGGameObject_C_TypeBase::Use() {
     STORM_ASSERT(CanUseNow());
 
     int32_t spellId = 0;
-    CGItem_C* key = nullptr;
+    Item key;
     uint32_t entry;
 
     if (this->m_owner->IsLocked(&spellId, nullptr, nullptr, &key, &entry)) {

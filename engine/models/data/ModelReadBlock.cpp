@@ -1,5 +1,6 @@
 #include <algorithm>
 #include <cmath>
+#include <vector>
 #include "engine/formats/names/FileNames.h"
 #include "engine/models/data/ModelReadParts.h"
 
@@ -86,6 +87,7 @@ class BlockReader {
     bool ReadRibbons();
     bool ReadEmitters();
     bool ReadEmitterChunks(std::span<ModelEmitter> emitters);
+    std::span<const ModelExtras::DepthFade> ReadDepthFades(Bytes chunk);
     bool ReadExtras();
     bool ReadFileLists();
 
@@ -583,6 +585,7 @@ bool BlockReader::ReadEmitters() {
         const auto number = [&](size_t offset) { return Load<float>(m_block, at + offset); };
         emitter.id = Load<uint32_t>(m_block, at);
         emitter.flags = Load<uint32_t>(m_block, at + 4);
+        emitter.newer = m_layout.newer;
         emitter.position = Load<C3Vector>(m_block, at + 8);
         emitter.bone = Load<uint16_t>(m_block, at + 0x14);
         const uint16_t texture = Load<uint16_t>(m_block, at + 0x16);
@@ -720,6 +723,7 @@ bool BlockReader::ReadEmitterChunks(std::span<ModelEmitter> emitters) {
 
         if ((i + 1) * EMITTER_OLD_EXTRA_SIZE <= chunks.emitterExtrasOld.size()) {
             emitter.extraZSource = Load<float>(chunks.emitterExtrasOld, i * EMITTER_OLD_EXTRA_SIZE);
+            emitter.hasExtras = true;
             emitter.colorScale = Load<float>(chunks.emitterExtrasOld, i * EMITTER_OLD_EXTRA_SIZE + 4);
             emitter.alphaScale = Load<float>(chunks.emitterExtrasOld, i * EMITTER_OLD_EXTRA_SIZE + 8);
         } else {
@@ -757,6 +761,7 @@ bool BlockReader::ReadEmitterChunks(std::span<ModelEmitter> emitters) {
         for (size_t i = 0; i < std::min<size_t>(emitters.size(), array.count); i++) {
             const size_t at = array.offset + i * EMITTER_EXTRA_SIZE;
             emitters[i].extraZSource = Load<float>(source.block, at);
+            emitters[i].hasExtras = true;
             emitters[i].colorScale = Load<float>(source.block, at + 4);
             emitters[i].alphaScale = Load<float>(source.block, at + 8);
 
@@ -792,6 +797,27 @@ bool BlockReader::ReadEmitterChunks(std::span<ModelEmitter> emitters) {
     return true;
 }
 
+/// The records that say something of a material of the model, the first of each. The walk of the chunks has checked that they are whole.
+std::span<const ModelExtras::DepthFade> BlockReader::ReadDepthFades(Bytes chunk) {
+    constexpr size_t RECORD_SIZE = 0x10;
+    static_assert(sizeof(ModelExtras::DepthFade) == RECORD_SIZE);
+    const auto isGiven = [](float number) { return std::isfinite(number) && number > 0.0f; };
+    const std::span<ModelExtras::DepthFade> fades = m_arena.Make<ModelExtras::DepthFade>(chunk.size() / RECORD_SIZE);
+    std::vector<bool> isNamed(m_model->materials.size());
+    size_t kept = 0;
+
+    for (size_t i = 0; i < fades.size(); i++) {
+        const auto fade = Load<ModelExtras::DepthFade>(chunk, i * RECORD_SIZE);
+
+        if (isGiven(fade.rate) && isGiven(fade.power) && fade.material < isNamed.size() && !isNamed[fade.material]) {
+            isNamed[fade.material] = true;
+            fades[kept++] = fade;
+        }
+    }
+
+    return fades.first(kept);
+}
+
 bool BlockReader::ReadExtras() {
     if (!m_chunks) {
         return true;
@@ -799,7 +825,7 @@ bool BlockReader::ReadExtras() {
 
     const ModelChunks& chunks = *m_chunks;
     const bool any = !chunks.edgeFades.empty() || !chunks.lightDetails.empty() || !chunks.texturedLights.empty() || !chunks.level.empty() || !chunks.physics.empty()
-        || !chunks.furnitureCollision.empty() || !chunks.dboc.empty() || !chunks.dpiv.empty() || !chunks.waterfall.empty() || !chunks.alphaByDistance.empty()
+        || !chunks.furnitureCollision.empty() || !chunks.depthFades.empty() || !chunks.dpiv.empty() || !chunks.waterfall.empty() || !chunks.alphaByDistance.empty()
         || !chunks.parentSequenceBounds.empty() || !chunks.parentEvents.empty() || !chunks.parentSequencesLeftOut.empty() || !chunks.parentTextureWeights.empty() || chunks.physicsFile;
 
     if (!any) {
@@ -814,7 +840,7 @@ bool BlockReader::ReadExtras() {
     extras.texturedLights = m_arena.Copy<ModelExtras::TexturedLight>(chunks.texturedLights, chunks.texturedLights.size() / sizeof(ModelExtras::TexturedLight));
     extras.physics = m_arena.Copy<std::byte>(chunks.physics, chunks.physics.size());
     extras.furnitureCollision = m_arena.Copy<std::byte>(chunks.furnitureCollision, chunks.furnitureCollision.size());
-    extras.unknownDboc = m_arena.Copy<std::byte>(chunks.dboc, chunks.dboc.size());
+    extras.depthFades = this->ReadDepthFades(chunks.depthFades);
     extras.unknownDpiv = m_arena.Copy<std::byte>(chunks.dpiv, chunks.dpiv.size());
     extras.waterfall = m_arena.Copy<std::byte>(chunks.waterfall, chunks.waterfall.size());
     extras.waterfallVersion = chunks.waterfallVersion;

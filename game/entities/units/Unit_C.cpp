@@ -65,10 +65,10 @@
 #include "game/entities/movement/SplineMove.h"
 #include "game/data/cache/CreatureStats.h"
 #include "game/entities/objects/Object.h"
-#include "game/entities/corpses/Corpse_C.h"
+#include "game/entities/corpses/Corpses.h"
 #include "game/entities/effects/Effect_C.h"
 #include "game/entities/game-objects/GameObject_C.h"
-#include "game/entities/items/Item_C.h"
+#include "game/entities/items/Items.h"
 #include "game/entities/effects/Missile_C.h"
 #include "game/entities/movement/Movement_C.h"
 #include "game/entities/effects/ObjectEffect.h"
@@ -7948,9 +7948,9 @@ int32_t CGUnit_C::GetVirtualItemDisplayRec(VIRTUAL_MONSTER_SLOT slot, ItemDispla
     return g_itemDisplayInfoDB.GetRecord(this->m_virtualItemDisplayId[slot], &rec);
 }
 
-UNIT_REACTION CGUnit_C::UnitReaction(const CGCorpse_C* corpse) const {
+UNIT_REACTION CGUnit_C::UnitReaction(Corpse corpse) const {
     FactionTemplateRec* faction = g_factionTemplateDB.GetRecord(this->m_unit->unitFieldFactiontemplate);
-    FactionTemplateRec* other = g_factionTemplateDB.GetRecord(corpse->GetFactionTemplate());
+    FactionTemplateRec* other = g_factionTemplateDB.GetRecord(Corpses::GetFactionTemplate(corpse));
 
     if (faction && other) {
         return FactionTemplateReaction(faction, other);
@@ -8124,7 +8124,7 @@ void CGUnit_C::ToggleRunModeLocal(uint32_t eventTime) {
     this->m_movement->OnSetRunModeLocal(eventTime, this->m_movement->m_flags & MOVEMENTFLAG_WALKING);
 }
 
-bool CGUnit_C::CanAssist(const CGCorpse_C* corpse) const {
+bool CGUnit_C::CanAssist(Corpse corpse) const {
     return this->UnitReaction(corpse) >= UNIT_REACTION_FRIENDLY;
 }
 
@@ -13561,10 +13561,10 @@ BOOL CGUnit_C::ShowRangedWeapon(bool sheathed, bool* rightHand) {
         if (sheathed) {
             this->m_appearance->m_characterComponent->RemoveItem(ITEMSLOT_11);
         } else if (!isRightHand) {
-            CGItem_C* ammo = static_cast<CGPlayer_C*>(this)->m_bag.FindItemOfClass(ITEM_CLASS_QUIVER, 0, BAG_SEARCH_BAG_SLOTS);
+            Item ammo = static_cast<CGPlayer_C*>(this)->m_bag.FindItemOfClass(ITEM_CLASS_QUIVER, 0, BAG_SEARCH_BAG_SLOTS);
 
             if (ammo) {
-                this->m_appearance->m_characterComponent->AddItem(ITEMSLOT_11, ammo->GetDisplayID(), 0);
+                this->m_appearance->m_characterComponent->AddItem(ITEMSLOT_11, Items::GetDisplayID(ammo), 0);
             }
         }
     }
@@ -15280,7 +15280,7 @@ bool CGUnit_C::GetSpellRequiredLevel(int32_t spellId, int32_t* level) {
     return true;
 }
 
-bool CGUnit_C::CheckAndReportSpellInhibitFlags(PendingSpellCast* cast, const SpellRec* spell, const CGItem_C* item) {
+bool CGUnit_C::CheckAndReportSpellInhibitFlags(PendingSpellCast* cast, const SpellRec* spell, Item item) {
     if (!spell) {
         SErrSetLastError(STORM_ERROR_INVALID_PARAMETER);
         return false;
@@ -15301,7 +15301,7 @@ bool CGUnit_C::CheckAndReportSpellInhibitFlags(PendingSpellCast* cast, const Spe
     }
 
     if (item) {
-        if (Spell_C_GetItemCooldown(const_cast<CGItem_C*>(item), nullptr, nullptr, nullptr)) {
+        if (Spell_C_GetItemCooldown(item, nullptr, nullptr, nullptr)) {
             Spell_C_SpellFailed(cast, spell, SPELL_FAILED_ITEM_NOT_READY, -1, -1, false);
             return false;
         }
@@ -15327,7 +15327,7 @@ bool CGUnit_C::CheckAndReportSpellInhibitFlags(PendingSpellCast* cast, const Spe
 
             if (!learn) {
                 WOWGUID none = { 0 };
-                ItemStats_C* stats = g_itemDBCache.GetRecord(item->m_obj->m_entryID, none, nullptr, nullptr, false);
+                ItemStats_C* stats = g_itemDBCache.GetRecord(item.Entry(), none, nullptr, nullptr, false);
 
                 if (stats) {
                     for (uint32_t j = 0; j < NUM_ITEM_SPELLS; j++) {

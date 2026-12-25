@@ -1,0 +1,4 @@
+## Interface: 30300
+## Title: ScriptedWorld Items
+## Notes: An addon for the scene "items" of ScriptedWorld: it writes down the events and what the script functions answer about items and bags.
+ScriptedWorldItems.lua

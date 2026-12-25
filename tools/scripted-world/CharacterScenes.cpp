@@ -14,7 +14,7 @@
 #include "game/entities/appearance/CharacterChoices.h"
 #include "game/entities/appearance/CharacterComponent.h"
 #include "game/entities/corpses/Corpse.h"
-#include "game/entities/corpses/Corpse_C.h"
+#include "game/entities/corpses/Corpses.h"
 #include "game/entities/manager/ObjectMgrClient.h"
 #include "game/entities/units/Unit_C.h"
 #include "game/ui/character-select/CharacterCreation.h"
@@ -200,6 +200,8 @@ constexpr uint32_t DEAD_SKIN = 567;
 constexpr uint32_t OTHER_SKIN = 6527;
 constexpr uint32_t MOTTLED = 6528;
 constexpr uint32_t FACE_OF_OTHER_SKIN = 50245;
+// Eyes that do not glow: their texture is put together, and the mesh of what they reflect is shown.
+constexpr uint32_t DULL_EYES = 45121;
 
 constexpr const char* ORC = "orcmale_hd";
 constexpr const char* UPRIGHT_ORC = "orcmaleupright";
@@ -276,13 +278,10 @@ void TraceLook(uint64_t subject, const CCharacterComponent* component) {
     Trace("%llX: model %u, race %u, sex %u, class %u, %u of %u kept; look%s; meshes %s", static_cast<unsigned long long>(subject), state.modelId, state.raceId, state.sexId, state.classId, state.keptCount, state.setCount, text.c_str(), MeshesOf(*component->m_data.model2).c_str());
 }
 
-const CGCorpse_C* CorpseOf(uint64_t guid) {
-    return static_cast<const CGCorpse_C*>(ClntObjMgrObjectPtr(WOWGUID{ guid }, TYPE_CORPSE, __FILE__, __LINE__));
-}
-
 bool CorpseHas(const char* model) {
-    const CGCorpse_C* corpse = CorpseOf(s_orcCorpse.guid);
-    return corpse && corpse->m_worldModel && corpse->m_worldModel->IsLoaded(0, 0) && strstr(corpse->m_worldModel->m_shared->m_fileName, model);
+    const Corpse corpse = Corpse::Find(WOWGUID{ s_orcCorpse.guid });
+    CM2Model* worn = corpse ? corpse.Object()->m_worldModel : nullptr;
+    return worn && worn->IsLoaded(0, 0) && strstr(worn->m_shared->m_fileName, model);
 }
 
 void SceneCharacterChoices(Script& script) {
@@ -370,8 +369,8 @@ void SceneCharacterChoices(Script& script) {
         TraceLook(s_dead.guid, ComponentOf(s_dead.guid));
         TraceLook(s_orc.guid, ComponentOf(s_orc.guid));
         CheckFates(s_dead.guid, "0 5");
-        SetChoices(s_dead.guid, { { DEAD_SKIN, OTHER_SKIN }, { 0, FACE_OF_OTHER_SKIN } });
-        CheckFates(s_dead.guid, "0 0");
+        SetChoices(s_dead.guid, { { DEAD_SKIN, OTHER_SKIN }, { 0, FACE_OF_OTHER_SKIN }, { 0, DULL_EYES } });
+        CheckFates(s_dead.guid, "0 0 0");
         // Another option than its own, one no table has, one of another model, and two of one option.
         SetChoices(s_orc.guid, { { POSTURE, HUNCHED }, { DEAD_SKIN, HUNCHED }, { 0, 999999 }, { 0, MOTTLED }, { 0, UPRIGHT } });
         CheckFates(s_orc.guid, "4 3 1 2 0");

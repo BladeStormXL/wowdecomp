@@ -246,6 +246,33 @@ struct ItemTemplate {
     uint32_t containerSlots = 0;
     uint32_t sheathe = 0;
     uint32_t material = 0;
+    // What only the scene of the items asks for.
+    std::string description;
+    uint32_t quality = 4;
+    uint32_t flags = 0;
+    int32_t buyPrice = 0;
+    uint32_t sellPrice = 0;
+    uint32_t requiredLevel = 80;
+    int32_t stackable = 1;
+    uint32_t statType = 0;
+    uint32_t statValue = 0;
+    float damageMin = 0.0f;
+    float damageMax = 0.0f;
+    uint32_t armor = 0;
+    uint32_t spell = 0;
+    uint32_t spellTrigger = 0;
+    int32_t spellCharges = 0;
+    uint32_t spellCooldown = 0;
+    uint32_t bonding = 0;
+    uint32_t pageText = 0;
+    uint32_t startQuest = 0;
+    uint32_t lockId = 0;
+    uint32_t bagFamily = 0;
+    uint32_t socketColor[3] = {};
+    uint32_t socketBonus = 0;
+    uint32_t gemProperties = 0;
+    uint32_t maxDurability = 100;
+    uint32_t duration = 0;
 };
 
 struct PlayerName {
@@ -271,6 +298,8 @@ struct Server {
     std::map<uint32_t, CreatureTemplate> creatures;
     std::map<uint32_t, GameObjectTemplate> gameObjects;
     std::map<uint32_t, ItemTemplate> items;
+    /** The entries of items the server leaves without an answer for now. */
+    std::set<uint32_t> itemsKeptBack;
     std::map<uint64_t, PlayerName> names;
     /** The character of the account and what it carries. */
     Thing player;
@@ -353,6 +382,17 @@ uint64_t MemoryNow();
 /** The frames between the two calls: how many, their time, and the cycles of the main thread, in the log. */
 void FramesStart();
 void FramesEnd(const char* what);
+
+// ---- SpellVisualScenes.cpp
+
+/** The dynamic object of a spell that lies on the ground: its GUID, its spell, who cast it, where, and when for the server. */
+Thing MakeArea(uint64_t guid, uint32_t spell, uint64_t caster, const float* place, uint32_t castTime);
+/** What areas of newer visuals started that is not over yet, or of it only the models that are in the map. */
+uint32_t OfAreas(bool shown);
+/** Two spells of the data whose newer visual shows a model in an area: one with a looped sound too, one that is thrown. 0: none. */
+void NewerAreaSpells(uint32_t& lasting, uint32_t& thrown);
+/** SMSG_SPELL_GO with who was hit, who was missed and the place it was cast at (null: none). */
+void SendGoAt(uint64_t caster, uint8_t castCount, uint32_t spell, const std::vector<uint64_t>& hits, const std::vector<uint64_t>& misses, const float* place, uint32_t serverTime);
 
 // ---- Scenes.cpp
 

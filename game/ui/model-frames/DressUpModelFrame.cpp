@@ -21,7 +21,7 @@
 #include "game/data/cache/ItemStats.h"
 #include "game/entities/players/Player.h"
 #include "game/entities/units/Unit.h"
-#include "game/entities/items/Item_C.h"
+#include "game/entities/items/Items.h"
 #include "game/entities/players/Player_C.h"
 #include "game/entities/items/VisibleItem_C.h"
 #include "game/entities/manager/ObjectMgrClient.h"
@@ -141,7 +141,7 @@ void CGDressUpModelFrame::Undress() {
 
 static bool HandItemsCompatible(uint32_t mainHandType, uint32_t offHandType, bool dualWield) {
     if (mainHandType != INVTYPE_WEAPON && mainHandType != INVTYPE_WEAPONMAINHAND) {
-        return mainHandType == INVTYPE_2HWEAPON && offHandType != INVTYPE_RANGED && CGItem_C::CanGoInSlot(s_mainHandItemId, 16, 0);
+        return mainHandType == INVTYPE_2HWEAPON && offHandType != INVTYPE_RANGED && Items::CanGoInSlot(s_mainHandItemId, 16, 0);
     }
 
     if (offHandType == INVTYPE_SHIELD || offHandType == INVTYPE_HOLDABLE) {
@@ -149,7 +149,7 @@ static bool HandItemsCompatible(uint32_t mainHandType, uint32_t offHandType, boo
     }
 
     if (offHandType != INVTYPE_WEAPON && offHandType != INVTYPE_WEAPONOFFHAND) {
-        return (offHandType == INVTYPE_WEAPONMAINHAND || offHandType == INVTYPE_2HWEAPON) && CGItem_C::CanGoInSlot(s_offHandItemId, 16, 0);
+        return (offHandType == INVTYPE_WEAPONMAINHAND || offHandType == INVTYPE_2HWEAPON) && Items::CanGoInSlot(s_offHandItemId, 16, 0);
     }
 
     return dualWield;
@@ -382,7 +382,7 @@ void CGDressUpModelFrame::TryOnWithVisual(int32_t itemId, int32_t visual, int32_
 
                     case INVTYPE_2HWEAPON:
                     case INVTYPE_WEAPONMAINHAND: {
-                        if (!CGItem_C::CanGoInSlot(itemId, 16, 0)) {
+                        if (!Items::CanGoInSlot(itemId, 16, 0)) {
                             suggestedWeaponSlot = 15;
                             s_nextHand = 15;
                             goto mainHand;
@@ -465,10 +465,10 @@ offHand:
     }
 }
 
-void CGDressUpModelFrame::TryOnItem(CGItem_C* item, int32_t hand) {
+void CGDressUpModelFrame::TryOnItem(Item item, int32_t hand) {
     if (item) {
-        int32_t itemId = item->m_obj->m_entryID;
-        this->TryOnWithVisual(itemId, item->GetItemEnchantmentVisualID(), hand);
+        int32_t itemId = item.Entry();
+        this->TryOnWithVisual(itemId, Items::GetItemEnchantmentVisualID(item), hand);
     }
 }
 
@@ -693,7 +693,7 @@ static int32_t Script_TryOn(lua_State* L) {
             }
         } else {
             CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
-            CGItem_C* item = player->m_bag.FindItemByFullName(lua_tolstring(L, 2, nullptr), BAG_SEARCH_NONE);
+            Item item = player->m_bag.FindItemByFullName(lua_tolstring(L, 2, nullptr), BAG_SEARCH_NONE);
 
             if (item) {
                 frame->TryOnItem(item, -1);

@@ -181,14 +181,15 @@ class Merge {
     Layers m_layers = Layers::NONE;
 };
 
-/// The record of a material.
-const ModelExtras::EdgeFade* FindEdgeFade(const ModelData& model, uint16_t material) {
+/// The record of a material among those of one kind.
+template <class Record>
+const Record* FindRecord(const ModelData& model, std::span<const Record> ModelExtras::*kind, uint16_t material) {
     if (!model.extras) {
         return nullptr;
     }
 
-    const std::span<const ModelExtras::EdgeFade> records = model.extras->edgeFades;
-    const auto found = std::ranges::find(records, material, &ModelExtras::EdgeFade::material);
+    const std::span<const Record> records = model.extras->*kind;
+    const auto found = std::ranges::find(records, material, &Record::material);
     return found != records.end() ? &*found : nullptr;
 }
 
@@ -224,7 +225,7 @@ ModelDrawnBatches FindDrawnBatches(const ModelData& model, const ModelSkin& skin
         candidate.batch.stageCount = static_cast<uint8_t>(candidate.stages.size());
         candidate.batch.firstStage = static_cast<uint32_t>(drawn.stages.size());
         drawn.stages.insert(drawn.stages.end(), candidate.stages.begin(), candidate.stages.end());
-        drawn.batches.push_back({ candidate.batch, i, FindEdgeFade(model, candidate.batch.material) });
+        drawn.batches.push_back({ candidate.batch, i, FindRecord(model, &ModelExtras::edgeFades, candidate.batch.material), FindRecord(model, &ModelExtras::depthFades, candidate.batch.material) });
     }
 
     return drawn;

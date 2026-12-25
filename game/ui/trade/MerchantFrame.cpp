@@ -3,7 +3,7 @@
 #include <cstdlib>
 #include "game/entities/players/Player.h"
 #include "engine/math/cmath.h"
-#include "game/entities/items/Item_C.h"
+#include "game/entities/items/Items.h"
 #include "game/entities/players/Player_C.h"
 #include "game/entities/units/Unit_C.h"
 #include "game/entities/manager/ObjectMgrClient.h"
@@ -59,7 +59,7 @@ MerchantItem* CGMerchantInfo::FindItemById(int32_t itemId) {
     return nullptr;
 }
 
-int32_t CGMerchantInfo::GetRepairCost(CGItem_C* item) {
+int32_t CGMerchantInfo::GetRepairCost(Item item) {
     float multiplier = 1.0f;
     CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
     CGUnit_C* merchant = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(CGMerchantInfo::m_merchant, TYPE_UNIT, __FILE__, __LINE__));
@@ -68,7 +68,7 @@ int32_t CGMerchantInfo::GetRepairCost(CGItem_C* item) {
         multiplier = 1.0f - merchant->GetPlayerDiscount(player);
     }
 
-    return CMath::fint_(static_cast<float>(static_cast<uint32_t>(item->GetRepairCost())) * multiplier);
+    return CMath::fint_(static_cast<float>(static_cast<uint32_t>(Items::GetRepairCost(item))) * multiplier);
 }
 
 void CGMerchantInfo::CloseMerchant() {
@@ -428,7 +428,7 @@ static int32_t Script_GetMerchantItemCostItem(lua_State* L) {
     }
 
     char texture[260];
-    CGItem_C::GetInventoryArtPath(texture, sizeof(texture), stats->m_displayId);
+    Items::GetInventoryArtPath(texture, sizeof(texture), stats->m_displayId);
     lua_pushstring(L, texture);
     lua_pushnumber(L, cost->m_itemCount[i]);
     lua_pushstring(L, CGTooltip::GetItemHyperlinkString(cost->m_itemID[i], stats->m_quality, 0, 0, 0));
@@ -479,7 +479,7 @@ static int32_t Script_GetMerchantItemInfo(lua_State* L) {
     }
 
     char texture[260];
-    CGItem_C::GetInventoryArtPath(texture, sizeof(texture), item->m_displayID);
+    Items::GetInventoryArtPath(texture, sizeof(texture), item->m_displayID);
     lua_pushstring(L, texture);
     lua_pushnumber(L, item->m_price);
     lua_pushnumber(L, item->m_buyCount);
@@ -518,19 +518,19 @@ static int32_t Script_GetBuybackItemInfo(lua_State* L) {
     CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
     uint32_t index = static_cast<uint32_t>(static_cast<int64_t>(lua_tonumber(L, 1)) - 1);
     uint32_t slot = index < CGMerchantInfo::m_numBuybackItems ? CGMerchantInfo::m_buybackSlots[index] : 0;
-    CGItem_C* item;
+    Item item;
     ItemStats_C* stats;
     WOWGUID none = { 0 };
 
-    if (player && slot && slot < static_cast<uint32_t>(player->m_bag.m_numSlots) && player->m_bag.m_slots[slot] && (item = player->m_bag.GetItemPointer(slot)) && (stats = g_itemDBCache.GetRecord(item->m_obj->m_entryID, none, BuybackItemStatsCallback, nullptr, false))) {
+    if (player && slot && slot < static_cast<uint32_t>(player->m_bag.m_numSlots) && player->m_bag.m_slots[slot] && (item = player->m_bag.GetItemPointer(slot)) && (stats = g_itemDBCache.GetRecord(item.Entry(), none, BuybackItemStatsCallback, nullptr, false))) {
         char buffer[260];
-        item->GetFullItemName(buffer, sizeof(buffer));
+        Items::GetFullItemName(item, buffer, sizeof(buffer));
         lua_pushstring(L, buffer);
 
-        item->GetInventoryArtPath(buffer, sizeof(buffer));
+        Items::GetInventoryArtPath(item, buffer, sizeof(buffer));
         lua_pushstring(L, buffer);
         lua_pushnumber(L, player->GetBuybackPrice(slot - BUYBACK_FIRST));
-        lua_pushnumber(L, item->m_item->m_itemFieldStackCount);
+        lua_pushnumber(L, item.Fields().m_itemFieldStackCount);
         lua_pushnumber(L, 0.0);
 
         int32_t error;
@@ -564,7 +564,7 @@ static int32_t Script_GetBuybackItemLink(lua_State* L) {
         return 0;
     }
 
-    CGItem_C* item = player->m_bag.GetItemPointer(slot);
+    Item item = player->m_bag.GetItemPointer(slot);
 
     if (!item) {
         return 0;
@@ -582,9 +582,9 @@ static int32_t Script_PickupMerchantItem(lua_State* L) {
     WOWGUID cursorItem = CGGameUI::GetCursorItem();
 
     if (cursorItem) {
-        CGItem_C* item = static_cast<CGItem_C*>(ClntObjMgrObjectPtr(cursorItem, TYPE_ITEM, __FILE__, __LINE__));
+        Item item = Item::Find(cursorItem);
 
-        if (!item || !CGGameUI::m_stackSplit || item->m_item->m_itemFieldStackCount == CGGameUI::m_stackSplit) {
+        if (!item || !CGGameUI::m_stackSplit || item.Fields().m_itemFieldStackCount == CGGameUI::m_stackSplit) {
             CGPlayer_C::SellItem(CGMerchantInfo::m_merchant, cursorItem, CGGameUI::m_stackSplit);
             CGGameUI::ClearCursor(0, 1);
         }
@@ -780,48 +780,48 @@ static int32_t Script_GetRepairAllCost(lua_State* L) {
     int32_t needsRepair = 0;
 
     for (uint32_t i = EQUIPPED_FIRST; i <= EQUIPPED_LAST; i++) {
-        CGItem_C* item = bag->GetItemPointer(i);
+        Item item = bag->GetItemPointer(i);
 
-        if (item && (item->m_obj->m_type & TYPE_ITEM) && !(item->m_item->m_itemFieldFlags & ITEM_DYNAMIC_FLAGS::ITEM_DFLAG_WRAPPED) && item->m_item->m_itemFieldMaxdurability) {
+        if (item && (item.Object()->m_obj->m_type & TYPE_ITEM) && !(item.Fields().m_itemFieldFlags & ITEM_DYNAMIC_FLAGS::ITEM_DFLAG_WRAPPED) && item.Fields().m_itemFieldMaxdurability) {
             cost += CGMerchantInfo::GetRepairCost(item);
-            uint32_t durability = (item->m_item->m_itemFieldFlags & ITEM_DYNAMIC_FLAGS::ITEM_DFLAG_WRAPPED) ? 0 : item->m_item->m_itemFieldDurability;
+            uint32_t durability = (item.Fields().m_itemFieldFlags & ITEM_DYNAMIC_FLAGS::ITEM_DFLAG_WRAPPED) ? 0 : item.Fields().m_itemFieldDurability;
 
-            if (!(item->m_item->m_itemFieldFlags & ITEM_DYNAMIC_FLAGS::ITEM_DFLAG_WRAPPED) && durability < item->m_item->m_itemFieldMaxdurability) {
+            if (!(item.Fields().m_itemFieldFlags & ITEM_DYNAMIC_FLAGS::ITEM_DFLAG_WRAPPED) && durability < item.Fields().m_itemFieldMaxdurability) {
                 needsRepair = 1;
             }
         }
     }
 
     for (uint32_t i = BACKPACK_FIRST; i <= BACKPACK_LAST; i++) {
-        CGItem_C* item = bag->GetItemPointer(i);
+        Item item = bag->GetItemPointer(i);
 
-        if (item && (item->m_obj->m_type & TYPE_ITEM) && !(item->m_item->m_itemFieldFlags & ITEM_DYNAMIC_FLAGS::ITEM_DFLAG_WRAPPED) && item->m_item->m_itemFieldMaxdurability) {
+        if (item && (item.Object()->m_obj->m_type & TYPE_ITEM) && !(item.Fields().m_itemFieldFlags & ITEM_DYNAMIC_FLAGS::ITEM_DFLAG_WRAPPED) && item.Fields().m_itemFieldMaxdurability) {
             cost += CGMerchantInfo::GetRepairCost(item);
-            uint32_t durability = (item->m_item->m_itemFieldFlags & ITEM_DYNAMIC_FLAGS::ITEM_DFLAG_WRAPPED) ? 0 : item->m_item->m_itemFieldDurability;
+            uint32_t durability = (item.Fields().m_itemFieldFlags & ITEM_DYNAMIC_FLAGS::ITEM_DFLAG_WRAPPED) ? 0 : item.Fields().m_itemFieldDurability;
 
-            if (!(item->m_item->m_itemFieldFlags & ITEM_DYNAMIC_FLAGS::ITEM_DFLAG_WRAPPED) && durability < item->m_item->m_itemFieldMaxdurability) {
+            if (!(item.Fields().m_itemFieldFlags & ITEM_DYNAMIC_FLAGS::ITEM_DFLAG_WRAPPED) && durability < item.Fields().m_itemFieldMaxdurability) {
                 needsRepair = 1;
             }
         }
     }
 
     for (uint32_t i = INVSLOT_BAG0; i <= INVSLOT_BAG3; i++) {
-        CGItem_C* container = bag->GetItemPointer(i);
+        Item container = bag->GetItemPointer(i);
 
-        if (!container || !container->GetBag()) {
+        if (!container || !container.Bag()) {
             continue;
         }
 
-        CGBag_C* containerBag = container->GetBag();
+        CGBag_C* containerBag = container.Bag();
 
         for (uint32_t j = 0; j < static_cast<uint32_t>(containerBag->m_numSlots); j++) {
-            CGItem_C* item = containerBag->GetItemPointer(j);
+            Item item = containerBag->GetItemPointer(j);
 
-            if (item && (item->m_obj->m_type & TYPE_ITEM) && !(item->m_item->m_itemFieldFlags & ITEM_DYNAMIC_FLAGS::ITEM_DFLAG_WRAPPED) && item->m_item->m_itemFieldMaxdurability) {
+            if (item && (item.Object()->m_obj->m_type & TYPE_ITEM) && !(item.Fields().m_itemFieldFlags & ITEM_DYNAMIC_FLAGS::ITEM_DFLAG_WRAPPED) && item.Fields().m_itemFieldMaxdurability) {
                 cost += CGMerchantInfo::GetRepairCost(item);
-                uint32_t durability = (item->m_item->m_itemFieldFlags & ITEM_DYNAMIC_FLAGS::ITEM_DFLAG_WRAPPED) ? 0 : item->m_item->m_itemFieldDurability;
+                uint32_t durability = (item.Fields().m_itemFieldFlags & ITEM_DYNAMIC_FLAGS::ITEM_DFLAG_WRAPPED) ? 0 : item.Fields().m_itemFieldDurability;
 
-                if (!(item->m_item->m_itemFieldFlags & ITEM_DYNAMIC_FLAGS::ITEM_DFLAG_WRAPPED) && durability < item->m_item->m_itemFieldMaxdurability) {
+                if (!(item.Fields().m_itemFieldFlags & ITEM_DYNAMIC_FLAGS::ITEM_DFLAG_WRAPPED) && durability < item.Fields().m_itemFieldMaxdurability) {
                     needsRepair = 1;
                 }
             }
@@ -857,34 +857,34 @@ static int32_t Script_RepairAllItems(lua_State* L) {
     CGBag_C* bag = &player->m_bag;
 
     for (uint32_t i = EQUIPPED_FIRST; i <= EQUIPPED_LAST; i++) {
-        CGItem_C* item = bag->GetItemPointer(i);
+        Item item = bag->GetItemPointer(i);
 
-        if (item && (item->m_obj->m_type & TYPE_ITEM) && !(item->m_item->m_itemFieldFlags & ITEM_DYNAMIC_FLAGS::ITEM_DFLAG_WRAPPED) && item->m_item->m_itemFieldMaxdurability) {
+        if (item && (item.Object()->m_obj->m_type & TYPE_ITEM) && !(item.Fields().m_itemFieldFlags & ITEM_DYNAMIC_FLAGS::ITEM_DFLAG_WRAPPED) && item.Fields().m_itemFieldMaxdurability) {
             cost += CGMerchantInfo::GetRepairCost(item);
         }
     }
 
     for (uint32_t i = BACKPACK_FIRST; i <= BACKPACK_LAST; i++) {
-        CGItem_C* item = bag->GetItemPointer(i);
+        Item item = bag->GetItemPointer(i);
 
-        if (item && (item->m_obj->m_type & TYPE_ITEM) && !(item->m_item->m_itemFieldFlags & ITEM_DYNAMIC_FLAGS::ITEM_DFLAG_WRAPPED) && item->m_item->m_itemFieldMaxdurability) {
+        if (item && (item.Object()->m_obj->m_type & TYPE_ITEM) && !(item.Fields().m_itemFieldFlags & ITEM_DYNAMIC_FLAGS::ITEM_DFLAG_WRAPPED) && item.Fields().m_itemFieldMaxdurability) {
             cost += CGMerchantInfo::GetRepairCost(item);
         }
     }
 
     for (uint32_t i = INVSLOT_BAG0; i <= INVSLOT_BAG3; i++) {
-        CGItem_C* container = player->m_bag.GetItemPointer(i);
+        Item container = player->m_bag.GetItemPointer(i);
 
-        if (!container || !container->GetBag()) {
+        if (!container || !container.Bag()) {
             continue;
         }
 
-        CGBag_C* containerBag = container->GetBag();
+        CGBag_C* containerBag = container.Bag();
 
         for (uint32_t j = 0; j < static_cast<uint32_t>(containerBag->m_numSlots); j++) {
-            CGItem_C* item = containerBag->GetItemPointer(j);
+            Item item = containerBag->GetItemPointer(j);
 
-            if (item && (item->m_obj->m_type & TYPE_ITEM) && !(item->m_item->m_itemFieldFlags & ITEM_DYNAMIC_FLAGS::ITEM_DFLAG_WRAPPED) && item->m_item->m_itemFieldMaxdurability) {
+            if (item && (item.Object()->m_obj->m_type & TYPE_ITEM) && !(item.Fields().m_itemFieldFlags & ITEM_DYNAMIC_FLAGS::ITEM_DFLAG_WRAPPED) && item.Fields().m_itemFieldMaxdurability) {
                 cost += CGMerchantInfo::GetRepairCost(item);
             }
         }

@@ -480,7 +480,7 @@ bool ModelUse(const ModelData& model, ModelRandom& random) {
     }
 
     if (const ModelExtras* extras = model.extras) {
-        user.sum += Touch(extras->edgeFades) + Touch(extras->lightDetails) + Touch(extras->texturedLights) + Touch(extras->physics) + Touch(extras->furnitureCollision) + Touch(extras->unknownDboc)
+        user.sum += Touch(extras->edgeFades) + Touch(extras->lightDetails) + Touch(extras->texturedLights) + Touch(extras->physics) + Touch(extras->furnitureCollision) + Touch(extras->depthFades)
             + Touch(extras->unknownDpiv) + Touch(extras->waterfall) + Touch(extras->alphaByDistance) + Touch(extras->parentSequenceBounds) + Touch(extras->parentSequencesLeftOut);
 
         if (extras->level) {

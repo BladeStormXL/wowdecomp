@@ -10,7 +10,7 @@
 #include "game/ui/framework/Types.h"
 #include "engine/ui/script/FrameScript.h"
 #include "game/entities/manager/ObjectMgrClient.h"
-#include "game/entities/items/Item_C.h"
+#include "game/entities/items/Items.h"
 #include "game/data/cache/DBCacheInstances.h"
 #include "game/entities/players/Player_C.h"
 #include <cstdint>
@@ -45,11 +45,11 @@ void CGItemSocketInfo::SetItem(WOWGUID item) {
     CGItemSocketInfo::m_gemItems[2] = WOWGUID();
     CGItemSocketInfo::m_socketItemStats = nullptr;
     CGItemSocketInfo::m_socketItem = item;
-    CGItem_C* object = static_cast<CGItem_C*>(ClntObjMgrObjectPtr(item, TYPE_ITEM, __FILE__, __LINE__));
+    Item object = Item::Find(item);
 
     if (object) {
         WOWGUID none = WOWGUID();
-        CGItemSocketInfo::m_socketItemStats = g_itemDBCache.GetRecord(object->m_obj->m_entryID, none, nullptr, nullptr, false);
+        CGItemSocketInfo::m_socketItemStats = g_itemDBCache.GetRecord(object.Entry(), none, nullptr, nullptr, false);
     }
 
     if (CGItemSocketInfo::m_socketItemStats && item) {
@@ -71,14 +71,14 @@ int32_t CGItemSocketInfo::SetGem(uint32_t slot, WOWGUID item, WOWGUID container,
         return 1;
     }
 
-    CGItem_C* gem = static_cast<CGItem_C*>(ClntObjMgrObjectPtr(item, TYPE_ITEM, __FILE__, __LINE__));
+    Item gem = Item::Find(item);
 
     if (!gem) {
         return 0;
     }
 
     WOWGUID none = WOWGUID();
-    ItemStats_C* stats = g_itemDBCache.GetRecord(gem->m_obj->m_entryID, none, nullptr, nullptr, false);
+    ItemStats_C* stats = g_itemDBCache.GetRecord(gem.Entry(), none, nullptr, nullptr, false);
 
     if (!stats || !stats->m_gemProperties) {
         return 0;
@@ -175,13 +175,13 @@ void CGItemSocketInfo::EnterWorld() {
 }
 
 bool CGItemSocketInfo::IsSocketItemBoundTradeable() {
-    CGItem_C* item = static_cast<CGItem_C*>(ClntObjMgrObjectPtr(CGItemSocketInfo::m_socketItem, TYPE_ITEM, __FILE__, __LINE__));
+    Item item = Item::Find(CGItemSocketInfo::m_socketItem);
 
     if (!item) {
         return false;
     }
 
-    return item->IsBound() && !item->IsBoundForTrade();
+    return Items::IsBound(item) && !Items::IsBoundForTrade(item);
 }
 
 void CGItemSocketInfo::Accept() {
@@ -209,20 +209,20 @@ void CGItemSocketInfo::Accept() {
 }
 
 bool CGItemSocketInfo::IsSocketItemRefundable() {
-    CGItem_C* item = static_cast<CGItem_C*>(ClntObjMgrObjectPtr(CGItemSocketInfo::m_socketItem, TYPE_ITEM, __FILE__, __LINE__));
+    Item item = Item::Find(CGItemSocketInfo::m_socketItem);
 
     if (!item) {
         return false;
     }
 
-    CGItem_C::ItemPurchaseData* purchase = item->m_itemPurchaseData;
+    ItemPurchaseData* purchase = item.State().m_purchaseData.get();
 
-    if (!purchase || item->HasEnchantments()) {
+    if (!purchase || Items::HasEnchantments(item)) {
         return false;
     }
 
     CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
-    return static_cast<int32_t>(purchase->m_purchasePlayedTime + CGItem_C::ItemPurchaseData::REFUND_PERIOD_SECONDS - player->GetPlayedTime()) > 0;
+    return static_cast<int32_t>(purchase->m_purchasePlayedTime + ItemPurchaseData::REFUND_PERIOD_SECONDS - player->GetPlayedTime()) > 0;
 }
 
 void CGItemSocketInfo::LeaveWorld() {
@@ -303,7 +303,7 @@ static int32_t Script_CloseSocketInfo(lua_State* L) {
 }
 
 static int32_t Script_GetSocketItemInfo(lua_State* L) {
-    CGItem_C* item = static_cast<CGItem_C*>(ClntObjMgrObjectPtr(CGItemSocketInfo::m_socketItem, TYPE_ITEM, __FILE__, __LINE__));
+    Item item = Item::Find(CGItemSocketInfo::m_socketItem);
     ItemStats_C* stats = CGItemSocketInfo::m_socketItemStats;
 
     if (!item || !stats) {
@@ -314,10 +314,10 @@ static int32_t Script_GetSocketItemInfo(lua_State* L) {
     }
 
     char name[256];
-    item->GetFullItemName(name, sizeof(name));
+    Items::GetFullItemName(item, name, sizeof(name));
     lua_pushstring(L, name);
     char texture[260];
-    CGItem_C::GetInventoryArtPath(texture, sizeof(texture), stats->m_displayId);
+    Items::GetInventoryArtPath(texture, sizeof(texture), stats->m_displayId);
     lua_pushstring(L, texture);
     lua_pushnumber(L, stats->m_inventoryType ? static_cast<int32_t>(stats->m_quality) : -1);
     return 3;
@@ -325,10 +325,10 @@ static int32_t Script_GetSocketItemInfo(lua_State* L) {
 
 static int32_t Script_GetNumSockets(lua_State* L) {
     int32_t count = 0;
-    CGItem_C* item = static_cast<CGItem_C*>(ClntObjMgrObjectPtr(CGItemSocketInfo::m_socketItem, TYPE_ITEM, __FILE__, __LINE__));
+    Item item = Item::Find(CGItemSocketInfo::m_socketItem);
 
     if (item) {
-        count = item->GetNumSockets();
+        count = Items::GetNumSockets(item);
     }
 
     lua_pushnumber(L, count);
@@ -344,12 +344,12 @@ static int32_t Script_GetNewSocketInfo(lua_State* L) {
     double number = lua_tonumber(L, 1);
     uint32_t index = static_cast<int32_t>(number) - 1;
     WOWGUID guid = index >= MAX_NUM_SOCKETS ? WOWGUID() : CGItemSocketInfo::m_gemItems[index];
-    CGItem_C* gem = static_cast<CGItem_C*>(ClntObjMgrObjectPtr(guid, TYPE_ITEM, __FILE__, __LINE__));
+    Item gem = Item::Find(guid);
     ItemStats_C* stats = nullptr;
 
     if (gem) {
         WOWGUID none = WOWGUID();
-        stats = g_itemDBCache.GetRecord(gem->m_obj->m_entryID, none, nullptr, nullptr, false);
+        stats = g_itemDBCache.GetRecord(gem.Entry(), none, nullptr, nullptr, false);
     }
 
     if (!stats) {
@@ -360,10 +360,10 @@ static int32_t Script_GetNewSocketInfo(lua_State* L) {
     }
 
     char name[256];
-    CGItem_C::BuildItemName(name, sizeof(name), gem->m_obj->m_entryID, 0);
+    Items::BuildItemName(name, sizeof(name), gem.Entry(), 0);
     lua_pushstring(L, name);
     char texture[260];
-    CGItem_C::GetInventoryArtPath(texture, sizeof(texture), stats->m_displayId);
+    Items::GetInventoryArtPath(texture, sizeof(texture), stats->m_displayId);
     lua_pushstring(L, texture);
 
     if (CGItemSocketInfo::GemMatchesSocket(CGItemSocketInfo::m_socketItemStats, stats, static_cast<int32_t>(number - 1))) {
@@ -383,7 +383,7 @@ static int32_t Script_GetNewSocketLink(lua_State* L) {
 
     uint32_t index = static_cast<int32_t>(lua_tonumber(L, 1)) - 1;
     WOWGUID guid = index >= MAX_NUM_SOCKETS ? WOWGUID() : CGItemSocketInfo::m_gemItems[index];
-    CGItem_C* gem = static_cast<CGItem_C*>(ClntObjMgrObjectPtr(guid, TYPE_ITEM, __FILE__, __LINE__));
+    Item gem = Item::Find(guid);
 
     if (!gem) {
         return 0;
@@ -437,11 +437,11 @@ static int32_t Script_GetExistingSocketInfo(lua_State* L) {
     }
 
     uint32_t index = static_cast<int32_t>(lua_tonumber(L, 1)) - 1;
-    CGItem_C* item = static_cast<CGItem_C*>(ClntObjMgrObjectPtr(CGItemSocketInfo::m_socketItem, TYPE_ITEM, __FILE__, __LINE__));
+    Item item = Item::Find(CGItemSocketInfo::m_socketItem);
     SpellItemEnchantmentRec* enchant;
     ItemStats_C* stats;
 
-    if (!item || index >= MAX_NUM_SOCKETS || !(enchant = g_spellItemEnchantmentDB.GetRecord(item->GetEnchantmentId(CGItemData::ENCHANTMENT_SLOT::SOCKET_1 + index))) || !enchant->m_srcItemID) {
+    if (!item || index >= MAX_NUM_SOCKETS || !(enchant = g_spellItemEnchantmentDB.GetRecord(Items::GetEnchantmentId(item, CGItemData::ENCHANTMENT_SLOT::SOCKET_1 + index))) || !enchant->m_srcItemID) {
         lua_pushnil(L);
         lua_pushnil(L);
         lua_pushnil(L);
@@ -459,10 +459,10 @@ static int32_t Script_GetExistingSocketInfo(lua_State* L) {
     }
 
     char name[256];
-    CGItem_C::BuildItemName(name, sizeof(name), enchant->m_srcItemID, 0);
+    Items::BuildItemName(name, sizeof(name), enchant->m_srcItemID, 0);
     lua_pushstring(L, name);
     char texture[260];
-    CGItem_C::GetInventoryArtPath(texture, sizeof(texture), stats->m_displayId);
+    Items::GetInventoryArtPath(texture, sizeof(texture), stats->m_displayId);
     lua_pushstring(L, texture);
 
     if (CGItemSocketInfo::GemMatchesSocket(CGItemSocketInfo::m_socketItemStats, stats, index)) {
@@ -481,13 +481,13 @@ static int32_t Script_GetExistingSocketLink(lua_State* L) {
     }
 
     uint32_t index = static_cast<int32_t>(lua_tonumber(L, 1)) - 1;
-    CGItem_C* item = static_cast<CGItem_C*>(ClntObjMgrObjectPtr(CGItemSocketInfo::m_socketItem, TYPE_ITEM, __FILE__, __LINE__));
+    Item item = Item::Find(CGItemSocketInfo::m_socketItem);
 
     if (!item || index >= MAX_NUM_SOCKETS) {
         return 0;
     }
 
-    SpellItemEnchantmentRec* enchant = g_spellItemEnchantmentDB.GetRecord(item->GetEnchantmentId(CGItemData::ENCHANTMENT_SLOT::SOCKET_1 + index));
+    SpellItemEnchantmentRec* enchant = g_spellItemEnchantmentDB.GetRecord(Items::GetEnchantmentId(item, CGItemData::ENCHANTMENT_SLOT::SOCKET_1 + index));
 
     if (!enchant || !enchant->m_srcItemID) {
         return 0;

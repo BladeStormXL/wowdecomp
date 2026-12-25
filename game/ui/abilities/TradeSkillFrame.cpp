@@ -13,7 +13,7 @@
 #include "game/spells/SpellEnums.h"
 #include "game/spells/SpellTable.h"
 #include "game/data/cache/ItemStats.h"
-#include "game/entities/items/Item_C.h"
+#include "game/entities/items/Items.h"
 #include "game/entities/players/Player_C.h"
 #include "game/entities/manager/ObjectMgrClient.h"
 #include "game/ui/framework/ScriptEvents.h"
@@ -1695,7 +1695,7 @@ static int32_t Script_GetTradeSkillIcon(lua_State* L) {
 
                 if (item) {
                     char texture[260];
-                    CGItem_C::GetInventoryArtPath(texture, sizeof(texture), item->m_displayInfoID);
+                    Items::GetInventoryArtPath(texture, sizeof(texture), item->m_displayInfoID);
                     lua_pushstring(L, texture);
                     return 1;
                 }
@@ -2266,7 +2266,7 @@ static int32_t Script_GetTradeSkillReagentInfo(lua_State* L) {
                 if (stats) {
                     lua_pushstring(L, stats->GetName(0));
                     char texture[260];
-                    CGItem_C::GetInventoryArtPath(texture, sizeof(texture), stats->m_displayId);
+                    Items::GetInventoryArtPath(texture, sizeof(texture), stats->m_displayId);
                     lua_pushstring(L, texture);
                 } else {
                     lua_pushnil(L);

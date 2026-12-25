@@ -17,7 +17,7 @@ constexpr uint32_t MAX_WATCHABLE_QUESTS = 25;
 constexpr uint32_t MAX_QUESTLOG_SORT_TYPES = 25;
 constexpr uint32_t MAX_QUESTLOG_ENTRIES = MAX_QUESTLOG_QUESTS + MAX_QUESTLOG_SORT_TYPES;
 
-class CGItem_C;
+class Item;
 class CDataStore;
 
 struct lua_State;
@@ -105,7 +105,7 @@ class CGQuestLog {
     static BOOL IsSelectedQuestExpired();
     static void RemoveQuestWatch(int32_t questId);
     static void ShiftQuestWatches(uint32_t from, uint32_t to);
-    static CGItem_C* GetQuestSpecialItem(uint32_t index);
+    static Item GetQuestSpecialItem(uint32_t index);
     static void UpdatePOIIcons();
     static int32_t GetQuestWorldMapAreaID(int32_t questId, int32_t* floor);
     static int32_t GetPOIQuestIDByVisibleIndex(int32_t index);
