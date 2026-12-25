@@ -83,7 +83,8 @@ class Md5Rounds {
     /**
      * Where MD5 ends with a 1 bit, zeros and the length, a program's digest ends with a block that starts with the
      * length in bits and ends with the length in quarter bytes, its lowest bit set; and the 1 bit and the zeros come
-     * between them when they fit.
+     * between them when they fit. It is published in DXBCChecksum.cpp of AMD's common-src-ShaderUtils, in checksum.c of
+     * vkd3d-proton, and in the note INF-0004 of microsoft/hlsl-specs.
      *
      * @param rest    the bytes after the last whole block
      * @param length  all the bytes

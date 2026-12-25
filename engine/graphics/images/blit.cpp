@@ -740,12 +740,8 @@ int32_t Blit(const C2iVector& size, BlitAlpha alpha, const void* src, uint32_t s
     STORM_ASSERT(src);
     STORM_ASSERT(dst);
 
-    static int32_t initBlit;
-
-    if (!initBlit) {
-        InitBlit();
-        initBlit = 1;
-    }
+    // Filled once, whichever thread comes first.
+    [[maybe_unused]] static const bool filled = (InitBlit(), true);
 
     BLIT_FUNCTION blit = s_blits[srcFmt][dstFmt][alpha];
     if (!blit) {

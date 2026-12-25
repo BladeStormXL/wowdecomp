@@ -39,7 +39,7 @@ class Validator {
 };
 
 /**
- * The HLSL compiler the client is built with, started once for each program.
+ * The HLSL compiler, started once for each program.
  */
 class Compiler {
     public:
@@ -120,8 +120,8 @@ uint32_t RunBuildingChecks();
 uint32_t RunBuildingFolderChecks(const std::filesystem::path& folder, const Validator& validator);
 
 /**
- * The checks of the models: the choice of programs for every shader of the newer and of the stock files, every blend, quality and
- * way, the sizes and the places of what the blocks hold, the bones written apart from the rest, and fills from several threads.
+ * The checks of the models: the choice of programs for every shader of the files, every blend, quality and way, the sizes and
+ * the places of what the blocks hold, the bones written apart from the rest, and fills from several threads.
  *
  * @return the number of failed checks, each printed
  */
@@ -335,7 +335,7 @@ void LengthenPiece(uint64_t after);
 struct TimedOptions {
     std::filesystem::path folder;
     unsigned threads = 1;
-    /// The form the client chooses; the options of each file are those of the list, with the bones apart.
+    /// The form of the records; the options of each file are those of the list, with the bones apart.
     ModernPrograms::RecordForm form = ModernPrograms::RecordForm::NumberedByDraw;
     /// The last program is translated first: the mark must not change.
     bool backwards = false;

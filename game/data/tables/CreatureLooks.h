@@ -5,6 +5,7 @@
 #include <span>
 #include <string>
 #include <vector>
+#include "game/data/tables/CharacterRows.h"
 #include "game/data/tables/CreatureRows.h"
 
 class CM2Model;
@@ -24,7 +25,8 @@ class CM2Model;
  *  - else the row of the 3.3.5 file, whole, with its own model.
  *
  * Whether a model of the newer file can be drawn is known once one was loaded on the map: who loads one says so with
- * Watch, the answer is kept for the model until the map changes (ForgetMap), and Find reads it. Until it is known the
+ * Watch, the answer is kept for the model until the map changes (ForgetMap), and Find reads it. One whose file turns
+ * out damaged once it is read cannot be drawn anywhere, and that is kept to the end of the program. Until it is known the
  * newer row is the look. A look whose 3.3.5 file has no row to go back to keeps its newer row. Find decides and
  * writes nothing: the rows of both files stay as they are, and who holds a row that is no longer the one of its look
  * asks Find again.
@@ -39,9 +41,15 @@ class CM2Model;
  * name, with a path longer than the 259 bytes the client keeps, or that no archive holds, has no path: a look that
  * names it is not given by Find. The textures of a look are asked for with TexturePath when its model is made.
  *
- * A look whose row names a row of the newer CreatureDisplayInfoExtra is a creature made like the character of a
- * player, from tables the client does not read: Find does not give it. A look the 3.3.5 file dresses that way keeps
- * its 3.3.5 row for the same reason.
+ * A look whose row names a row of CreatureDisplayInfoExtra is a creature made like the character of a player. That row
+ * is of the same file as the look (ExtraOf). A newer look whose row the newer file lacks, or whose race has no newer
+ * model, is not given by Find. A look the 3.3.5 file dresses that way keeps its 3.3.5 row when its newer row says
+ * nothing of it.
+ *
+ * The looks the 3.3.5 file of races names are the characters of players, their corpses and those of the character
+ * screens. Where the newer files have a model for the race and the sex, Find gives the look of that model for the
+ * 3.3.5 id: its row has another id, and the game goes on to name the character by the 3.3.5 one. CharacterLooks.h has
+ * the rest of such a character.
  *
  * The newer files have columns for the blood, the footprints, the camera shakes, the foley and the sounds of a
  * creature, which name rows of newer tables. Where the data has none of these tables the columns are not followed:
@@ -113,14 +121,19 @@ CreatureLook First();
 /** The model of a look, by the rule above. Null when neither set has a row with a file for it. */
 const CreatureModelRow* ModelOf(const CreatureDisplayRow& display);
 
+/** What a creature made like the character of a player is made of, from the file its look is of. Null for any other. */
+const CreatureExtraRow* ExtraOf(const CreatureDisplayRow* display);
+
 /** Whether a row comes from the newer file. */
 bool IsNewer(const CreatureDisplayRow& display);
+bool IsNewer(const CreatureExtraRow& extra);
 bool IsNewer(const CreatureModelRow& model);
 
 /**
  * The row of the 3.3.5 file to ask for what only that file says of a look: its sounds, its blood, its sounds as an
  * NPC, the colours of its particles, its package of effects. The row itself when it is a 3.3.5 row, else the 3.3.5 row
- * of the same id. Null when the 3.3.5 file has no such look: the creature then has none of these.
+ * of the same id, else, for a look with the newer model of a character, the 3.3.5 look of the character of that race
+ * and sex. Null when there is none: the creature then has none of these.
  */
 const CreatureDisplayRow* Stock(const CreatureDisplayRow* display);
 
@@ -169,7 +182,10 @@ enum class Watched : uint8_t {
  */
 Watched Watch(const CreatureModelRow& model, const CM2Model& loaded);
 
-/** Forgets what Watch has seen: the answers change with the map. Called when the player enters a map. */
+/** Whether Watch has seen that a model cannot be drawn on this map, or on none. */
+bool IsNotDrawn(const CreatureModelRow& model);
+
+/** Forgets what Watch has seen of the map, but not the damaged files. Called when the player enters a map. */
 void ForgetMap();
 
 /** The models of the newer file Watch has seen cannot be drawn on this map, for a check. */

@@ -1,4 +1,4 @@
-// The checks of the standing grass that need no graphics device: where the plants of a made chunk stand and how they are
+// The checks of the standing grass that need no graphics device: how the plants of a made list stand on the ground and are
 // turned, the runs and what a lower density draws of them, the programs by setting, the places of what the blocks hold,
 // written here a second time, the records, the picture of the lamps and when it is made again; and with a player's files
 // what the programs read.
@@ -10,6 +10,7 @@
 #include <limits>
 #include <numbers>
 #include <set>
+#include <span>
 #include <thread>
 #include <vector>
 #include "engine/graphics/device/modern-programs/Container.h"
@@ -57,32 +58,29 @@ Bytes Filled(size_t size, const Fill& fill, const char* what) {
 // A made chunk
 // ---------------------------------------------------------------------------------------------------------------
 
-GrassDoodad Doodad(uint32_t model, uint32_t flags = 0) {
-    GrassDoodad doodad;
-    doodad.known = true;
-    doodad.model = model;
-    doodad.flags = flags;
-    doodad.sizeLow = 0.67f;
-    doodad.sizeHigh = 1.33f;
-    return doodad;
-}
+/// The doodads of the chunks made here: four models that are not in the order of their numbers, one that leans, one that
+/// keeps its own colour.
+constexpr std::array<GrassDoodad, 4> DOODADS = { { { 40, 0, 1.0f }, { 10, GRASS_OWN_COLOUR, 4.0f }, { 30, GRASS_LEANS_WITH_GROUND, 0.0f }, { 20, 0, 2.0f } } };
+constexpr uint32_t LAWN_IN_A_DENSITY = 4;
 
-/// A lawn: four doodads by percentages, nine plants a draw.
-GrassEffect Lawn() {
-    GrassEffect effect;
-    effect.density = 9;
-    effect.doodads = { Doodad(40), Doodad(10), Doodad(30), Doodad(20) };
-    effect.weights = { 75.0f, 3.0f, 12.0f, 10.0f };
-    return effect;
-}
+/// A lawn: each density adds one plant of each doodad, all over the chunk.
+std::vector<GrassPlant> Lawn(uint32_t density = GRASS_FULL_DENSITY) {
+    std::vector<GrassPlant> plants;
 
-/// A bed of one flower.
-GrassEffect Bed(uint32_t model, uint32_t flags = 0) {
-    GrassEffect effect;
-    effect.density = 4;
-    effect.doodads[0] = Doodad(model, flags);
-    effect.weights = { 100.0f, 0.0f, 0.0f, 0.0f };
-    return effect;
+    for (uint32_t i = 0; i < density * LAWN_IN_A_DENSITY; i++) {
+        GrassPlant plant;
+        plant.density = static_cast<uint8_t>(i / LAWN_IN_A_DENSITY);
+        plant.row = static_cast<uint8_t>(i * 5 % GRASS_CELLS);
+        plant.column = static_cast<uint8_t>(i / GRASS_CELLS % GRASS_CELLS);
+        plant.doodad = static_cast<uint8_t>(i % DOODADS.size());
+        plant.down = static_cast<float>(i * 7 % 32) / 32.0f * GRASS_CELL_SIDE;
+        plant.across = static_cast<float>(i * 11 % 64) / 64.0f * GRASS_CELL_SIDE;
+        plant.turn = static_cast<float>(i % 100) / 100.0f * 2.0f * PI;
+        plant.size = 0.5f + static_cast<float>(i % 4) * 0.25f;
+        plants.push_back(plant);
+    }
+
+    return plants;
 }
 
 struct MadeChunk {
@@ -95,7 +93,11 @@ struct MadeChunk {
         this->chunk.row = 498;
         this->chunk.corner = { 3666.6667f, -200.0f, 80.0f };
         this->chunk.heights = this->heights;
+        this->chunk.doodads = DOODADS;
     }
+
+    MadeChunk(const MadeChunk&) = delete;
+    MadeChunk& operator=(const MadeChunk&) = delete;
 
     /// The ground as a plane: so much higher for each unit of the world's x and y.
     void Slope(float byX, float byY) {
@@ -116,33 +118,24 @@ struct Planted {
     GrassPlanted counts;
 };
 
-/// What the cells of the first ten plants of the chunk of column 7 and row 3 make, each times 31 plus the next.
-constexpr uint32_t SEEDED_CELLS = 2866051956u;
-/// The same of where they stand in their cell, in 64ths of its side, down the rows then across the columns.
-constexpr uint32_t SEEDED_PLACES = 2434303162u;
-
-Planted Plant(const GrassChunk& chunk, const GrassPlanting& planting = {}) {
+Planted Plant(const GrassChunk& chunk, std::span<const GrassPlant> list, const GrassPlanting& planting = {}) {
     Planted planted;
-    planted.plants.resize(GRASS_MAX_PLANTS);
+    planted.plants.resize(list.size());
     planted.runs.resize(GRASS_MAX_RUNS);
-    planted.whole = PlantGrass(chunk, planting, planted.plants, planted.runs, planted.counts);
+    planted.whole = PlantGrass(chunk, list, planting, planted.plants, planted.runs, planted.counts);
     planted.plants.resize(planted.whole ? planted.counts.plants : 0);
     planted.runs.resize(planted.whole ? planted.counts.runs : 0);
     return planted;
 }
 
-bool SameBytes(const std::vector<GrassInstance>& a, const std::vector<GrassInstance>& b) {
-    return a.size() == b.size() && (a.empty() || std::memcmp(a.data(), b.data(), a.size() * sizeof(GrassInstance)) == 0);
+bool SameBytes(std::span<const GrassInstance> a, std::span<const GrassInstance> b) {
+    return a.size() == b.size() && (a.empty() || std::memcmp(a.data(), b.data(), a.size_bytes()) == 0);
 }
 
-const GrassRun* RunOf(const Planted& planted, uint32_t model) {
+/// The plants of a model, none for a model without a run.
+std::span<const GrassInstance> PlantsOf(const Planted& planted, uint32_t model) {
     const auto found = std::ranges::find_if(planted.runs, [&](const GrassRun& run) { return run.model == model; });
-    return found == planted.runs.end() ? nullptr : &*found;
-}
-
-/// The cell a plant stands in: its row, then its column.
-std::array<uint32_t, 2> CellOf(const GrassInstance& plant) {
-    return { std::min(static_cast<uint32_t>(-plant.place[0] / GRASS_CELL_SIDE), GRASS_CELLS - 1), std::min(static_cast<uint32_t>(-plant.place[1] / GRASS_CELL_SIDE), GRASS_CELLS - 1) };
+    return found == planted.runs.end() ? std::span<const GrassInstance>() : std::span(planted.plants).subspan(found->first, found->count);
 }
 
 struct Three {
@@ -179,109 +172,84 @@ bool Close(float a, float b, float within) {
 // ---------------------------------------------------------------------------------------------------------------
 
 void CheckPlanting() {
-    const GrassEffect lawn = Lawn();
+    const std::vector<GrassPlant> lawn = Lawn();
+    MadeChunk made;
+    GrassPlanting counted;
+    counted.phaseStart = 77;
+    const Planted planted = Plant(made.chunk, lawn, counted);
 
-    // A flat lawn: every draw of a cell sets its nine plants.
+    // The runs: by model, joined, and each in the order of the list.
     {
-        MadeChunk made;
-        made.chunk.effects[0] = &lawn;
-        const Planted planted = Plant(made.chunk);
-        Expect(planted.whole && planted.plants.size() == GRASS_FULL_DENSITY * 9 && planted.counts.turns == planted.plants.size(), "a flat lawn has all its plants");
-        Expect(planted.runs.size() == 4 && planted.runs[0].model == 10 && planted.runs[1].model == 20 && planted.runs[2].model == 30 && planted.runs[3].model == 40,
-            "the runs of a chunk are in the order of their models");
-
+        Expect(planted.whole && planted.plants.size() == lawn.size() && planted.runs.size() == DOODADS.size(), "every plant of the list is planted");
         uint32_t next = 0;
-        bool joined = true;
+        bool joined = planted.runs.size() == DOODADS.size();
 
-        for (const GrassRun& run : planted.runs) {
-            joined = joined && run.first == next && run.upTo[GRASS_DENSITY_STEPS - 1] == run.count && std::is_sorted(run.upTo.begin(), run.upTo.end());
-            next += run.count;
+        for (uint32_t i = 0; joined && i < DOODADS.size(); i++) {
+            joined = planted.runs[i].model == (i + 1) * 10 && planted.runs[i].first == next && planted.runs[i].count == lawn.size() / DOODADS.size();
+            next += planted.runs[i].count;
         }
 
-        Expect(joined && next == planted.plants.size(), "the runs follow each other and hold every plant");
+        Expect(joined, "the runs are in the order of their models and follow each other");
 
-        // The shares of the four doodads, as the table of the effect gives them.
-        const auto share = [&](uint32_t model) { return static_cast<float>(RunOf(planted, model)->count) / static_cast<float>(planted.plants.size()); };
-        Expect(Close(share(40), 0.75f, 0.03f) && Close(share(10), 0.03f, 0.015f) && Close(share(30), 0.12f, 0.03f) && Close(share(20), 0.10f, 0.03f), "the shares of the doodads of an effect");
-
-        bool inside = true;
-        bool upright = true;
-        bool level = true;
+        bool placed = true;
         bool sized = true;
-        std::set<uint8_t> angles;
+        bool upright = true;
 
-        for (const GrassInstance& plant : planted.plants) {
-            inside = inside && plant.place[0] <= 0.0f && plant.place[0] >= -GRASS_CHUNK_SIDE - 0.001f && plant.place[1] <= 0.0f && plant.place[1] >= -GRASS_CHUNK_SIDE - 0.001f
-                && plant.place[2] == 0.0f;
-            // A plant that does not lean is turned about the vertical alone: what points up still does.
+        for (uint32_t i = 0; i < lawn.size(); i++) {
+            const GrassDoodad& doodad = DOODADS[lawn[i].doodad];
+            const GrassInstance& plant = PlantsOf(planted, doodad.model)[i / DOODADS.size()];
+            placed = placed && Close(plant.place[0], -static_cast<float>(lawn[i].row) * GRASS_CELL_SIDE - lawn[i].down, 5.0e-4f)
+                && Close(plant.place[1], -static_cast<float>(lawn[i].column) * GRASS_CELL_SIDE - lawn[i].across, 5.0e-4f) && plant.place[2] == 0.0f;
+            sized = sized && Close(static_cast<float>(plant.size) / 255.0f * 2.0f, lawn[i].size, 0.005f) && plant.push == static_cast<uint8_t>(doodad.push / 4.0f * 255.0f + 0.5f)
+                && plant.colour == std::array<uint8_t, 4>{ 127, 127, 127, 255 } && plant.phase == static_cast<uint8_t>(((GrassChunkPhase(517, 498) + 77 + i + 1) * 2654435761u) >> 24);
+            // On flat ground every plant turns about the vertical, as far as it was told: what points along x does no more.
             const Three up = Turned(plant, { 0.0f, 0.0f, 1.0f });
-            upright = upright && Close(up.x, 0.0f, 0.02f) && Close(up.y, 0.0f, 0.02f) && Close(up.z, 1.0f, 0.02f);
-            const Three normal = FromBytes(plant.normal);
-            level = level && Close(normal.x, 0.0f, 0.01f) && Close(normal.y, 0.0f, 0.01f) && normal.z > 0.99f;
-            const float size = static_cast<float>(plant.size) / 255.0f * 2.0f;
-            sized = sized && size >= 0.66f && size <= 1.34f && plant.push == 64 && plant.colour == std::array<uint8_t, 4>{ 127, 127, 127, 255 };
-            angles.insert(plant.angle);
+            const Three along = Turned(plant, { 1.0f, 0.0f, 0.0f });
+            upright = upright && up.z > 0.99f && Close(along.x, std::cos(lawn[i].turn), 0.04f) && Close(along.y, std::sin(lawn[i].turn), 0.04f);
         }
 
-        Expect(inside, "every plant stands in its chunk, on the ground");
-        Expect(upright, "a plant that does not lean turns about the vertical");
-        Expect(level, "the normal of flat ground points up");
-        Expect(sized, "the size, the push and the colour of a plant");
-        Expect(angles.size() > 200, "the plants are turned by every angle");
+        Expect(placed, "a plant stands in its cell, where the list has it");
+        Expect(sized, "the size, the push, the colour and the phase of a plant are its own");
+        Expect(upright, "a plant is turned by its turn");
+        Expect(GrassChunkPhase(7, 3) != GrassChunkPhase(8, 3) && GrassChunkPhase(7, 3) != GrassChunkPhase(3, 7), "each chunk has its own start of the phases");
+    }
 
-        // Every part of the density brings the plants of its draws: nine each.
-        bool parts = true;
-
-        for (uint32_t step = 0; step < GRASS_DENSITY_STEPS; step++) {
+    // What a lower density draws: the start of each run.
+    {
+        const auto drawn = [](const Planted& of, const GrassPlanting& planting, uint32_t density) {
             uint32_t sum = 0;
 
-            for (const GrassRun& run : planted.runs) {
-                sum += run.upTo[step];
+            for (const GrassRun& run : of.runs) {
+                sum += GrassCount(run, planting, density);
             }
 
-            parts = parts && sum == (step + 1) * GRASS_DENSITY_STEP * 9;
-        }
+            return sum;
+        };
+        Expect(drawn(planted, {}, 128) == 128 * LAWN_IN_A_DENSITY && drawn(planted, {}, 47) == 32 * LAWN_IN_A_DENSITY && drawn(planted, {}, 15) == 0 && drawn(planted, {}, 4000) == lawn.size(),
+            "what a lower density draws");
 
-        Expect(parts, "a part of the density brings the plants of its draws");
+        GrassPlanting low;
+        low.density = 64;
+        const Planted thin = Plant(made.chunk, Lawn(64), low);
+        Expect(thin.plants.size() == 64 * LAWN_IN_A_DENSITY && drawn(thin, low, 16) == 16 * LAWN_IN_A_DENSITY, "a chunk planted with a lower density");
 
-        uint32_t half = 0;
-        uint32_t none = 0;
-        uint32_t all = 0;
-        uint32_t between = 0;
+        // A density past the planted one, then one that falls: both are the last.
+        std::vector<GrassPlant> odd = Lawn(1);
+        odd[1].density = 200;
+        const Planted held = Plant(made.chunk, odd, low);
+        Expect(drawn(held, low, 60) == 1 && drawn(held, low, 64) == odd.size(), "densities out of their order are held");
 
-        for (const GrassRun& run : planted.runs) {
-            half += GrassCount(run, {}, 128);
-            none += GrassCount(run, {}, 0) + GrassCount(run, {}, 15);
-            all += GrassCount(run, {}, 256) + GrassCount(run, {}, 4000);
-            between += GrassCount(run, {}, 47);
-        }
+        low.density = 0;
+        Expect(Plant(made.chunk, lawn, low).whole && Plant(made.chunk, lawn, low).plants.empty(), "a density of 0 plants nothing");
+    }
 
-        Expect(half == 128 * 9 && none == 0 && all == 2 * planted.plants.size() && between == 32 * 9, "what a lower density draws of a run");
-
-        // A lower density is the start of each run, and it is spread over the chunk as the whole is: its plants are those of
-        // the first draws, not those of the first cells.
-        const GrassRun& grass = *RunOf(planted, 40);
-        std::set<std::array<uint32_t, 2>> early;
-        std::set<std::array<uint32_t, 2>> whole;
-
-        for (uint32_t i = 0; i < grass.count; i++) {
-            whole.insert(CellOf(planted.plants[grass.first + i]));
-
-            if (i < grass.upTo[GRASS_DENSITY_STEPS / 2 - 1]) {
-                early.insert(CellOf(planted.plants[grass.first + i]));
-            }
-        }
-
-        Expect(whole.size() > 55 && early.size() * 10 > whole.size() * 7 && early.size() < whole.size(), "half the density is spread over the whole chunk");
-
-        // The same bytes again, and from several threads at once.
-        Expect(SameBytes(planted.plants, Plant(made.chunk).plants), "the same chunk gives the same plants");
-
-        std::array<Planted, 6> others;
+    // The same bytes from several threads at once.
+    {
+        std::array<Planted, 4> others;
         std::vector<std::thread> threads;
 
         for (Planted& other : others) {
-            threads.emplace_back([&] { other = Plant(made.chunk); });
+            threads.emplace_back([&] { other = Plant(made.chunk, lawn, counted); });
         }
 
         for (std::thread& thread : threads) {
@@ -289,378 +257,116 @@ void CheckPlanting() {
         }
 
         Expect(std::ranges::all_of(others, [&](const Planted& other) { return SameBytes(planted.plants, other.plants); }), "several threads plant the same chunk alike");
-
-        // Another chunk of the map has other places; the same chunk elsewhere in the world has the same, from its corner.
-        MadeChunk beside = made;
-        beside.chunk.heights = beside.heights;
-        beside.chunk.column++;
-        Expect(!SameBytes(planted.plants, Plant(beside.chunk).plants), "another chunk is planted otherwise");
-
-        // The sequence starts from the column in the low half of its seed and the row in the high half: the cells of the
-        // first plants of a known chunk are known.
-        MadeChunk seeded = made;
-        seeded.chunk.heights = seeded.heights;
-        seeded.chunk.column = 7;
-        seeded.chunk.row = 3;
-        const Planted fromSeed = Plant(seeded.chunk);
-        uint32_t cells = 0;
-
-        for (size_t i = 0; i < 10 && i < fromSeed.plants.size(); i++) {
-            const std::array<uint32_t, 2> cell = CellOf(fromSeed.plants[i]);
-            cells = cells * 31 + cell[0] * 8 + cell[1];
-        }
-
-        Expect(cells == SEEDED_CELLS, "the sequence of a chunk starts from its column and its row");
-
-        if (cells != SEEDED_CELLS) {
-            printf("       cells of the seed: %u\n", cells);
-        }
-
-        // In its cell a plant takes the first number of the sequence across the columns and the second down the rows.
-        uint32_t places = 0;
-
-        for (size_t i = 0; i < 10 && i < fromSeed.plants.size(); i++) {
-            const std::array<uint32_t, 2> cell = CellOf(fromSeed.plants[i]);
-            const float down = -fromSeed.plants[i].place[0] / GRASS_CELL_SIDE - static_cast<float>(cell[0]);
-            const float across = -fromSeed.plants[i].place[1] / GRASS_CELL_SIDE - static_cast<float>(cell[1]);
-            places = places * 31 + static_cast<uint32_t>(down * 64.0f);
-            places = places * 31 + static_cast<uint32_t>(across * 64.0f);
-        }
-
-        Expect(places == SEEDED_PLACES, "the place of a plant in its cell: across from the first number, down from the second");
-
-        if (places != SEEDED_PLACES) {
-            printf("       places of the seed: %u\n", places);
-        }
-
-        // Two chunks do not sway alike with the same start of the phases, and a caller can still set the count the phases
-        // are made from.
-        Expect(GrassChunkPhase(7, 3) != GrassChunkPhase(8, 3) && GrassChunkPhase(7, 3) != GrassChunkPhase(7, 4) && GrassChunkPhase(7, 3) != GrassChunkPhase(3, 7),
-            "each chunk has its own start of the phases");
-        const GrassEffect oneKind = Bed(5);
-        MadeChunk counted;
-        counted.chunk.effects[0] = &oneKind;
-        GrassPlanting own;
-        own.phaseStart = 1000u - GrassChunkPhase(counted.chunk.column, counted.chunk.row);
-        const Planted ownCount = Plant(counted.chunk, own);
-        bool fromCount = ownCount.plants.size() == GRASS_FULL_DENSITY * 4;
-
-        for (size_t i = 0; fromCount && i < ownCount.plants.size(); i++) {
-            fromCount = ownCount.plants[i].phase == static_cast<uint8_t>(((1000u + static_cast<uint32_t>(i) + 1u) * 2654435761u) >> 24);
-        }
-
-        Expect(fromCount, "a caller's own count for the phases");
-
-        // Ground too steep takes the two numbers of its place and no more: the plants after it are those of a chunk where
-        // the same cells grow a doodad without a row, which takes as many.
-        MadeChunk cliff;
-        cliff.chunk.effects[0] = &lawn;
-
-        for (uint32_t i = 0; i < GRASS_CHUNK_VERTICES; i++) {
-            const uint32_t line = i / 17;
-            const bool middle = i % 17 >= 9;
-            cliff.heights[i] = middle ? (line < 4 ? (3.5f - static_cast<float>(line)) * 20.0f : 0.0f) : (line < 4 ? (4.0f - static_cast<float>(line)) * 20.0f : 0.0f);
-        }
-
-        GrassEffect ghost = lawn;
-
-        for (GrassDoodad& doodad : ghost.doodads) {
-            doodad.known = false;
-        }
-
-        MadeChunk levelled;
-        levelled.chunk.effects[0] = &lawn;
-        levelled.chunk.effects[1] = &ghost;
-
-        for (uint32_t row = 0; row < 4; row++) {
-            levelled.chunk.layers[row].fill(1);
-        }
-
-        const Planted onCliff = Plant(cliff.chunk);
-        const Planted onLevel = Plant(levelled.chunk);
-        const bool lowHalf = std::ranges::all_of(onCliff.plants, [](const GrassInstance& plant) { return CellOf(plant)[0] >= 4; });
-        Expect(!onCliff.plants.empty() && onCliff.plants.size() < GRASS_FULL_DENSITY * 9 && lowHalf && SameBytes(onCliff.plants, onLevel.plants),
-            "ground too steep takes two numbers of the sequence and no plant");
-
-        // Each plant has the size and the push of its own doodad, and a number that is none gives 0.
-        GrassEffect manySizes = lawn;
-        const std::array<std::array<float, 3>, 4> given = { { { 1.5f, 1.6f, 4.0f }, { 0.2f, 0.3f, 0.0f }, { 1.0f, 1.1f, 3.0f }, { 0.6f, 0.7f, 2.0f } } };
-
-        for (uint32_t i = 0; i < GRASS_DOODADS; i++) {
-            manySizes.doodads[i].sizeLow = given[i][0];
-            manySizes.doodads[i].sizeHigh = given[i][1];
-            manySizes.doodads[i].push = given[i][2];
-        }
-
-        MadeChunk varied;
-        varied.chunk.effects[0] = &manySizes;
-        const Planted ofSizes = Plant(varied.chunk);
-        bool own4 = ofSizes.runs.size() == 4;
-
-        for (uint32_t i = 0; own4 && i < GRASS_DOODADS; i++) {
-            const GrassRun* run = RunOf(ofSizes, manySizes.doodads[i].model);
-            own4 = run != nullptr;
-
-            for (uint32_t k = 0; own4 && k < run->count; k++) {
-                const GrassInstance& plant = ofSizes.plants[run->first + k];
-                const float size = static_cast<float>(plant.size) / 255.0f * 2.0f;
-                own4 = size >= given[i][0] - 0.005f && size <= given[i][1] + 0.005f && plant.push == static_cast<uint8_t>(given[i][2] / 4.0f * 255.0f + 0.5f);
-            }
-        }
-
-        Expect(own4, "a plant has the size and the push of its own doodad");
-
-        GrassEffect noNumbers = Bed(5);
-        noNumbers.doodads[0].push = std::numeric_limits<float>::quiet_NaN();
-        noNumbers.doodads[0].sizeLow = std::numeric_limits<float>::quiet_NaN();
-        MadeChunk unsized;
-        unsized.chunk.effects[0] = &noNumbers;
-        const Planted ofNone = Plant(unsized.chunk);
-        Expect(!ofNone.plants.empty() && std::ranges::all_of(ofNone.plants, [](const GrassInstance& plant) { return plant.push == 0 && plant.size == 0; }),
-            "a size and a push that are no numbers are 0");
-
-        MadeChunk moved = made;
-        moved.chunk.heights = moved.heights;
-        moved.chunk.corner = { -9000.0f, 12000.0f, -300.0f };
-        const Planted far = Plant(moved.chunk);
-        bool same = far.plants.size() == planted.plants.size();
-
-        for (size_t i = 0; same && i < far.plants.size(); i++) {
-            same = Close(far.plants[i].place[0], planted.plants[i].place[0], 0.002f) && Close(far.plants[i].place[1], planted.plants[i].place[1], 0.002f)
-                && far.plants[i].axis == planted.plants[i].axis && far.plants[i].angle == planted.plants[i].angle;
-        }
-
-        Expect(same, "the places of a chunk are counted from its corner");
-
-        // The start of the phases changes the phases alone.
-        GrassPlanting later;
-        later.phaseStart = 77;
-        const Planted phased = Plant(made.chunk, later);
-        bool phases = phased.plants.size() == planted.plants.size();
-        uint32_t differ = 0;
-
-        for (size_t i = 0; phases && i < phased.plants.size(); i++) {
-            GrassInstance one = phased.plants[i];
-            differ += one.phase != planted.plants[i].phase ? 1 : 0;
-            one.phase = planted.plants[i].phase;
-            phases = std::memcmp(&one, &planted.plants[i], sizeof(one)) == 0;
-        }
-
-        Expect(phases && differ > planted.plants.size() / 2, "the start of the phases changes the phases alone");
-
-        // Not enough room: nothing written, and what is needed is told.
-        std::vector<GrassInstance> few(planted.plants.size() - 1);
-        std::memset(static_cast<void*>(few.data()), 0xA5, few.size() * sizeof(GrassInstance));
-        std::vector<GrassRun> runs(GRASS_MAX_RUNS);
-        GrassPlanted needed;
-        const bool refused = !PlantGrass(made.chunk, {}, few, runs, needed);
-        const auto* bytes = static_cast<const unsigned char*>(static_cast<const void*>(few.data()));
-        Expect(refused && needed.plants == planted.plants.size() && needed.runs == 4 && std::all_of(bytes, bytes + few.size() * sizeof(GrassInstance), [](unsigned char byte) { return byte == 0xA5; }),
-            "too little room for the plants");
-
-        std::vector<GrassInstance> room(GRASS_MAX_PLANTS);
-        std::vector<GrassRun> threeRuns(3);
-        Expect(!PlantGrass(made.chunk, {}, room, threeRuns, needed) && needed.runs == 4 && threeRuns[0].count == 0, "too little room for the runs");
-
-        // Too few heights: no ground, no plant.
-        MadeChunk bare = made;
-        bare.chunk.heights = std::span<const float>(bare.heights).first(GRASS_CHUNK_VERTICES - 1);
-        Expect(Plant(bare.chunk).whole && Plant(bare.chunk).plants.empty(), "a chunk without all its heights has no plant");
-
-        // A model that is not there: its plants are left out, and every other one stands where it stood.
-        GrassEffect lacking = lawn;
-        lacking.doodads[2].model = GRASS_NO_MODEL;
-        MadeChunk without = made;
-        without.chunk.heights = without.heights;
-        without.chunk.effects[0] = &lacking;
-        const Planted fewer = Plant(without.chunk);
-        bool kept = fewer.runs.size() == 3 && fewer.counts.turns == planted.counts.turns && !RunOf(fewer, 30);
-
-        for (const uint32_t model : { 10u, 20u, 40u }) {
-            const GrassRun* a = RunOf(planted, model);
-            const GrassRun* b = RunOf(fewer, model);
-            kept = kept && b && a->count == b->count && std::memcmp(&planted.plants[a->first], &fewer.plants[b->first], a->count * sizeof(GrassInstance)) == 0;
-        }
-
-        Expect(kept, "a model that is missing leaves the other plants where they stand");
-
-        // A doodad the table does not know takes no turn.
-        GrassEffect unknown = lawn;
-        unknown.doodads[1].known = false;
-        without.chunk.effects[0] = &unknown;
-        const Planted skipped = Plant(without.chunk);
-        Expect(skipped.runs.size() == 3 && !RunOf(skipped, 10) && skipped.counts.turns == skipped.plants.size() && skipped.counts.turns < planted.counts.turns, "a doodad without a row");
-
-        // The plants of a draw: 8 for an effect that says 0, and never more than the limit.
-        GrassEffect silent = lawn;
-        silent.density = 0;
-        without.chunk.effects[0] = &silent;
-        Expect(Plant(without.chunk).plants.size() == GRASS_FULL_DENSITY * 8, "an effect without a density sets 8 plants a draw");
-        silent.density = 100000;
-        Expect(Plant(without.chunk).plants.size() == GRASS_MAX_PLANTS, "an effect never sets more than the limit");
-
-        // Shares that are no shares.
-        GrassEffect odd = lawn;
-        odd.weights = { std::numeric_limits<float>::quiet_NaN(), -5.0f, 0.0f, std::numeric_limits<float>::infinity() };
-        without.chunk.effects[0] = &odd;
-        Expect(Plant(without.chunk).whole && Plant(without.chunk).plants.empty(), "shares that are no numbers plant nothing");
-        odd.weights = { 0.0f, 0.0f, 1.0f, 0.0f };
-        const Planted one = Plant(without.chunk);
-        Expect(one.runs.size() == 1 && one.runs[0].model == 30 && one.plants.size() == GRASS_FULL_DENSITY * 9, "one share alone takes all the plants");
-
-        // A lower planted density.
-        GrassPlanting low;
-        low.density = 64;
-        const Planted thin = Plant(made.chunk, low);
-        uint32_t quarter = 0;
-
-        for (const GrassRun& run : thin.runs) {
-            quarter += GrassCount(run, low, 16);
-        }
-
-        Expect(thin.plants.size() == 64 * 9 && quarter == 16 * 9, "a chunk planted with a lower density");
-        low.density = 0;
-        Expect(Plant(made.chunk, low).whole && Plant(made.chunk, low).plants.empty(), "a density of 0 plants nothing");
-        low.density = 100000;
-        Expect(SameBytes(Plant(made.chunk, low).plants, planted.plants), "the planted density is held to the full one");
     }
 
-    // The colour of the ground, and a doodad that keeps its own.
+    // A model that is not there leaves the other plants as they are, and so does what is not in the chunk.
     {
-        const GrassEffect plain = Bed(5);
-        const GrassEffect own = Bed(6, GRASS_OWN_COLOUR);
-        MadeChunk made;
-        made.colours.assign(GRASS_CHUNK_VERTICES, { 10, 20, 30 });
-        made.chunk.colours = made.colours;
-        made.chunk.effects[0] = &plain;
-        const Planted coloured = Plant(made.chunk);
-        Expect(!coloured.plants.empty() && std::ranges::all_of(coloured.plants, [](const GrassInstance& plant) { return plant.colour == std::array<uint8_t, 4>{ 10, 20, 30, 255 }; }),
-            "a plant takes the colour of the ground under it");
-        made.chunk.effects[0] = &own;
-        const Planted kept = Plant(made.chunk);
-        Expect(!kept.plants.empty() && std::ranges::all_of(kept.plants, [](const GrassInstance& plant) { return plant.colour == std::array<uint8_t, 4>{ 127, 127, 127, 255 }; }),
-            "a doodad with its own colour does not take the ground's");
+        std::array<GrassDoodad, 4> doodads = DOODADS;
+        doodads[2].model = GRASS_NO_MODEL;
+        MadeChunk without;
+        without.chunk.doodads = doodads;
+        const Planted fewer = Plant(without.chunk, lawn, counted);
+        Expect(fewer.runs.size() == 3 && SameBytes(PlantsOf(fewer, 10), PlantsOf(planted, 10)) && SameBytes(PlantsOf(fewer, 40), PlantsOf(planted, 40)), "a model that is missing");
 
-        // A colour that changes across the chunk: red grows with the rows.
+        std::vector<GrassPlant> astray = lawn;
+        astray[0].row = GRASS_CELLS;
+        astray[4].column = GRASS_CELLS;
+        astray[8].doodad = 200;
+        astray[12].down = std::numeric_limits<float>::quiet_NaN();
+        astray[16].across = -1.0f;
+        const Planted rest = Plant(made.chunk, astray, counted);
+        Expect(rest.plants.size() == lawn.size() - 5 && SameBytes(PlantsOf(rest, 10), PlantsOf(planted, 10)), "a plant that is in no cell or of no doodad is left out");
+
+        // The middle of a cell is under all its plants, and under no other.
+        for (const float height : { std::numeric_limits<float>::quiet_NaN(), std::numeric_limits<float>::infinity() }) {
+            MadeChunk broken;
+            broken.heights[2 * 17 + 9 + 3] = height;
+            const Planted around = Plant(broken.chunk, lawn, counted);
+            const size_t gone = static_cast<size_t>(std::ranges::count_if(lawn, [](const GrassPlant& plant) { return plant.row == 2 && plant.column == 3; }));
+            Expect(gone != 0 && around.plants.size() == lawn.size() - gone && std::ranges::all_of(around.plants, [](const GrassInstance& plant) { return plant.place[2] == 0.0f; }),
+                "no plant on ground without a height");
+
+            // A corner of four cells is under two triangles of each.
+            MadeChunk torn;
+            torn.heights[2 * 17 + 3] = height;
+            const Planted beside = Plant(torn.chunk, lawn, counted);
+            const size_t lost = static_cast<size_t>(std::ranges::count_if(lawn, [](const GrassPlant& plant) {
+                const bool isNear = plant.across + plant.down <= GRASS_CELL_SIDE;
+                const bool isAcross = plant.across > plant.down;
+                return (plant.row == 2 && plant.column == 3 && isNear) || (plant.row == 2 && plant.column == 2 && isAcross) || (plant.row == 1 && plant.column == 3 && !isAcross)
+                    || (plant.row == 1 && plant.column == 2 && !isNear);
+            }));
+            Expect(lost != 0 && beside.plants.size() == lawn.size() - lost && std::ranges::all_of(beside.plants, [](const GrassInstance& plant) { return plant.place[2] == 0.0f; }),
+                "no plant on a triangle with a corner without a height");
+        }
+
+        astray = Lawn(1);
+        astray[0].size = std::numeric_limits<float>::quiet_NaN();
+        const Planted unsized = Plant(made.chunk, astray);
+        Expect(unsized.plants.size() == astray.size() && PlantsOf(unsized, 40)[0].size == 0, "a size that is no number is 0");
+        Expect(Plant(made.chunk, {}).whole && Plant(made.chunk, {}).runs.empty(), "an empty list");
+
+        without.chunk.heights = std::span<const float>(without.heights).first(GRASS_CHUNK_VERTICES - 1);
+        Expect(Plant(without.chunk, lawn).whole && Plant(without.chunk, lawn).plants.empty() && GrassGroundNormal(without.chunk, 0, 0, 1.0f, 1.0f).z == 0.0f, "a chunk without all its heights has no plant");
+    }
+
+    // Not enough room: nothing written, and what is needed is told.
+    {
+        std::vector<GrassInstance> few(lawn.size() - 1);
+        std::vector<GrassRun> runs(GRASS_MAX_RUNS);
+        GrassPlanted needed;
+        few[0].phase = 0xA5;
+        Expect(!PlantGrass(made.chunk, lawn, {}, few, runs, needed) && needed.plants == lawn.size() && needed.runs == 4 && few[0].phase == 0xA5 && few[0].size == 0 && runs[0].count == 0,
+            "too little room for the plants");
+        std::vector<GrassInstance> room(lawn.size());
+        Expect(!PlantGrass(made.chunk, lawn, {}, room, std::span(runs).first(3), needed) && needed.runs == 4 && runs[0].count == 0, "too little room for the runs");
+    }
+
+    // The colour of the ground under a plant: red grows with the rows.
+    {
+        MadeChunk coloured;
+
         for (uint32_t i = 0; i < GRASS_CHUNK_VERTICES; i++) {
-            made.colours[i][0] = static_cast<uint8_t>(i / 17 * 30);
+            const uint32_t half = i % 17 >= 9 ? 15 : 0;
+            coloured.colours.push_back({ static_cast<uint8_t>(i / 17 * 30 + half), 20, 30 });
         }
 
-        made.chunk.effects[0] = &plain;
-        const Planted graded = Plant(made.chunk);
-        bool follows = !graded.plants.empty();
-
-        for (const GrassInstance& plant : graded.plants) {
-            follows = follows && Close(static_cast<float>(plant.colour[0]), -plant.place[0] / GRASS_CELL_SIDE * 30.0f, 16.0f);
-        }
-
+        coloured.chunk.colours = coloured.colours;
+        const Planted graded = Plant(coloured.chunk, lawn);
+        const bool follows = std::ranges::all_of(PlantsOf(graded, 40), [](const GrassInstance& plant) {
+            return Close(static_cast<float>(plant.colour[0]), -plant.place[0] / GRASS_CELL_SIDE * 30.0f, 0.6f) && plant.colour[1] == 20 && plant.colour[2] == 30;
+        });
         Expect(follows, "the colour is that of the triangle under the plant");
+        Expect(PlantsOf(graded, 10)[7].colour == std::array<uint8_t, 4>{ 127, 127, 127, 255 }, "a doodad with its own colour does not take the ground's");
     }
 
     // Slopes: the plant stands on the ground, its normal is the ground's, and one that leans is turned to it.
     {
-        const GrassEffect straight = Bed(5);
-        const GrassEffect leaning = Bed(6, GRASS_LEANS_WITH_GROUND);
-        MadeChunk made;
-        made.Slope(0.3f, -0.5f);
+        MadeChunk hill;
+        hill.Slope(0.3f, -0.5f);
         const float length = std::sqrt(0.3f * 0.3f + 0.5f * 0.5f + 1.0f);
         const Three normal = { -0.3f / length, 0.5f / length, 1.0f / length };
-
-        made.chunk.effects[0] = &straight;
-        const Planted upright = Plant(made.chunk);
-        made.chunk.effects[0] = &leaning;
-        const Planted leant = Plant(made.chunk);
-        bool onGround = !upright.plants.empty() && upright.plants.size() == leant.plants.size();
+        const Planted onHill = Plant(hill.chunk, lawn);
+        bool onGround = onHill.plants.size() == lawn.size();
         bool normals = true;
-        bool stands = true;
-        bool leans = true;
 
-        for (size_t i = 0; onGround && i < upright.plants.size(); i++) {
-            const GrassInstance& plant = upright.plants[i];
-            onGround = Close(plant.place[2], plant.place[0] * 0.3f + plant.place[1] * -0.5f, 0.01f) && plant.place == leant.plants[i].place;
+        for (const GrassInstance& plant : onHill.plants) {
+            onGround = onGround && Close(plant.place[2], plant.place[0] * 0.3f + plant.place[1] * -0.5f, 0.001f);
             const Three read = FromBytes(plant.normal);
             normals = normals && Close(read.x, normal.x, 0.01f) && Close(read.y, normal.y, 0.01f) && Close(read.z, normal.z, 0.01f);
-            const Three up = Turned(plant, { 0.0f, 0.0f, 1.0f });
-            stands = stands && Close(up.z, 1.0f, 0.02f);
-            const Three lean = Turned(leant.plants[i], { 0.0f, 0.0f, 1.0f });
-            leans = leans && Close(lean.x, normal.x, 0.04f) && Close(lean.y, normal.y, 0.04f) && Close(lean.z, normal.z, 0.04f);
         }
 
+        const bool stands = std::ranges::all_of(PlantsOf(onHill, 40), [](const GrassInstance& plant) { return Turned(plant, { 0.0f, 0.0f, 1.0f }).z > 0.99f; });
+        const bool leans = std::ranges::all_of(PlantsOf(onHill, 30), [&](const GrassInstance& plant) {
+            const Three lean = Turned(plant, { 0.0f, 0.0f, 1.0f });
+            return Close(lean.x, normal.x, 0.04f) && Close(lean.y, normal.y, 0.04f) && Close(lean.z, normal.z, 0.04f);
+        });
+        const Vector3 told = GrassGroundNormal(hill.chunk, 3, 5, 1.0f, 2.0f);
         Expect(onGround, "a plant on a slope stands on the ground");
-        Expect(normals, "the normal of a plant is that of the ground under it");
+        Expect(normals && Close(told.x, normal.x, 0.001f) && Close(told.y, normal.y, 0.001f), "the normal of a plant is that of the ground under it");
         Expect(stands, "on a slope a plant that does not lean stays upright");
         Expect(leans, "a plant that leans is turned to the normal of the ground");
-
-        // Too steep: bare.
-        made.Slope(2.5f, 0.0f);
-        const Planted steep = Plant(made.chunk);
-        Expect(steep.whole && steep.plants.empty() && steep.counts.turns == 0, "ground that is too steep stays bare");
-        made.Slope(2.0f, 0.0f);
-        Expect(!Plant(made.chunk).plants.empty(), "ground under the limit is planted");
-    }
-
-    // Layers, holes and empty cells.
-    {
-        const GrassEffect lawn2 = Bed(5);
-        const GrassEffect bed = Bed(6);
-        MadeChunk made;
-        // At the origin of the world, where no place is rounded: a plant on the edge of a cell stays in it.
-        made.chunk.corner = {};
-        made.chunk.effects[0] = &lawn2;
-        made.chunk.effects[9] = &bed;
-        // The bed in row 2, columns 5 to 7; layer 3 has no effect, in row 6 column 1; a hole in row 4 column 0; row 7 column 3 left empty.
-        made.chunk.layers[2][5] = made.chunk.layers[2][6] = made.chunk.layers[2][7] = 9;
-        made.chunk.layers[6][1] = 3;
-        made.chunk.holes[4] = 1u << 0;
-        made.chunk.empty[7] = 1u << 3;
-        const Planted planted = Plant(made.chunk);
-        bool right = planted.runs.size() == 2;
-        std::set<std::array<uint32_t, 2>> cells;
-
-        for (const GrassRun& run : planted.runs) {
-            for (uint32_t i = 0; i < run.count; i++) {
-                const std::array<uint32_t, 2> cell = CellOf(planted.plants[run.first + i]);
-                cells.insert(cell);
-                right = right && (run.model == 6) == (cell[0] == 2 && cell[1] >= 5);
-            }
-        }
-
-        Expect(right, "each cell grows the effect of its layer");
-        Expect(!cells.count({ 6, 1 }), "a layer without an effect grows nothing");
-        Expect(!cells.count({ 4, 0 }), "nothing grows in a hole");
-        Expect(!cells.count({ 7, 3 }), "nothing grows in a cell left empty");
-        Expect(cells.size() >= 55 && cells.size() <= 61, "the other cells of a full chunk are planted");
-
-        // A layer past the last: nothing, and nothing read past the effects.
-        made.chunk.layers[0][0] = 200;
-        Expect(Plant(made.chunk).whole, "a layer that does not exist");
-    }
-
-    // The most runs a chunk can have.
-    {
-        std::array<GrassEffect, GRASS_LAYERS> effects;
-        MadeChunk made;
-
-        for (uint32_t layer = 0; layer < GRASS_LAYERS; layer++) {
-            effects[layer].density = 4;
-
-            for (uint32_t i = 0; i < GRASS_DOODADS; i++) {
-                effects[layer].doodads[i] = Doodad(1000 - layer * 4 - i);
-                effects[layer].weights[i] = 25.0f;
-            }
-
-            made.chunk.effects[layer] = &effects[layer];
-        }
-
-        for (uint32_t row = 0; row < GRASS_CELLS; row++) {
-            for (uint32_t column = 0; column < GRASS_CELLS; column++) {
-                made.chunk.layers[row][column] = static_cast<uint8_t>((row * GRASS_CELLS + column) % GRASS_LAYERS);
-            }
-        }
-
-        const Planted planted = Plant(made.chunk);
-        Expect(planted.whole && planted.runs.size() == GRASS_MAX_RUNS && std::ranges::is_sorted(planted.runs, {}, &GrassRun::model) && planted.plants.size() == GRASS_FULL_DENSITY * 4,
-            "a chunk with every run it can have");
+        Expect(GrassGroundNormal(hill.chunk, GRASS_CELLS, 0, 1.0f, 1.0f).z == 0.0f, "a cell that is not there has no normal");
     }
 }
 
@@ -670,7 +376,7 @@ void CheckPlanting() {
 
 void CheckSettings() {
     GrassSettings settings;
-    Expect(HasGrass(settings) && GrassFadeStart(settings) == 272.0f && GrassFadeEnd(settings) == 320.0f, "the defaults");
+    Expect(HasGrass(settings) && GrassFadeStart(settings) == 280.0f && GrassFadeEnd(settings) == 320.0f, "the defaults");
 
     GrassSettings off = settings;
     off.groundEffectDensity = 0;
@@ -693,20 +399,13 @@ void CheckSettings() {
     // The fade.
     GrassSettings raid = settings;
     raid.groundEffectDist = 200.0f;
-    Expect(Close(GrassFadeStart(raid), 170.0f, 0.001f), "a fade that does not start before the end starts at 0.85 of it");
+    Expect(GrassFadeStart(raid) == 200.0f, "a fade that does not start before the end starts at the end");
     raid.groundEffectFade = 70.0f;
     Expect(GrassFadeStart(raid) == 70.0f, "the fade starts where it is set");
     raid.groundEffectFade = -1.0f;
     Expect(GrassFadeStart(raid) == 0.0f, "a fade under 0 starts at the eye");
     raid.groundEffectFade = std::numeric_limits<float>::quiet_NaN();
-    Expect(Close(GrassFadeStart(raid), 170.0f, 0.001f), "a fade that is no number");
-
-    // No jump: the start follows the setting up to 0.85 of the end and stays there.
-    GrassSettings late = settings;
-    late.groundEffectFade = 271.0f;
-    const float before = GrassFadeStart(late);
-    late.groundEffectFade = 273.0f;
-    Expect(before == 271.0f && GrassFadeStart(late) == 272.0f, "the start of the fade does not jump");
+    Expect(GrassFadeStart(raid) == 200.0f, "a fade that is no number");
 
     // The density by distance.
     Expect(GrassDensityAt(settings, 0.0f) == 256 && GrassDensityAt(settings, 319.0f) == 256 && GrassDensityAt(settings, 320.0f) == 0 && GrassDensityAt(settings, 1.0e9f) == 0,
@@ -824,7 +523,7 @@ void CheckBlocks() {
     // The fade.
     {
         const Bytes fade = Filled(GRASS_FADE_BYTES, [&](std::span<std::byte> to) { return FillGrassFade({}, to); }, "the fade");
-        Expect(RowIsNear(fade, 0, -1.0f / 48.0f, 320.0f / 48.0f, 0.0f, 0.0f), "the fade of the defaults");
+        Expect(RowIsNear(fade, 0, -1.0f / 40.0f, 8.0f, 0.0f, 0.0f), "the fade of the defaults");
         // What is drawn: all of a plant at the start, nothing at the end.
         const auto drawn = [&](const Bytes& block, float distance) { return std::clamp(distance * FloatAt(block, 0, 0) + FloatAt(block, 0, 1), 0.0f, 1.0f); };
         GrassSettings raid;

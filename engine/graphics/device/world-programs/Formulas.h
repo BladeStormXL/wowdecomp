@@ -166,6 +166,7 @@
 #define GXVK_SHADOW_NEAR 1 // the near map alone, faded out before it ends
 #define GXVK_SHADOW_BANDS 2 // it, and the three bands, which are drawn again only now and then
 #define GXVK_SHADOW_DYNAMIC_BANDS 3 // the same with bands drawn each frame: they hold what moves too, and nothing has to fade
+#define GXVK_SHADOW_FITTED 4 // maps fitted to the view, each whole, read by the distance along the view
 
 // The locations between the vertices and the pixels, four numbers each: with the position, all the weakest card has to take.
 #define GXVK_WORLD_LOCATIONS 14

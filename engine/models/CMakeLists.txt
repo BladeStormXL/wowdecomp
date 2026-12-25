@@ -12,6 +12,7 @@ add_library(Model2 STATIC
     M2Scene.cpp
     M2Shared.cpp
     ModelBatchSurfaces.cpp
+    ModelBoneSets.cpp
     ModelDrawnBatches.cpp
     ModelDraws.cpp
     ModelFileLoad.cpp
@@ -23,6 +24,7 @@ add_library(Model2 STATIC
     ModelKeysLoad.cpp
     ModelMaterials.cpp
     ModelSkeletonFile.cpp
+    ModelStockShaders.cpp
     ModelSurfaces.cpp
 )
 

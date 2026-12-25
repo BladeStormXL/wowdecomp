@@ -212,7 +212,7 @@ void SunMaps::Leave() {
 }
 
 bool SunMaps::Takes(uint32_t layer, uint32_t map) const {
-    return map < layer || (this->m_view.isFirstForMoving && !layer && map == 1);
+    return !this->m_view.isWhole && (map < layer || (this->m_view.isFirstForMoving && !layer && map == 1));
 }
 
 bool SunMaps::Prepare(const SunMapsView& view) {
@@ -451,7 +451,8 @@ Modern::BuildingShadows SunMaps::Shadows(const Modern::Frame& frame) const {
 
     for (uint32_t i = 0; i < shadows.count; i++) {
         shadows.maps[i].toMap = this->m_view.toMap[i];
-        shadows.maps[i].farthest = FindFarthest(frame, RowsOf(this->m_view.toMap[i]), shadows.size);
+        const float given = this->m_view.farthest[i];
+        shadows.maps[i].farthest = given > 0.0f ? given : FindFarthest(frame, RowsOf(this->m_view.toMap[i]), shadows.size);
     }
 
     return shadows;

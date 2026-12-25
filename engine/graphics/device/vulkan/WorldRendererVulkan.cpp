@@ -318,7 +318,7 @@ bool WorldRendererVulkan::BeginStates(VkCommandBuffer commands, const WorldPipel
     bound.SetTopology(commands, VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST);
     bound.SetCulling(commands, static_cast<int32_t>(pipeline.culling));
     bound.SetDepth(commands, pipeline.depthTest, pipeline.depthWrite, pipeline.depthFunc);
-    bound.SetDepthBias(commands, 0.0f, device.m_vk.m_features.exactDepthBias);
+    bound.SetDepthBias(commands, 0.0f, device.m_depthSlopeBias, device.m_vk.m_features.exactDepthBias);
     state.dirty |= CGxDeviceVulkan::DrawState::DIRTY_CULL | CGxDeviceVulkan::DrawState::DIRTY_DEPTH | CGxDeviceVulkan::DrawState::DIRTY_BIAS;
     return true;
 }

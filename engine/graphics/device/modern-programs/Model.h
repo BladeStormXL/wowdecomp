@@ -85,14 +85,6 @@ enum class ModelBlend : uint8_t {
     AddedOver = 7,
 };
 
-/// The two clients number the shaders of their files alike but do not mean the same by them.
-enum class ModelNumbering : uint8_t {
-    /// The files of the newer clients.
-    Newer,
-    /// Those of 3.3.5, where the client itself makes the number from the blend, the combiners and the coordinates.
-    Stock,
-};
-
 constexpr uint32_t MODEL_MAX_PICTURES = 4;
 /// For a texture that a file does not name or that cannot be read: the filling puts the flat picture that changes nothing. In
 /// place of the first one the batch adds nothing, multiplies by nothing or is not seen; one that hides what is behind it is
@@ -133,15 +125,13 @@ struct ModelMaterial {
     /// with six, of which its programs read three: the first ones are taken. The programs of 0x8022 and 0x8023 are a guess,
     /// made from what their batches hold.
     uint16_t shader = 0;
-    ModelNumbering numbering = ModelNumbering::Newer;
     uint8_t textureCount = 1;
     ModelBlend blend = ModelBlend::Opaque;
-    /// The flags of the material: 0x1 no light. The 3.3.5 client sets it for every blend from Multiplied on, whatever the file
-    /// says; the filling does what is given here. That client ends at MultipliedTwice, so no light on AddedOver is a guess.
+    /// The flags of the material: 0x1 no light. A caller that wants no light on what multiplies, whatever the file says,
+    /// gives it here for those blends: the filling does what is given.
     bool unlit = false;
-    /// 0x2: none of the fogs of the frame or of the group. The 3.3.5 client does so; that the newer ones do is a guess. The grid
-    /// of lit fog stays: a pass puts it over all that writes a depth whatever its flags, so the batches that read it
-    /// themselves do as well.
+    /// 0x2: none of the fogs of the frame or of the group. The grid of lit fog stays: a pass puts it over all that writes a
+    /// depth whatever its flags, so the batches that read it themselves do as well.
     bool unfogged = false;
     /// 0x1000: the edge fades where it comes near what is behind it. Blended batches alone. The records of
     /// the files that say how it fades name materials with this flag and no other.
@@ -207,7 +197,7 @@ struct ModelState {
     float fogShare = 1.0f;
 };
 
-/// Three rows of four: what gives number i of a place is row i multiplied with (place, 1), as the client lays its bones.
+/// Three rows of four: what gives number i of a place is row i multiplied with (place, 1).
 struct ModelBone {
     std::array<float, 12> rows = { 1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f };
 };
@@ -228,7 +218,7 @@ struct ModelPlacement {
     /// The bones of this copy lead to view space already, so toGround is not read. Off: they lead to the space of the model.
     /// Bones in any other space work as well, with what leads from there to ground space in toGround.
     bool bonesToView = false;
-    /// What lights this copy in place of Frame::light: the colours of a room, or of what the game lights otherwise. All
+    /// What lights this copy in place of Frame::light: the colours of a room, or of what the caller lights otherwise. All
     /// of it counts but linear, which is that of the frame. Null: the light of the frame.
     /// Its highlightColour is the one of the shine of pixel number 34, whatever its strength: black, none.
     const Light* light = nullptr;
@@ -261,7 +251,7 @@ enum class ModelVertices : uint8_t {
 };
 
 /// An edge of light on a model, by its brightness and by how much it turns away from the eye. No file asks for one: it is for
-/// what the game puts on a model. The colours replace those of the batch.
+/// what the caller puts on a model. The colours replace those of the batch.
 struct ModelGlow {
     /// The colours where the picture is dark, of the brightness middleAt, and bright.
     Vector3 dark;
@@ -285,7 +275,6 @@ struct ModelGlow {
 struct ModelKind {
     /// As in the material.
     uint16_t shader = 0;
-    ModelNumbering numbering = ModelNumbering::Newer;
     uint8_t textureCount = 1;
     ModelBlend blend = ModelBlend::Opaque;
     bool unfogged = false;
@@ -325,11 +314,6 @@ enum class ModelChoice : uint8_t {
     Textures,
     /// A blend past the last one of the files.
     Blend,
-    /// Stock files: the client merged the batch into another one and draws nothing for it.
-    Merged,
-    /// Stock files: a way to combine that no newer shader has. One texture that is a decal, added, doubled or faded; two
-    /// where the second is added whole on a batch that is not opaque, or that go by Add_Mod or Mod2x_Mod2x.
-    StockCombiner,
     /// Blended batches, and those that write no depth, are not in the prepass.
     UnwrittenPrepass,
     /// Not written yet.
@@ -466,8 +450,8 @@ bool FillModelLight(const SceneFrame& frame, const ModelPlacement& copy, std::sp
 /**
  * Pixel stage, a block for each draw: how the alpha is used, the fogs, the weights of the textures, and the light of each copy.
  *
- * What multiplies the picture leads to white, or to the grey that changes nothing, as the client has it: by the fogs of the
- * list where the frame or the state has some, and the grid of lit fog is not read then; by the grid else.
+ * What multiplies the picture leads to white, or to the grey that changes nothing, so that it fades away in the fog:
+ * by the fogs of the list where the frame or the state has some, and the grid of lit fog is not read then; by the grid else.
  *
  * @param copies  1 to MODEL_MAX_COPIES; ModelSurfaceBytes(count) are written
  * @return false also when there are none or too many
@@ -554,11 +538,8 @@ bool FillModelFirstBones(std::span<const uint32_t> firstBones, std::span<std::by
 /// Pixel stage, a block for each material: the number of its combiner. Nothing to draw with for a refused one, but it is written.
 bool FillModelMaterial(const ModelMaterial& material, const ModelQuality& quality, std::span<std::byte> to);
 
-/// The fade of a batch without a record, which most files made before there were any have. Shader 0x8021, the domes of
-/// mist: 0.72, 0.385 and 1.22, the numbers of the records nobody tuned. Tuned ones are steps of an eighteenth, these are
-/// not, and many files hold them alike. A surface seen at more than about 67 degrees from its normal does not show at all,
-/// so the outline of a dome is a slope and not a line. That the newer clients give these numbers is deduced from the files,
-/// not known. For the other shaders nothing is known: the fade with the cosine stays.
+/// The fade of a batch without a record. For shader 0x8021, the domes of mist, the numbers most records of the files hold:
+/// 0.72, 0.385 and 1.22, so that the outline of a dome is a slope and not a line. For the others the fade with the cosine.
 ModelEdgeFade DefaultEdgeFade(uint16_t shader);
 
 /// Vertex stage, a block for each material.

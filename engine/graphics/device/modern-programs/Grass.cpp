@@ -1,7 +1,6 @@
 #include "engine/graphics/device/modern-programs/Grass.h"
 
 #include <algorithm>
-#include <bit>
 #include <cmath>
 #include <cstring>
 #include <numbers>
@@ -137,99 +136,11 @@ bool Finite(const Vector3& v) {
 }
 
 // ---------------------------------------------------------------------------------------------------------------
-// The sequence of a chunk
+// The ground under a plant
 // ---------------------------------------------------------------------------------------------------------------
 
-/// The random numbers of the older client (engine/math/crandom), written again so that this library stands alone.
-constexpr uint32_t RANDOM_TABLE[64] = {
-    0x9927148E, 0x08C7AAFD, 0x1F3EE6D5, 0xDA55BBF6, 0x6A4AA075, 0xFF97BDE8, 0x9FBC9BDE, 0x46A18A81,
-    0x63E30B6E, 0x5D6C7A76, 0xCA69D388, 0x25B947C3, 0x3FA2AB83, 0xBA7C41A6, 0x0195ACE5, 0xC109CF7E,
-    0x717062D9, 0x0205DB8D, 0x54EF8724, 0x3037D4C6, 0x7BCB1BD0, 0xECD8E4B8, 0xDCADCE49, 0xC494A913,
-    0x0DAE398F, 0x0EDD5218, 0x85F5FA78, 0x6DAFD258, 0x3B53B2A4, 0xBE50A551, 0x11F42DFC, 0xF1169848,
-    0x663DDF86, 0x2F2E445E, 0x176B0736, 0xB64C298B, 0xE75F89E2, 0xE121A7CD, 0xED65C94D, 0x239CEEFE,
-    0x04B77D33, 0x402A9A9E, 0xF35B10B3, 0x921C7782, 0x571E4E20, 0x8C067222, 0xFB732C67, 0xBF0AC259,
-    0x0CF95C79, 0x68121A28, 0x42193474, 0xF884C0B1, 0x9D15F038, 0x6F3AF260, 0x91EB90B4, 0x61357F1D,
-    0x5603325A, 0x932BC5A3, 0x434B0F80, 0x3CE0A8F7, 0x2664D196, 0x4FCC45D7, 0xB5E9B0C8, 0xEA31D600,
-};
-
-class Sequence {
-    public:
-    explicit Sequence(uint32_t seed) : m_sum(seed), m_at((seed % 59) << 10 | (seed % 61) << 2 | (seed % 53) << 18 | (seed % 47) << 26) {}
-
-    uint32_t Next() {
-        const uint32_t i3 = Back(this->m_at >> 24, 4, 188);
-        const uint32_t i2 = Back(this->m_at >> 16 & 0xFF, 12, 212);
-        const uint32_t i1 = Back(this->m_at >> 8 & 0xFF, 24, 236);
-        const uint32_t i0 = Back(this->m_at & 0xFF, 28, 244);
-
-        this->m_sum += std::rotl(Word(i3), 1) ^ std::rotl(Word(i2), 2) ^ std::rotl(Word(i1), 3) ^ Word(i0);
-        this->m_at = i3 << 24 | i2 << 16 | i1 << 8 | i0;
-        return this->m_sum;
-    }
-
-    /// Between -1 and 1.
-    float Signed() {
-        const uint32_t number = this->Next();
-        const float part = std::bit_cast<float>((number & 0x7FFFFF) | 0x3F800000);
-        return static_cast<int32_t>(number) >= 0 ? part - 2.0f : 2.0f - part;
-    }
-
-    private:
-    static uint32_t Back(uint32_t at, uint32_t by, uint32_t size) {
-        return at >= by ? at - by : at + size - by;
-    }
-
-    /// Four bytes of the table from any byte of it on, the lowest first.
-    static uint32_t Word(uint32_t at) {
-        const uint32_t low = RANDOM_TABLE[at / 4];
-        const uint32_t shift = at % 4 * 8;
-        return shift == 0 ? low : low >> shift | RANDOM_TABLE[at / 4 + 1] << (32 - shift);
-    }
-
-    uint32_t m_sum;
-    uint32_t m_at;
-};
-
-/// The places of the table that shares the plants of an effect between its doodads, and how far apart a doodad's are.
-constexpr uint32_t SHARES = 100;
-constexpr uint32_t SHARE_WALK = 37;
-constexpr uint8_t NO_DOODAD = 0xFF;
 constexpr uint8_t NO_RUN = 0xFF;
-constexpr float STEEPEST = 0.4f;
-/// The fade starts at this share of its end at the latest: the rule of the older client.
-constexpr float LATEST_FADE = 0.85f;
 constexpr float PI = 3.14159265f;
-
-/// Which doodad of an effect each of the SHARES places has: each takes its share of them, spread evenly.
-void ShareDoodads(const GrassEffect& effect, std::array<uint8_t, SHARES>& shares) {
-    shares.fill(NO_DOODAD);
-
-    std::array<float, GRASS_DOODADS> weights;
-    float whole = 0.0f;
-
-    for (uint32_t i = 0; i < GRASS_DOODADS; i++) {
-        weights[i] = std::isfinite(effect.weights[i]) && effect.weights[i] > 0.0f ? effect.weights[i] : 0.0f;
-        whole += weights[i];
-    }
-
-    if (!(whole > 0.0f) || !std::isfinite(whole)) {
-        return;
-    }
-
-    float sum = 0.0f;
-    uint32_t slot = 0;
-    uint32_t done = 0;
-
-    for (uint32_t i = 0; i < GRASS_DOODADS; i++) {
-        sum += weights[i];
-        const uint32_t upTo = std::min(static_cast<uint32_t>(std::lround(sum * static_cast<float>(SHARES) / whole)), SHARES);
-
-        for (; done < upTo; done++) {
-            shares[slot % SHARES] = static_cast<uint8_t>(i);
-            slot += SHARE_WALK;
-        }
-    }
-}
 
 uint32_t Corner(uint32_t row, uint32_t column) {
     return row * 17 + column;
@@ -239,13 +150,7 @@ uint32_t Middle(uint32_t row, uint32_t column) {
     return row * 17 + 9 + column;
 }
 
-struct Normal {
-    float x = 0.0f;
-    float y = 0.0f;
-    float z = 0.0f;
-};
-
-Normal Unit(float x, float y, float z) {
+Vector3 Unit(float x, float y, float z) {
     const float length = std::sqrt(x * x + y * y + z * z);
     return { x / length, y / length, z / length };
 }
@@ -255,164 +160,87 @@ uint8_t Byte(float share) {
     return std::isfinite(share) ? static_cast<uint8_t>(std::clamp(share, 0.0f, 1.0f) * 255.0f + 0.5f) : 0;
 }
 
-/// A plant that took its turn in the sequence of its chunk.
-struct Turn {
-    /// Which draw of a cell it belongs to, and that cell.
-    uint32_t draw = 0;
-    uint32_t cellRow = 0;
-    uint32_t cellColumn = 0;
-    uint32_t layer = 0;
-    uint32_t doodad = 0;
-    /// Its place in the cell, down the rows and across the columns, from 0 to the side of a cell.
-    float down = 0.0f;
-    float across = 0.0f;
-    /// The three vertices of the triangle under it and its share of each.
+/// The triangle of ground under a place of a cell.
+struct Under {
+    /// Its three vertices and the share of the place each has.
     uint32_t middle = 0;
     uint32_t first = 0;
     uint32_t second = 0;
     float middleShare = 0.0f;
     float firstShare = 0.0f;
     float secondShare = 0.0f;
-    Normal normal;
-    /// Its turn about the vertical, in radians, and its size.
-    float yaw = 0.0f;
-    float size = 0.0f;
-    /// Its rank among the plants of the chunk that took a turn, from 1.
-    uint32_t rank = 0;
+    Vector3 normal;
 };
 
-/// What of a chunk is the same for its two passes.
-struct Ground {
-    std::array<std::array<uint8_t, SHARES>, GRASS_LAYERS> shares;
-    uint32_t density = 0;
-};
+bool HasGround(const GrassChunk& chunk) {
+    return chunk.heights.size() >= GRASS_CHUNK_VERTICES;
+}
 
-/**
- * Plays the sequence of a chunk and gives every plant that takes a turn to @p take. Both passes of PlantGrass go through
- * here, so that they see the same plants.
- *
- * @return how many plants took a turn
- */
-template <typename Take>
-uint32_t PlaySequence(const GrassChunk& chunk, const Ground& ground, const Take& take) {
+/// Of a chunk that HasGround and a cell that is there: the triangle is of the middle of the cell and two of its corners.
+Under GroundUnder(const GrassChunk& chunk, uint32_t row, uint32_t column, float down, float across) {
     constexpr float CELL = GRASS_CELL_SIDE;
     constexpr float HALF = CELL / 2.0f;
-    // The corners of a cell, round it, and the two ends of each of its four triangles.
+    // The corners of a cell, round it from the one the cell is named by. The triangle of a side has the corner of its number
+    // and the next one: side 0 is on the row of the cell, 1 on the next column, 2 on the next row, 3 on its column.
     constexpr float ACROSS[4] = { 0.0f, CELL, CELL, 0.0f };
     constexpr float DOWN[4] = { 0.0f, 0.0f, CELL, CELL };
-    constexpr uint32_t ENDS[4][2] = { { 3, 0 }, { 0, 1 }, { 2, 3 }, { 1, 2 } };
+    const uint32_t corners[4] = { Corner(row, column), Corner(row, column + 1), Corner(row + 1, column + 1), Corner(row + 1, column) };
 
-    Sequence sequence(chunk.column | chunk.row << 16);
+    // The two diagonals of the cell part the four.
+    const bool isNear = across + down <= CELL;
+    const uint32_t a = across > down ? (isNear ? 0 : 1) : (isNear ? 3 : 2);
+    const uint32_t b = (a + 1) % 4;
 
-    // All the cells are drawn first, then the plants of each.
-    std::array<std::array<uint8_t, 2>, GRASS_FULL_DENSITY> cells;
+    Under under;
+    under.middle = Middle(row, column);
+    under.first = corners[a];
+    under.second = corners[b];
 
-    for (uint32_t draw = 0; draw < ground.density; draw++) {
-        cells[draw][0] = static_cast<uint8_t>(sequence.Next() & 7);
-        cells[draw][1] = static_cast<uint8_t>(sequence.Next() & 7);
-    }
+    const float riseA = chunk.heights[under.first] - chunk.heights[under.middle];
+    const float riseB = chunk.heights[under.second] - chunk.heights[under.middle];
+    const float ax = ACROSS[a] - HALF;
+    const float ay = DOWN[a] - HALF;
+    const float bx = ACROSS[b] - HALF;
+    const float by = DOWN[b] - HALF;
+    const float area = ax * by - bx * ay;
+    const float x = across - HALF;
+    const float y = down - HALF;
 
-    uint32_t rank = 0;
+    under.firstShare = (x * by - bx * y) / area;
+    under.secondShare = (ax * y - x * ay) / area;
+    under.middleShare = 1.0f - under.firstShare - under.secondShare;
 
-    for (uint32_t draw = 0; draw < ground.density; draw++) {
-        const uint32_t column = cells[draw][0];
-        const uint32_t row = cells[draw][1];
-
-        if ((chunk.empty[row] >> column & 1) != 0 || (chunk.holes[row] >> column & 1) != 0) {
-            continue;
-        }
-
-        const uint32_t layer = chunk.layers[row][column];
-        const GrassEffect* effect = layer < GRASS_LAYERS ? chunk.effects[layer] : nullptr;
-
-        if (!effect) {
-            continue;
-        }
-
-        const uint32_t each = std::min(effect->density ? effect->density : 8u, GRASS_MOST_IN_A_DRAW);
-        const uint32_t corners[4] = { Corner(row, column), Corner(row, column + 1), Corner(row + 1, column + 1), Corner(row + 1, column) };
-        const uint32_t middle = Middle(row, column);
-
-        for (uint32_t i = 0; i < each; i++) {
-            Turn turn;
-            turn.across = sequence.Signed() * HALF + HALF;
-            turn.down = sequence.Signed() * HALF + HALF;
-
-            const uint8_t doodad = ground.shares[layer][(draw + i) % SHARES];
-
-            if (doodad == NO_DOODAD || !effect->doodads[doodad].known) {
-                continue;
-            }
-
-            const GrassDoodad& row4 = effect->doodads[doodad];
-
-            // The triangle of the cell under the place: the middle vertex and two corners.
-            const uint32_t triangle = (turn.down - turn.across < 0.0f ? 1 : 0) + (turn.across + turn.down - CELL > 0.0f ? 2 : 0);
-            const uint32_t a = ENDS[triangle][0];
-            const uint32_t b = ENDS[triangle][1];
-            const float heightMiddle = chunk.heights[middle];
-            const float heightA = chunk.heights[corners[a]];
-            const float heightB = chunk.heights[corners[b]];
-            const float ax = ACROSS[a] - HALF;
-            const float ay = DOWN[a] - HALF;
-            const float bx = ACROSS[b] - HALF;
-            const float by = DOWN[b] - HALF;
-            const float area = ax * by - bx * ay;
-            const float qx = turn.across - HALF;
-            const float qy = turn.down - HALF;
-
-            turn.firstShare = (qx * by - bx * qy) / area;
-            turn.secondShare = (ax * qy - qx * ay) / area;
-            turn.middleShare = 1.0f - turn.firstShare - turn.secondShare;
-
-            // The slope across the columns, where the world's y falls, and down the rows, where its x falls.
-            const float slopeAcross = ((heightA - heightMiddle) * by - (heightB - heightMiddle) * ay) / area;
-            const float slopeDown = (ax * (heightB - heightMiddle) - bx * (heightA - heightMiddle)) / area;
-            turn.normal = Unit(slopeDown, slopeAcross, 1.0f);
-
-            if (!(turn.normal.z >= STEEPEST)) {
-                continue;
-            }
-
-            turn.yaw = (sequence.Signed() + 1.0f) * PI;
-            turn.size = (row4.sizeLow + row4.sizeHigh) / 2.0f + (row4.sizeHigh - row4.sizeLow) / 2.0f * sequence.Signed();
-            turn.rank = ++rank;
-            turn.draw = draw;
-            turn.cellRow = row;
-            turn.cellColumn = column;
-            turn.layer = layer;
-            turn.doodad = doodad;
-            turn.middle = middle;
-            turn.first = corners[a];
-            turn.second = corners[b];
-            take(turn, row4);
-        }
-    }
-
-    return rank;
+    // The slope across the columns, where the world's y falls, and down the rows, where its x falls.
+    const float slopeAcross = (riseA * by - riseB * ay) / area;
+    const float slopeDown = (ax * riseB - bx * riseA) / area;
+    under.normal = Unit(slopeDown, slopeAcross, 1.0f);
+    return under;
 }
 
 /// A plant as the card reads it.
-GrassInstance MakeInstance(const GrassChunk& chunk, const GrassPlanting& planting, const Turn& turn, const GrassDoodad& doodad) {
+///
+/// @param rank  among the plants of the list, from 1
+GrassInstance MakeInstance(const GrassChunk& chunk, const GrassPlanting& planting, const GrassPlant& set, const GrassDoodad& doodad, uint32_t rank) {
+    const Under under = GroundUnder(chunk, set.row, set.column, set.down, set.across);
     GrassInstance plant;
 
     // On the numbers a world place can hold, then from the corner: a caller that draws from world places and one that
     // draws from the chunk get the same plant.
-    const float x = chunk.corner.x - static_cast<float>(turn.cellRow) * GRASS_CELL_SIDE - turn.down;
-    const float y = chunk.corner.y - static_cast<float>(turn.cellColumn) * GRASS_CELL_SIDE - turn.across;
-    const float z = chunk.corner.z + chunk.heights[turn.middle] * turn.middleShare + chunk.heights[turn.first] * turn.firstShare
-        + chunk.heights[turn.second] * turn.secondShare;
+    const float x = chunk.corner.x - static_cast<float>(set.row) * GRASS_CELL_SIDE - set.down;
+    const float y = chunk.corner.y - static_cast<float>(set.column) * GRASS_CELL_SIDE - set.across;
+    const float z = chunk.corner.z + chunk.heights[under.middle] * under.middleShare + chunk.heights[under.first] * under.firstShare
+        + chunk.heights[under.second] * under.secondShare;
     plant.place = { x - chunk.corner.x, y - chunk.corner.y, z - chunk.corner.z };
 
-    plant.normal = { Byte(turn.normal.x * 0.5f + 0.5f), Byte(turn.normal.y * 0.5f + 0.5f), Byte(turn.normal.z * 0.5f + 0.5f) };
+    plant.normal = { Byte(under.normal.x * 0.5f + 0.5f), Byte(under.normal.y * 0.5f + 0.5f), Byte(under.normal.z * 0.5f + 0.5f) };
     plant.push = Byte(doodad.push / 4.0f);
 
     for (uint32_t i = 0; i < 3; i++) {
         if ((doodad.flags & GRASS_OWN_COLOUR) != 0 || chunk.colours.size() < GRASS_CHUNK_VERTICES) {
             plant.colour[i] = 127;
         } else {
-            const float colour = static_cast<float>(chunk.colours[turn.middle][i]) * turn.middleShare + static_cast<float>(chunk.colours[turn.first][i]) * turn.firstShare
-                + static_cast<float>(chunk.colours[turn.second][i]) * turn.secondShare + 0.5f;
+            const float colour = static_cast<float>(chunk.colours[under.middle][i]) * under.middleShare + static_cast<float>(chunk.colours[under.first][i]) * under.firstShare
+                + static_cast<float>(chunk.colours[under.second][i]) * under.secondShare + 0.5f;
             plant.colour[i] = static_cast<uint8_t>(std::clamp(colour, 0.0f, 255.0f));
         }
     }
@@ -420,13 +248,13 @@ GrassInstance MakeInstance(const GrassChunk& chunk, const GrassPlanting& plantin
     plant.colour[3] = 255;
 
     // The turn as a quaternion: about the vertical first.
-    float w = std::cos(turn.yaw / 2.0f);
-    float v[3] = { 0.0f, 0.0f, std::sin(turn.yaw / 2.0f) };
+    float w = std::cos(set.turn / 2.0f);
+    float v[3] = { 0.0f, 0.0f, std::sin(set.turn / 2.0f) };
 
     if ((doodad.flags & GRASS_LEANS_WITH_GROUND) != 0) {
         // Then from the vertical to the normal of the ground, about the level line.
-        const Normal line = Unit(-turn.normal.y, turn.normal.x, 1.0e-9f);
-        const float half = std::acos(std::clamp(turn.normal.z, -1.0f, 1.0f)) / 2.0f;
+        const Vector3 line = Unit(-under.normal.y, under.normal.x, 1.0e-9f);
+        const float half = std::acos(std::clamp(under.normal.z, -1.0f, 1.0f)) / 2.0f;
         const float sine = std::sin(half);
         const float cosine = std::cos(half);
         const float l[3] = { line.x * sine, line.y * sine, 0.0f };
@@ -452,8 +280,8 @@ GrassInstance MakeInstance(const GrassChunk& chunk, const GrassPlanting& plantin
 
     plant.axis = { Byte(v[0] * scale * 0.5f + 0.5f), Byte(v[1] * scale * 0.5f + 0.5f), Byte(v[2] * scale * 0.5f + 0.5f) };
     plant.angle = Byte(std::atan2(length, w) / PI);
-    plant.size = Byte(turn.size / 2.0f);
-    plant.phase = static_cast<uint8_t>(((GrassChunkPhase(chunk.column, chunk.row) + planting.phaseStart + turn.rank) * 2654435761u) >> 24);
+    plant.size = Byte(set.size / 2.0f);
+    plant.phase = static_cast<uint8_t>(((GrassChunkPhase(chunk.column, chunk.row) + planting.phaseStart + rank) * 2654435761u) >> 24);
     return plant;
 }
 
@@ -485,8 +313,8 @@ float GrassFadeEnd(const GrassSettings& settings) {
 }
 
 float GrassFadeStart(const GrassSettings& settings) {
-    const float latest = GrassFadeEnd(settings) * LATEST_FADE;
-    return std::isfinite(settings.groundEffectFade) ? std::clamp(settings.groundEffectFade, 0.0f, latest) : latest;
+    const float end = GrassFadeEnd(settings);
+    return std::isfinite(settings.groundEffectFade) ? std::clamp(settings.groundEffectFade, 0.0f, end) : end;
 }
 
 uint32_t GrassDensityAt(const GrassSettings& settings, float distance) {
@@ -529,59 +357,68 @@ uint32_t GrassCount(const GrassRun& run, const GrassPlanting& planting, uint32_t
     return parts == 0 ? 0 : run.upTo[parts - 1];
 }
 
-bool PlantGrass(const GrassChunk& chunk, const GrassPlanting& planting, std::span<GrassInstance> plants, std::span<GrassRun> runs, GrassPlanted& planted) {
+Vector3 GrassGroundNormal(const GrassChunk& chunk, uint32_t row, uint32_t column, float down, float across) {
+    return HasGround(chunk) && row < GRASS_CELLS && column < GRASS_CELLS ? GroundUnder(chunk, row, column, down, across).normal : Vector3();
+}
+
+bool PlantGrass(const GrassChunk& chunk, std::span<const GrassPlant> list, const GrassPlanting& planting, std::span<GrassInstance> plants, std::span<GrassRun> runs,
+    GrassPlanted& planted) {
     planted = {};
 
-    Ground ground;
-    ground.density = PlantedDensity(planting);
+    const uint32_t density = PlantedDensity(planting);
 
-    if (chunk.heights.size() < GRASS_CHUNK_VERTICES || ground.density == 0) {
+    if (!HasGround(chunk) || density == 0) {
         return true;
     }
 
-    // The models of the chunk, in the order of their numbers, and the run of each doodad of each layer.
+    // The models of the chunk, in the order of their numbers, and the run of each doodad.
+    const std::span<const GrassDoodad> doodads = chunk.doodads.first(std::min<size_t>(chunk.doodads.size(), GRASS_MAX_RUNS));
     std::array<uint32_t, GRASS_MAX_RUNS> models;
     uint32_t modelCount = 0;
 
-    for (uint32_t layer = 0; layer < GRASS_LAYERS; layer++) {
-        if (!chunk.effects[layer]) {
-            continue;
-        }
-
-        ShareDoodads(*chunk.effects[layer], ground.shares[layer]);
-
-        for (const GrassDoodad& doodad : chunk.effects[layer]->doodads) {
-            if (doodad.known && doodad.model != GRASS_NO_MODEL && std::find(models.begin(), models.begin() + modelCount, doodad.model) == models.begin() + modelCount) {
-                models[modelCount++] = doodad.model;
-            }
+    for (const GrassDoodad& doodad : doodads) {
+        if (doodad.model != GRASS_NO_MODEL && std::find(models.begin(), models.begin() + modelCount, doodad.model) == models.begin() + modelCount) {
+            models[modelCount++] = doodad.model;
         }
     }
 
     std::sort(models.begin(), models.begin() + modelCount);
 
-    std::array<std::array<uint8_t, GRASS_DOODADS>, GRASS_LAYERS> runOf;
+    std::array<uint8_t, GRASS_MAX_RUNS> runOf;
+    runOf.fill(NO_RUN);
 
-    for (uint32_t layer = 0; layer < GRASS_LAYERS; layer++) {
-        for (uint32_t i = 0; i < GRASS_DOODADS; i++) {
-            runOf[layer][i] = NO_RUN;
-
-            if (chunk.effects[layer] && chunk.effects[layer]->doodads[i].known && chunk.effects[layer]->doodads[i].model != GRASS_NO_MODEL) {
-                runOf[layer][i] = static_cast<uint8_t>(std::find(models.begin(), models.begin() + modelCount, chunk.effects[layer]->doodads[i].model) - models.begin());
-            }
+    for (size_t i = 0; i < doodads.size(); i++) {
+        if (doodads[i].model != GRASS_NO_MODEL) {
+            runOf[i] = static_cast<uint8_t>(std::find(models.begin(), models.begin() + modelCount, doodads[i].model) - models.begin());
         }
     }
 
+    const auto runOfPlant = [&](const GrassPlant& plant) {
+        const bool inCell = plant.row < GRASS_CELLS && plant.column < GRASS_CELLS && plant.down >= 0.0f && plant.down <= GRASS_CELL_SIDE && plant.across >= 0.0f
+            && plant.across <= GRASS_CELL_SIDE;
+
+        if (!inCell || plant.doodad >= doodads.size()) {
+            return NO_RUN;
+        }
+
+        const Under under = GroundUnder(chunk, plant.row, plant.column, plant.down, plant.across);
+        const bool stands = std::isfinite(chunk.heights[under.middle]) && std::isfinite(chunk.heights[under.first]) && std::isfinite(chunk.heights[under.second]);
+        return stands ? runOf[plant.doodad] : NO_RUN;
+    };
+
     // First the counts of each run, by part of the density.
     std::array<GrassRun, GRASS_MAX_RUNS> found;
+    uint32_t above = 0;
 
-    planted.turns = PlaySequence(chunk, ground, [&](const Turn& turn, const GrassDoodad&) {
-        const uint8_t run = runOf[turn.layer][turn.doodad];
+    for (const GrassPlant& plant : list) {
+        const uint8_t run = runOfPlant(plant);
+        above = std::clamp<uint32_t>(plant.density, above, density - 1);
 
         if (run != NO_RUN) {
             found[run].count++;
-            found[run].upTo[turn.draw * GRASS_DENSITY_STEPS / ground.density]++;
+            found[run].upTo[above * GRASS_DENSITY_STEPS / density]++;
         }
-    });
+    }
 
     uint32_t first = 0;
     uint32_t runCount = 0;
@@ -621,13 +458,16 @@ bool PlantGrass(const GrassChunk& chunk, const GrassPlanting& planting, std::spa
     }
 
     // Then the plants, each at its place in its run.
-    PlaySequence(chunk, ground, [&](const Turn& turn, const GrassDoodad& doodad) {
-        const uint8_t run = runOf[turn.layer][turn.doodad];
+    uint32_t rank = 0;
+
+    for (const GrassPlant& plant : list) {
+        const uint8_t run = runOfPlant(plant);
+        rank++;
 
         if (run != NO_RUN) {
-            plants[next[run]++] = MakeInstance(chunk, planting, turn, doodad);
+            plants[next[run]++] = MakeInstance(chunk, planting, plant, doodads[plant.doodad], rank);
         }
-    });
+    }
 
     return true;
 }

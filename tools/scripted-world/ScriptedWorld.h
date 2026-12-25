@@ -475,5 +475,8 @@ void TraceOutOfRange(uint32_t typeId);
 uint32_t MapOfManager();
 /** The steps every scene starts and ends with. */
 void StepsEnterWorld(Script& script);
+/** Its two halves: up to the character list, and from there. */
+void StepsLogin(Script& script);
+void StepsEnterWorldFromList(Script& script);
 void StepsLogout(Script& script);
 void StepsQuit(Script& script);

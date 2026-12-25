@@ -47,7 +47,7 @@ add_library(dxil-spirv STATIC
     without-direct3d-11/module_dxbc_ir.cpp
 )
 
-# Only the C interface is for the rest of the client.
+# Only the C interface is for the caller.
 target_include_directories(dxil-spirv
     SYSTEM PUBLIC
         ${CMAKE_CURRENT_SOURCE_DIR}
@@ -67,14 +67,14 @@ target_compile_definitions(dxil-spirv
 )
 
 # Its warnings are its own. It is written without run time type information, and without exceptions too, but it is
-# compiled with them: its code writes through a null pointer when its allocator gives one, so the client's allocator
-# throws instead, and the exception must cross this code with its objects destroyed on the way. A function and a datum
-# each get their section, so that a link can leave out what nothing calls.
+# compiled with them: its code writes through a null pointer when its allocator gives one, so the functions the caller
+# gives for its memory throw instead, and the exception must cross this code with its objects destroyed on the way. A
+# function and a datum each get their section, so that a link can leave out what nothing calls.
 target_compile_options(dxil-spirv PRIVATE -w -fno-rtti -ffunction-sections -fdata-sections)
 
-# A link that is optimized across files (the Release build with ThinLTO) drops what is not called by itself; any other
-# is told to.
-if (WOWDECOMP_THIN_LTO)
+# A link that is optimized across files drops what is not called by itself; any other is told to. The caller sets
+# DXIL_SPIRV_THIN_LTO_IN_RELEASE when its Release build is linked so; without it every link is told.
+if (DXIL_SPIRV_THIN_LTO_IN_RELEASE)
     target_link_options(dxil-spirv INTERFACE $<$<NOT:$<CONFIG:Release>>:-Wl,--gc-sections>)
 else ()
     target_link_options(dxil-spirv INTERFACE -Wl,--gc-sections)

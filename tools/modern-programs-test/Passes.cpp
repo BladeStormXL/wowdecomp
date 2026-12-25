@@ -382,6 +382,11 @@ void CheckOcclusionBlock() {
     const PassView view = { 0.75f, 0.5f };
     PassSettings settings;
     settings.ssao = 3;
+
+    // Those of ASSAO: what a caller leaves out keeps the look its programs were made for.
+    const Bytes plain = Filled(OCCLUSION_BYTES, [&](std::span<std::byte> to) { return FillOcclusion(frame, view, settings, {}, 0, to); }, "the block with the defaults");
+    Expect(RowIs(plain, 5, 1.2f, 4.3f, 1.5f, 0.98f) && RowIsNear(plain, 6, -1.0f / 250, 1.2f, 0.06f, 1.0f / (1.2f * 1.2f / 0.5f)), "the defaults of the occlusion");
+
     OcclusionValues values;
     values.radius = 2.0f;
     values.multiplier = 1.5f;

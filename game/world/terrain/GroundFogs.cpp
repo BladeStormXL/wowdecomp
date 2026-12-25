@@ -172,8 +172,9 @@ RowFog FogOf(const LightDataRow& row) {
         fog.heightDensity = Positive(row.fogHeightDensity) / YARDS_OF_A_DENSITY;
         fog.height = std::isfinite(row.fogHeight) ? row.fogHeight : 0.0f;
 
+        // The row has the constant first, the programs the third power.
         if (finite && given) {
-            std::copy(std::begin(curve), std::end(curve), fog.heightCurve.begin());
+            std::reverse_copy(std::begin(curve), std::end(curve), fog.heightCurve.begin());
         }
     }
 

@@ -11,6 +11,7 @@
 #include "engine/formats/layouts/ModelChunks.h"
 #include "engine/models/ModelDrawnBatches.h"
 #include "engine/models/ModelFilePrograms.h"
+#include "engine/models/ModelStockShaders.h"
 #include "tools/render-bench/ModelUse.h"
 
 // Small files written here to ask for much: lists that lie on one another, a long name every record has, sections
@@ -357,10 +358,79 @@ bool ReadsModel(const Crafted& file, ReadReport& report) {
     return model && ModelUse(*model, random);
 }
 
+/// What a number of a stock file becomes among the newer ones, and the programs of it: the pixel number and the vertex file.
+bool StockShadersAreRight() {
+    using enum StockShaderAnswer;
+    using Blend = ModernPrograms::ModelBlend;
+
+    struct Row {
+        uint16_t effect;
+        uint32_t textures;
+        Blend blend;
+        StockShaderAnswer answer;
+        uint32_t number;
+        std::string_view vertex;
+    };
+
+    constexpr Row ROWS[] = {
+        { 0x8000, 2, Blend::Opaque, Merged, 0, {} },
+        { 0x8001, 2, Blend::Opaque, Drawn, 12, "diffuse_t1_env" },
+        { 0x8002, 2, Blend::Opaque, Drawn, 13, "diffuse_t1_env" },
+        { 0x8003, 2, Blend::Opaque, Drawn, 14, "diffuse_t1_env" },
+        { 0x8004, 2, Blend::Opaque, NoProgram, 0, {} },
+        { 0x0000, 1, Blend::Opaque, Drawn, 0, "diffuse_t1" },
+        { 0x0010, 1, Blend::Blended, Drawn, 1, "diffuse_t1" },
+        { 0x4010, 1, Blend::Blended, Drawn, 1, "diffuse_t2" },
+        { 0x0090, 1, Blend::Added, Drawn, 1, "diffuse_env" },
+        { 0x0020, 1, Blend::Opaque, NoProgram, 0, {} },
+        { 0x0030, 1, Blend::Opaque, NoProgram, 0, {} },
+        { 0x0040, 1, Blend::Opaque, NoProgram, 0, {} },
+        { 0x0050, 1, Blend::Opaque, NoProgram, 0, {} },
+        { 0x0001, 2, Blend::Opaque, Drawn, 2, "diffuse_t1_t2" },
+        { 0x000C, 2, Blend::Opaque, Drawn, 3, "diffuse_t1_env" },
+        { 0x0003, 2, Blend::Opaque, Drawn, 8, "diffuse_t1_t2" },
+        { 0x0003, 2, Blend::CutOut, NoProgram, 0, {} },
+        { 0x0011, 2, Blend::Blended, Drawn, 6, "diffuse_t1_t2" },
+        { 0x0014, 2, Blend::Blended, Drawn, 7, "diffuse_t1_t2" },
+        { 0x0041, 2, Blend::Blended, Drawn, 7, "diffuse_t1_t2" },
+        { 0x0044, 2, Blend::Blended, NoProgram, 0, {} },
+        { 0x0031, 2, Blend::Blended, NoProgram, 0, {} },
+        // Twice the first keeps its mirror; the pairs drawn as a plain product lose it.
+        { 0x0049, 2, Blend::Blended, Drawn, 7, "diffuse_t1_env" },
+        { 0x00C1, 2, Blend::Blended, Drawn, 7, "diffuse_env_t1" },
+        { 0x0021, 2, Blend::Blended, Drawn, 6, "diffuse_t1_t2" },
+        { 0x0029, 2, Blend::Blended, Drawn, 6, "diffuse_t1_t2" },
+        { 0x00A1, 2, Blend::Blended, Drawn, 6, "diffuse_t1_t2" },
+        { 0x00BB, 2, Blend::Opaque, Drawn, 6, "diffuse_t1_t2" },
+        { 0x0048, 2, Blend::Blended, Drawn, 6, "diffuse_t1_t2" },
+    };
+
+    bool whole = true;
+
+    for (const Row& row : ROWS) {
+        ModernPrograms::ModelKind kind;
+        const StockShaderAnswer answer = FindNewerShader(row.effect, row.textures, row.blend, kind.shader);
+        kind.textureCount = static_cast<uint8_t>(row.textures);
+        kind.blend = row.blend;
+        ModernPrograms::ProgramPair programs;
+        const bool isDrawn = ModernPrograms::ChooseModelPrograms(kind, programs) == ModernPrograms::ModelChoice::Chosen;
+        const bool holds = answer == row.answer && isDrawn == (answer == Drawn) && IsRefusedShader(kind.shader) == !isDrawn && programs.vertex.container == row.vertex
+            && (!isDrawn || ModernPrograms::ModelPixelNumber(kind) == row.number);
+
+        if (!holds) {
+            printf("crafted: the stock shader 0x%04X with %u textures and blend %u becomes 0x%04X: FAULT\n", row.effect, row.textures, static_cast<uint32_t>(row.blend), kind.shader);
+            whole = false;
+        }
+    }
+
+    printf("crafted: %zu stock shaders have the number and the programs of the newer files\n", std::size(ROWS));
+    return whole;
+}
+
 } // namespace
 
 bool ModelCrafted() {
-    bool whole = true;
+    bool whole = StockShadersAreRight();
     const PROCESS_MEMORY_COUNTERS memory = Memory();
     // What a file takes shows once it is past the difference of the two.
     printf("crafted: the process holds %.1f MB and has held %.1f MB\n", static_cast<double>(memory.PagefileUsage) / (1024.0 * 1024.0), static_cast<double>(memory.PeakPagefileUsage) / (1024.0 * 1024.0));

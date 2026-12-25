@@ -205,6 +205,7 @@ struct LightDataRow {
     uint32_t endFogHeightColor = 0;
     /// The fields after these, as the file stores them: nothing reads them yet.
     uint32_t later[17] = {};
+    /// The constant is first and the third power last. Supposed of the two curves after it, which have too few rows to tell.
     float fogHeightCoefficients[4] = {};
     float mainFogCoefficients[4] = {};
     float heightDensityFogCoefficients[4] = {};

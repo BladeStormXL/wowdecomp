@@ -6,6 +6,7 @@
 #include "engine/graphics/device/CGxDevice.h"
 #include "engine/graphics/device/Gx.h"
 #include "engine/graphics/device/ScreenPassRenderer.h"
+#include "engine/graphics/shader-effects/ShadowCache.h"
 #include "engine/models/M2Scene.h"
 #include "game/world/World.h"
 #include "game/world/WorldParam.h"
@@ -26,6 +27,15 @@ CVar* s_depthEqual;
 bool s_isOpen;
 ModernPrograms::PassSettings s_settings;
 
+/// The look of the occlusion: how far around a pixel it looks, in yards, how much it darkens, the power of that and the most of it.
+/// What is not here stays as the programs have it by default: the fade between 50 and 300 yards, and the numbers of the edges.
+constexpr float OCCLUSION_RADIUS = 1.85f;
+constexpr float OCCLUSION_MULTIPLIER = 1.1f;
+constexpr float OCCLUSION_POWER = 1.34f;
+constexpr float OCCLUSION_CLAMP = 0.98f;
+/// Multiplies the multiplier. Chosen here.
+constexpr float OCCLUSION_STRENGTH = 2.0f;
+
 CVar* Add(const char* name, const char* help, const char* value) {
     return CVar::Register(name, help, CVAR_FLAGS::CVAR_ARCHIVE, value, nullptr, CATEGORY_GRAPHICS, false, nullptr, false);
 }
@@ -39,10 +49,12 @@ ModernPrograms::PassSettings ReadSettings() {
     settings.ssao = Number(s_ssao, 4);
     settings.ssaoBlur = Number(s_ssaoBlur, 2);
     // Without maps of the sun there is nothing for the mask to read.
-    settings.shadowMaps = ScreenPassDraw::ShowsSunShadows() && CWorldParam::cvar_extShadowQuality->m_intValue > 0 ? ModernPrograms::MAX_SHADOW_MAPS : 0;
+    const bool fitted = CShadowCache::IsFitted();
+    const uint32_t maps = fitted ? CShadowCache::s_mapCount : ModernPrograms::MAX_SHADOW_MAPS;
+    settings.shadowMaps = ScreenPassDraw::ShowsSunShadows() && CWorldParam::cvar_extShadowQuality->m_intValue > 0 ? maps : 0;
     settings.shadowBlendCascades = s_shadowBlendCascades->m_intValue != 0;
-    // The shadow maps of the client leave no margin around what they hold for the wider read.
-    settings.shadowSoft = false;
+    // Only the maps fitted to the view leave a margin around what they hold for the wider read.
+    settings.shadowSoft = fitted && CShadowCache::s_fit.soft;
     // One light is the sun. What reads the mask reads the picture of the lamps with it, and no longer finds the lamps itself: with
     // another pass drawn the lamps are in their picture whatever the setting says.
     settings.localLights = (s_localLights->m_intValue != 0 || settings.ssao || settings.shadowMaps) && CWorldParam::cvar_maxLights->m_intValue > 1;
@@ -143,6 +155,11 @@ void ScreenPassDraw::End(BuildingScene& scene) {
     frame.frame = scene.Frame();
     frame.sun = scene.Sun();
     frame.lamps = s_settings.localLights ? scene.Lamps() : std::span<const ModernPrograms::Lamp>();
+    frame.occlusion.radius = OCCLUSION_RADIUS;
+    frame.occlusion.multiplier = OCCLUSION_MULTIPLIER;
+    frame.occlusion.power = OCCLUSION_POWER;
+    frame.occlusion.clamp = OCCLUSION_CLAMP;
+    frame.occlusion.strength = OCCLUSION_STRENGTH;
     Renderer()->End(frame);
 }
 

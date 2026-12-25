@@ -18,6 +18,7 @@
 #include "engine/models/M2Shared.h"
 #include "engine/models/ModelDraws.h"
 #include "engine/models/ModelGeometry.h"
+#include "engine/models/ModelStockShaders.h"
 
 namespace Modern = ModernPrograms;
 
@@ -524,6 +525,20 @@ void SayRefused(const CM2Model& model, ModelFileSurfaces& file, bool isOfFile, c
     }
 }
 
+/// Has the log say, once for each of the two reasons, that a stock model stays with the programs of the game for a batch that has no
+/// number among the newer files. A batch of a newer file is not told here.
+void SayStockRefused(const CM2Model& model, const Modern::ModelMaterial& material, uint32_t number) {
+    static std::array<bool, 2> s_said = {};
+    const ModelBatch& batch = model.m_shared->GetDraws().drawn.batches[number].batch;
+    const bool isMerged = material.shader == SHADER_OF_MERGED;
+
+    if (batch.flags & ModelBatch::F_STOCK_EFFECT && !s_said[isMerged]) {
+        s_said[isMerged] = true;
+        CGxDevice::Log("Model: %s is drawn by the programs of the game, the first of its kind: its batch %u, of effect 0x%04X with %u textures and blend %u, %s", model.m_shared->m_fileName, number,
+            batch.effect, material.textureCount, static_cast<uint32_t>(material.blend), isMerged ? "is drawn by the one before it" : "has no program among those of the player's files");
+    }
+}
+
 /// The frames in which a pass could not draw all it was given, and the last of them.
 int32_t s_shortFrames = 0;
 int32_t s_shortFrame = -1;
@@ -651,9 +666,13 @@ Modern::ModelMaterial ModelFilePrograms::MaterialOf(const ModelData& data, const
     constexpr uint16_t SOFT_EDGE = 0x1000;
     Modern::ModelMaterial material;
     material.shader = batch.effect;
-    material.numbering = batch.flags & ModelBatch::F_STOCK_EFFECT ? Modern::ModelNumbering::Stock : Modern::ModelNumbering::Newer;
     material.textureCount = static_cast<uint8_t>(std::min<size_t>(stages.size(), UINT8_MAX));
     material.blend = static_cast<Modern::ModelBlend>(std::min<uint16_t>(settings.blend, UINT8_MAX));
+
+    if (batch.flags & ModelBatch::F_STOCK_EFFECT) {
+        FindNewerShader(batch.effect, material.textureCount, material.blend, material.shader);
+    }
+
     material.unlit = settings.flags & ModelFileMaterial::F_UNLIT;
     material.unfogged = settings.flags & ModelFileMaterial::F_UNFOGGED;
     material.softEdge = settings.flags & SOFT_EDGE;
@@ -688,7 +707,7 @@ ModelRenderer::Kind WorldKindOf(ModelRenderer& renderer, const CM2Model& model, 
         kind = ModelRenderer::Kind::Ready;
 
         for (const ModelFileBatch& batch : file.batches) {
-            const ModelRenderer::Kind one = renderer.FindWorldKind(batch.material, batch.vertices, batch.namesBones);
+            const ModelRenderer::Kind one = IsRefusedShader(batch.material.shader) ? ModelRenderer::Kind::Never : renderer.FindWorldKind(batch.material, batch.vertices, batch.namesBones);
 
             if (one == ModelRenderer::Kind::Never) {
                 return one;
@@ -761,7 +780,12 @@ ModelRenderer::Kind KindOf(ModelRenderer& renderer, WorldRenderer& world, const 
         file.hasWords = false;
 
         for (const ModelFileBatch& batch : file.batches) {
-            const ModelRenderer::Kind kind = renderer.FindKind(batch.material, batch.vertices, batch.namesBones, ModelCover::Whole);
+            const bool isRefused = IsRefusedShader(batch.material.shader);
+            const ModelRenderer::Kind kind = isRefused ? ModelRenderer::Kind::Never : renderer.FindKind(batch.material, batch.vertices, batch.namesBones, ModelCover::Whole);
+
+            if (isRefused) {
+                SayStockRefused(model, batch.material, static_cast<uint32_t>(&batch - file.batches.data()));
+            }
 
             if (kind == ModelRenderer::Kind::Never) {
                 file.kind = kind;
