@@ -155,8 +155,9 @@ int32_t CM2Shared::FinishLoadingSkinProfile() {
     for (uint32_t i = 0; i < sequences.size(); i++) {
         ModelKeysState state = sequences[i].flags & ModelSequence::F_KEYS_HELD ? ModelKeysState::Here : ModelKeysState::Apart;
 
-        // Many newer files list sequences they have no key for, here or elsewhere.
-        if (std::string fileName; state == ModelKeysState::Apart && !this->HasLateKeys(i) && !this->HasLateSkeletonKeys(i) && !this->FindKeysFile(i, fileName)) {
+        // Many newer files list sequences they have no key for, here or elsewhere. Those of a skeleton several files use may come
+        // with another model, whose own list names their file.
+        if (std::string fileName; state == ModelKeysState::Apart && !(this->m_skeletonFile && this->HasLateSkeletonKeys(i)) && !this->FindKeysFile(i, fileName)) {
             state = ModelKeysState::Refused;
         }
 
@@ -192,6 +193,7 @@ CM2Shared::CM2Shared(CM2Cache* cache) {
     this->m_fileNameWithoutPath = nullptr;
     this->m_previous = nullptr;
     this->m_next = nullptr;
+    this->m_pathHash = 0;
     this->m_fileNameHash = 0;
     this->m_textures = nullptr;
     this->m_textureCount = 0;
