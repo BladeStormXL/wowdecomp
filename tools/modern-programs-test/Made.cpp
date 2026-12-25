@@ -466,6 +466,67 @@ void OpenAndReadAll(const Bytes& file) {
     }
 }
 
+/**
+ * A deflated stream of no bytes, whose two tables have a single code each.
+ *
+ * @param literalBits   the length of the code that ends the block: 1, 2 or 15
+ * @param distanceBits  the length of the code of the distances: 1, 2 or 15
+ */
+std::vector<unsigned char> StreamOfTables(uint32_t literalBits, uint32_t distanceBits) {
+    std::vector<unsigned char> stream = { 0x78, 0x01 };
+    uint32_t used = 0;
+
+    const auto add = [&](uint32_t value, uint32_t bits) {
+        for (uint32_t i = 0; i < bits; i++, used++) {
+            if (used % 8 == 0) {
+                stream.push_back(0);
+            }
+
+            stream.back() |= static_cast<unsigned char>((value >> i & 1) << used % 8);
+        }
+    };
+
+    // How a length is written: "10" for 1, "110" for 2, "111" for 15; "0" repeats a length of zero.
+    const auto addLength = [&](uint32_t length) { length == 1 ? add(1, 2) : add(length == 2 ? 3 : 7, 3); };
+
+    // The last block, with tables of its own: 257 literals, 1 distance, 19 lengths of the codes that write lengths.
+    add(1, 1);
+    add(2, 2);
+    add(0, 5);
+    add(0, 5);
+    add(15, 4);
+
+    for (const uint32_t length : { 16, 17, 18, 0, 8, 7, 9, 6, 10, 5, 11, 4, 12, 3, 13, 2, 14, 1, 15 }) {
+        add(length == 18 ? 1 : length == 1 ? 2 : length == 2 || length == 15 ? 3 : 0, 3);
+    }
+
+    // 138 and 118 literals without a code, the end of the block, the distance.
+    add(0, 1);
+    add(127, 7);
+    add(0, 1);
+    add(107, 7);
+    addLength(literalBits);
+    addLength(distanceBits);
+    add(0, literalBits);
+
+    // The checksum of no bytes.
+    stream.insert(stream.end(), { 0, 0, 0, 1 });
+    return stream;
+}
+
+/// The tables of a stream come from a file: zlib must refuse those that would make it read or write past its own.
+void CheckTables() {
+    const auto inflate = [](const std::vector<unsigned char>& stream) {
+        unsigned char bytes[16];
+        uLongf written = sizeof(bytes);
+        return uncompress(bytes, &written, stream.data(), static_cast<uLong>(stream.size()));
+    };
+
+    Expect(inflate(StreamOfTables(1, 1)) == Z_OK, "a stream with the smallest tables inflates");
+    Expect(inflate(StreamOfTables(2, 1)) == Z_DATA_ERROR, "a stream with an incomplete table of literals is refused");
+    Expect(inflate(StreamOfTables(1, 15)) == Z_DATA_ERROR, "a stream with an incomplete table of distances, of the longest code, is refused");
+}
+
 void CheckContainers() {
     const std::vector<Bytes> programs = { MakeProgram(1, NoiseAsCode(100, 1)), MakeProgram(1, NoiseAsCode(40000, 2)), MakeProgram(1, NoiseAsCode(20000, 4)), MakeProgram(1, NoiseAsCode(3 * BLOCK_BYTES, 3)) };
     const std::vector<uint32_t> entries = { 0, NO_PROGRAM, 1, 1, 2, NO_PROGRAM, 3 };
@@ -721,6 +782,7 @@ Bytes MakeContainer(const std::vector<Bytes>& programs, const std::vector<uint32
 uint32_t RunMadeChecks(const Validator& validator) {
     g_failures = 0;
     CheckContainers();
+    CheckTables();
     CheckPrograms();
     CheckModules(validator);
     return g_failures;

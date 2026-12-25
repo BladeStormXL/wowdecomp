@@ -1,10 +1,9 @@
+# zlib 1.4 and its reader of PKWARE data, unchanged from the release (zlib/README.md).
 add_library(zlib STATIC
     zlib/adler32.c
     zlib/compress.c
     zlib/crc32.c
     zlib/deflate.c
-    zlib/gzio.c
-    zlib/infback.c
     zlib/inffast.c
     zlib/inflate.c
     zlib/inftrees.c
