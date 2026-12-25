@@ -2461,8 +2461,13 @@ void CM2Model::RenderBatchShadowMap(int32_t untextured, const ModelBatch& batch,
         return;
     }
 
-    if (!prevSection || section.boneInfluences != prevSection->boneInfluences) {
-        CShaderEffect::SetDefaultShaders(section.boneInfluences);
+    // The program without bones is the one of the buildings, whose matrices already lead to the light. Those of a model lead to the
+    // camera: drawn with it, a shadow would be where the camera was. A section that needs no bone is drawn by the one its vertices have.
+    ModelSection named = section;
+    named.boneInfluences = std::max<uint16_t>(section.boneInfluences, 1);
+
+    if (!prevSection || named.boneInfluences != std::max<uint16_t>(prevSection->boneInfluences, 1)) {
+        CShaderEffect::SetDefaultShaders(named.boneInfluences);
     }
 
     CGxBatch gxBatch;
@@ -2472,7 +2477,8 @@ void CM2Model::RenderBatchShadowMap(int32_t untextured, const ModelBatch& batch,
     gxBatch.m_minIndex = 0;
     gxBatch.m_maxIndex = static_cast<uint16_t>(this->m_shared->GetSkin()->vertexCount - 1);
 
-    DrawModelGroup(gxBatch, section, total, [&](uint32_t i) { return list.m_batches[index + i].m_model; });
+    // A bone the vertices cannot name is the first of the draw, and they name the bone 0.
+    DrawModelGroup(gxBatch, section.bone < MODEL_NAMED_BONES ? named : section, total, [&](uint32_t i) { return list.m_batches[index + i].m_model; });
 }
 
 void CM2Model::RenderModelBatchListShadowMap(int32_t untextured, const CModelBatchList& list) {
