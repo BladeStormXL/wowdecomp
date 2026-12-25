@@ -713,9 +713,27 @@ struct StockBatches {
     uint64_t betweenBlended = 0;
     /// Two layers, and no colours to say how much of each.
     uint64_t layersWithoutColors = 0;
-    /// The vertices that batches of two kinds share: they have the light of one of them.
-    uint64_t sharedVertices = 0;
-    std::string firstShared;
+    /** The vertices that batches of two kinds share: they have the light of one of them. */
+    struct Shared {
+        uint64_t vertices = 0;
+        /// Those whose colour is not black.
+        uint64_t colored = 0;
+        uint32_t groups = 0;
+        std::string first;
+
+        void Add(const std::string& name, uint64_t ofGroup, uint64_t coloredOfGroup) {
+            this->vertices += ofGroup;
+            this->colored += coloredOfGroup;
+            this->groups += ofGroup != 0;
+            this->first = this->first.empty() && ofGroup ? name : this->first;
+        }
+    };
+
+    Shared roomAndOutside;
+    /// Those of a room between the first and the last vertex of an outside batch, whether that draws them or not.
+    Shared roomInOutside;
+    Shared betweenAndRoom;
+    Shared betweenAndOutside;
     std::set<std::string> rootsWithoutAlphaFix;
     std::set<std::string> unifiedRootsFaded;
     std::string firstLeft;
@@ -733,6 +751,7 @@ struct StockBatches {
             this->unifiedRootsFaded.insert(rootName);
         }
 
+        enum KIND : uint8_t { BETWEEN = 1, ROOM = 2, OUTSIDE = 4, IN_OUTSIDE = 8 };
         std::vector<uint8_t> kinds(group.positions.size());
 
         for (uint32_t i = 0; i < StockBuildingLight::DrawnBatches(root, group); i++) {
@@ -756,18 +775,41 @@ struct StockBatches {
             this->betweenBlended += lit.use.isSolid && material.blendMode;
             this->layersWithoutColors += material.shader == static_cast<uint32_t>(BuildingMaterial::FileShader::TwoLayerDiffuse) && group.colors2.empty();
             isLeft = isLeft || (!lit.use.isSolid && material.blendMode > 3);
-            const uint8_t kind = lit.light.isBetween ? 1 : isRoom ? 2 : 4;
+            const uint8_t kind = lit.light.isBetween ? BETWEEN : isRoom ? ROOM : OUTSIDE;
 
-            for (size_t vertex = batch.vertexStart; vertex <= batch.vertexEnd && vertex < kinds.size(); vertex++) {
-                if (kinds[vertex] && kinds[vertex] != kind) {
-                    this->sharedVertices++;
-                    this->firstShared = this->firstShared.empty() ? name : this->firstShared;
+            // Those the corners name: between the first and the last vertex of a batch may be some it does not draw.
+            for (uint32_t corner = batch.indexStart; corner < batch.indexStart + batch.count && corner < group.faces.CornerCount(); corner++) {
+                if (const uint32_t vertex = group.faces.Corner(corner); vertex < kinds.size()) {
+                    kinds[vertex] |= kind;
                 }
+            }
 
-                kinds[vertex] |= kind;
+            for (size_t vertex = batch.vertexStart; kind == OUTSIDE && vertex <= batch.vertexEnd && vertex < kinds.size(); vertex++) {
+                kinds[vertex] |= IN_OUTSIDE;
             }
         }
 
+        const auto shared = [&](uint8_t both) {
+            uint64_t vertices = 0;
+            uint64_t colored = 0;
+
+            for (size_t i = 0; i < kinds.size(); i++) {
+                if ((kinds[i] & both) == both) {
+                    vertices++;
+                    colored += i < group.colors.size() && (group.colors[i].r || group.colors[i].g || group.colors[i].b);
+                }
+            }
+
+            return std::pair(vertices, colored);
+        };
+        const auto add = [&](Shared& to, uint8_t both) {
+            const auto [vertices, colored] = shared(both);
+            to.Add(name, vertices, colored);
+        };
+        add(this->roomAndOutside, ROOM | OUTSIDE);
+        add(this->roomInOutside, ROOM | IN_OUTSIDE);
+        add(this->betweenAndRoom, BETWEEN | ROOM);
+        add(this->betweenAndOutside, BETWEEN | OUTSIDE);
         this->groupsLeft += isLeft;
         this->firstLeft = isLeft && this->firstLeft.empty() ? name : this->firstLeft;
     }
@@ -785,8 +827,15 @@ struct StockBatches {
         }
 
         printf("; %u groups left to the game's programs for it, first: %s\n", this->groupsLeft, this->firstLeft.c_str());
-        printf("stock oddities: %llu batches between with a blend, %llu of two layers without colours for them, %llu vertices of two kinds of batches (first: %s), %zu roots whose alphas are not mended, %zu unified roots faded toward their doors\n",
-            number(this->betweenBlended), number(this->layersWithoutColors), number(this->sharedVertices), this->firstShared.c_str(), this->rootsWithoutAlphaFix.size(), this->unifiedRootsFaded.size());
+        printf("stock oddities: %llu batches between with a blend, %llu of two layers without colours for them, %zu roots whose alphas are not mended, %zu unified roots faded toward their doors\n", number(this->betweenBlended),
+            number(this->layersWithoutColors), this->rootsWithoutAlphaFix.size(), this->unifiedRootsFaded.size());
+        const auto print = [&](const char* kinds, const Shared& shared) {
+            printf("stock vertices of two kinds of batches: %s: %llu, %llu of them not black, in %u groups, first: %s\n", kinds, number(shared.vertices), number(shared.colored), shared.groups, shared.first.c_str());
+        };
+        print("a room and outside", this->roomAndOutside);
+        print("a room, in the range of outside", this->roomInOutside);
+        print("between and a room", this->betweenAndRoom);
+        print("between and outside", this->betweenAndOutside);
     }
 };
 

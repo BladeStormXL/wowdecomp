@@ -77,6 +77,8 @@ std::vector<CImVector> StockBuildingLight::MakeColors(const BuildingRoot& root, 
         }
     }
 
+    // In no stock file does a room draw a vertex of the range of an outside batch, so none loses its light here (the buildings of render-bench
+    // count them). Rooms share some with the batches between, at the doors, where the light goes to that of outside in both.
     if (!IsUnified(root)) {
         const size_t first = size_t{ group.transBatchCount } + group.intBatchCount;
 
