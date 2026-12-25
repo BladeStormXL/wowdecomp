@@ -608,6 +608,9 @@ typedef struct ext_objects_api {
 #define EXT_XML_AFTER 2u  /* the level is loaded, what the class of the object reads of it included */
 #define EXT_XML_WHOLE 3u  /* every level is loaded; the OnLoad of the object has not run */
 
+/* What `level_taint` answers for a level that has no taint. Never the number of a taint. */
+#define EXT_XML_CLEAN 1u
+
 /* An element of an interface file. */
 typedef struct ext_xml_node ext_xml_node;
 
@@ -620,7 +623,8 @@ typedef struct ext_xml_node ext_xml_node;
  * Each may be replaced or removed at any time; a call that runs goes on to its end.
  *
  * No function of this table ever raises a script error, and only load_template allocates in Lua: the text there says
- * what it catches. The others touch neither Lua nor the taint.
+ * what it catches. The others touch neither Lua nor the taint, but for run_with, which sets the taint its
+ * function runs with. The function given to set_done runs as the three above do.
  *
  * A node is good during the call that gave it and never after. Outside such a call every function that takes one
  * answers 0 or null. Names of elements and keys of attributes are compared without regard to case. Every text given
@@ -735,6 +739,84 @@ typedef struct ext_xml_api {
      * level asks for a collection, which starts the collector again for the rest of the level.
      */
     int (*load_template)(uint64_t widget, const char* name);
+
+    /* ---- From here on: struct_size of 176 and more. A client that says 152 does not have them. */
+
+    /*
+     * A number that stands for the taint of the level the function of set_element is told of. Only in that function,
+     * at BEFORE or AFTER of this very widget and not while the function runs for another one inside it.
+     *
+     * The taint of a level is the one of the template, when the level is a template that has one: a template an
+     * addon defined. Else it is the one that was in place where the client called the function: the one of the file
+     * that is loaded, or of the script that makes the object when that script is tainted. EXT_XML_CLEAN when there is
+     * none.
+     *
+     * The client changes what is in place for a frame only: while it loads a template into a frame, the taint in
+     * place is the one of the template, none for a template of its own, unless a tainted script is what makes the
+     * frame or loads the file. So a template of the client answers EXT_XML_CLEAN in a frame of the file of an addon,
+     * and the taint of the addon in a texture of that file.
+     *
+     * 0 for no answer: another moment, another widget, another function of this table or none, or no number is
+     * left (sixteen million taints). One taint has one number, the same at each call. A number is good until the
+     * client closes, across a reload of the interface too, and there is nothing to free. It is no address and tells
+     * nothing of one; it is no number of "widgets" either.
+     *
+     * Raises nothing, runs no script, and touches neither Lua nor the taint.
+     */
+    uint64_t (*level_taint)(uint64_t widget);
+
+    /*
+     * Runs `fn(data)` once, before it returns, with the taint `taint` stands for, a number level_taint answered: what
+     * `fn` pushes and writes carries that taint, and a script it calls runs with it, as if the addon itself ran
+     * there. As for any script, a tainted value `fn` reads taints it further, for the rest of `fn`. With
+     * EXT_XML_CLEAN the taint in place stays, and can rise the same way: in the function of set_element that is
+     * none, inside another `fn` of run_with it is the one of that `fn`. So run_with never takes a taint away.
+     *
+     * Only in the functions given to set_element, at any of the three moments, and to set_done, and in what they
+     * call. 1, or 0 with `fn` not called: a number level_taint never answered, a null `fn`, any other place.
+     *
+     * After `fn` the taint is the one found, and what `fn` left on the stack of the context, and of a coroutine that
+     * runs, is removed. The collector stays as the function of set_element or set_done has it: no finalizer runs
+     * unless a script `fn` runs asks for a collection.
+     *
+     * Raises nothing of its own and allocates nothing in Lua. `fn` must return, with `protect` around whatever may
+     * raise. A script error that leaves `fn` all the same is one that leaves the function of set_element or set_done
+     * it was called in: it stops there, with a line in the log of the client, the taint and the stacks are put back
+     * as that function found them, and the load goes on.
+     */
+    int (*run_with)(uint64_t taint, void (*fn)(void* data), void* data);
+
+    /*
+     * `fn` is told once of the end of each outermost load: the load of an object that begins while no other runs.
+     * Such a load is the one of a frame an interface file makes at its top, or of an object a script makes while no
+     * load runs: a frame by CreateFrame, with a template or without one; a texture, a font string, an animation
+     * group or an animation by the function that creates it, with a template. `widget` is the number of that object
+     * in "widgets".
+     *
+     * `complete` is 1 when the object is whole and alive: every level of it and of all it holds is loaded, the
+     * WHOLE of each was told and its OnLoad has run. For an object a script makes, `fn` is called before the function
+     * of the script returns. An OnLoad that fails with a script error does not stop a load: the client tells its
+     * error handler and goes on.
+     *
+     * `complete` is 0 when the object was destroyed during the load, or when a script error stopped the load: one
+     * raised through the client itself where no script of the load catches it, as when the memory runs out or a
+     * metamethod of the table of an object raises, and caught further out, by the script that was making the object
+     * or by the client. `fn` is then called where the error is caught, before what catches it goes on, and maybe
+     * with no memory left. `widget` is then only good to drop what waits for it: the object may be dead or half
+     * made.
+     *
+     * An object made inside another load has no call of its own, the one of the outermost object stands for it:
+     * an element inside the element, and what a script makes while the load runs, in an OnLoad or in the function of
+     * set_element. When `fn` is called the load is over: what `fn` makes begins an outermost load, with its own call
+     * before this one returns.
+     *
+     * No call: for an object a script makes without any level, such as CreateTexture without a template; for an
+     * object that got no number; for a load that had begun when `fn` was given. An object made inside such a load
+     * after `fn` was given counts as outermost.
+     *
+     * `fn` runs as the three functions at the head of this table do, and level_taint answers 0 in it.
+     */
+    void (*set_done)(void (*fn)(uint64_t widget, int complete));
 } ext_xml_api;
 
 /* ---- "progress", version 1: a window of the client that shows how far a job is. */
@@ -899,6 +981,7 @@ typedef struct ext_shaders_api {
 /* ---- Sizes, x64. A packing option of your compiler that changes one of them stops the build here. */
 
 #define EXT_TABLE_SIZE_IS(type, size) typedef char type##_size_is_##size[sizeof(type) == (size) ? 1 : -1]
+#define EXT_TABLE_PLACE_IS(type, member, place) typedef char type##_##member##_is_at_##place[offsetof(type, member) == (place) ? 1 : -1]
 
 EXT_TABLE_SIZE_IS(ext_lua_api, 224);
 EXT_TABLE_SIZE_IS(ext_interface_api, 56);
@@ -907,6 +990,11 @@ EXT_TABLE_SIZE_IS(ext_files_api, 40);
 EXT_TABLE_SIZE_IS(ext_widgets_api, 104);
 EXT_TABLE_SIZE_IS(ext_method, 24);
 EXT_TABLE_SIZE_IS(ext_objects_api, 64);
+EXT_TABLE_SIZE_IS(ext_xml_api, 176);
+EXT_TABLE_PLACE_IS(ext_xml_api, load_template, 144);
+EXT_TABLE_PLACE_IS(ext_xml_api, level_taint, 152);
+EXT_TABLE_PLACE_IS(ext_xml_api, run_with, 160);
+EXT_TABLE_PLACE_IS(ext_xml_api, set_done, 168);
 EXT_TABLE_SIZE_IS(ext_progress_desc, 40);
 EXT_TABLE_SIZE_IS(ext_progress_api, 40);
 EXT_TABLE_SIZE_IS(ext_shaders_info, 32);
