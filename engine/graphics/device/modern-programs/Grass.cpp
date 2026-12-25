@@ -396,7 +396,14 @@ bool PlantGrass(const GrassChunk& chunk, std::span<const GrassPlant> list, const
     const auto runOfPlant = [&](const GrassPlant& plant) {
         const bool inCell = plant.row < GRASS_CELLS && plant.column < GRASS_CELLS && plant.down >= 0.0f && plant.down <= GRASS_CELL_SIDE && plant.across >= 0.0f
             && plant.across <= GRASS_CELL_SIDE;
-        return inCell && plant.doodad < doodads.size() ? runOf[plant.doodad] : NO_RUN;
+
+        if (!inCell || plant.doodad >= doodads.size()) {
+            return NO_RUN;
+        }
+
+        const Under under = GroundUnder(chunk, plant.row, plant.column, plant.down, plant.across);
+        const bool stands = std::isfinite(chunk.heights[under.middle]) && std::isfinite(chunk.heights[under.first]) && std::isfinite(chunk.heights[under.second]);
+        return stands ? runOf[plant.doodad] : NO_RUN;
     };
 
     // First the counts of each run, by part of the density.

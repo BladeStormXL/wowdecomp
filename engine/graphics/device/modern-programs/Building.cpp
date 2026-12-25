@@ -73,6 +73,9 @@ constexpr std::array<Coordinates, 3> FIRST_SPHERE_SECOND = { Coordinates::First,
 constexpr std::array<Coordinates, 3> FIRST_SECOND_THIRD = { Coordinates::First, Coordinates::Second, Coordinates::Third };
 constexpr uint32_t TWO_LAYERS_NEED = BUILDING_SECOND_COLOUR | BUILDING_COORDINATES_2;
 
+/// Which programs a number names, how many textures it has and which sets of coordinates these read follow the shader
+/// types of the wowdev.wiki page "WMO" and WMOShaderMapper.js of wow.export (https://github.com/Kruithne/wow.export, MIT).
+/// What each texture does, and what stands for a shader without its mirror, is of this library.
 constexpr Shader SHADERS[] = {
     { 0, 1, ONE_LAYER, FIRST_ONLY, 0, 0, 0 },
     { 1, 1, ONE_LAYER, FIRST_ONLY, 0, 1, 1 },

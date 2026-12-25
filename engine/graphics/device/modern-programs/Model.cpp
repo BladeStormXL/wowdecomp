@@ -115,7 +115,9 @@ constexpr uint32_t NUMBER_DEPTH = 33;
 constexpr uint32_t NUMBER_CONSTANT = 35;
 constexpr uint32_t NUMBER_TWO_DEPTH = 36;
 
-/// By pixel number.
+/// By pixel number. The three tables of numbers, this one, EFFECTS and AFTER_OPAQUE with AFTER_MOD, follow the shader
+/// table of the wowdev.wiki page "M2/.skin" and ShaderMapper.js of wow.export (https://github.com/Kruithne/wow.export, MIT).
+/// What each texture does, and what stands for one that is missing or off, is of this library.
 constexpr Combiner COMBINERS[] = {
     { OPAQUE_CONTAINER, 1, {}, AlphaOf::One },
     { MOD_CONTAINER, 1, {}, AlphaOf::First },
@@ -212,8 +214,8 @@ constexpr uint32_t SHADER_SECOND_MIRRORED = 0x8;
 constexpr uint32_t SHADER_FIRST_SHIFT = 4;
 constexpr uint32_t SHADER_OPERATION = 0x7;
 
-/// The operation of a texture that is opaque. The others are, in order: multiplied, a decal, added, multiplied twice, faded, and
-/// multiplied twice and added without a word on the alpha.
+/// The operation of a texture that is opaque. The others are, in order: multiplied, a decal, added, multiplied twice,
+/// faded, and multiplied twice and added without a word on the alpha.
 constexpr uint32_t OPERATION_OPAQUE = 0;
 
 /// By the operation of the second texture, after an opaque first one and after one that has an alpha.

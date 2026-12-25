@@ -91,6 +91,7 @@ struct MadeChunk {
     MadeChunk() {
         this->chunk.column = 517;
         this->chunk.row = 498;
+        this->chunk.corner = { 3666.6667f, -200.0f, 80.0f };
         this->chunk.heights = this->heights;
         this->chunk.doodads = DOODADS;
     }
@@ -173,7 +174,9 @@ bool Close(float a, float b, float within) {
 void CheckPlanting() {
     const std::vector<GrassPlant> lawn = Lawn();
     MadeChunk made;
-    const Planted planted = Plant(made.chunk, lawn);
+    GrassPlanting counted;
+    counted.phaseStart = 77;
+    const Planted planted = Plant(made.chunk, lawn, counted);
 
     // The runs: by model, joined, and each in the order of the list.
     {
@@ -195,10 +198,10 @@ void CheckPlanting() {
         for (uint32_t i = 0; i < lawn.size(); i++) {
             const GrassDoodad& doodad = DOODADS[lawn[i].doodad];
             const GrassInstance& plant = PlantsOf(planted, doodad.model)[i / DOODADS.size()];
-            placed = placed && Close(plant.place[0], -static_cast<float>(lawn[i].row) * GRASS_CELL_SIDE - lawn[i].down, 1.0e-5f)
-                && Close(plant.place[1], -static_cast<float>(lawn[i].column) * GRASS_CELL_SIDE - lawn[i].across, 1.0e-5f) && plant.place[2] == 0.0f;
+            placed = placed && Close(plant.place[0], -static_cast<float>(lawn[i].row) * GRASS_CELL_SIDE - lawn[i].down, 5.0e-4f)
+                && Close(plant.place[1], -static_cast<float>(lawn[i].column) * GRASS_CELL_SIDE - lawn[i].across, 5.0e-4f) && plant.place[2] == 0.0f;
             sized = sized && Close(static_cast<float>(plant.size) / 255.0f * 2.0f, lawn[i].size, 0.005f) && plant.push == static_cast<uint8_t>(doodad.push / 4.0f * 255.0f + 0.5f)
-                && plant.colour == std::array<uint8_t, 4>{ 127, 127, 127, 255 } && plant.phase == static_cast<uint8_t>(((GrassChunkPhase(517, 498) + i + 1) * 2654435761u) >> 24);
+                && plant.colour == std::array<uint8_t, 4>{ 127, 127, 127, 255 } && plant.phase == static_cast<uint8_t>(((GrassChunkPhase(517, 498) + 77 + i + 1) * 2654435761u) >> 24);
             // On flat ground every plant turns about the vertical, as far as it was told: what points along x does no more.
             const Three up = Turned(plant, { 0.0f, 0.0f, 1.0f });
             const Three along = Turned(plant, { 1.0f, 0.0f, 0.0f });
@@ -246,7 +249,7 @@ void CheckPlanting() {
         std::vector<std::thread> threads;
 
         for (Planted& other : others) {
-            threads.emplace_back([&] { other = Plant(made.chunk, lawn); });
+            threads.emplace_back([&] { other = Plant(made.chunk, lawn, counted); });
         }
 
         for (std::thread& thread : threads) {
@@ -262,7 +265,7 @@ void CheckPlanting() {
         doodads[2].model = GRASS_NO_MODEL;
         MadeChunk without;
         without.chunk.doodads = doodads;
-        const Planted fewer = Plant(without.chunk, lawn);
+        const Planted fewer = Plant(without.chunk, lawn, counted);
         Expect(fewer.runs.size() == 3 && SameBytes(PlantsOf(fewer, 10), PlantsOf(planted, 10)) && SameBytes(PlantsOf(fewer, 40), PlantsOf(planted, 40)), "a model that is missing");
 
         std::vector<GrassPlant> astray = lawn;
@@ -271,8 +274,18 @@ void CheckPlanting() {
         astray[8].doodad = 200;
         astray[12].down = std::numeric_limits<float>::quiet_NaN();
         astray[16].across = -1.0f;
-        const Planted rest = Plant(made.chunk, astray);
+        const Planted rest = Plant(made.chunk, astray, counted);
         Expect(rest.plants.size() == lawn.size() - 5 && SameBytes(PlantsOf(rest, 10), PlantsOf(planted, 10)), "a plant that is in no cell or of no doodad is left out");
+
+        // The middle of a cell is under all its plants, and under no other.
+        for (const float height : { std::numeric_limits<float>::quiet_NaN(), std::numeric_limits<float>::infinity() }) {
+            MadeChunk broken;
+            broken.heights[2 * 17 + 9 + 3] = height;
+            const Planted around = Plant(broken.chunk, lawn, counted);
+            const size_t gone = static_cast<size_t>(std::ranges::count_if(lawn, [](const GrassPlant& plant) { return plant.row == 2 && plant.column == 3; }));
+            Expect(gone != 0 && around.plants.size() == lawn.size() - gone && std::ranges::all_of(around.plants, [](const GrassInstance& plant) { return plant.place[2] == 0.0f; }),
+                "no plant on ground without a height");
+        }
 
         astray = Lawn(1);
         astray[0].size = std::numeric_limits<float>::quiet_NaN();

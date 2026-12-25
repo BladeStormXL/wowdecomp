@@ -127,11 +127,10 @@ struct ModelMaterial {
     uint16_t shader = 0;
     uint8_t textureCount = 1;
     ModelBlend blend = ModelBlend::Opaque;
-    /// The flags of the material: 0x1 no light. In 3.3.5 every blend from Multiplied on is drawn without light, whatever the
-    /// file says; the filling does what is given here. Its blends end at MultipliedTwice, so no light on AddedOver is a guess.
+    /// The flags of the material: 0x1 no light. A caller that wants no light on what multiplies, whatever the file says,
+    /// gives it here for those blends: the filling does what is given.
     bool unlit = false;
-    /// 0x2: none of the fogs of the frame or of the group. It is so in 3.3.5; for the newer files it is a
-    /// guess. The grid of lit fog stays: a pass puts it over all that writes a depth whatever its flags, so the batches that
+    /// 0x2: none of the fogs of the frame or of the group. The grid of lit fog stays: a pass puts it over all that writes a depth whatever its flags, so the batches that
     /// read it themselves do as well.
     bool unfogged = false;
     /// 0x1000: the edge fades where it comes near what is behind it. Blended batches alone. The records of
@@ -219,7 +218,7 @@ struct ModelPlacement {
     /// The bones of this copy lead to view space already, so toGround is not read. Off: they lead to the space of the model.
     /// Bones in any other space work as well, with what leads from there to ground space in toGround.
     bool bonesToView = false;
-    /// What lights this copy in place of Frame::light: the colours of a room, or of what the game lights otherwise. All
+    /// What lights this copy in place of Frame::light: the colours of a room, or of what the caller lights otherwise. All
     /// of it counts but linear, which is that of the frame. Null: the light of the frame.
     /// Its highlightColour is the one of the shine of pixel number 34, whatever its strength: black, none.
     const Light* light = nullptr;
@@ -252,7 +251,7 @@ enum class ModelVertices : uint8_t {
 };
 
 /// An edge of light on a model, by its brightness and by how much it turns away from the eye. No file asks for one: it is for
-/// what the game puts on a model. The colours replace those of the batch.
+/// what the caller puts on a model. The colours replace those of the batch.
 struct ModelGlow {
     /// The colours where the picture is dark, of the brightness middleAt, and bright.
     Vector3 dark;
@@ -539,11 +538,8 @@ bool FillModelFirstBones(std::span<const uint32_t> firstBones, std::span<std::by
 /// Pixel stage, a block for each material: the number of its combiner. Nothing to draw with for a refused one, but it is written.
 bool FillModelMaterial(const ModelMaterial& material, const ModelQuality& quality, std::span<std::byte> to);
 
-/// The fade of a batch without a record, which most files made before there were any have. Shader 0x8021, the domes of
-/// mist: 0.72, 0.385 and 1.22, the numbers of the records nobody tuned. Tuned ones are steps of an eighteenth, these are
-/// not, and many files hold them alike. A surface seen at more than about 67 degrees from its normal does not show at all,
-/// so the outline of a dome is a slope and not a line. That the newer clients give these numbers is deduced from the files,
-/// not known. For the other shaders nothing is known: the fade with the cosine stays.
+/// The fade of a batch without a record. For shader 0x8021, the domes of mist, the numbers most records of the files hold:
+/// 0.72, 0.385 and 1.22, so that the outline of a dome is a slope and not a line. For the others the fade with the cosine.
 ModelEdgeFade DefaultEdgeFade(uint16_t shader);
 
 /// Vertex stage, a block for each material.

@@ -68,9 +68,13 @@ float AsFloat(uint32_t word) {
 // The programs of the occlusion are made after ASSAO, Intel's adaptive screen space ambient occlusion
 // (https://github.com/GameTechDev/ASSAO), and what follows its source here is under its licence, below: the rows of
 // OcclusionBlock, which are those of its constants; the formulas and the numbers FillOcclusion puts in them, but for its two
-// factors of the depth, left at 0, and its factor of the strength, in place of which the caller gives one; the order of the
-// draws of PlanOcclusion, with one smoothing at least at the adaptive level; and in Passes.h the defaults of
-// OcclusionValues that say so.
+// factors of the depth, left at 0; the order of the draws of PlanOcclusion, with one smoothing at least at the adaptive
+// level; the registers of FillOcclusionRecord; and in Passes.h the defaults of OcclusionValues.
+//
+// The levels of the picture are not all as there. ASSAO makes the smaller half depths for its two highest qualities alone,
+// and at its lowest one, PassSettings::ssao at 1 here, it widens the near limit of the radius by 1.5, smooths once at most
+// with a plain blur and puts the quarters together without looking at the edges. Here every level has the half depths,
+// the limit, the blur that keeps the edges and the last draw of the others, and is smoothed as often as asked.
 //
 // Copyright (c) 2016, Intel Corporation
 // Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated
@@ -686,7 +690,7 @@ bool FillShadowMask(const SceneFrame& frame, const PassSettings& settings, const
 
     if (settings.shadowSoft) {
         // The points of a disc one texel wide, each farther from the middle and a constant turn after the one before: the
-        // program spreads them by map. Which points the newer client gives is not known.
+        // program spreads them by map.
         const float texel = 1.0f / read.size;
 
         for (uint32_t i = 0; i < MASK_SOFT_POINTS; i++) {

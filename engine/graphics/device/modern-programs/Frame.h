@@ -25,8 +25,7 @@ struct Vector3 {
 };
 
 /**
- * Sixteen numbers in the order of the engine's 4 by 4 matrix, so that one can be copied over the other: a point is a
- * row to the left of it, and the last four numbers move it.
+ * Sixteen numbers, row after row: a point is a row to the left of them, and the last four move it.
  *
  *     out[i] = x * m[0 + i] + y * m[4 + i] + z * m[8 + i] + m[12 + i]
  */

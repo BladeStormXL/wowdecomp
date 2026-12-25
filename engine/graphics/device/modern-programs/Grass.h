@@ -205,8 +205,9 @@ struct GrassPlant {
     uint8_t column = 0;
     /// Its number in GrassChunk::doodads.
     uint8_t doodad = 0;
-    /// Every density above this one draws the plant, of GrassPlanting::density: 0 is the last to go. It never falls along
-    /// the list, and is under that density: a plant with a lower one than the plant before it is taken to have the same, one
+    /// When the plant comes as the density grows, under GrassPlanting::density: 0 is the last to go. GrassCount brings a
+    /// density down to a whole part of the planted one, of GRASS_DENSITY_STEPS, so the plant is drawn from the first of these
+    /// above this number on. It never falls along the list, and is under GrassPlanting::density: a plant with a lower one than the plant before it is taken to have the same, one
     /// that is too high the highest.
     uint8_t density = 0;
     /// Its place in the cell, along the rows and along the columns, 0 to GRASS_CELL_SIDE.
@@ -327,8 +328,8 @@ struct GrassPlanted {
  * The same list gives the same bytes in every run and on every thread; nothing is kept and no memory is taken beyond what
  * is given and a few kilobytes of the stack.
  *
- * A plant that is in no cell of the chunk, or whose doodad is not there or has no model, is left out, and keeps its rank in
- * the count of the phases.
+ * A plant that is in no cell of the chunk, whose doodad is not there or has no model, or whose ground has a height that is no
+ * number or without end, is left out, and keeps its rank in the count of the phases.
  *
  * @param list    a plant of a low GrassPlant::density first; a good list spreads those of each density over the whole chunk
  * @param plants  room for the plants, as many as @p list has at most; ordered by run
