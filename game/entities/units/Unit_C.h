@@ -295,6 +295,7 @@ class CGUnit_C : public CGObject_C, public CGUnit {
     UnitAppearance* m_appearance; // Port: what decides how it looks, from the constructor to the end of the destructor
     UnitEffects* m_effects; // Port: the effects and the missiles it holds, null while it holds none
     UnitMount* m_mount; // Port: what it keeps of its mount, null on foot
+    float m_mountScale; // of the display of the last mount whose model was made: it stays when the unit is on foot again
     uint32_t m_virtualItemDisplayId [NUM_VIRTUAL_MONSTER_SLOTS];
     CGUnitVirtualItem m_virtualItem [NUM_VIRTUAL_MONSTER_SLOTS];
     uint32_t m_nextBreathCheckTime;

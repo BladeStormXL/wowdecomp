@@ -13,7 +13,6 @@ struct MountTransitionObject;
  */
 struct UnitMount {
     CM2Model* m_model = nullptr; // the unit holds one reference; its own model hangs on it
-    float m_scale = 1.0f;        // of the display of the mount, set when its model is made
     int32_t m_displayId = 0;
     const MountTransitionObject* m_transitionObject = nullptr; // the mount that appears, while it does
     uint32_t m_transitionSpellId = 0;                          // the spell whose cast ends that

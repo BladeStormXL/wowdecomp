@@ -519,7 +519,7 @@ int32_t CGCamera::FinishLoadingTarget(CGObject_C* target) {
         float mountScale = scale;
 
         if (unit->Mount().m_model) {
-            mountScale = scale * unit->Mount().m_scale;
+            mountScale = scale * unit->m_mountScale;
         }
 
         CM2Model* worldModel = unit->m_worldModel;

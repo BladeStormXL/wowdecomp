@@ -342,8 +342,8 @@ static Kept KeptBy(const CGUnit_C* unit) {
     const UnitMount& mount = unit->Mount();
     kept.mountDisplay = mount.m_displayId;
     kept.mountModel = mount.m_model;
-    // The scale of a mount is read only under a mount.
-    kept.mountScale = mount.m_model ? mount.m_scale : 0.0f;
+    // The scale of the last mount stays in a unit on foot, and is read only under a mount.
+    kept.mountScale = mount.m_model ? unit->m_mountScale : 0.0f;
     kept.mountAppears = mount.m_transitionObject != nullptr;
     kept.mountSpell = mount.m_transitionSpellId;
     kept.mountAnim = mount.m_animBehaviorId;

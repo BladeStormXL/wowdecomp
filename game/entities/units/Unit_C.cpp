@@ -6696,7 +6696,7 @@ float CGUnit_C::GetTrueScale() const {
     float scale = this->m_appearance->m_modelScale * this->m_scaleModifier * this->m_scale;
 
     if (this->Mount().m_model) {
-        return scale * this->Mount().m_scale;
+        return scale * this->m_mountScale;
     }
 
     return scale;
@@ -8975,6 +8975,7 @@ CGUnit_C::CGUnit_C(uint32_t time, const CClientObjCreate& create)
       m_floodsafeTurnPitch(),
       m_stats(nullptr),
       m_mount(nullptr),
+      m_mountScale(1.0f),
       m_groundNormal(0.0f, 0.0f, 1.0f),
       m_lastMissileTime(0),
       m_animStandState(UNIT_STANDING),
@@ -20451,7 +20452,7 @@ void CGUnit_C::CreateUnitMount(BOOL force, int32_t updateCollisionBox) {
             return;
         }
 
-        this->MakeMount().m_scale = displayInfo->m_creatureModelScale;
+        this->m_mountScale = displayInfo->m_creatureModelScale;
         CM2Model* mountModel = World::s_m2Scene->CreateModel(modelData->m_ModelName, 0);
         STORM_ASSERT(mountModel);
         mountModel->SetSequenceCallback(&CGUnit_C::MountAnimEndCallback, this->m_obj->m_guid.m_guid);
@@ -20483,7 +20484,7 @@ void CGUnit_C::CreateUnitMount(BOOL force, int32_t updateCollisionBox) {
         }
 
         this->SetKeyBoneSequence(this->m_worldModel, M2_KEY_BONE_NONE, this->Mount().m_animBehaviorId, M2_RANDOM_VARIATION, 0, 1.0f, 1, 1, 0);
-        C44Matrix scale(1.0f / this->Mount().m_scale);
+        C44Matrix scale(1.0f / this->m_mountScale);
         this->m_worldModel->SetWorldTransform(scale);
         mountModel->SetDiffuseTint(C3Vector(this->m_worldModel->m_diffuseTintR, this->m_worldModel->m_diffuseTintG, this->m_worldModel->m_diffuseTintB));
         this->m_worldModel->SetFadeAlpha(1.0f);
