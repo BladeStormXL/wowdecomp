@@ -1,5 +1,6 @@
 #include "game/world/buildings/BuildingAmbient.h"
 #include "game/world/buildings/BuildingData.h"
+#include "game/world/buildings/BuildingDraw.h"
 #include "game/world/buildings/BuildingLights.h"
 #include "game/world/buildings/MapObjGroup.h"
 #include "game/world/buildings/StockBuildingLight.h"
@@ -1192,6 +1193,11 @@ void VBBList::AllocVBB(VBBList::Block** slot, uint32_t itemSize, uint32_t itemCo
 
 void CMapObjGroup::AllocVB() {
     if (!this->vertsBlock) {
+        // The pass of the shadows may be the first to fill the vertices: they are not made again for the colours.
+        if (BuildingDraw::TakesStock(*this->parent->root)) {
+            this->UseTwoColors();
+        }
+
         uint32_t vertexSize = (this->runtimeFlags & CMapObjGroup::RUNTIME_FLAGS::EXTENDED_VERTEX_FORMAT) ? sizeof(CGxVertexPNC2T2) : sizeof(CGxVertexPNCT);
         CMapObjGroup::vertexVBList.AllocVBB(&this->vertsBlock, vertexSize, this->VertexCount());
     }

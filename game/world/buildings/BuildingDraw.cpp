@@ -13,6 +13,7 @@
 #include "engine/graphics/device/BuildingFormulas.h"
 #include "engine/graphics/device/CGxDevice.h"
 #include "engine/graphics/device/Gx.h"
+#include "engine/graphics/device/gpu-resources/CGxTex.h"
 #include "engine/graphics/device/world-programs/Formulas.h"
 #include "engine/graphics/shader-effects/CShaderEffect.h"
 #include "engine/graphics/shader-effects/ShadowRecords.h"
@@ -444,6 +445,27 @@ BuildingDrawData::Material& DrawnMaterial(CMapObj& building, uint32_t index) {
 }
 
 /**
+ * Tells the textures of a material of a stock building that they are in use: when memory is short, those nobody uses lose their levels
+ * first. No record of the renderer names them, and TextureWord, which says it once, is not asked again. Once for each value of the clock is
+ * enough.
+ */
+void MarkTextures(BuildingDrawData::Material& drawn, const BuildingMaterial& material) {
+    const uint32_t clock = g_theGxDevicePtr->m_videoMemory.clock;
+
+    if (drawn.marked == clock) {
+        return;
+    }
+
+    drawn.marked = clock;
+
+    for (const HTEXTURE texture : material.textures) {
+        if (CGxTex* const image = texture ? TextureGetGxTex(texture, 0, nullptr) : nullptr) {
+            image->m_lastUsed.store(clock, std::memory_order_relaxed);
+        }
+    }
+}
+
+/**
  * The textures of a material of a stock building, for the programs of the player's files alone.
  *
  * @return null while one is on its way
@@ -465,7 +487,12 @@ BuildingDrawData::Material* FindStockMaterial(WorldRenderer& renderer, CMapObj& 
         drawn.replacements = replacements;
     }
 
-    return drawn.ready ? &drawn : nullptr;
+    if (!drawn.ready) {
+        return nullptr;
+    }
+
+    MarkTextures(drawn, building.root->materials[index]);
+    return &drawn;
 }
 
 /** As the game chooses its program, for the batches of the unified renderer and the others. */
@@ -591,8 +618,8 @@ bool IsLeft(uint32_t stock) {
     return stock && s_frame.stockGroups[stock - 1].isLeft;
 }
 
-/** Whether the programs of the player's files are to draw a building: the stock ones stay with the game on the maps of the newer files. */
-bool TakesStock(const BuildingRoot& root) {
+/** Whether a building is a stock one on a stock map that newer programs draw: the stock ones stay with the game on the maps of the newer files. */
+bool IsStockOfNewer(const BuildingRoot& root) {
     return !root.filesByNumber && !CMap::s_map.filesByNumber && CMap::DrawsNewer();
 }
 
@@ -636,9 +663,15 @@ bool AddStockGroup(WorldRenderer& renderer, CMapObjGroup& group, uint32_t index)
 
         BuildingDrawData::Material* const drawn = FindStockMaterial(renderer, building, batch.material);
 
-        // The game leaves such a batch out as well.
         if (!drawn) {
-            leftOut++;
+            // While the files come over a network the game draws the batch with a texture that stands in. Else it leaves it out as well.
+            if (CMap::s_isStreamingMode) {
+                s_frame.stockCounts.notReady++;
+                stock.isLeft = true;
+            } else {
+                leftOut++;
+            }
+
             continue;
         }
 
@@ -762,6 +795,15 @@ void BuildingDraw::FinishPlain() {
     }
 }
 
+bool BuildingDraw::TakesStock(const BuildingRoot& root) {
+    if (!s_enabled || !s_playersPrograms || !IsStockOfNewer(root)) {
+        return false;
+    }
+
+    BuildingRenderer* const players = g_theGxDevicePtr->Buildings();
+    return players && players->HasPrograms();
+}
+
 void BuildingDraw::Begin() {
     s_frame.number++;
     s_frame.open = true;
@@ -793,7 +835,7 @@ bool BuildingDraw::AddGroup(CMapObjGroup& group, uint32_t index) {
     }
 
     if (!building.root->filesByNumber) {
-        return TakesStock(*building.root) && AddStockGroup(*renderer, group, index);
+        return IsStockOfNewer(*building.root) && AddStockGroup(*renderer, group, index);
     }
 
     group.timer = 0.0f;
@@ -1019,7 +1061,8 @@ void BuildingDraw::DrawSeenThrough() {
         for (uint32_t i = 0; i < s_frame.seenThrough.size(); i++) {
             const SeenThrough& seen = s_frame.seenThrough[i];
 
-            // For a stock one that cannot be drawn any more there is no other program: it is out for this frame.
+            // For a stock one that cannot be drawn any more, for want of memory since End, there is no other program: the game draws a group whole,
+            // and its solid batches are there already. It is out for this frame.
             if (!IsLeft(seen.stock) && !players.Draw(s_frame.firstPartSeenThrough + i) && !seen.stock) {
                 renderer->DrawWorld(seen.draw, s_frame.firstSeenThrough + i, 1);
             }

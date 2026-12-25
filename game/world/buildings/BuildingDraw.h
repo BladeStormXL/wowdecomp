@@ -27,6 +27,8 @@ struct BuildingDrawData {
         uint32_t frame = 0;
         /// All its textures are there.
         bool ready = false;
+        /// GxVideoMemory::clock when those of a stock building were last told to be in use. The parts of newer ones name their record, which says it.
+        uint32_t marked = 0;
         /// Rows of parameters: the light it gives by itself, without and with the highlight of the building. 0 while there is none.
         std::array<uint32_t, 2> glow = {};
         /// Its places in the scene of the player's programs by BuildingScene::SurfaceUse::Number, and one more. 0 while it has none.
@@ -68,6 +70,12 @@ void Prepare(const BuildingRoot& root);
 
 /** Waits for the plain programs of the buildings that were read, behind a loading screen. */
 void FinishPlain();
+
+/**
+ * Whether the programs of the player's files are to draw a stock building, as far as they can: on the stock maps that CMap::DrawsNewer says it
+ * of, until it is known that the player has none.
+ */
+bool TakesStock(const BuildingRoot& root);
 
 /** Before the visible groups, once the shadow maps are drawn and the view is set. */
 void Begin();
