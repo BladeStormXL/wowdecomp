@@ -267,11 +267,29 @@ int System_SComp::PkwareBufferWrite(void* param, unsigned char* data, unsigned i
 }
 
 int32_t System_SComp::PkwareDecompress(void* dest, uint32_t* destSize, const void* source, uint32_t sourceSize) {
+    // The reader builds its tables the first time it runs, and several threads may come here at once.
+    [[maybe_unused]] static const bool tablesBuilt = [] {
+        PkwareBuffer nothing = {};
+        blast(PkwareBufferRead, &nothing, PkwareBufferWrite, &nothing, nullptr, nullptr);
+        return true;
+    }();
+
+    uint8_t* output = static_cast<uint8_t*>(dest);
+    const uint8_t* input = static_cast<const uint8_t*>(source);
+    Blizzard::Memory::TempBuffer<uint8_t, 0x4000> scratch(0);
+
+    // The output is written before the last of the input is read: the two may not share their memory.
+    if (output + *destSize > input && input + sourceSize > output) {
+        scratch.Resize(sourceSize);
+        memcpy(scratch.m_data, input, sourceSize);
+        input = scratch.m_data;
+    }
+
     PkwareBuffer buffer;
-    buffer.m_output = static_cast<uint8_t*>(dest);
+    buffer.m_output = output;
     buffer.m_outputPos = 0;
     buffer.m_outputSize = *destSize;
-    buffer.m_input = static_cast<const uint8_t*>(source);
+    buffer.m_input = input;
     buffer.m_inputSize = sourceSize;
 
     if (blast(PkwareBufferRead, &buffer, PkwareBufferWrite, &buffer, nullptr, nullptr)) {
