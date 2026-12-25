@@ -16,6 +16,7 @@
 #include "game/entities/units/UnitAuras.h"
 #include "game/entities/units/UnitCast.h"
 #include "game/entities/units/UnitCombatRound.h"
+#include "game/entities/units/UnitSound.h"
 #include "game/entities/units/UnitNamePlate.h"
 #include "game/entities/units/UnitThreats.h"
 #include "game/spells/SpellEnums.h"
@@ -311,11 +312,7 @@ class CGUnit_C : public CGObject_C, public CGUnit {
     int32_t unknown_08E0;
     float unknown_08E4 [3];
     int32_t m_splashSoundKitId;
-    SI2SoundHandle m_npcInteractSound;
-    SI2SoundHandle m_npcSound;
-    SI2SoundHandle m_aiSound;
-    uint32_t m_reactionSoundPriority;
-    SI2SoundHandle m_reactionSound;
+    UnitSound* m_sound; // Port: the sounds it holds a handle on, null while it holds none
     uint32_t m_floodsafeTurnPitch [4];
     OBJECT_EFFECT_STATE m_animEffectStates [3];
     const CreatureStats_C* m_stats;
@@ -377,7 +374,6 @@ class CGUnit_C : public CGObject_C, public CGUnit {
     float m_scriptedFacing;
     uint32_t m_lastTurnTimeMs;
     uint32_t m_lootableTime;
-    SI2SoundHandle m_loopSound;
     int32_t m_mountFootprintTextureId;
     float m_mountFootprintLength;
     float m_mountFootprintWidth;
@@ -1010,6 +1006,10 @@ class CGUnit_C : public CGObject_C, public CGUnit {
     static void SetActiveMover(uint64_t guid);
     static void StartMissileTrajectoryTargeting(CGUnit_C* unit, const VehicleRec* vehicleRec);
     int32_t VehiclePassengerStartWaitingForVehicleTransitionAnim(uint64_t transport, uint8_t seat);
+    /** The sounds it holds, made when it is about to play one through a handle. */
+    UnitSound& MakeSound();
+    /** Frees the box of its sounds once no handle holds one. Called after each use and once a frame it is drawn. */
+    void ReleaseSoundIfSilent();
     void ClearAttackRound();
     /** Its last round as an attacker; one that names nobody when none waits. */
     const ATTACKROUNDINFO& AttackRound() const {

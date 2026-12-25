@@ -164,7 +164,7 @@ namespace Ecs {
         host->lifeId = NewComponent(world, sizeof(Life), alignof(Life));
         host->announcedId = ecs_new_low_id(world);
 
-        static const ecs_iter_action_t freeBox[NUM_BOXES] = { FreeBoxesOf<BOX_AURAS>, FreeBoxesOf<BOX_CAST>, FreeBoxesOf<BOX_NAME_PLATE>, FreeBoxesOf<BOX_THREAT>, FreeBoxesOf<BOX_COMBAT_ROUND> };
+        static const ecs_iter_action_t freeBox[NUM_BOXES] = { FreeBoxesOf<BOX_AURAS>, FreeBoxesOf<BOX_CAST>, FreeBoxesOf<BOX_NAME_PLATE>, FreeBoxesOf<BOX_THREAT>, FreeBoxesOf<BOX_COMBAT_ROUND>, FreeBoxesOf<BOX_SOUND> };
 
         for (uint32_t copy = 0; copy < NUM_COPIES; copy++) {
             host->copyIds[copy] = NewComponent(world, CopySize(copy), 8);

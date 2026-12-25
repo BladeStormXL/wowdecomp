@@ -846,6 +846,7 @@ void CGUnit_C::PostAnimate(CGWorldFrame* worldFrame) {
 }
 
 void CGUnit_C::UpdateDisplay(uint32_t now) {
+    this->ReleaseSoundIfSilent();
     this->UpdateCritterDisplay();
 
     if ((this->m_modelFlags & OBJECT_MODEL_FLAGS::OBJECT_MODEL_FLAG_BOUNDS_DIRTY) && this->GetObjectModel()->IsLoaded(0, 0)) {
@@ -7975,7 +7976,7 @@ void CGUnit_C::PlayNPCSound(bool greeting) {
 
     CGUnit_C* player = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
 
-    if (!player || player->IsDeadOrGhost() || SI2::IsPlaying(&this->m_npcInteractSound)) {
+    if (!player || player->IsDeadOrGhost() || (this->m_sound && SI2::IsPlaying(&this->m_sound->m_npcInteract))) {
         return;
     }
 
@@ -7990,7 +7991,8 @@ void CGUnit_C::PlayNPCSound(bool greeting) {
     }
 
     C3Vector position = this->GetPosition();
-    SI2::PlaySoundKit(greeting ? sounds->m_SoundID[NPCSOUND_HELLO] : sounds->m_SoundID[NPCSOUND_GOODBYE], &position, &this->m_npcInteractSound, nullptr, 0, nullptr, 1, 0);
+    SI2::PlaySoundKit(greeting ? sounds->m_SoundID[NPCSOUND_HELLO] : sounds->m_SoundID[NPCSOUND_GOODBYE], &position, &this->MakeSound().m_npcInteract, nullptr, 0, nullptr, 1, 0);
+    this->ReleaseSoundIfSilent();
 }
 
 bool CGUnit_C::CanCurrentFormMount() const {
@@ -8921,7 +8923,7 @@ CGUnit_C::CGUnit_C(uint32_t time, const CClientObjCreate& create)
       unknown_08E0(-1),
       unknown_08E4(),
       m_splashSoundKitId(0),
-      m_reactionSoundPriority(0),
+      m_sound(nullptr),
       m_floodsafeTurnPitch(),
       m_stats(nullptr),
       m_displayInfo(nullptr),
@@ -9637,8 +9639,13 @@ void CGUnit_C::OnDeath() {
     }
 
     this->ClearEffectList(0);
-    SI2::StopSound(&this->m_npcInteractSound, 1, -1.0f, 1);
-    SI2::StopSound(&this->m_reactionSound, 1, -1.0f, 1);
+
+    if (this->m_sound) {
+        SI2::StopSound(&this->m_sound->m_npcInteract, 1, -1.0f, 1);
+        SI2::StopSound(&this->m_sound->m_reaction, 1, -1.0f, 1);
+        this->ReleaseSoundIfSilent();
+    }
+
     this->ClearTrackingTarget(false, true);
 
     guid = this->m_obj->m_guid;
@@ -9697,7 +9704,11 @@ CGUnit_C::~CGUnit_C() {
     }
 
     this->RemoveMountModel();
-    SI2::StopSound(&this->m_npcInteractSound, 1, -1.0f, 1);
+
+    if (this->m_sound) {
+        SI2::StopSound(&this->m_sound->m_npcInteract, 1, -1.0f, 1);
+    }
+
     this->KillCreatureLoopSound();
     this->DestroyNamePlate();
 
@@ -9796,12 +9807,14 @@ CGUnit_C::~CGUnit_C() {
         delete this->m_cast;
         delete this->m_threats;
         delete this->m_attackRound;
+        delete this->m_sound;
     }
 
     this->m_auras = nullptr;
     this->m_cast = nullptr;
     this->m_threats = nullptr;
     this->m_attackRound = nullptr;
+    this->m_sound = nullptr;
 }
 
 void CGUnit_C::Disable() {
@@ -9971,7 +9984,12 @@ void CGUnit_C::Disable() {
 
     this->ClearWeaponTrailHandles();
 
-    SI2::StopSound(&this->m_npcInteractSound, 0, 2.0f, 1);
+
+    if (this->m_sound) {
+        SI2::StopSound(&this->m_sound->m_npcInteract, 0, 2.0f, 1);
+        this->ReleaseSoundIfSilent();
+    }
+
     this->ClearTrackingTarget(false, true);
 
     this->m_pendingWeaponTrailDuration = 0;
@@ -11089,7 +11107,7 @@ void CGUnit_C::HandleNPCFeedback() {
         return;
     }
 
-    if (SI2::IsPlaying(&this->m_npcInteractSound) || this->IsDeadOrAttachmentDying() || this->GetClientStandState() == UNIT_SLEEPING) {
+    if ((this->m_sound && SI2::IsPlaying(&this->m_sound->m_npcInteract)) || this->IsDeadOrAttachmentDying() || this->GetClientStandState() == UNIT_SLEEPING) {
         return;
     }
 
@@ -11123,11 +11141,14 @@ void CGUnit_C::HandleNPCFeedback() {
     SE2SoundKitProperties properties;
     properties.ResetToDefaults();
     properties.m_fileIndex = fileIndex;
-    SI2::PlaySoundKit(soundKitId, &position, &this->m_npcInteractSound, &properties, 0, nullptr, 1, 0);
+    UnitSound& sound = this->MakeSound();
+    SI2::PlaySoundKit(soundKitId, &position, &sound.m_npcInteract, &properties, 0, nullptr, 1, 0);
 
-    if (SI2::IsPlaying(&this->m_npcInteractSound)) {
+    if (SI2::IsPlaying(&sound.m_npcInteract)) {
         s_lastNPCSoundCount = count;
     }
+
+    this->ReleaseSoundIfSilent();
 }
 
 bool CGUnit_C::IsOutdoors() const {

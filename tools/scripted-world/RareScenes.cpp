@@ -19,6 +19,7 @@
 #include "tools/scripted-world/Fields.h"
 #include <cmath>
 #include <cstdlib>
+#include <map>
 
 // Scene "rare": what few units have, as a player and an addon meet it. The threat lists of units, the rounds of a fight
 // and the sounds a unit holds: the server fills them, empties them, and has the units go out of range, return, die, be
@@ -239,7 +240,11 @@ static const char* const SOUND_NAMES[5] = { "the greeting", "the cry", "the orde
 
 // One of the five sounds a unit holds.
 static SI2SoundHandle* SoundOf(CGUnit_C* unit, uint32_t index) {
-    SI2SoundHandle* const sounds[5] = { &unit->m_npcInteractSound, &unit->m_npcSound, &unit->m_aiSound, &unit->m_reactionSound, &unit->m_loopSound };
+    if (!unit->m_sound) {
+        return nullptr;
+    }
+
+    SI2SoundHandle* const sounds[5] = { &unit->m_sound->m_npcInteract, &unit->m_sound->m_npc, &unit->m_sound->m_ai, &unit->m_sound->m_reaction, &unit->m_sound->m_loop };
     return sounds[index];
 }
 
@@ -281,6 +286,23 @@ static void CheckBoxesOfRound() {
     CheckBoxesOf(Ecs::BOX_COMBAT_ROUND, "round", [](CGUnit_C* unit) -> void* { return unit->m_attackRound; },
         [](CGUnit_C* unit) { return unit->m_attackRound && (unit->m_attackRound->m_round.attacker.m_guid || unit->m_attackRound->m_round.victim.m_guid); });
     EachUnit([](CGUnit_C* unit, bool) { Check(!unit->m_attackRound || !unit->m_attackRound->m_held, "no function holds the round of %s between two frames", NameOf(unit->m_obj->m_guid.m_guid).c_str()); });
+}
+
+// A sound ends by the clock of the sound card, and its box goes at the next frame its unit is drawn: a box found
+// silent is a fault only when it was silent at the check before too, on a unit in range.
+static void CheckBoxesOfSound() {
+    static std::map<uint64_t, void*> s_silent;
+    std::map<uint64_t, void*> silent;
+    CheckBoxesOf(Ecs::BOX_SOUND, "sound", [](CGUnit_C* unit) -> void* { return unit->m_sound; }, [](CGUnit_C* unit) { return unit->m_sound != nullptr; });
+    EachUnit([&](CGUnit_C* unit, bool inRange) {
+        if (unit->m_sound && unit->m_sound->IsSilent() && inRange) {
+            uint64_t guid = unit->m_obj->m_guid.m_guid;
+            auto before = s_silent.find(guid);
+            Check(before == s_silent.end() || before->second != unit->m_sound, "%s: its box of sound goes once it holds no sound", NameOf(guid).c_str());
+            silent[guid] = unit->m_sound;
+        }
+    });
+    s_silent = silent;
 }
 
 static void EachUnit(const std::function<void(CGUnit_C*, bool)>& look) {
@@ -372,7 +394,7 @@ static void ShowSounds(const Thing& thing) {
     std::string text;
 
     for (uint32_t i = 0; i < 5; i++) {
-        if (SI2::IsPlaying(SoundOf(unit, i))) {
+        if (SoundOf(unit, i) && SI2::IsPlaying(SoundOf(unit, i))) {
             text += std::string(text.empty() ? "" : ", ") + SOUND_NAMES[i];
         }
     }
@@ -383,6 +405,7 @@ static void ShowSounds(const Thing& thing) {
 static void CheckBoxes() {
     CheckBoxesNow();
     CheckBoxesOfRound();
+    CheckBoxesOfSound();
 }
 
 static void Drain() {

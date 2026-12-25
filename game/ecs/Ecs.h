@@ -60,6 +60,7 @@ namespace Ecs {
         BOX_NAME_PLATE, // what a unit keeps for its name plate
         BOX_THREAT,     // who a unit holds a grudge against, and whom it attacks
         BOX_COMBAT_ROUND, // the last round of a unit that attacks, until its end
+        BOX_SOUND,      // the sounds a unit holds a handle on
         NUM_BOXES
     };
 
