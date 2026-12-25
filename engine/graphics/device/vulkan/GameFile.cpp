@@ -1,4 +1,5 @@
 #include "engine/graphics/device/vulkan/GameFile.h"
+#include <algorithm>
 #include "engine/blizzard-core/files/SFile2-Core.h"
 
 namespace GxVk {
@@ -57,6 +58,36 @@ bool ReadGameFile(const std::string& name, size_t most, std::vector<std::byte>& 
         return false;
     }
 
+    return true;
+}
+
+bool ReadGameFileStart(const std::string& name, size_t most, std::vector<std::byte>& bytes, uint64_t& fileBytes) {
+    bytes.clear();
+    fileBytes = 0;
+    const FailingReads failing;
+    OpenedFile opened;
+
+    if (!SFile::OpenEx(nullptr, name.c_str(), LOOSE_TOO, &opened.file)) {
+        return false;
+    }
+
+    uint32_t high = 0;
+    const uint32_t size = SFileGetFileSize(opened.file, &high);
+
+    if (!size || high) {
+        return false;
+    }
+
+    const uint32_t wanted = static_cast<uint32_t>(std::min<size_t>(size, most));
+    bytes.resize(wanted);
+    uint32_t read = 0;
+
+    if (!SFileReadFile(opened.file, bytes.data(), wanted, &read, nullptr, 0) || read != wanted) {
+        bytes.clear();
+        return false;
+    }
+
+    fileBytes = size;
     return true;
 }
 

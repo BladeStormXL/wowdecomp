@@ -70,6 +70,10 @@ void CheckBuildings(Test& test, const char* folder);
 int TranslateOnly(const char* files, const char* cache);
 /// Begins the same with a translator that ends the process.
 int TranslateAndDie(const char* files, const char* cache);
+/// ProgramPacks.cpp: the file that keeps the translations of the start, and the start that fills it. No device.
+void CheckProgramPacks();
+/// What a program started by these checks does. @return what the process ends with
+int RunProgramPackChild(const char* mode, const char* folder, const char* value);
 /// Blends.cpp: two blends in one pipeline.
 void CheckBlends(Test& test);
 /// GamePipelines.cpp: the pipelines of the game, linked, replaced, and known from a file.

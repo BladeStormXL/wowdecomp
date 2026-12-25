@@ -1,3 +1,4 @@
+#include <algorithm>
 #include <cstdarg>
 #include <cstddef>
 #include <cstdint>
@@ -31,6 +32,7 @@
 
 namespace LoadListener {
     bool g_elements;
+    bool g_loads;
     Elements g_calls;
     void (*g_parsed)(const char* file, XMLNode* root);
 }
@@ -49,8 +51,14 @@ static int32_t s_debugLevel;
 
 static TSHashTable<HashedNode, HASHKEY_STRI> s_virtualNodes;
 
-/** The nodes that are busy, the outermost first. */
+/**
+ * The nodes that are busy, the outermost first. A null one stands for the load that is counted: there is one at most,
+ * and the templates of that load lie after it.
+ */
 static std::vector<HashedNode*> s_busyNodes;
+
+/** The number of the object of the load that is counted; 0 as long as it is not made. */
+static uint64_t s_loadNumber;
 
 static TSHashTable<FrameFactoryNode, HASHKEY_STRI> s_factories;
 
@@ -205,13 +213,23 @@ HashedNode::~HashedNode() {
     }
 }
 
-/** Releases the busy nodes down to `depth`, the innermost first. */
+/**
+ * Releases the busy nodes down to `depth`, the innermost first. The load that is counted goes with them when it lies
+ * above: a script error jumped over it, and it is told as over.
+ */
 static void ReleaseHashNodes(int32_t depth) {
     XMLNode* replaced = nullptr;
+    bool jumped = false;
 
     while (s_busyNodes.size() > static_cast<size_t>(depth)) {
         HashedNode* hashed = s_busyNodes.back();
         s_busyNodes.pop_back();
+
+        if (!hashed) {
+            jumped = true;
+            continue;
+        }
+
         hashed->busy = false;
 
         if (hashed->replacement) {
@@ -227,6 +245,66 @@ static void ReleaseHashNodes(int32_t depth) {
 
     // Last, once all is in place: a node gives its compiled script back to the Lua. It deletes the next one too.
     delete replaced;
+
+    if (jumped) {
+        uint64_t number = s_loadNumber;
+        s_loadNumber = 0;
+
+        // A load jumped over before its object was made is the load of nothing.
+        if (number) {
+            LoadListener::g_calls.ended(number, true);
+        }
+    }
+}
+
+bool LoadListener::BeginLoad() {
+    if (std::find(s_busyNodes.begin(), s_busyNodes.end(), nullptr) != s_busyNodes.end()) {
+        return false;
+    }
+
+    s_loadNumber = 0;
+    s_busyNodes.push_back(nullptr);
+    // A script error that jumps over the end of the load is followed by the release of what is held.
+    lua_hostdepth = static_cast<int32_t>(s_busyNodes.size());
+    lua_hostunwind = ReleaseHashNodes;
+    return true;
+}
+
+void LoadListener::LoadOf(FrameScript_Object* object) {
+    s_loadNumber = g_calls.number(object);
+}
+
+void LoadListener::EndLoad() {
+    for (size_t depth = s_busyNodes.size(); depth > 0; depth--) {
+        if (!s_busyNodes[depth - 1]) {
+            // What the load still holds goes first, then the load itself: it is over before anybody is told, so that
+            // what is made from there on is a load of its own.
+            ReleaseHashNodes(static_cast<int32_t>(depth));
+            s_busyNodes.pop_back();
+            lua_hostdepth = static_cast<int32_t>(s_busyNodes.size());
+            uint64_t number = s_loadNumber;
+            s_loadNumber = 0;
+
+            if (number) {
+                g_calls.ended(number, false);
+            }
+
+            return;
+        }
+    }
+}
+
+bool FrameXML_BusyNodeTaint(const XMLNode* node, const char*& taint) {
+    for (size_t depth = s_busyNodes.size(); depth > 0; depth--) {
+        const HashedNode* hashed = s_busyNodes[depth - 1];
+
+        if (hashed && hashed->node == node) {
+            taint = hashed->taint;
+            return true;
+        }
+    }
+
+    return false;
 }
 
 void FrameXML_FreeHashNodes() {
@@ -364,6 +442,7 @@ CSimpleFrame* FrameXML_CreateFrame(XMLNode* node, CSimpleFrame* parent, CStatus*
         s_factories.Delete(factory);
     }
 
+    LoadListener::Outermost load(frame);
     frame->PreLoadXML(node, status);
 
     if (!LoadListener::Level(frame, node, status)) {

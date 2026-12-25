@@ -11,6 +11,7 @@
 #include "engine/graphics/device/vulkan/GameFile.h"
 #include "engine/graphics/device/vulkan/GroundRendererVulkan.h"
 #include "engine/graphics/device/vulkan/Notice.h"
+#include "engine/graphics/device/vulkan/PlayerProgramSetup.h"
 #include "engine/graphics/device/vulkan/ScreenPassRendererVulkan.h"
 #include "engine/graphics/device/vulkan/TranslatedPrograms.h"
 #include "engine/graphics/device/vulkan/WorldRendererVulkan.h"
@@ -28,7 +29,7 @@ CGxDevice* CreateCGxDeviceVulkan() {
     return new (mem) CGxDeviceVulkan();
 }
 
-CGxDeviceVulkan::CGxDeviceVulkan() : m_translated(std::make_shared<GxVk::TranslatedPrograms>(GxVk::ReadGameFile, "Cache\\Vulkan\\Programs")), m_world(std::make_unique<WorldRendererVulkan>(*this)), m_ground(std::make_unique<GroundRendererVulkan>(*this)), m_buildings(std::make_unique<BuildingRendererVulkan>(*this)), m_screenPasses(std::make_unique<ScreenPassRendererVulkan>(*this)), m_models(std::make_unique<ModelRendererVulkan>(*this)) {
+CGxDeviceVulkan::CGxDeviceVulkan() : m_translated(std::make_shared<GxVk::TranslatedPrograms>(GxVk::ReadGameFile, GxVk::PLAYER_PROGRAM_FOLDER, GxVk::TranslatedPrograms::Translate(), GxVk::GetPlayerProgramPack())), m_world(std::make_unique<WorldRendererVulkan>(*this)), m_ground(std::make_unique<GroundRendererVulkan>(*this)), m_buildings(std::make_unique<BuildingRendererVulkan>(*this)), m_screenPasses(std::make_unique<ScreenPassRendererVulkan>(*this)), m_models(std::make_unique<ModelRendererVulkan>(*this)) {
     this->m_caps.m_colorFormat = GxCF_argb;
     this->m_caps.m_buffering = 1;
     this->DeviceCreatePools();
@@ -73,6 +74,7 @@ int32_t CGxDeviceVulkan::DeviceCreate(void* window, const CGxFormat& format) {
 
 void CGxDeviceVulkan::DeviceDestroy() {
     CGxDevice::DeviceDestroy();
+    GxVk::LogPlayerPrograms(this->m_translated->GetCounts());
 
     // The desktop gets its display mode back first, whatever happens to the rest.
     if (this->m_windowState) {

@@ -160,6 +160,7 @@ void ModelRendererVulkan::Draw(uint32_t part) {
         bound.world = {};
         // A part that fades sets it: no value is known for the next draw.
         bound.blendFactor = -1.0f;
+        state.dirty |= CGxDeviceVulkan::DrawState::DIRTY_BLEND_FACTOR;
         state.pushMin = 0;
         state.pushMax = sizeof(Push);
     }

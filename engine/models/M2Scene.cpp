@@ -1401,6 +1401,8 @@ void CM2Scene::MakeElements(uint32_t& additiveCount) {
 }
 
 void CM2Scene::MakeModelElements(CM2Model* model, M2ElementWriter& writer) {
+    /// More than two priorities of a file are apart: a body lowered by it is drawn before all that is blended, in its own order.
+    constexpr int32_t BODY_PRIORITY_STEP = 256;
     CM2Lighting* lighting = model->m_currentLighting;
     const ModelData& data = model->m_shared->Model();
     const ModelDraws& draws = model->m_shared->GetDraws();
@@ -1583,8 +1585,14 @@ void CM2Scene::MakeModelElements(CM2Model* model, M2ElementWriter& writer) {
         const bool fadesByFile = filePrograms && material.blend <= M2BLEND_ALPHA_KEY && alpha < CM2Model::WHOLE_ALPHA;
         const bool depthCopy = (filePrograms ? fadesByFile : depthSort) && !projected && transparent >= 1 && !(material.flags & ModelFileMaterial::F_NO_DEPTH_WRITE);
 
-        if (depthCopy && fadesByFile) {
+        // A model that fades stays in one piece among what is blended: its glows come after its body, wherever their centres are and
+        // whatever their priorities, as when the model is whole.
+        if ((depthCopy && fadesByFile) || (filePrograms && transparent >= 1 && model->m_effectiveAlpha < CM2Model::WHOLE_ALPHA)) {
             element->m_sortDepth = model->m_scaleSq;
+        }
+
+        if (depthCopy && fadesByFile) {
+            element->m_priorityPlane -= BODY_PRIORITY_STEP;
         }
 
         if (depthCopy) {
