@@ -205,7 +205,7 @@ void CGUnit_C::VehiclePassengerOnUninit() {
 }
 
 BOOL CGUnit_C::HasVehicleTransport() const {
-    return this->m_movementData.GetTransportGUID().IsVehicle() || this->m_movementData.GetTransportGUID().IsPlayer();
+    return this->m_movement->GetTransportGUID().IsVehicle() || this->m_movement->GetTransportGUID().IsPlayer();
 }
 
 CGUnit_C* CGUnit_C::FindRootVehicle(CGUnit_C* stop) {
@@ -288,13 +288,13 @@ bool CGUnit_C::IsVehiclePreventingTurning() const {
         return false;
     }
 
-    CGUnit_C* transport = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(this->m_movementData.GetTransportGUID(), TYPE_UNIT, __FILE__, __LINE__));
+    CGUnit_C* transport = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(this->m_movement->GetTransportGUID(), TYPE_UNIT, __FILE__, __LINE__));
 
     if (!transport || !transport->m_vehicle) {
         return false;
     }
 
-    VehicleSeatRec* seat = transport->m_vehicle->GetVehicleSeatRec(static_cast<uint8_t>(this->m_movementData.m_transportSeat));
+    VehicleSeatRec* seat = transport->m_vehicle->GetVehicleSeatRec(static_cast<uint8_t>(this->m_movement->m_transportSeat));
     return seat && !(seat->m_flags & VEHICLE_SEAT_FLAGS::VEHICLE_SEAT_FLAG_ALLOW_TURNING);
 }
 
@@ -364,7 +364,7 @@ void CGUnit_C::UpdateVehicleUISliders(CGUnit_C* unit, const VehicleRec* vehicleR
 }
 
 int32_t CGUnit_C::VehiclePassengerShouldWaitForVehicleTransitionAnim(uint64_t transport, uint8_t seat) const {
-    if (transport == this->GetTransportGUID() && seat == this->m_movementData.m_transportSeat) {
+    if (transport == this->GetTransportGUID() && seat == this->m_movement->m_transportSeat) {
         return 0;
     }
 
@@ -394,7 +394,7 @@ int32_t CGUnit_C::VehiclePassengerShouldWaitForVehicleTransitionAnim(uint64_t tr
         return 0;
     }
 
-    VehicleSeatRec* seatRec = vehicle->GetVehicleSeatRec(entering ? seat : this->m_movementData.m_transportSeat);
+    VehicleSeatRec* seatRec = vehicle->GetVehicleSeatRec(entering ? seat : this->m_movement->m_transportSeat);
 
     if (!seatRec) {
         return 0;
@@ -453,7 +453,7 @@ int32_t CGUnit_C::VehiclePassengerStartWaitingForVehicleTransitionAnim(uint64_t 
         return 0;
     }
 
-    VehicleSeatRec* seatRec = vehicle->GetVehicleSeatRec(entering ? seat : this->m_movementData.m_transportSeat);
+    VehicleSeatRec* seatRec = vehicle->GetVehicleSeatRec(entering ? seat : this->m_movement->m_transportSeat);
 
     if (!seatRec) {
         return 0;
@@ -638,19 +638,19 @@ void CGUnit_C::VehiclePassengerOnUpdateTransport(WOWGUID transport, uint8_t seat
 }
 
 uint32_t CGUnit_C::IsStrafingDisabled() const {
-    return this->m_movementData.m_moveFlags2 & MOVEFLAG2_NO_STRAFE;
+    return this->m_movement->m_moveFlags2 & MOVEFLAG2_NO_STRAFE;
 }
 
 void CGUnit_C::SetVehicleExitVoluntary(BOOL enable) {
-    this->m_movementData.SetVehicleExitVoluntary(enable);
+    this->m_movement->SetVehicleExitVoluntary(enable);
 }
 
 void CGUnit_C::OnDismissControlledVehicleLocal(uint32_t eventTime) {
-    this->m_movementData.OnDismissControlledVehicleLocal(eventTime);
+    this->m_movement->OnDismissControlledVehicleLocal(eventTime);
 }
 
 void CGUnit_C::OnChangeSeatsOnControlledVehicleLocal(uint32_t eventTime, WOWGUID transport, uint8_t seat) {
-    this->m_movementData.OnChangeSeatsOnControlledVehicleLocal(eventTime, transport, seat);
+    this->m_movement->OnChangeSeatsOnControlledVehicleLocal(eventTime, transport, seat);
 }
 
 BOOL CGUnit_C::ShouldUseVehicleSeatExitAnimation(const VehicleSeatRec* rec) const {
@@ -704,7 +704,7 @@ int32_t CGUnit_C::DeferVehicleTransitionSpline(CDataStore* msg, uint64_t transpo
         return result;
     }
 
-    this->m_movementData.FlushMoveQueue(0, 0);
+    this->m_movement->FlushMoveQueue(0, 0);
 
     if (!this->m_vehiclePassenger) {
         this->m_vehiclePassenger = CVehiclePassenger_C::Alloc(this);
@@ -902,7 +902,7 @@ void CGUnit_C::VehiclePrevSeat() {
             player->m_vehiclePassenger->StopMovement();
         }
 
-        this->m_movementData.OnChangeSeatsOnControlledVehicleLocal(FrameTime::s_curTimeMs, WOWGUID(), 0xFF);
+        this->m_movement->OnChangeSeatsOnControlledVehicleLocal(FrameTime::s_curTimeMs, WOWGUID(), 0xFF);
         return;
     }
 
@@ -921,7 +921,7 @@ void CGUnit_C::VehicleNextSeat() {
             player->m_vehiclePassenger->StopMovement();
         }
 
-        this->m_movementData.OnChangeSeatsOnControlledVehicleLocal(FrameTime::s_curTimeMs, WOWGUID(), 1);
+        this->m_movement->OnChangeSeatsOnControlledVehicleLocal(FrameTime::s_curTimeMs, WOWGUID(), 1);
         return;
     }
 

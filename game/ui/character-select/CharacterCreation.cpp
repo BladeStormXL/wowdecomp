@@ -1,3 +1,4 @@
+#include "game/data/tables/CreatureLooks.h"
 #include "game/ui/character-select/CharacterCreation.h"
 #include "game/data/Types.h"
 #include <cstring>
@@ -514,9 +515,9 @@ void CCharacterCreation::Dress() {
 }
 
 void CCharacterCreation::InitCharacterComponents(ComponentData* data, bool randomize) {
-    CreatureModelDataRec* modelRec = GetModelDataRec(data->preferences.m_raceID, data->preferences.m_sexID);
+    const CreatureModelRow* modelRec = GetModelDataRec(data->preferences.m_raceID, data->preferences.m_sexID);
 
-    if (!modelRec || !*modelRec->m_ModelName) {
+    if (!modelRec || !*modelRec->modelName) {
         return;
     }
 
@@ -529,7 +530,7 @@ void CCharacterCreation::InitCharacterComponents(ComponentData* data, bool rando
     }
 
     CCharacterCreation::m_character = CCharacterComponent::AllocComponent();
-    data->model2 = CCharacterCreation::m_charCustomizeFrame->GetScene()->CreateModel(modelRec->m_ModelName, 0);
+    data->model2 = CCharacterCreation::m_charCustomizeFrame->GetScene()->CreateModel(modelRec->modelName, 0);
 
     if (!data->model2) {
         return;

@@ -261,7 +261,7 @@ void Spell_C_PlayMissileTrajectoryCastVisuals(CGUnit_C* unit, PendingSpellCast* 
 PendingSpellCast* FindPendingSpellCast(const WOWGUID& castItem, PendingSpellCast* fallback, uint8_t castCount, int32_t spellId, const WOWGUID& caster);
 void ReleasePendingSpellCast(PendingSpellCast* cast);
 void StartSpellCastVisuals(CGUnit_C* unit, PendingSpellCast* cast, const SpellRec* spell, int32_t castTime, bool hidden);
-void ClearSpellCastState(CGUnit_C* unit, PendingSpellCast* cast, const SpellRec* spell);
+void ClearSpellCastState(CGUnit_C* unit, PendingSpellCast* cast, const SpellRec* spell, bool went = false);
 void SpellVisualsHandleCastStart(CGUnit_C* unit, PendingSpellCastData* data, const SpellRec* spell);
 void HandleSpellFailedOrGo(CGUnit_C* unit, PendingSpellCast* cast, const SpellRec* spell, int32_t reason);
 void FinishPendingSpellCast(PendingSpellCast* cast, const SpellRec* spell, CGUnit_C* unit);

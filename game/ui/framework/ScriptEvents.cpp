@@ -3655,7 +3655,7 @@ VehicleSeatRec* GetVehicleSeatRecAsPassengerFromLua(lua_State* L) {
         return nullptr;
     }
 
-    return transport->m_vehicle->GetVehicleSeatRec(unit->m_movementData.m_transportSeat);
+    return transport->m_vehicle->GetVehicleSeatRec(unit->m_movement->m_transportSeat);
 }
 
 static int32_t Script_UnitHasVehicleUI(lua_State* L) {

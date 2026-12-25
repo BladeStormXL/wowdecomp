@@ -7,6 +7,7 @@
 #include "game/entities/manager/ObjectMgrClient.h"
 #include "game/ecs/Ecs.h"
 #include "game/data/records/MapRec.h"
+#include "game/data/tables/CreatureLooks.h"
 #include "engine/base/CDataStore.h"
 #include "engine/base/ObjectAlloc.h"
 #include "engine/base/Jobs.h"
@@ -1081,6 +1082,8 @@ void ClntObjMgrDestroy() {
     STORM_ASSERT(s_curMgr->m_movement == nullptr);
     ObjectMgr* mgr = s_curMgr;
     s_curMgr = nullptr;
+    // What was seen of the models of creatures holds for the world that is left.
+    CreatureLooks::ForgetMap();
     delete mgr;
 }
 
@@ -1571,6 +1574,8 @@ void ClntObjMgrInitializeStd(uint32_t mapId) {
     mgr->m_realmConnection = g_clientConnection;
     ClntObjMgrInitialize();
     s_curMgr->m_mapId = mapId;
+    // Which models of creatures can be drawn changes with the map.
+    CreatureLooks::ForgetMap();
 }
 
 void ClntObjMgrUnlockObject(WOWGUID guid, const char* fileName, int32_t lineNumber) {

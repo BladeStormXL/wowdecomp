@@ -500,11 +500,11 @@ static const TSGrowableArray<C3Vector>& SampleDebugPathCurve(const WOWGUID& guid
 
 void CGUnit_C::RenderDebugPathing() {
     const WOWGUID& guid = this->m_obj->m_guid;
-    CMoveSpline* spline = this->m_movementData.m_spline;
+    CMoveSpline* spline = this->m_movement->m_spline;
     bool moving = spline && !(spline->flags & SPLINEFLAG_DONE) && spline->spline.pointCount;
 
     if (moving) {
-        RememberDebugPath(guid, spline, this->m_movementData.GetTransportGUID());
+        RememberDebugPath(guid, spline, this->m_movement->GetTransportGUID());
     }
 
     if (!moving || spline->spline.GetSplineMode() != MODE_CATMULLROM) {
@@ -552,7 +552,7 @@ void CGUnit_C::RenderDebugPathing() {
     C3Spline_CatmullRom& path = spline->spline;
     uint32_t count = path.pointCount;
     C44Matrix transport;
-    bool onTransport = this->m_movementData.GetTransportGUID() && MovementGetTransportMtxSafe(this->m_movementData.GetTransportGUID(), &transport);
+    bool onTransport = this->m_movement->GetTransportGUID() && MovementGetTransportMtxSafe(this->m_movement->GetTransportGUID(), &transport);
 
     for (uint32_t i = 0; i < count; i++) {
         C3Vector point = path.Point(i);
@@ -610,8 +610,8 @@ void CGUnit_C::DebugPathingPreAnimate() {
     }
 
     // Port addition: the path of the transport the active player rides.
-    if (guid == ClntObjMgrGetActivePlayer() && this->m_movementData.GetTransportGUID()) {
-        RenderDebugShipPath(this->m_movementData.GetTransportGUID());
+    if (guid == ClntObjMgrGetActivePlayer() && this->m_movement->GetTransportGUID()) {
+        RenderDebugShipPath(this->m_movement->GetTransportGUID());
     }
 }
 
