@@ -413,6 +413,10 @@ static double s_drawStart;
 static double s_longestFrame;
 static uint32_t s_longestFrameNumber;
 static uint32_t s_sightFrames;
+/** The start of the first frame of the scene, and the end of the first one the programs of the newer client drew walls in, and all they can. */
+static double s_sightStart;
+static double s_firstWalls;
+static double s_allWalls;
 static uint32_t s_longestPipelineWait;
 static uint32_t s_pipelineWaits;
 static uint32_t s_plainerFrames;
@@ -641,7 +645,12 @@ static void WriteTurn() {
 /** Counts a frame of -first-sight that was presented. */
 static void CountSight(double end) {
     const double frame = end - s_drawStart;
-    s_sightFrames++;
+    s_sightStart = s_sightFrames++ ? s_sightStart : s_drawStart;
+
+    if (s_buildings.drawn) {
+        s_firstWalls = s_firstWalls ? s_firstWalls : end;
+        s_allWalls = s_allWalls || s_buildings.loading ? s_allWalls : end;
+    }
 
     if (s_sightFrames > 1 && frame > s_longestFrame) {
         s_longestFrame = frame;
@@ -665,6 +674,10 @@ static void CountSight(double end) {
 static void WriteSight(const Scene& scene) {
     printf("%s: first sight: longest frame %.2f ms, the %u. of %u; %u frames waited for pipelines, the longest %.2f ms; %u left surfaces out, for %.1f ms, and %u drew some plainer\n", scene.name.c_str(), s_longestFrame * 1000.0,
         s_longestFrameNumber, s_sightFrames, s_pipelineWaits, s_longestPipelineWait * 0.001, s_missingFrames, s_missingSeconds * 1000.0, s_plainerFrames);
+
+    if (s_firstWalls) {
+        printf("%s: first sight: the programs of the newer client drew walls after %.0f ms, and all they can after %.0f\n", scene.name.c_str(), (s_firstWalls - s_sightStart) * 1000.0, s_allWalls ? (s_allWalls - s_sightStart) * 1000.0 : -1.0);
+    }
 }
 
 static void NextScene() {
@@ -820,6 +833,7 @@ static void OpenScene() {
     s_longestFrame = 0.0;
     s_longestFrameNumber = 0;
     s_sightFrames = 0;
+    s_firstWalls = s_allWalls = 0.0;
     s_longestPipelineWait = 0;
     s_pipelineWaits = 0;
     s_plainerFrames = 0;
