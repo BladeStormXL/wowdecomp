@@ -139,7 +139,7 @@ void CGCharacterModelBase::OnModelLoaded(CM2Model* model) {
 
 void CGCharacterModelBase::SetCameraByIndex(uint32_t index) {
     // In the 3.3.5 files of the characters the places of the two cameras are their kinds.
-    if (index < NUM_OBJECT_CAMERAS && this->m_model && this->m_model->IsLoaded(0, 0) && CharacterLooks::OfFile(this->m_model->m_shared->m_fileName) && this->m_model->HasCamera(index)) {
+    if (index < NUM_OBJECT_CAMERAS && this->m_model && this->m_model->IsLoaded(0, 0) && CharacterLooks::IsBodyFile(this->m_model->m_shared->m_fileName) && this->m_model->HasCamera(index)) {
         this->SetCameraByID(index);
         return;
     }

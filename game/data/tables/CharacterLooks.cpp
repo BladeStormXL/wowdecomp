@@ -632,6 +632,10 @@ const CharacterModelRow* CharacterLooks::OfBody(const CreatureModelRow* body) {
     return found == s_modelByPath.end() ? nullptr : found->second;
 }
 
+bool CharacterLooks::IsBodyFile(const char* path) {
+    return path && !s_modelByPath.empty() && s_modelByPath.contains(PathKey(path));
+}
+
 namespace {
 
 /// The choices of a character: what it was given, then what its five numbers, its class and the order of the choices

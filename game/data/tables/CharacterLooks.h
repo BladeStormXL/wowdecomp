@@ -197,6 +197,14 @@ uint32_t StockDisplayOf(const CharacterModelRow& model);
  */
 const CharacterModelRow* OfBody(const CreatureModelRow* body);
 
+/**
+ * Whether a file is the one of a newer body, whatever row names it: for what the file itself decides, as the order of its
+ * cameras. The rules of a character follow the row, see OfBody.
+ *
+ * @param path    of a loaded model, whatever its extension
+ */
+bool IsBodyFile(const char* path);
+
 /** Whether the newer files have choices at all. */
 bool HasChoices();
 
