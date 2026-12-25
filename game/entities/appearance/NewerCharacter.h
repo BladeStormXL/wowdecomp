@@ -23,6 +23,8 @@ struct NewerCharacter {
         /// CharacterTexture::type.
         uint32_t type = 0;
         std::unique_ptr<CharacterSheet> sheet;
+        /// Whether the look that was asked for has it. One that is left out goes when that look is shown.
+        bool asked = false;
         /// Whether the model was given the texture.
         bool given = false;
     };

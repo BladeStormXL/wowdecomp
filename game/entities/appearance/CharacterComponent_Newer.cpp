@@ -288,6 +288,10 @@ void CCharacterComponent::AskNewerSheets() {
     NewerCharacter& newer = *this->m_newer;
     const CharacterLayout* layout = newer.look.layout;
 
+    for (NewerCharacter::Sheet& one : newer.sheets) {
+        one.asked = false;
+    }
+
     if (!layout) {
         return;
     }
@@ -370,30 +374,18 @@ void CCharacterComponent::AskNewerSheets() {
             newer.sheets.push_back({ texture.type, std::make_unique<CharacterSheet>([this] {
                                         this->SetDirtySections(0xFFFFFFFF);
                                         this->Prep();
-                                    }),
-                false });
+                                    }) });
             sheet = newer.sheets.end() - 1;
         }
 
+        sheet->asked = true;
         sheet->sheet->Ask(std::max(layout->width >> smaller, 8u), std::max(layout->height >> smaller, 8u), skin ? this->m_gxTexFormat : GxTex_Argb8888, std::move(layers));
     }
 }
 
-bool CCharacterComponent::ShowNewerGeosets() {
+void CCharacterComponent::ShowNewerGeosets() {
     CM2Model* model = this->m_data.model2;
-
-    // The items need the meshes the model has.
-    if (!(model->m_runtimeFlags & M2_FLAGS::M2_INITIALIZED)) {
-        return false;
-    }
-
-    NewerCharacter& newer = *this->m_newer;
-
-    if (!newer.chosen) {
-        this->ChooseNewer();
-    }
-
-    const CharacterLook& look = newer.look;
+    const CharacterLook& look = this->m_newer->look;
     model->SetGeometryVisible(CHARACTER_GEOSET_ID::BASE_MODEL, 0xFFFF, 0);
     Show(model, CHARACTER_GEOSET_ID::BASE_MODEL);
 
@@ -459,15 +451,16 @@ bool CCharacterComponent::ShowNewerGeosets() {
     }
 
     model->OptimizeVisibleGeometry();
-    return true;
 }
 
-bool CCharacterComponent::GoOnNewer(bool wait) {
+bool CCharacterComponent::GoOnNewer(int64_t* room) {
     NewerCharacter& newer = *this->m_newer;
+    CM2Model* model = this->m_data.model2;
+    const bool wait = !room;
     const bool hasCard = g_theGxDevicePtr && g_theGxDevicePtr->CapsHasContext(-1);
 
     if (wait) {
-        this->m_data.model2->IsLoaded(1, 0);
+        model->IsLoaded(1, 0);
     }
 
     if (!newer.chosen) {
@@ -487,38 +480,55 @@ bool CCharacterComponent::GoOnNewer(bool wait) {
         newer.asked = true;
     }
 
-    bool shown = this->FilesLoaded(wait);
+    // First, all the look is made of. What the character showed before stays, whole, until the last of it is there.
+    bool ready = this->FilesLoaded(wait);
+    int64_t bytes = 0;
 
-    for (NewerCharacter::Sheet& one : newer.sheets) {
-        shown &= one.sheet->Go(wait, hasCard);
-    }
-
-    if (!shown) {
-        return false;
-    }
-
-    // With the textures, for the armour and its meshes to come together.
-    if (this->m_flags & FLAGS::GEOSETS_DIRTY) {
-        this->GeosRenderPrep();
-
-        if (this->m_flags & FLAGS::GEOSETS_DIRTY) {
-            return false;
+    for (const NewerCharacter::Sheet& one : newer.sheets) {
+        if (one.asked) {
+            ready &= one.sheet->Prepare(wait);
+            bytes += static_cast<int64_t>(one.sheet->BytesToGive());
         }
     }
 
+    // The items need the meshes of the model.
+    if (!ready || !hasCard || !(model->m_runtimeFlags & M2_FLAGS::M2_INITIALIZED)) {
+        return false;
+    }
+
+    if (room && bytes) {
+        if (*room <= 0) {
+            return false;
+        }
+
+        *room -= bytes;
+    }
+
+    // Then the whole of it at once. Nothing may fail from here on.
+    if (this->m_flags & FLAGS::GEOSETS_DIRTY) {
+        this->GeosRenderPrep();
+    }
+
     for (NewerCharacter::Sheet& one : newer.sheets) {
-        if (!one.given) {
-            this->m_data.model2->ReplaceTexture(one.type, one.sheet->Texture());
-            one.given = true;
+        if (one.asked) {
+            one.sheet->Give();
+
+            if (!one.given) {
+                model->ReplaceTexture(one.type, one.sheet->Texture());
+                one.given = true;
+            }
         }
     }
 
     for (const NewerCharacter::Picture& picture : newer.pictures) {
-        this->m_data.model2->ReplaceTexture(picture.type, picture.texture);
+        model->ReplaceTexture(picture.type, picture.texture);
     }
 
+    // A texture of the look before that this one has as a file, or not at all. Kept, the next look with it would find it
+    // given already, and once lost by the card nothing would ask for it again.
+    std::erase_if(newer.sheets, [](const NewerCharacter::Sheet& one) { return !one.asked; });
     newer.ForgetPictures();
-    this->m_data.model2->SetBoneSets(newer.look.parts.boneSets);
+    model->SetBoneSets(newer.look.parts.boneSets);
     PublishParts(newer);
     this->m_flags &= ~FLAGS::TEXTURES_DIRTY;
     this->m_dirtySections = 0;

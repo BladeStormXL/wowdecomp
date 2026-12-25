@@ -3236,10 +3236,8 @@ void CCharacterComponent::WearGeoset(int32_t geoset) {
 
 void CCharacterComponent::GeosRenderPrep() {
     if (this->m_newer) {
-        if (this->ShowNewerGeosets()) {
-            this->m_flags &= ~FLAGS::GEOSETS_DIRTY;
-        }
-
+        this->ShowNewerGeosets();
+        this->m_flags &= ~FLAGS::GEOSETS_DIRTY;
         return;
     }
 
@@ -4881,7 +4879,7 @@ bool CCharacterComponent::RenderPrep(BOOL wait) {
     if (this->m_newer) {
         const bool shown = !this->m_dirtySections && !(this->m_flags & FLAGS::TEXTURES_AND_GEOSETS_DIRTY);
 
-        if (shown || (wait && this->GoOnNewer(true))) {
+        if (shown || (wait && this->GoOnNewer(nullptr))) {
             this->m_link.Unlink();
             return true;
         }
@@ -5010,6 +5008,10 @@ int32_t CCharacterComponent::Update(const void* data, void* param) {
     PROFILE_ZONE_N("Character textures update");
     BOOL hasContext = g_theGxDevicePtr ? g_theGxDevicePtr->CapsHasContext(-1) : 0;
 
+    // The new looks of the newer models: some of these in a frame when a crowd appears. Two or three skins of players in
+    // blocks, and one look of any size at least.
+    int64_t room = 4 << 20;
+
     for (CCharacterComponent* component = CCharacterComponent::s_updateList.Head(); component;) {
         CCharacterComponent* next = CCharacterComponent::s_updateList.Next(component);
 
@@ -5021,7 +5023,7 @@ int32_t CCharacterComponent::Update(const void* data, void* param) {
         }
 
         if (component->m_newer) {
-            if (component->GoOnNewer(false)) {
+            if (component->GoOnNewer(&room)) {
                 component->m_link.Unlink();
             }
         } else if (component->m_componentRequest) {

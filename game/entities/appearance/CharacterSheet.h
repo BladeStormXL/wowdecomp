@@ -17,9 +17,9 @@
  * A texture put together for one character from the pictures of the newer files: a skin, a face on it, a scar, the
  * armour of the 3.3.5 files above them.
  *
- * The pictures are read by the thread of the files, laid and packed on the thread of the characters, and given to the
- * card by the main thread, in Go. What the character showed before stays until then. The pixels are kept for that time
- * alone: when the card loses the texture, its owner is told, and asks again.
+ * It is made in two steps, for a character to change in one frame: Prepare has the pictures read, laid and packed, and
+ * nothing of it is seen; Give hands the result to the card, in the texture the model may wear already. The pixels are
+ * kept until then alone: when the card loses the texture, its owner is told, and asks again.
  *
  * All of it is of the main thread.
  */
@@ -99,13 +99,18 @@ class CharacterSheet {
     void Ask(uint32_t width, uint32_t height, EGxTexFormat format, std::vector<CharacterSheetLayer> layers);
 
     /**
-     * Goes on with what was asked.
+     * Goes on with what was asked, without a change to what the texture shows.
      *
-     * @param wait       comes back only when nothing is left but to give it to the card
-     * @param hasCard    whether the card can be given a texture
-     * @return           true when the texture shows what was asked
+     * @param wait    comes back only once it is done
+     * @return        true when nothing is left to do but Give, or nothing at all
      */
-    bool Go(bool wait, bool hasCard);
+    bool Prepare(bool wait);
+
+    /** The bytes Give hands to the card. 0: the texture shows what was asked, or it is not ready. */
+    size_t BytesToGive() const;
+
+    /** Has the texture show what Prepare made. The card has to be there. Does nothing without that. */
+    void Give();
 
     /** Null until the first sheet is shown. */
     HTEXTURE Texture() const {
@@ -114,7 +119,15 @@ class CharacterSheet {
 
     private:
     struct Work;
-    enum class State { Shown, Reading, Working, Lost };
+    enum class State {
+        /// Nothing was asked since the start, or since the card lost the texture.
+        Lost,
+        Reading,
+        Working,
+        /// Ready to be given.
+        Made,
+        Shown,
+    };
 
     static void Compose(Work& work);
     static void Fill(EGxTexCommand command, uint32_t width, uint32_t height, uint32_t face, uint32_t level, void* userArg, uint32_t& texelStrideInBytes, const void*& texels);
@@ -129,7 +142,7 @@ class CharacterSheet {
     std::string m_key;
     std::vector<CharacterSheetLayer> m_layers;
     std::shared_ptr<Work> m_work;
-    /// What the card is about to be given.
-    std::shared_ptr<Work> m_made;
+    /// What the card was given and has not taken yet.
+    std::shared_ptr<Work> m_given;
     HTEXTURE m_texture = nullptr;
 };

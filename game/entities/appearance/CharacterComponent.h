@@ -261,8 +261,8 @@ class CCharacterComponent {
     bool CanWear(int32_t geoset) const;
     /** Shows the meshes of what the character wears. */
     void DressGeosets();
-    /** Shows the meshes of a newer model. False while the model is read. */
-    bool ShowNewerGeosets();
+    /** Shows the meshes of the look of a newer model, which is read and has chosen it. */
+    void ShowNewerGeosets();
     /** Has the look taken again at the next GoOnNewer: one of the values changed. */
     void ChangeNewer();
     /** Takes the look of the present values, and opens its textures of one picture. */
@@ -271,8 +271,15 @@ class CCharacterComponent {
     bool FilesLoaded(bool wait);
     /** Asks for the textures of several pictures, with the armour on the skin. */
     void AskNewerSheets();
-    /** Goes on with the textures and the meshes of a newer model. True when the model shows them all. */
-    bool GoOnNewer(bool wait);
+    /**
+     * Goes on with the look of a newer model. All it needs is read and put together first, then the model gets its
+     * meshes, its textures and the poses of its bones at once: it is never seen with a part of its next look.
+     *
+     * @param room    the bytes the card may still be given in this frame, less those of the look when it is shown. A look
+     *                that is ready waits for the next frame when none are left. Null: waits for the files and shows it now
+     * @return        true when the model shows it all
+     */
+    bool GoOnNewer(int64_t* room);
 
     public:
     CCharacterComponent();

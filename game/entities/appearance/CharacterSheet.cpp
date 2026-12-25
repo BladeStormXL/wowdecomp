@@ -368,7 +368,7 @@ void CharacterSheet::Ask(uint32_t width, uint32_t height, EGxTexFormat format, s
     this->m_state = State::Reading;
 }
 
-bool CharacterSheet::Go(bool wait, bool hasCard) {
+bool CharacterSheet::Prepare(bool wait) {
     if (this->m_state == State::Reading) {
         bool ready = true;
 
@@ -413,22 +413,36 @@ bool CharacterSheet::Go(bool wait, bool hasCard) {
             this->m_work->done.wait(false, std::memory_order_acquire);
         }
 
-        if (!hasCard) {
-            return false;
-        }
-
-        this->m_made = std::move(this->m_work);
-
-        if (!this->m_texture) {
-            const CGxTexFlags flags(GxTex_LinearMipLinear, 0, 0, 0, 0, 0, 1);
-            this->m_texture = TextureCreate(this->m_width, this->m_height, this->m_format, this->m_format == GxTex_Dxt1 ? GxTex_Dxt1 : GxTex_Argb8888, flags, this, &CharacterSheet::Fill, "CharacterSheet", 1);
-        }
-
-        this->m_state = State::Shown;
-        GxTexUpdate(TextureGetGxTex(this->m_texture, 1, nullptr), 0, 0, static_cast<int32_t>(this->m_width), static_cast<int32_t>(this->m_height), 1);
+        this->m_state = State::Made;
     }
 
-    return this->m_state == State::Shown;
+    return this->m_state == State::Made || this->m_state == State::Shown;
+}
+
+size_t CharacterSheet::BytesToGive() const {
+    if (this->m_state != State::Made) {
+        return 0;
+    }
+
+    // All the levels together are a third more than the first.
+    const size_t pixels = static_cast<size_t>(this->m_width) * this->m_height;
+    return (this->m_format == GxTex_Dxt1 ? pixels / 2 : pixels * sizeof(C4Pixel)) * 4 / 3;
+}
+
+void CharacterSheet::Give() {
+    if (this->m_state != State::Made) {
+        return;
+    }
+
+    this->m_given = std::move(this->m_work);
+    this->m_state = State::Shown;
+
+    if (!this->m_texture) {
+        const CGxTexFlags flags(GxTex_LinearMipLinear, 0, 0, 0, 0, 0, 1);
+        this->m_texture = TextureCreate(this->m_width, this->m_height, this->m_format, this->m_format == GxTex_Dxt1 ? GxTex_Dxt1 : GxTex_Argb8888, flags, this, &CharacterSheet::Fill, "CharacterSheet", 1);
+    }
+
+    GxTexUpdate(TextureGetGxTex(this->m_texture, 1, nullptr), 0, 0, static_cast<int32_t>(this->m_width), static_cast<int32_t>(this->m_height), 1);
 }
 
 void CharacterSheet::Compose(Work& work) {
@@ -471,15 +485,15 @@ void CharacterSheet::Fill(EGxTexCommand command, uint32_t width, uint32_t height
         case GxTex_Latch:
             texelStrideInBytes = sheet->m_format == GxTex_Dxt1 ? TextureGetBytesPerBlock(PIXEL_DXT1) * std::max(width >> 2, 1u) : static_cast<uint32_t>(sizeof(C4Pixel)) * width;
             // Without pixels the card keeps what it has.
-            texels = sheet->m_made && level < CalcLevelCount(sheet->m_width, sheet->m_height) ? sheet->m_made->pixels.get()[level].mip[0] : nullptr;
+            texels = sheet->m_given && level < CalcLevelCount(sheet->m_width, sheet->m_height) ? sheet->m_given->pixels.get()[level].mip[0] : nullptr;
             break;
 
         case GxTex_Unlock:
-            sheet->m_made.reset();
+            sheet->m_given.reset();
             break;
 
         case GxTex_Recreate:
-            sheet->m_made.reset();
+            sheet->m_given.reset();
 
             if (sheet->m_state == State::Shown) {
                 sheet->m_state = State::Lost;
