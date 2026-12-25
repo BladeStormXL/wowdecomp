@@ -9984,7 +9984,6 @@ void CGUnit_C::Disable() {
 
     this->ClearWeaponTrailHandles();
 
-
     if (this->m_sound) {
         SI2::StopSound(&this->m_sound->m_npcInteract, 0, 2.0f, 1);
         this->ReleaseSoundIfSilent();
@@ -17291,7 +17290,6 @@ void CGUnit_C::CompleteMountTransition() {
     if (this->Effects().m_mountTransitionEffect) {
         this->OnMountDisplayChanged(this->Effects().m_mountTransitionEffect->m_displayId);
     }
-
 
     if (this->m_effects) {
         this->m_effects->m_mountTransitionEffect = nullptr;
