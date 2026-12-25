@@ -20,7 +20,8 @@
 #include <cstdlib>
 #include <map>
 
-// Scene "looks": how units look, as a player sees them. The display of a unit changes and comes back, a player changes
+// Scenes "looks-1", "looks-2" and "looks-3": how units look, as a player sees them, in three parts that each run
+// alone, enter the world and leave it while units hold all of it. The display of a unit changes and comes back, a player changes
 // its equipment one piece at a time, weapons are drawn and put away, units mount and dismount, are faded by an aura,
 // tinted, flashed, die, go out of range, return, are destroyed; then the interface is loaded again with a model of the
 // character in a window, the map changes, the character leaves for the list of characters and comes back. The scene
@@ -673,7 +674,8 @@ static void StepsWindow(Script& script) {
     });
 }
 
-static void SceneLooks(Script& script) {
+// Each part starts alike: the character enters the world and the people arrive.
+static void StepsStart(Script& script) {
     BuildPlayer(0, 1519, PLACE[0], PLACE[1], PLACE[2], PLACE[3]);
     s_place = PLACE;
     s_listening = false;
@@ -686,7 +688,23 @@ static void SceneLooks(Script& script) {
         Log("measure: an object is %u bytes, a unit %u, a player %u", static_cast<uint32_t>(sizeof(CGObject_C)), static_cast<uint32_t>(sizeof(CGUnit_C)), static_cast<uint32_t>(sizeof(CGPlayer_C)));
     });
     StepsPeople(script);
-    uint64_t self = g_server.player.guid;
+}
+
+// And ends alike: out to the list of characters while units hold all of it, where nothing of them may be left.
+static void StepsEnd(Script& script) {
+    Step(script, 2000, "units mount, draw, change and have their auras; two are out of range", [] {
+        GiveAll();
+        Update().OutOfRange({ s_rider.guid, s_shade.guid }).Send();
+    });
+    script.After(50, "the character leaves", [] { s_listening = false; });
+    StepsLogout(script);
+    script.After(200, "nothing of the units is left", CheckNothingLeft);
+    StepsQuit(script);
+}
+
+// The first part: displays, equipment, weapons.
+static void SceneLooks1(Script& script) {
+    StepsStart(script);
 
     // ---- The display changes by its field, and comes back.
     Step(script, 1500, "the wolf takes the display of a bear", [] { Change(s_wolf, F_UNIT_DISPLAYID, s_bearDisplay); });
@@ -745,6 +763,14 @@ static void SceneLooks(Script& script) {
     });
     Step(script, 3000, "the guard returns, weapons drawn", [] { Update().Create(s_guard).Send(); });
     Step(script, 3000, "the guard puts them away", [] { Sheath(s_guard, 0); });
+
+    StepsEnd(script);
+}
+
+// The second part: mounts, a unit gone before its models are read, fades, tints, flashes.
+static void SceneLooks2(Script& script) {
+    StepsStart(script);
+    uint64_t self = g_server.player.guid;
 
     // ---- Mount and dismount.
     Step(script, 2000, "the rider mounts", [] { Change(s_rider, F_UNIT_MOUNTDISPLAYID, s_horseDisplay); });
@@ -806,8 +832,9 @@ static void SceneLooks(Script& script) {
         SendKit(s_friend.guid, s_flashKit);
     });
     script.After(100, "during the flash", Drain);
-    // Nothing is written here: the colour of the model is between two values, and where it is hangs on the frame.
-    script.After(400, "half way through the flash", CheckBoxes);
+    // The flash of the kit waits half a second, then fades for as long: this look falls in its second half. Nothing is
+    // written here: the colour of the model is between two values, and where it is hangs on the frame.
+    script.After(590, "in the second half of the flash", CheckBoxes);
     script.After(s_flashMs + 1500, "after the flash", Drain);
     script.After(50, "the wolf flashes and goes out of range", [] {
         SendKit(s_wolf.guid, s_flashKit);
@@ -828,6 +855,13 @@ static void SceneLooks(Script& script) {
         script.After(900, "while its alpha is held", Drain);
         script.After(s_proceduralMs + 2500, "after its fade", Drain);
     }
+
+    StepsEnd(script);
+}
+
+// The third part: death, arrival and departure, the interface loaded again, another map, out and in again.
+static void SceneLooks3(Script& script) {
+    StepsStart(script);
 
     // ---- Death.
     Step(script, 3000, "the wolf dies", [] { Change(s_wolf, F_UNIT_HEALTH, 0); });
@@ -926,16 +960,9 @@ static void SceneLooks(Script& script) {
         Change(s_rider, F_UNIT_MOUNTDISPLAYID, s_horseDisplay);
         Sheath(s_guard, 1);
     });
-
-    // ---- And out for good, while units hold all of it.
-    Step(script, 2000, "units mount, draw, change and have their auras; two are out of range", [] {
-        GiveAll();
-        Update().OutOfRange({ s_rider.guid, s_shade.guid }).Send();
-    });
-    script.After(50, "the character leaves", [] { s_listening = false; });
-    StepsLogout(script);
-    script.After(200, "nothing of the units is left", CheckNothingLeft);
-    StepsQuit(script);
+    StepsEnd(script);
 }
 
-static SceneEntry s_looks("looks", "how units look: a display that changes and comes back, equipment one piece at a time, weapons drawn and put away, mounts, fades, tints, flashes, death; units that go, return, are destroyed; the interface loaded again with models in windows; another map; out to the list of characters and in again", SceneLooks);
+static SceneEntry s_looks1("looks-1", "how units look, first part: a display that changes and comes back, equipment one piece at a time, weapons drawn and put away; out to the list of characters", SceneLooks1);
+static SceneEntry s_looks2("looks-2", "how units look, second part: mounts, a unit gone before its models are read, fades, tints, flashes; out to the list of characters", SceneLooks2);
+static SceneEntry s_looks3("looks-3", "how units look, third part: death; units that go, return, are destroyed; the interface loaded again with models in windows; another map; out to the list of characters and in again", SceneLooks3);
