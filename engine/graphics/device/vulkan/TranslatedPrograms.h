@@ -83,6 +83,9 @@ class TranslatedPrograms {
         uint32_t refused = 0;
         /// Of the thread, for all of it.
         double milliseconds = 0.0;
+        /// Of the thread that asks, reading from the pack at once: all of it, and the longest single read.
+        double packMilliseconds = 0.0;
+        double longestPackMilliseconds = 0.0;
     };
 
     Counts GetCounts() const;

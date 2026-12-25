@@ -233,7 +233,8 @@ TranslatedPrograms::~TranslatedPrograms() {
 }
 
 std::string TranslatedPrograms::FileName(std::string_view container, Stage stage) {
-    const char* const folder = stage == Stage::Vertex ? "Shaders\\Vertex\\dx_6_0\\" : stage == Stage::Compute ? "Shaders\\Compute\\dx_6_0\\" : "Shaders\\Pixel\\dx_6_0\\";
+    const char* const folder = stage == Stage::Vertex ? "Shaders\\Vertex\\dx_6_0\\" : stage == Stage::Compute ? "Shaders\\Compute\\dx_6_0\\"
+        : stage == Stage::Geometry ? "Shaders\\Geometry\\dx_6_0\\" : "Shaders\\Pixel\\dx_6_0\\";
     return std::string(folder).append(container).append(".bls");
 }
 
@@ -326,7 +327,11 @@ std::optional<std::span<const uint32_t>> TranslatedPrograms::Find(const ModernPr
 
         // What the start translated is there at once: no draw goes without it for a frame.
         if (worker.pack) {
+            const auto start = std::chrono::steady_clock::now();
             const ProgramPack::Found found = worker.pack->ReadEntry(FileName(entry.container, entry.stage), options.Key(), entry.entry, entry.stage, entry.spirv);
+            const double milliseconds = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count();
+            worker.counts.packMilliseconds += milliseconds;
+            worker.counts.longestPackMilliseconds = std::max(worker.counts.longestPackMilliseconds, milliseconds);
 
             if (found == ProgramPack::Found::Words || found == ProgramPack::Found::Refused) {
                 worker.counts.fromPack++;

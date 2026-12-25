@@ -9,6 +9,7 @@
 #include <filesystem>
 #include <fstream>
 #include <map>
+#include <new>
 #include <mutex>
 #include <optional>
 #include <set>
@@ -19,6 +20,7 @@
 #include <spirv/unified1/spirv.hpp11>
 #include "engine/graphics/device/modern-programs/Container.h"
 #include "engine/graphics/device/modern-programs/Program.h"
+
 #include "engine/graphics/device/vulkan/ProgramPack.h"
 #include "engine/graphics/device/vulkan/ProgramSetup.h"
 #include "engine/graphics/device/vulkan/TranslatedPrograms.h"
@@ -28,6 +30,7 @@
 namespace {
 
 namespace fs = std::filesystem;
+using Clock = std::chrono::steady_clock;
 using GxVk::ProgramFile;
 using GxVk::ProgramPack;
 using GxVk::ProgramSetup;
@@ -141,7 +144,7 @@ struct Game {
 Bytes Program(Stage stage, uint64_t seed, size_t codeBytes = 0) {
     ModernProgramsTest::Random random{ seed };
     const size_t bytes = codeBytes ? codeBytes : 600 + random.Under(5000);
-    return ModernProgramsTest::MakeProgram(stage == Stage::Vertex ? 1 : 0, ModernProgramsTest::NoiseAsCode(bytes, seed));
+    return ModernProgramsTest::MakeProgram(stage == Stage::Vertex ? 1 : stage == Stage::Compute ? 5 : 0, ModernProgramsTest::NoiseAsCode(bytes, seed));
 }
 
 std::string NameOf(Stage stage, const char* container) {
@@ -520,7 +523,8 @@ void CheckStart() {
     // A file that is no file of programs, and one of the other stage.
     game.files[NameOf(Stage::Pixel, "nothing")] = ModernProgramsTest::Noise(5000, 3);
     game.files[NameOf(Stage::Pixel, "vertices")] = game.files[layout.files[2].name];
-    list.push_back({ NameOf(Stage::Pixel, "nothing"), Stage::Pixel, 0, { NORMAL } });
+    // Seen by its lister: a file that cannot be read as programs is looked at again only when it is seen otherwise.
+    list.push_back({ NameOf(Stage::Pixel, "nothing"), Stage::Pixel, 500, { NORMAL } });
     list.push_back({ NameOf(Stage::Pixel, "vertices"), Stage::Pixel, 0, { NORMAL } });
     translator.calls = 0;
     result = ProgramSetup::Run(pack, list, job);
@@ -534,13 +538,14 @@ void CheckStart() {
     // The one who lists the files says what it saw of each without opening it: the pack writes it down, and a file seen the
     // same again is not opened.
     for (size_t at = 0; at < list.size(); at++) {
-        list[at].seen = 100 + at;
+        list[at].seen = list[at].seen ? list[at].seen : 100 + at;
     }
 
     pack.Open(job.packFile);
     game.startReads = 0;
     result = ProgramSetup::Run(pack, list, job);
-    Expect(result.outcome == Outcome::AllThere && game.startReads >= list.size(), "files seen for the first time are opened, and nothing is translated");
+    // All but the one that was seen before.
+    Expect(result.outcome == Outcome::AllThere && game.startReads >= list.size() - 1, "files seen for the first time are opened, and nothing is translated");
     pack.Close();
     pack.Open(job.packFile);
     game.startReads = 0;
@@ -584,8 +589,9 @@ void CheckStart() {
     };
     translator.calls = 0;
     result = ProgramSetup::Run(pack, list, job);
-    Expect(result.outcome == Outcome::Made && !translator.calls && mostAsked <= (64u << 20) && pack.GetSource(NameOf(Stage::Pixel, "wronghead"), NORMAL.Key(), source) && source.entries.empty(),
-        "a file whose head gives tables past its end is asked for no more than a file can hold, and has no program");
+    Expect(result.outcome == Outcome::Made && !translator.calls && mostAsked <= (64u << 20) && pack.GetSource(NameOf(Stage::Pixel, "wronghead"), NORMAL.Key(), source) && source.entries.empty()
+            && source.damaged && !source.complete && result.damagedFiles == 1,
+        "a file whose head gives tables past its end is asked for no more than a file can hold, and is kept as damaged, with no program");
     pack.Close();
 }
 
@@ -646,16 +652,61 @@ void CheckStops() {
     Expect(pack.Open(job.packFile) == ProgramPack::State::Ready && ProgramSetup::Run(pack, list, job).outcome == Outcome::AllThere && AllRight(pack, layout), "and so at the next start");
     pack.Close();
 
-    // Another client is making the pack.
+    // Another client holds the pack and writes nothing: this one waits, and is cancelled while it does.
     fs::remove(job.packFile);
     ProgramPack other;
     other.Open(job.packFile);
     other.BeginWrite();
     translator.calls = 0;
+    uint32_t waits = 0;
+    job.show = [&](const ProgramSetup::Progress& progress) { waits += progress.waiting; };
+    Clock::time_point began = Clock::now();
+    job.cancelled = [&] { return Clock::now() - began > std::chrono::milliseconds(300); };
     result = ProgramSetup::Run(pack, list, job);
-    Expect(result.outcome == Outcome::Busy && !translator.calls, "while another client writes the pack, this one translates nothing at its start");
-    other.EndWrite();
-    other.Close();
+    Expect(result.outcome == Outcome::Stopped && !translator.calls && result.waitedMs >= 250.0 && waits >= 1, "while another client writes the pack, this one waits and translates nothing; cancelled, it stops waiting");
+    pack.Close();
+
+    // The other one lets the pack go without having done the work: this one does it.
+    job.cancelled = {};
+    waits = 0;
+    std::thread release([&] {
+        Sleep(400);
+        other.EndWrite();
+        other.Close();
+    });
+    result = ProgramSetup::Run(pack, list, job);
+    release.join();
+    Expect(result.outcome == Outcome::Made && result.waitedMs >= 300.0 && waits >= 1 && translator.calls == result.translated + result.refused && result.translated && AllRight(pack, layout),
+        "when the other client lets the pack go, this one takes the work over");
+    pack.Close();
+
+    // The window comes before the files are opened when the pack does not know them, and not at all when it does.
+    Layout more = layout;
+    uint32_t readsAtFirst = UINT32_MAX;
+    uint64_t totalAtFirst = UINT64_MAX;
+    uint32_t shows = 0;
+    job.show = [&](const ProgramSetup::Progress& progress) {
+        if (!shows++) {
+            readsAtFirst = game.startReads;
+            totalAtFirst = progress.totalBytes;
+        }
+    };
+    fs::remove(job.packFile);
+    pack.Open(job.packFile);
+    game.startReads = 0;
+    result = ProgramSetup::Run(pack, list, job);
+    Expect(result.outcome == Outcome::Made && readsAtFirst == 0 && totalAtFirst == 0 && shows > 1, "at a first start the work is shown before any file is opened, without totals yet");
+    shows = 0;
+    result = ProgramSetup::Run(pack, list, job);
+    Expect(result.outcome == Outcome::AllThere && !shows, "a start with nothing to do shows nothing");
+    more.files.push_back({ NameOf(Stage::Pixel, "later"), Stage::Pixel, { 70, 71 } });
+    more.Fill(game);
+    const std::vector<ProgramFile> longer = more.List();
+    shows = 0;
+    readsAtFirst = UINT32_MAX;
+    game.startReads = 0;
+    result = ProgramSetup::Run(pack, longer, job);
+    Expect(result.outcome == Outcome::Made && readsAtFirst == 0 && totalAtFirst == 0, "a file more is shown before it is opened too");
     pack.Close();
 }
 
@@ -807,6 +858,324 @@ void CheckLongTables() {
 }
 
 /// This program once more. @return null when it does not start
+/// One file of pixel programs with these numbers, as the game of the checks holds it.
+void PutFile(Game& game, const std::string& name, const std::vector<uint32_t>& numbers) {
+    Layout layout;
+    layout.files.push_back({ name, Stage::Pixel, numbers });
+    layout.Fill(game);
+}
+
+/// Damage of a file is never the last word on its programs, memory that lacks neither, and one program that cannot be kept
+/// stops no other.
+void CheckRepairs() {
+    const fs::path folder = Fresh("repairs");
+    Game game;
+    Translator translator;
+    ProgramSetup::Job job = JobOf(folder, game, translator, 4);
+    ProgramPack pack;
+    std::vector<uint32_t> words;
+    const std::string name = NameOf(Stage::Pixel, "hurt");
+    const std::vector<uint32_t> numbers = { 1, 2, 3, 4, 5, 6 };
+    Layout layout;
+    layout.files.push_back({ name, Stage::Pixel, numbers });
+    std::vector<ProgramFile> list = { { name, Stage::Pixel, 11, { NORMAL } } };
+    ProgramPack::Source source;
+
+    // Tables that cannot be read.
+    game.files[name] = ModernProgramsTest::Noise(9000, 5);
+    ProgramSetup::Result result = ProgramSetup::Run(pack, list, job);
+    Expect(result.outcome == Outcome::Made && result.damagedFiles == 1 && result.notes.size() == 1 && !translator.calls && pack.GetSource(name, NORMAL.Key(), source) && source.damaged && !source.complete,
+        "a file whose tables cannot be read is kept as damaged, with a line that says why");
+    printf("  %s\n", result.notes.empty() ? "" : result.notes[0].c_str());
+    pack.Close();
+    game.wholeReads = 0;
+    result = ProgramSetup::Run(pack, list, job);
+    Expect(result.outcome == Outcome::AllThere && !game.wholeReads, "seen the same again, it is not read again");
+    pack.Close();
+    PutFile(game, name, numbers);
+    list[0].seen = 12;
+    result = ProgramSetup::Run(pack, list, job);
+    Expect(result.outcome == Outcome::Made && translator.calls == 6 && !result.damagedFiles && AllRight(pack, layout), "repaired and seen otherwise, all its programs are translated");
+    pack.Close();
+
+    // A block that does not inflate: the last bytes of the file are those of its last blocks.
+    fs::remove(job.packFile);
+    translator.calls = 0;
+    const Bytes good = game.files[name];
+    Bytes& file = game.files[name];
+
+    for (size_t at = file.size() - 40; at < file.size() - 8; at++) {
+        file[at] ^= std::byte{ 0xA5 };
+    }
+
+    result = ProgramSetup::Run(pack, list, job);
+    const uint32_t hurt = result.damagedPrograms;
+    uint32_t refusedKeys = 0;
+    uint32_t missing = 0;
+
+    for (uint32_t entry = 0; entry < numbers.size(); entry++) {
+        refusedKeys += pack.Read(KeyOf(Layout::Make(Stage::Pixel, numbers[entry]), NORMAL), Stage::Pixel, words) == ProgramPack::Found::Refused;
+        missing += pack.ReadEntry(name, NORMAL.Key(), entry, Stage::Pixel, words) == ProgramPack::Found::Missing;
+    }
+
+    printf("  a block that does not inflate: %u programs could not be read, %u translated; %s\n", hurt, translator.calls.load(), result.notes.empty() ? "" : result.notes[0].c_str());
+    Expect(result.outcome == Outcome::Made && result.damagedFiles == 1 && hurt >= 1 && hurt + translator.calls == 6 && missing == hurt && !refusedKeys && !pack.Describe().refused,
+        "a block that does not inflate leaves its programs without a record, refuses none, and the others are translated");
+    pack.Close();
+    translator.calls = 0;
+    game.wholeReads = 0;
+    result = ProgramSetup::Run(pack, list, job);
+    Expect(result.outcome == Outcome::AllThere && !game.wholeReads && !translator.calls, "seen the same again, the file is not read again");
+    pack.Close();
+    file = good;
+    list[0].seen = 13;
+    result = ProgramSetup::Run(pack, list, job);
+    Expect(result.outcome == Outcome::Made && translator.calls == hurt && AllRight(pack, layout), "repaired, the programs that were missing are translated, and only they");
+    pack.Close();
+
+    // A program that does not match its digest, in a file its lister sees nothing of: looked at again at each start.
+    fs::remove(job.packFile);
+    translator.calls = 0;
+    list[0].seen = 0;
+    {
+        std::vector<Bytes> programs;
+        std::vector<uint32_t> entries;
+
+        for (const uint32_t number : numbers) {
+            entries.push_back(static_cast<uint32_t>(programs.size()));
+            programs.push_back(Layout::Make(Stage::Pixel, number));
+        }
+
+        programs[2][programs[2].size() - 9] ^= std::byte{ 1 };
+        file = ModernProgramsTest::MakeContainer(programs, entries);
+    }
+
+    result = ProgramSetup::Run(pack, list, job);
+    printf("  a wrong digest: %s\n", result.notes.empty() ? "" : result.notes[0].c_str());
+    Expect(result.outcome == Outcome::Made && result.damagedPrograms == 1 && translator.calls == 5 && pack.Read(KeyOf(Layout::Make(Stage::Pixel, 3), NORMAL), Stage::Pixel, words) == ProgramPack::Found::Missing
+            && pack.ReadEntry(name, NORMAL.Key(), 2, Stage::Pixel, words) == ProgramPack::Found::Missing && !pack.Describe().refused,
+        "a program that does not match its digest is not given to the translator, and nothing is kept under the key of the good one");
+    pack.Close();
+    // Same size, and nothing seen: the repair is found all the same.
+    file = good;
+    result = ProgramSetup::Run(pack, list, job);
+    Expect(result.outcome == Outcome::Made && translator.calls == 6 && AllRight(pack, layout), "repaired, it is translated at the next start");
+    pack.Close();
+    result = ProgramSetup::Run(pack, list, job);
+    Expect(result.outcome == Outcome::AllThere, "after which nothing is left to do");
+    pack.Close();
+
+    // Two archives that change their files for each other's.
+    const uint64_t before = ProgramSetup::SeenOfPlace("patch-a.mpq", 1000, 77) + ProgramSetup::SeenOfPlace("patch-b.mpq", 2000, 88);
+    const uint64_t swapped = ProgramSetup::SeenOfPlace("patch-a.mpq", 2000, 88) + ProgramSetup::SeenOfPlace("patch-b.mpq", 1000, 77);
+    const uint64_t turned = ProgramSetup::SeenOfPlace("patch-b.mpq", 2000, 88) + ProgramSetup::SeenOfPlace("patch-a.mpq", 1000, 77);
+    Expect(before != swapped && before == turned, "two places that swap their files are seen otherwise, whatever the order they are listed in");
+
+    // Memory lacks on the threads: what they left is done one at a time.
+    fs::remove(job.packFile);
+    Layout usual = UsualLayout();
+    Game other;
+    usual.Fill(other);
+    const std::vector<ProgramFile> usualList = usual.List();
+    Translator second;
+    ProgramSetup::Job lacking = JobOf(folder, other, second, 4);
+    const ProgramSetup::Translate translate = lacking.translate;
+    std::atomic<uint32_t> thrown = 0;
+    std::atomic<bool> always = false;
+    const Bytes unlucky = Layout::Make(Stage::Pixel, 12);
+    lacking.translate = [&](std::span<const std::byte> program, const TranslateOptions& options, ModernPrograms::Translation& translation, std::string* reason) {
+        const bool isUnlucky = program.size() == unlucky.size() && !memcmp(program.data(), unlucky.data(), unlucky.size());
+
+        if (always ? isUnlucky : thrown++ < 3) {
+            throw std::bad_alloc();
+        }
+
+        return translate(program, options, translation, reason);
+    };
+    result = ProgramSetup::Run(pack, usualList, lacking);
+    Expect(result.outcome == Outcome::Made && result.memoryLacked && result.refused == 1 && AllRight(pack, usual), "a thread that gets no memory ends nothing: its programs are translated after, one at a time, and none is refused for it");
+    pack.Close();
+    fs::remove(job.packFile);
+    always = true;
+    result = ProgramSetup::Run(pack, usualList, lacking);
+    Expect(result.outcome == Outcome::NoMemory && result.memoryLacked && pack.Read(KeyOf(unlucky, NORMAL), Stage::Pixel, words) == ProgramPack::Found::Missing && pack.Describe().refused <= 1,
+        "a program that gets no memory even alone is left without a record");
+    pack.Close();
+    always = false;
+    thrown = 3;
+    second.calls = 0;
+    result = ProgramSetup::Run(pack, usualList, lacking);
+    Expect(result.outcome == Outcome::Made && !result.memoryLacked && second.calls >= 1 && AllRight(pack, usual), "and the next start translates it");
+    pack.Close();
+
+    // Reading a file takes memory too.
+    fs::remove(job.packFile);
+    ProgramSetup::Job unread = JobOf(folder, other, second, 4);
+    const ProgramSetup::ReadFile read = unread.read;
+    bool failed = false;
+    unread.read = [&](const std::string& wanted, size_t most, Bytes& bytes) {
+        if (!failed) {
+            failed = true;
+            throw std::bad_alloc();
+        }
+
+        return read(wanted, most, bytes);
+    };
+    result = ProgramSetup::Run(pack, usualList, unread);
+    Expect(result.outcome == Outcome::NoMemory, "a file that gets no memory to be read stops the start");
+    pack.Close();
+    result = ProgramSetup::Run(pack, usualList, unread);
+    Expect(result.outcome == Outcome::Made && AllRight(pack, usual), "and the next one does the work");
+    pack.Close();
+
+    // A module too large for the pack: its program is refused, the others are not touched, and the next start has nothing to do.
+    fs::remove(job.packFile);
+    ProgramSetup::Job large = JobOf(folder, other, second, 4);
+    large.translate = [&](std::span<const std::byte> program, const TranslateOptions& options, ModernPrograms::Translation& translation, std::string* reason) {
+        if (!translate(program, options, translation, reason)) {
+            return false;
+        }
+
+        if (program.size() == unlucky.size() && !memcmp(program.data(), unlucky.data(), unlucky.size())) {
+            translation.spirv.resize(ProgramPack::MOST_WORDS + 1, 7);
+        }
+
+        return true;
+    };
+    result = ProgramSetup::Run(pack, usualList, large);
+    std::string reason;
+    uint32_t right = 0;
+    uint32_t entriesOfAll = 0;
+
+    for (const Layout::File& one : usual.files) {
+        for (uint32_t entry = 0; entry < one.entries.size(); entry++) {
+            const uint32_t number = one.entries[entry];
+            const ProgramPack::Found found = pack.ReadEntry(one.name, NORMAL.Key(), entry, one.stage, words);
+            entriesOfAll++;
+            right += number == NO_PROGRAM ? found == ProgramPack::Found::Missing
+                : number == 7 || (number == 12 && one.stage == Stage::Pixel) ? found == ProgramPack::Found::Refused
+                : found == ProgramPack::Found::Words && words == WordsOf(Layout::Make(one.stage, number), NORMAL);
+        }
+    }
+
+    Expect(result.outcome == Outcome::Made && result.refused == 2 && right == entriesOfAll && pack.Read(KeyOf(unlucky, NORMAL), Stage::Pixel, words, &reason) == ProgramPack::Found::Refused && !reason.empty(),
+        "a module larger than the pack keeps is a refusal of its program alone, and the start goes to its end");
+    printf("  %s\n", reason.c_str());
+    pack.Close();
+    second.calls = 0;
+    result = ProgramSetup::Run(pack, usualList, large);
+    Expect(result.outcome == Outcome::AllThere && !second.calls, "and the next start has nothing to do");
+    pack.Close();
+
+    // Cancelled before it began, as by a player who cancelled the work that comes before: the pack is opened and used, no
+    // file is opened, nothing is translated.
+    std::vector<ProgramFile> seenList = usualList;
+
+    for (size_t at = 0; at < seenList.size(); at++) {
+        seenList[at].seen = 40 + at;
+    }
+
+    fs::remove(job.packFile);
+    ProgramSetup::Job plain = JobOf(folder, other, second, 4);
+    result = ProgramSetup::Run(pack, seenList, plain);
+    pack.Close();
+    usual.files[3].entries = { 20, 21, 23 };
+    usual.Fill(other);
+    seenList[3].seen = 99;
+    other.startReads = 0;
+    other.wholeReads = 0;
+    second.calls = 0;
+    plain.cancelled = [] { return true; };
+    uint32_t shown = 0;
+    plain.show = [&](const ProgramSetup::Progress&) { shown++; };
+    result = ProgramSetup::Run(pack, seenList, plain);
+    Expect(pack.IsOpen() && !other.startReads && !other.wholeReads && !second.calls && !shown && pack.ReadEntry(usual.files[0].name, NORMAL.Key(), 0, Stage::Pixel, words) == ProgramPack::Found::Words
+            && words == WordsOf(Layout::Make(Stage::Pixel, 1), NORMAL) && pack.ReadEntry(usual.files[3].name, NORMAL.Key(), 2, Stage::Vertex, words) == ProgramPack::Found::Missing,
+        "a start that is cancelled before it begins opens the pack and gives what it holds of the files that did not change, opens no file and shows nothing");
+    pack.Close();
+    plain.cancelled = {};
+    plain.show = {};
+    result = ProgramSetup::Run(pack, seenList, plain);
+    Expect(result.outcome == Outcome::Made && second.calls == 1 && AllRight(pack, usual), "and the next start does what was left");
+    pack.Close();
+
+    // A file that cannot be opened for a moment is not forgotten, in a start that has work to do and forgets the files
+    // that are gone.
+    seenList[1].seen = 77;
+    usual.files[0].entries[0] = 61;
+    usual.Fill(other);
+    seenList[0].seen = 78;
+    const ProgramSetup::ReadStart readStart = plain.readStart;
+    bool away = true;
+    plain.readStart = [&](const std::string& wanted, size_t most, Bytes& bytes, uint64_t& fileBytes) { return !(away && wanted == seenList[1].name) && readStart(wanted, most, bytes, fileBytes); };
+    result = ProgramSetup::Run(pack, seenList, plain);
+    Expect(result.outcome == Outcome::Made && result.files == seenList.size() - 1 && pack.GetSource(seenList[1].name, NORMAL.Key(), source) && source.complete, "a file its lister saw and that cannot be opened keeps what the pack knows of it");
+    pack.Close();
+    away = false;
+    second.calls = 0;
+    result = ProgramSetup::Run(pack, seenList, plain);
+    Expect(result.outcome == Outcome::AllThere && !second.calls && AllRight(pack, usual), "and nothing of it is translated again when it is back");
+    pack.Close();
+
+    // A folder of programs that comes later, here the one of another stage: its files alone are translated, the totals
+    // shown are theirs, and what the pack had stays.
+    usual.files.push_back({ NameOf(Stage::Compute, "later"), Stage::Compute, { 2000, 2001, NO_PROGRAM, 2002, 2001 } });
+    usual.files.push_back({ NameOf(Stage::Compute, "latest"), Stage::Compute, { 2003, 2004 } });
+    usual.Fill(other);
+    seenList.push_back({ usual.files[4].name, Stage::Compute, 300, { NORMAL } });
+    seenList.push_back({ usual.files[5].name, Stage::Compute, 301, { NORMAL } });
+    const uint32_t recordsBefore = pack.Open(job.packFile) == ProgramPack::State::Ready ? pack.Describe().records : 0;
+    second.calls = 0;
+    other.wholeReads = 0;
+    ProgramSetup::Progress last;
+    plain.show = [&](const ProgramSetup::Progress& progress) { last = progress; };
+    result = ProgramSetup::Run(pack, seenList, plain);
+    plain.show = {};
+    Expect(result.outcome == Outcome::Made && result.files == 6 && result.filesToDo == 2 && second.calls == 5 && other.wholeReads == 2 && pack.Describe().records == recordsBefore + 5 && AllRight(pack, usual),
+        "files of a folder that comes later are translated alone, and what the pack had stays");
+    Expect(last.totalFiles == 2 && last.files == 2 && last.totalBytes == other.files[usual.files[4].name].size() + other.files[usual.files[5].name].size() && last.doneBytes == last.totalBytes && last.programs == 5,
+        "and what is shown counts these files alone, to their end");
+    pack.Close();
+
+    // A translation that never ends: a cancel still ends the start, which leaves its thread behind.
+    fs::remove(job.packFile);
+    Translator third;
+    ProgramSetup::Job stuck = JobOf(Fresh("stuck"), other, third, 4);
+    const ProgramSetup::Translate inner = stuck.translate;
+    static std::atomic<bool> s_release = false;
+    std::atomic<bool> entered = false;
+    stuck.translate = [inner, unlucky, &entered](std::span<const std::byte> program, const TranslateOptions& options, ModernPrograms::Translation& translation, std::string* why) {
+        if (program.size() == unlucky.size() && !memcmp(program.data(), unlucky.data(), unlucky.size())) {
+            entered = true;
+
+            while (!s_release) {
+                Sleep(10);
+            }
+        }
+
+        return inner(program, options, translation, why);
+    };
+    const Clock::time_point start = Clock::now();
+    stuck.cancelled = [&] { return entered && std::chrono::duration<double, std::milli>(Clock::now() - start).count() >= 300.0; };
+    stuck.stopWaitMs = 400.0;
+    ProgramPack stuckPack;
+    result = ProgramSetup::Run(stuckPack, usualList, stuck);
+    const double took = std::chrono::duration<double, std::milli>(Clock::now() - start).count();
+    printf("  a translation that never ends: the cancelled start ended after %.0f ms\n", took);
+    Expect(result.outcome == Outcome::Stopped && result.abandoned && took < 3000.0, "a cancel ends a start whose translation never ends");
+    stuckPack.Close();
+    ProgramPack after;
+    Expect(after.Open(stuck.packFile) == ProgramPack::State::Ready && after.BeginWrite() && after.Read(KeyOf(unlucky, NORMAL), Stage::Pixel, words) == ProgramPack::Found::Missing,
+        "the pack is whole and free after it, without the program that did not end");
+    after.EndWrite();
+    after.Close();
+    // The thread comes back long after: it finds the start gone and writes nothing.
+    s_release = true;
+    Sleep(200);
+    Expect(after.Open(stuck.packFile) == ProgramPack::State::Ready && after.Read(KeyOf(unlucky, NORMAL), Stage::Pixel, words) == ProgramPack::Found::Missing, "and a thread that comes back later writes nothing");
+    after.Close();
+}
+
 HANDLE StartSelf(const char* mode, const fs::path& folder, uint32_t value) {
     char self[MAX_PATH] = {};
     GetModuleFileNameA(nullptr, self, sizeof(self));
@@ -863,18 +1232,32 @@ void CheckEnded() {
     ProgramPack pack;
 
     // 360 programs of 60 ms on 4 threads: more than five seconds, the index written every two. Ended after three and a half.
+    // This client starts one second after it, waits, and takes the work over when the other is gone.
     HANDLE child = StartSelf("-pack-slow", folder, 60);
-    Sleep(3500);
-    const bool running = child && WaitForSingleObject(child, 0) == WAIT_TIMEOUT;
+    bool running = false;
+    std::thread ender([&] {
+        Sleep(3500);
+        running = child && WaitForSingleObject(child, 0) == WAIT_TIMEOUT;
 
-    if (child) {
-        TerminateProcess(child, 9);
-    }
-
-    WaitFor(child, 5000);
+        if (child) {
+            TerminateProcess(child, 9);
+        }
+    });
+    Sleep(1000);
+    uint32_t waits = 0;
+    uint64_t doneWhileWaiting = 0;
+    job.show = [&](const ProgramSetup::Progress& progress) {
+        waits += progress.waiting;
+        doneWhileWaiting = progress.waiting ? std::max(doneWhileWaiting, progress.doneBytes) : doneWhileWaiting;
+    };
     ProgramSetup::Result result = ProgramSetup::Run(pack, list, job);
+    ender.join();
+    WaitFor(child, 5000);
+    job.show = {};
+    printf("  waited %.0f ms for the other client, shown %u times, %llu bytes of files done by it meanwhile\n", result.waitedMs, waits, static_cast<unsigned long long>(doneWhileWaiting));
+    Expect(result.waitedMs >= 1500.0 && waits >= 2 && doneWhileWaiting > 0, "a client that starts while another makes the pack waits and shows what the other has done");
     printf("  after a start ended from outside: %u known, %u translated, %u left for the end\n", result.known, result.translated, result.suspected);
-    Expect(running && result.outcome == Outcome::Made && result.known > 20 && result.translated == 360 - result.known && translator.calls == result.translated, "a start that is ended from outside has kept what it did up to the last seconds");
+    Expect(running && result.outcome == Outcome::Made && result.translated >= 1 && result.translated <= 300 && translator.calls == result.translated, "a start that is ended from outside has kept what it did up to the last seconds, and the client that waited goes on from there");
     // None when the end fell while the threads waited for the index to be written.
     Expect(result.suspected <= 4 && result.refused == 0, "the programs it was at are translated last, one at a time, and none is refused");
     Expect(AllRight(pack, layout) && !fs::exists(job.packFile + ".now"), "every entry is right, and nothing is left beside the pack");
@@ -889,8 +1272,8 @@ void CheckEnded() {
         HANDLE clients[2] = { StartSelf("-pack-slow", folder, 2), StartSelf("-pack-slow", folder, 2) };
         const uint32_t a = WaitFor(clients[0], 20000);
         const uint32_t b = WaitFor(clients[1], 20000);
-        // 0: made; 1: the other one was writing.
-        wrong += !((a == 0 && b <= 1) || (b == 0 && a <= 1));
+        // 0: the pack is whole at its end, made by itself or waited for.
+        wrong += !(a == 0 && b == 0);
         both += a == 0 && b == 0;
         translator.calls = 0;
         result = ProgramSetup::Run(pack, list, job);
@@ -898,8 +1281,8 @@ void CheckEnded() {
         pack.Close();
     }
 
-    printf("  two clients at once, 4 times: %u times the second found the work done\n", both);
-    Expect(!wrong, "of two clients that start together one makes the pack, and the pack is whole");
+    printf("  two clients at once, 4 times: %u times both ended with the pack whole\n", both);
+    Expect(!wrong, "of two clients that start together one makes the pack and the other waits for it, and the pack is whole");
 
     // A program that ends the client, each time it is translated.
     fs::remove(job.packFile);
@@ -943,6 +1326,8 @@ int RunProgramPackChild(const char* mode, const char* folder, const char* value)
     const std::vector<ProgramFile> list = layout.List();
     ProgramSetup::Job job = JobOf(folder, game, translator);
     translator.slow = static_cast<uint32_t>(atoi(value));
+    // A file at a time: each one that is done is seen by a client that waits.
+    job.batchBytes = 1;
     ProgramPack pack;
     const Bytes deadly = Layout::Make(Stage::Pixel, 100 + 2 * 100 + 30);
 
@@ -957,7 +1342,7 @@ int RunProgramPackChild(const char* mode, const char* folder, const char* value)
     }
 
     const ProgramSetup::Result result = ProgramSetup::Run(pack, list, job);
-    return result.outcome == Outcome::Made || result.outcome == Outcome::AllThere ? 0 : result.outcome == Outcome::Busy ? 1 : 2;
+    return result.outcome == Outcome::Made || result.outcome == Outcome::AllThere ? 0 : 2;
 }
 
 void CheckProgramPacks() {
@@ -967,6 +1352,9 @@ void CheckProgramPacks() {
     CheckStops();
     CheckPlaying();
     CheckLongTables();
+    CheckRepairs();
     CheckEnded();
-    fs::remove_all(Work(""));
+    // A start that left a thread behind keeps its files open.
+    std::error_code error;
+    fs::remove_all(Work(""), error);
 }

@@ -84,6 +84,12 @@ class ProgramPack {
         uint64_t seen = 0;
         /// Every entry of the file that holds a program has a translation or a refusal.
         bool complete = false;
+        /**
+         * Some of the file could not be read as programs when it was last looked at: its tables, a block that does not
+         * inflate, a program that does not match its digest. What is missing for that is asked for again only when the file
+         * is seen otherwise (seen), and never kept as a refusal of the program.
+         */
+        bool damaged = false;
         /// For each entry of the file its record, or NO_RECORD.
         std::vector<uint32_t> entries;
     };
@@ -114,6 +120,8 @@ class ProgramPack {
     bool IsOpen() const;
 
     bool Has(const ModernPrograms::TranslationKey& key) const;
+    /// True when the last index written to the file names this key: what a start that follows will find, whatever happens now.
+    bool HasWritten(const ModernPrograms::TranslationKey& key) const;
     /// The record of a key, or NO_RECORD.
     uint32_t RecordOf(const ModernPrograms::TranslationKey& key) const;
     /**
@@ -151,6 +159,12 @@ class ProgramPack {
     /// Every refused entry of every file the pack knows, read from the file of the pack.
     std::vector<Refusal> Refusals() const;
 
+    /// Reads the index again, as another client may have written it since. Nothing for the client that writes.
+    void Refresh();
+    /// True when the last BeginWrite failed because another client holds the file for writing. That client ended, or ended
+    /// its writing, as soon as a BeginWrite succeeds: the system lets the file go with the process.
+    bool IsWriterElsewhere() const;
+
     /**
      * Takes the file for writing, and makes it when there is none that can be used.
      *
@@ -160,11 +174,12 @@ class ProgramPack {
     /**
      * Adds a translation after what the file holds, unless it has this key already. Only between BeginWrite and EndWrite.
      *
-     * @param words  the module; empty for a refused program
+     * @param words  the module; empty for a refused program. A module of more than MOST_WORDS is kept as a refusal
      * @param reason  of a refusal
-     * @return the record, or NO_RECORD when the file cannot be written
+     * @param noMemory  may be null; set when NO_RECORD is for the lack of memory and not for the file
+     * @return the record, or NO_RECORD when the file cannot be written, or without memory to deflate
      */
-    uint32_t Add(const ModernPrograms::TranslationKey& key, ModernPrograms::Stage stage, std::span<const uint32_t> words, std::string_view reason);
+    uint32_t Add(const ModernPrograms::TranslationKey& key, ModernPrograms::Stage stage, std::span<const uint32_t> words, std::string_view reason, bool* noMemory = nullptr);
     /// Sets what the pack knows of a file with these options. It reaches the file at the next Checkpoint.
     void SetSource(Source source);
     /// Forgets every source that is not among these. It reaches the file at the next Checkpoint.
@@ -256,6 +271,8 @@ class ProgramPack {
     /// Where the next bytes go, and the size of the index in use.
     uint64_t m_tail = 0;
     uint64_t m_indexBytes = 0;
+    /// The records the last index of the file names: those before this number.
+    uint32_t m_writtenRecords = 0;
     uint64_t m_sequence = 0;
     uint64_t m_writeLimit = UINT64_MAX;
     /// Something was added or set since the last index.
@@ -263,6 +280,7 @@ class ProgramPack {
     /// A write failed: nothing more is written until EndWrite.
     bool m_failed = false;
     mutable std::mutex m_timeLock;
+    bool m_writerElsewhere = false;
     double m_deflateSeconds = 0.0;
     double m_writeSeconds = 0.0;
 };

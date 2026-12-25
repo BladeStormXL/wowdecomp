@@ -251,6 +251,9 @@ struct SetupTexts {
     const char* count;
     /// The programs done, the files begun, then all the files: the programs of a file are counted when it is read.
     const char* countByFile;
+    /// In place of the explanation while another client of the game does the work, then the files it has done and all of them.
+    const char* otherClient;
+    const char* fileCount;
     const char* cancel;
 };
 
@@ -259,6 +262,8 @@ static const SetupTexts s_english = {
     "Reading the game\xE2\x80\x99s files\xE2\x80\xA6",
     "%u of %u shaders",
     "%u shaders, file %u of %u",
+    "Preparing the shaders for Vulkan\nAnother window of the game is doing it. This one starts right after.\n",
+    "File %u of %u",
     "Cancel",
 };
 
@@ -267,6 +272,8 @@ static const SetupTexts s_french = {
     "Lecture des fichiers du jeu\xE2\x80\xA6",
     "%u shaders sur %u",
     "%u shaders, fichier %u sur %u",
+    "Pr\xC3\xA9paration des shaders pour Vulkan\nUne autre fen\xC3\xAAtre du jeu s\xE2\x80\x99" "en occupe. Celle-ci d\xC3\xA9marre juste apr\xC3\xA8s.\n",
+    "Fichier %u sur %u",
     "Annuler",
 };
 
@@ -533,15 +540,28 @@ static void PrepareNewerShaders(SetupWindow& setupWindow) {
     const std::chrono::steady_clock::time_point start = std::chrono::steady_clock::now();
 
     const auto show = [&](const ProgramSetup::Progress& progress) {
+        // Before the files are known: the window is there, with a bar that has no total yet.
+        if (!progress.totalBytes) {
+            setupWindow.Get().Update(0, 0, (std::string(texts.explanation) + texts.reading).c_str());
+            return;
+        }
+
         char line[128];
-        snprintf(line, sizeof(line), texts.countByFile, progress.programs, progress.files, progress.totalFiles);
+
+        if (progress.waiting) {
+            snprintf(line, sizeof(line), texts.fileCount, progress.files, progress.totalFiles);
+        } else {
+            snprintf(line, sizeof(line), texts.countByFile, progress.programs, progress.files, progress.totalFiles);
+        }
+
         // In units the bar can count: the bytes of the files whose programs are done.
-        setupWindow.Get().Update(static_cast<uint32_t>(progress.doneBytes >> 8), static_cast<uint32_t>(std::max<uint64_t>(progress.totalBytes >> 8, 1)), (std::string(texts.explanation) + line).c_str());
+        setupWindow.Get().Update(static_cast<uint32_t>(progress.doneBytes >> 8), static_cast<uint32_t>(std::max<uint64_t>(progress.totalBytes >> 8, 1)),
+            (std::string(progress.waiting ? texts.otherClient : texts.explanation) + line).c_str());
     };
 
     const ProgramSetup::Result result = PreparePlayerPrograms([&] { return setupWindow.Cancelled() || (stop && std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count() >= stopMs); }, show);
 
-    if (result.outcome != ProgramSetup::Outcome::NoFiles && result.outcome != ProgramSetup::Outcome::AllThere) {
+    if ((result.outcome != ProgramSetup::Outcome::NoFiles && result.outcome != ProgramSetup::Outcome::AllThere) || result.waitedMs > 0.0) {
         CGxDevice::Log("Program pack: window %s", setupWindow.Shown() ? "shown" : "not needed");
     }
 }
@@ -550,11 +570,9 @@ std::unique_ptr<ProgressWindow> PrepareShaders(const char* locale) {
     SetupWindow window(locale && !_stricmp(locale, "frFR") ? s_french : s_english);
     PrepareOlderShaders(window);
 
-    // A player who cancelled goes on to the game.
-    if (!window.Cancelled()) {
-        PrepareNewerShaders(window);
-    }
-
+    // For a player who cancelled too: the pack is opened and compared with the files, so that what it holds is used; only
+    // the translation is left out.
+    PrepareNewerShaders(window);
     return window.Take();
 }
 

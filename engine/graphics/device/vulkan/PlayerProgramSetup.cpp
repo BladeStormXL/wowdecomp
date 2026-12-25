@@ -41,6 +41,7 @@ constexpr ProgramFolder FOLDERS[] = {
     { Stage::Vertex, "shaders\\vertex\\dx_6_0\\" },
     { Stage::Pixel, "shaders\\pixel\\dx_6_0\\" },
     { Stage::Compute, "shaders\\compute\\dx_6_0\\" },
+    { Stage::Geometry, "shaders\\geometry\\dx_6_0\\" },
 };
 
 /// The memory of the process: what it has now, and the most it had.
@@ -85,7 +86,8 @@ std::vector<ModernPrograms::TranslateOptions> OptionsOf(std::string_view lowerNa
 /** A file of programs by its name, with what every place that holds the name says of it without the file being opened. */
 struct NameSeen {
     Stage stage = Stage::Unknown;
-    /// The sum of what the places say: a place more, a place less or another size or time of writing changes it.
+    /// The sum of what the places say, each place hashed with its numbers: a place more, a place less, another size or time
+    /// of writing, or two places that change theirs for each other's, changes it.
     uint64_t seen = 0;
     /// False for a name no place showed: only a start before knew it.
     bool shown = false;
@@ -94,10 +96,6 @@ struct NameSeen {
 /** The names of the files of programs, in lower case, each once. */
 using Names = std::map<std::string, NameSeen>;
 
-uint64_t HashOf(const std::string& place, uint64_t bytes, uint64_t written) {
-    const uint64_t numbers[2] = { bytes, written };
-    return ankerl::unordered_dense::detail::hash_bytes(place.data(), place.size()) + ankerl::unordered_dense::detail::hash_bytes(numbers, sizeof(numbers));
-}
 
 void AddName(Names& names, const std::string& name, Stage stage, uint64_t seen) {
     NameSeen& one = names[name];
@@ -120,7 +118,7 @@ void ListFolder(const std::string& root, Names& names) {
             if (!(found.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY)) {
                 const uint64_t bytes = static_cast<uint64_t>(found.nFileSizeHigh) << 32 | found.nFileSizeLow;
                 const uint64_t written = static_cast<uint64_t>(found.ftLastWriteTime.dwHighDateTime) << 32 | found.ftLastWriteTime.dwLowDateTime;
-                AddName(names, Lower(std::string(folder.path) + found.cFileName), folder.stage, HashOf(root, bytes, written));
+                AddName(names, Lower(std::string(folder.path) + found.cFileName), folder.stage, ProgramSetup::SeenOfPlace(root, bytes, written));
             }
         } while (FindNextFileA(search, &found));
 
@@ -140,7 +138,10 @@ struct ArchiveSeen {
     bool IsSame(const ArchiveSeen& other) const { return this->name == other.name && this->bytes == other.bytes && this->written == other.written; }
 };
 
-constexpr uint32_t NOTE_MAGIC = 0x48435241;
+constexpr uint32_t NOTE_MAGIC = 0x32435241;
+/// The fewest bytes an archive, and a name, take in the note.
+constexpr size_t NOTE_ARCHIVE_BYTES = sizeof(uint32_t) + sizeof(int64_t) + sizeof(uint64_t) + 2 * sizeof(uint32_t);
+constexpr size_t NOTE_NAME_BYTES = sizeof(uint32_t);
 
 void Put(std::vector<std::byte>& note, const void* data, size_t bytes) {
     const size_t at = note.size();
@@ -199,7 +200,7 @@ std::vector<ArchiveSeen> ReadNote(const std::vector<std::byte>& bytes) {
     uint32_t head[2] = {};
     std::vector<ArchiveSeen> archives;
 
-    if (!take(head, sizeof(head)) || head[0] != NOTE_MAGIC || head[1] > note.size()) {
+    if (!take(head, sizeof(head)) || head[0] != NOTE_MAGIC || head[1] > note.size() / NOTE_ARCHIVE_BYTES) {
         return {};
     }
 
@@ -208,7 +209,7 @@ std::vector<ArchiveSeen> ReadNote(const std::vector<std::byte>& bytes) {
     for (ArchiveSeen& archive : archives) {
         uint32_t counts[2] = {};
 
-        if (!takeText(archive.name) || !take(&archive.bytes, sizeof(archive.bytes)) || !take(&archive.written, sizeof(archive.written)) || !take(counts, sizeof(counts)) || counts[1] > note.size()) {
+        if (!takeText(archive.name) || !take(&archive.bytes, sizeof(archive.bytes)) || !take(&archive.written, sizeof(archive.written)) || !take(counts, sizeof(counts)) || counts[1] > note.size() / NOTE_NAME_BYTES) {
             return {};
         }
 
@@ -226,6 +227,11 @@ std::vector<ArchiveSeen> ReadNote(const std::vector<std::byte>& bytes) {
 }
 
 int32_t AddProgramName(const char* fileName, void* param) {
+    // Most names of an archive are no programs: they are told by their first letters, before any memory is taken.
+    if (_strnicmp(fileName, "shaders", 7) != 0 || (fileName[7] != '\\' && fileName[7] != '/')) {
+        return 1;
+    }
+
     const std::string name = Lower(fileName);
 
     if (FolderOf(name)) {
@@ -235,19 +241,76 @@ int32_t AddProgramName(const char* fileName, void* param) {
     return 1;
 }
 
+/** While it lives, a read of this thread that fails says so and no more: a damaged archive does not end the client. */
+class QuietReads {
+    public:
+    QuietReads() { SFile::SetReadFatal(false); }
+    ~QuietReads() { SFile::SetReadFatal(true); }
+    QuietReads(const QuietReads&) = delete;
+    QuietReads& operator=(const QuietReads&) = delete;
+};
+
+/// The names of the files the library knows, in lower case, each once, in order.
+const std::vector<std::string>& KnownNames() {
+    static const std::vector<std::string> s_names = [] {
+        std::vector<std::string> names;
+
+        for (const ModernPrograms::ContainerUse& use : ModernPrograms::ListContainers(TranslatedPrograms::CHOICES)) {
+            std::string name = Lower(TranslatedPrograms::FileName(use.container, use.stage));
+
+            if (FolderOf(name)) {
+                names.push_back(std::move(name));
+            }
+        }
+
+        std::sort(names.begin(), names.end());
+        names.erase(std::unique(names.begin(), names.end()), names.end());
+        return names;
+    }();
+    return s_names;
+}
+
+/**
+ * The files of programs of an archive: those its list of names has, and those of the names the library knows that the
+ * archive holds, since a list may be missing or may lack names.
+ *
+ * @return false for an archive without a list of names that can be read
+ */
+bool ListArchive(System_SFile::ARCHIVEREC* record, std::vector<std::string>& programs) {
+    const QuietReads quiet;
+    SArchive archive = { SARCHIVE_MPQ, record };
+    const bool listed = SFile::List(&archive, AddProgramName, &programs) != 0;
+    std::sort(programs.begin(), programs.end());
+    programs.erase(std::unique(programs.begin(), programs.end()), programs.end());
+    const size_t fromList = programs.size();
+
+    for (const std::string& name : KnownNames()) {
+        SFileImpl* file = nullptr;
+
+        if (!std::binary_search(programs.begin(), programs.begin() + fromList, name) && SFile::OpenEx(&archive, name.c_str(), 0, &file)) {
+            SFileCloseFile(file);
+            programs.push_back(name);
+        }
+    }
+
+    return listed;
+}
+
 /** What the listing of the files of programs found. */
 struct Listed {
     Names names;
     uint32_t archivesRead = 0;
     uint32_t archivesWithoutList = 0;
-    /// What the archives without a list of names say of themselves, together.
+    /// What the archives without a list of names say of themselves, together: such an archive may hold, of the files the
+    /// library does not know, any.
     uint64_t unlisted = 0;
     bool noteChanged = false;
 };
 
 /**
  * The files of programs the game can open: loose in its folders, in the folders opened as archives, and in the archives.
- * The list of names of an archive is read when the pack does not know the archive as it is now.
+ * An archive is asked for its list of names, and for each name the library knows, when the pack does not know the archive
+ * as it is now.
  */
 Listed ListProgramFiles(ProgramPack& pack) {
     Listed listed;
@@ -308,15 +371,14 @@ Listed ListProgramFiles(ProgramPack& pack) {
         if (known != before.end()) {
             seen = *known;
         } else {
-            SArchive archive = { SARCHIVE_MPQ, record };
-            seen.listed = SFile::List(&archive, AddProgramName, &seen.programs) != 0;
+            seen.listed = ListArchive(record, seen.programs);
             listed.archivesRead++;
             listed.noteChanged = true;
         }
 
         listed.archivesWithoutList += !seen.listed;
-        const uint64_t hash = HashOf(seen.name, static_cast<uint64_t>(seen.bytes), seen.written);
-        // An archive without a list of names may hold any of the files.
+        const uint64_t hash = ProgramSetup::SeenOfPlace(seen.name, static_cast<uint64_t>(seen.bytes), seen.written);
+        // An archive without a list of names may hold files nothing names here.
         listed.unlisted += seen.listed ? 0 : hash;
 
         for (const std::string& program : seen.programs) {
@@ -365,6 +427,7 @@ void LogRefusals(const ProgramPack& pack) {
 
 } // namespace
 
+
 std::shared_ptr<ProgramPack> GetPlayerProgramPack() {
     static const std::shared_ptr<ProgramPack> s_pack = std::make_shared<ProgramPack>();
     return s_pack;
@@ -400,7 +463,7 @@ ProgramSetup::Result PreparePlayerPrograms(const std::function<bool()>& cancelle
     ProgramSetup::Job job;
     job.packFile = PACK_FILE;
     job.oldFolder = PLAYER_PROGRAM_FOLDER;
-    // The thread that asks works too, while the window answers on its own.
+    // The thread that asks waits for them, while the window answers on its own.
     job.threads = std::max(Processor::GetProcessorCount(), 1u);
     job.read = ReadGameFile;
     job.readStart = ReadGameFileStart;
@@ -420,19 +483,36 @@ ProgramSetup::Result PreparePlayerPrograms(const std::function<bool()>& cancelle
 
     const double megabytes = static_cast<double>(result.contents.bytes) / 1048576.0;
 
+    if (result.waitedMs > 0.0) {
+        CGxDevice::Log("Program pack: another client was making it, waited %.0f ms for it", result.waitedMs);
+    }
+
+    for (const std::string& note : result.notes) {
+        CGxDevice::Log("Program pack: damaged: %s", note.c_str());
+    }
+
+    if (result.damagedFiles) {
+        CGxDevice::Log("Program pack: %u files are damaged (%u programs could not be read): nothing is kept of them, they are read again when they change", result.damagedFiles, result.damagedPrograms);
+    }
+
+    if (result.memoryLacked) {
+        CGxDevice::Log("Program pack: memory lacked while the programs were translated%s", result.outcome == ProgramSetup::Outcome::NoMemory ? ": the rest is left for the next start" : ", the rest was done one at a time");
+    }
+
+    if (result.abandoned) {
+        CGxDevice::Log("Program pack: a translation did not end after the work was stopped, its thread is left behind");
+    }
+
     switch (result.outcome) {
         case ProgramSetup::Outcome::NoFiles:
             break;
         case ProgramSetup::Outcome::AllThere:
             CGxDevice::Log("Program pack: %u files, %u modules, %.1f MB, checked in %.2f ms (names %.2f)", result.files, result.contents.records, megabytes, listMs + result.wholeMs, listMs);
             break;
-        case ProgramSetup::Outcome::Busy:
-            CGxDevice::Log("Program pack: another client writes it, %u of %u files are still to do", result.filesToDo, result.files);
-            break;
         default:
             CGxDevice::Log("Program pack: %u of %u files had programs to look at, %u programs: %u translated, %u known, %u taken from the old files, %u refused, %u left%s", result.filesToDo, result.files, result.programs,
                 result.translated, result.known, result.taken, result.refused, result.suspected,
-                result.outcome == ProgramSetup::Outcome::Stopped ? ", stopped by the player" : result.outcome == ProgramSetup::Outcome::NoDisk ? ", the disk refused a write" : "");
+                result.outcome == ProgramSetup::Outcome::Stopped ? ", stopped by the player" : result.outcome == ProgramSetup::Outcome::NoDisk ? ", the pack cannot be written" : result.outcome == ProgramSetup::Outcome::NoMemory ? ", memory lacked" : "");
             CGxDevice::Log("Program pack: made in %.0f ms on %u threads: names %.0f, check %.0f; by all threads: files %.0f, inflating %.0f, translation %.0f, deflating %.0f, writing %.0f", listMs + result.wholeMs,
                 result.threads, listMs, result.checkMs, result.readMs, result.inflateMs, result.translateMs, result.deflateMs, result.writeMs);
             CGxDevice::Log("Program pack: %u modules, %u refused, %.1f MB of which %.1f in use%s%s", result.contents.records, result.contents.refused, megabytes,
@@ -444,7 +524,7 @@ ProgramSetup::Result PreparePlayerPrograms(const std::function<bool()>& cancelle
     }
 
     if (listed.archivesRead) {
-        CGxDevice::Log("Program pack: the lists of names of %u archives read; %u archives have none, their programs are found by the names other places give", listed.archivesRead, listed.archivesWithoutList);
+        CGxDevice::Log("Program pack: %u archives asked for their programs; %u archives have no list of names, their programs are found by the names the client knows and by those other places give", listed.archivesRead, listed.archivesWithoutList);
     }
 
     if (result.oldFilesRemoved) {
@@ -462,6 +542,10 @@ void LogPlayerPrograms(const TranslatedPrograms::Counts& counts) {
     if (counts.fromPack || counts.translated || counts.fromCache || counts.refused) {
         CGxDevice::Log("Player programs: %u from the pack, %u translated while playing, %u from the files of a former session, %u without a translation", counts.fromPack, counts.translated,
             counts.fromCache, counts.refused);
+    }
+
+    if (counts.packMilliseconds > 0.0) {
+        CGxDevice::Log("Player programs: read from the pack by the thread that draws in %.1f ms, the longest read %.2f ms", counts.packMilliseconds, counts.longestPackMilliseconds);
     }
 }
 

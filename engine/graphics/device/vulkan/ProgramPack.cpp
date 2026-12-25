@@ -26,6 +26,12 @@ constexpr uint64_t HEADER_PLACES[2] = { 0, 128 };
 constexpr uint64_t FIRST_BYTE = 256;
 /// The words of a record are the reason of a refusal, as text, not deflated.
 constexpr uint8_t FLAG_REFUSED = 1;
+/// In the word of a source that says how it stands.
+constexpr uint32_t SOURCE_COMPLETE = 1;
+constexpr uint32_t SOURCE_DAMAGED = 2;
+/// What a source takes in the index beside its name and its entries: the count of the bytes of its name, the options, the
+/// stage, how it stands, the size of the file and the count of its entries, then the hash of the tables and what was seen.
+constexpr size_t SOURCE_FIXED_BYTES = 6 * sizeof(uint32_t) + 2 * sizeof(uint64_t);
 
 uint64_t HashBytes(const void* data, size_t bytes) {
     return ankerl::unordered_dense::detail::hash_bytes(data, bytes);
@@ -163,6 +169,7 @@ void ProgramPack::Forget() {
     this->m_tail = FIRST_BYTE;
     this->m_indexBytes = 0;
     this->m_sequence = 0;
+    this->m_writtenRecords = 0;
 }
 
 ProgramPack::State ProgramPack::Open(const std::string& file) {
@@ -250,6 +257,8 @@ ProgramPack::State ProgramPack::Load() {
             right = right && record.offset >= FIRST_BYTE && record.offset <= header.indexOffset && record.packedBytes <= header.indexOffset - record.offset && record.bytes <= MOST_WORDS * sizeof(uint32_t);
         }
 
+        // A source takes its fixed words at least.
+        right = right && header.sources <= reader.Left() / SOURCE_FIXED_BYTES;
         std::vector<Held> sources(right ? header.sources : 0);
 
         for (Held& held : sources) {
@@ -274,7 +283,8 @@ ProgramPack::State ProgramPack::Load() {
             }
 
             source.stage = static_cast<Stage>(stage);
-            source.complete = complete != 0;
+            source.complete = (complete & SOURCE_COMPLETE) != 0;
+            source.damaged = (complete & SOURCE_DAMAGED) != 0;
             source.entries.resize(entries);
             reader.Take(source.entries.data(), entries * sizeof(uint32_t));
             right = std::all_of(source.entries.begin(), source.entries.end(), [&](uint32_t record) { return record == NO_RECORD || record < records.size(); });
@@ -307,6 +317,7 @@ ProgramPack::State ProgramPack::Load() {
         this->m_tail = header.indexOffset + header.indexBytes;
         this->m_indexBytes = header.indexBytes;
         this->m_sequence = header.sequence;
+        this->m_writtenRecords = static_cast<uint32_t>(this->m_records.size());
         return State::Ready;
     }
 
@@ -345,6 +356,12 @@ bool ProgramPack::Has(const TranslationKey& key) const {
     return this->RecordOf(key) != NO_RECORD;
 }
 
+bool ProgramPack::HasWritten(const TranslationKey& key) const {
+    const std::shared_lock lock(this->m_lock);
+    const auto found = key.version == ModernPrograms::VERSION ? this->m_byKey.find(key) : this->m_byKey.end();
+    return found != this->m_byKey.end() && found->second < this->m_writtenRecords;
+}
+
 ProgramPack::Found ProgramPack::ReadRecord(const Record& record, Stage stage, std::vector<uint32_t>& words, std::string* reason) const {
     words.clear();
     std::vector<unsigned char> packed(record.packedBytes);
@@ -371,9 +388,15 @@ ProgramPack::Found ProgramPack::ReadRecord(const Record& record, Stage stage, st
 
     words.resize(record.bytes / sizeof(uint32_t));
     uLongf inflated = record.bytes;
+    const int32_t result = uncompress(ZlibBytes(words.data()), &inflated, packed.data(), static_cast<uLong>(packed.size()));
 
-    if (uncompress(ZlibBytes(words.data()), &inflated, packed.data(), static_cast<uLong>(packed.size())) != Z_OK || inflated != record.bytes || HashBytes(words.data(), record.bytes) != record.wordsHash
-        || words[0] != spv::MagicNumber) {
+    // Without memory the module is not known to be damaged: it is as if it were not there, this time.
+    if (result == Z_MEM_ERROR) {
+        words.clear();
+        return Found::Missing;
+    }
+
+    if (result != Z_OK || inflated != record.bytes || HashBytes(words.data(), record.bytes) != record.wordsHash || words[0] != spv::MagicNumber) {
         words.clear();
         return Found::Damaged;
     }
@@ -472,6 +495,27 @@ void ProgramPack::KeepSource(std::string_view file, uint32_t options) {
     }
 }
 
+bool ProgramPack::IsWriterElsewhere() const {
+    const std::shared_lock lock(this->m_lock);
+    return this->m_writerElsewhere;
+}
+
+void ProgramPack::Refresh() {
+    const std::unique_lock lock(this->m_lock);
+
+    if (this->m_open && !this->m_writeFile) {
+        // A note set since the index was read is still to be written.
+        const bool changed = this->m_changed;
+        std::vector<std::byte> note = this->m_note;
+        this->Load();
+
+        if (changed) {
+            this->m_note = std::move(note);
+            this->m_changed = true;
+        }
+    }
+}
+
 void ProgramPack::SetSeen(std::string_view file, uint32_t options, uint64_t seen) {
     const std::unique_lock lock(this->m_lock);
     const std::string name = SourceName(file);
@@ -498,7 +542,10 @@ bool ProgramPack::BeginWrite() {
     // Others may read; a second writer is refused here.
     HANDLE file = CreateFileA(this->m_fileName.c_str(), GENERIC_READ | GENERIC_WRITE, FILE_SHARE_READ, nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
 
+    this->m_writerElsewhere = false;
+
     if (file == INVALID_HANDLE_VALUE && GetLastError() != ERROR_FILE_NOT_FOUND) {
+        this->m_writerElsewhere = GetLastError() == ERROR_SHARING_VIOLATION;
         return false;
     }
 
@@ -528,6 +575,7 @@ bool ProgramPack::BeginWrite() {
         file = CreateFileA(this->m_fileName.c_str(), GENERIC_READ | GENERIC_WRITE, FILE_SHARE_READ, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
 
         if (file == INVALID_HANDLE_VALUE) {
+            this->m_writerElsewhere = GetLastError() == ERROR_SHARING_VIOLATION;
             return false;
         }
 
@@ -547,13 +595,23 @@ bool ProgramPack::BeginWrite() {
     return true;
 }
 
-uint32_t ProgramPack::Add(const TranslationKey& key, Stage stage, std::span<const uint32_t> words, std::string_view reason) {
+uint32_t ProgramPack::Add(const TranslationKey& key, Stage stage, std::span<const uint32_t> words, std::string_view reason, bool* noMemory) {
     if (const uint32_t record = this->RecordOf(key); record != NO_RECORD) {
         return record;
     }
 
-    if (key.version != ModernPrograms::VERSION || words.size() > MOST_WORDS) {
+    if (noMemory) {
+        *noMemory = false;
+    }
+
+    if (key.version != ModernPrograms::VERSION) {
         return NO_RECORD;
+    }
+
+    // A module the pack cannot keep is the trouble of its program alone: the program is kept as refused.
+    if (words.size() > MOST_WORDS) {
+        words = {};
+        reason = "its module is larger than the pack keeps";
     }
 
     const auto start = std::chrono::steady_clock::now();
@@ -574,7 +632,12 @@ uint32_t ProgramPack::Add(const TranslationKey& key, Stage stage, std::span<cons
         uLongf bytes = compressBound(static_cast<uLong>(words.size_bytes()));
         packed.resize(bytes);
 
+        // The room is that of the worst case: only the lack of memory makes it fail.
         if (compress2(packed.data(), &bytes, ZlibBytes(words.data()), static_cast<uLong>(words.size_bytes()), this->m_deflateLevel) != Z_OK) {
+            if (noMemory) {
+                *noMemory = true;
+            }
+
             return NO_RECORD;
         }
 
@@ -659,7 +722,7 @@ std::vector<std::byte> ProgramPack::MakeIndex() const {
         Put(index, &zero, Padded(source.file.size()) - source.file.size());
         PutWord(index, source.options);
         PutWord(index, static_cast<uint32_t>(source.stage));
-        PutWord(index, source.complete ? 1 : 0);
+        PutWord(index, (source.complete ? SOURCE_COMPLETE : 0) | (source.damaged ? SOURCE_DAMAGED : 0));
         PutWord(index, source.stamp.fileBytes);
         Put(index, &source.stamp.tablesHash, sizeof(source.stamp.tablesHash));
         Put(index, &source.seen, sizeof(source.seen));
@@ -703,6 +766,7 @@ bool ProgramPack::Checkpoint() {
     this->m_tail += index.size();
     this->m_indexBytes = index.size();
     this->m_sequence = header.sequence;
+    this->m_writtenRecords = static_cast<uint32_t>(this->m_records.size());
     this->m_changed = false;
     return true;
 }
@@ -745,10 +809,15 @@ uint32_t ProgramPack::DropDamaged(uint32_t threads, const std::function<bool()>&
             }
         };
 
-        std::vector<std::thread> others(std::max(threads, 1u) - 1);
+        std::vector<std::thread> others;
 
-        for (std::thread& thread : others) {
-            thread = std::thread(work);
+        for (uint32_t number = 1; number < std::max(threads, 1u); number++) {
+            try {
+                others.emplace_back(work);
+            } catch (const std::system_error&) {
+                // The system has no more threads: those that started do the work with this one.
+                break;
+            }
         }
 
         work();
@@ -790,6 +859,9 @@ uint32_t ProgramPack::DropDamaged(uint32_t threads, const std::function<bool()>&
         }
     }
 
+    // The records that stay were all in the last index or come after it: none of the written ones counts as written under
+    // its new number until the next index.
+    this->m_writtenRecords = 0;
     this->m_changed = true;
     return dropped;
 }
@@ -1000,6 +1072,7 @@ bool ProgramPack::Compact() {
     this->m_tail = tail + index.size();
     this->m_indexBytes = index.size();
     this->m_sequence = 1;
+    this->m_writtenRecords = static_cast<uint32_t>(this->m_records.size());
     return true;
 }
 
