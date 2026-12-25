@@ -833,6 +833,12 @@ void CheckMaterialBlocks() {
     ModelMaterial material = SomeMaterial(0x8015);
     const auto edgeOf = [&] { return Filled(MODEL_EDGE_FADE_BYTES, [&](std::span<std::byte> to) { return FillModelEdgeFade(material, to); }, "edge fade"); };
     Expect(RowIs(edgeOf(), 0, 1.0f, 0.0f, 1.0f, 0.0f), "an edge that fades with the cosine");
+    for (const uint16_t shader : { 0x8013, 0x8019, 0x8022, 0x8023 }) {
+        material.shader = shader;
+        Expect(RowIs(edgeOf(), 0, 1.0f, 0.0f, 1.0f, 0.0f), "the same for the other shaders that fade");
+    }
+    material.shader = 0x8021;
+    Expect(RowIs(edgeOf(), 0, 0.72f, 0.385f, 1.22f, 0.0f), "a dome of mist without a record is gone before it is seen edge on");
     material.edgeFade = { 0.25f, 0.75f, 3.0f };
     Expect(RowIs(edgeOf(), 0, 0.25f, 0.75f, 3.0f, 0.0f), "the numbers of a file as they are");
     material.edgeFade = { 0.5f, 0.5f, 0.0f };
