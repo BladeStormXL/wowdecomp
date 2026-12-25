@@ -2148,8 +2148,17 @@ void CParticleEmitter2::VisitDrawnParticles(uint32_t count, const ParticleXform&
     }
 }
 
-void CParticleEmitter2::BuildParticleVertices(ParticleVertex& vertex, uint32_t count, const ParticleXform& xform, CSortableParticleRecord* records) {
-    this->VisitDrawnParticles(count, xform, records, [&](const CParticle2& particle) { this->BuildVertex(particle, xform, vertex); });
+void CParticleEmitter2::BuildParticleVertices(ParticleVertex& vertex, uint32_t count, const ParticleXform& xform, CSortableParticleRecord* records, ParticleSource* sources) {
+    this->VisitDrawnParticles(count, xform, records, [&](const CParticle2& particle) {
+        const uint32_t before = vertex.m_count;
+        this->BuildVertex(particle, xform, vertex);
+
+        // A particle the twinkle hides writes nothing, and has no source.
+        if (sources && vertex.m_count != before) {
+            const float life = std::max(particle.m_lifeSeed.value * this->m_particle.lifeVariation * 0.000030518509f + this->m_particle.life, 0.001f);
+            *sources++ = { particle.m_age, particle.m_age / life, particle.m_randomSeed, static_cast<uint16_t>(vertex.m_count - before) };
+        }
+    });
 
     this->m_renderedParticles = vertex.m_count / this->m_vertsPerParticle;
 }
@@ -2172,9 +2181,10 @@ uint32_t CParticleEmitter2::GetSortRecords() const {
  *
  * @param buffer room for GetDrawnParticles() particles
  * @param records room for GetSortRecords() records
+ * @param sources null, or room for GetDrawnParticles() of them: one for each particle that wrote corners, in their order
  * @return how many vertices it wrote: the twinkle hides some particles
  */
-uint32_t CParticleEmitter2::WriteVertices(const C44Matrix* frameOfReference, const C44Matrix& view, void* buffer, CSortableParticleRecord* records) {
+uint32_t CParticleEmitter2::WriteVertices(const C44Matrix* frameOfReference, const C44Matrix& view, void* buffer, CSortableParticleRecord* records, ParticleSource* sources) {
     ParticleXform xform;
     this->RenderParticlesPrep(frameOfReference, view, xform);
 
@@ -2182,7 +2192,7 @@ uint32_t CParticleEmitter2::WriteVertices(const C44Matrix* frameOfReference, con
     vertex.m_count = 0;
     vertex.m_normalValue = xform.m_normal;
     this->FillOutParticleVertex(buffer, (this->m_particle.material.flags & CParticleMat::FLAGS::LIT) ? GxVBF_PNCT : GxVBF_PCT, &vertex);
-    this->BuildParticleVertices(vertex, this->GetDrawnParticles(), xform, records);
+    this->BuildParticleVertices(vertex, this->GetDrawnParticles(), xform, records, sources);
 
     return vertex.m_count;
 }
@@ -2458,6 +2468,7 @@ CParticleEmitter2::CParticleEmitter2(const CParticleEmitter2& source, int32_t co
     this->m_textureCols = source.m_textureCols;
     this->unused_012C = source.unused_012C;
     this->m_alphaScale = source.m_alphaScale;
+    this->m_fileEmitter = source.m_fileEmitter;
     this->m_flags = source.m_flags;
     this->m_twinkleFPS = source.m_twinkleFPS;
     this->m_twinkleOnOff = source.m_twinkleOnOff;
