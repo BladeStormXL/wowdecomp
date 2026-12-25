@@ -333,7 +333,7 @@ void Models::ReleaseMemory() {
     this->m_unusedSince.reset();
 }
 
-PipelineDesc Models::Describe(const FoundPrograms& programs, const Modern::ModelKind& kind, bool namesBones, const TargetFormats& targets) const {
+PipelineDesc Models::Describe(const FoundPrograms& programs, const Modern::ModelKind& kind, bool namesBones, ModelCover cover, const TargetFormats& targets) const {
     PipelineDesc desc;
     desc.vertex = programs.vertex;
     desc.pixel = programs.pixel;
@@ -383,10 +383,19 @@ PipelineDesc Models::Describe(const FoundPrograms& programs, const Modern::Model
             break;
     }
 
+    // The programs are those of the whole part, so the depth and the colours are the same: the card does the rest.
+    if (!desc.blend && cover == ModelCover::Faded) {
+        desc.blend = true;
+        desc.source = VK_BLEND_FACTOR_CONSTANT_ALPHA;
+        desc.destination = VK_BLEND_FACTOR_ONE_MINUS_CONSTANT_ALPHA;
+    } else if (cover == ModelCover::DepthOnly) {
+        desc.writeMask = 0;
+    }
+
     return desc;
 }
 
-Models::Choice Models::FindChoice(const Modern::ModelMaterial& material, Modern::ModelVertices vertices, bool namesBones, const TargetFormats& targets) {
+Models::Choice Models::FindChoice(const Modern::ModelMaterial& material, Modern::ModelVertices vertices, bool namesBones, ModelCover cover, const TargetFormats& targets, bool ahead) {
     auto seen = std::ranges::find(this->m_targetsSeen, targets);
 
     if (seen == this->m_targetsSeen.end()) {
@@ -396,7 +405,8 @@ Models::Choice Models::FindChoice(const Modern::ModelMaterial& material, Modern:
 
     const uint64_t key = static_cast<uint64_t>(material.shader) | static_cast<uint64_t>(material.numbering) << 16 | static_cast<uint64_t>(std::min<uint32_t>(material.textureCount, 7)) << 17
         | static_cast<uint64_t>(material.blend) << 20 | static_cast<uint64_t>(material.unfogged) << 24 | static_cast<uint64_t>(material.softEdge) << 25 | static_cast<uint64_t>(material.writesDepth) << 26
-        | static_cast<uint64_t>(vertices) << 27 | static_cast<uint64_t>(namesBones) << 30 | static_cast<uint64_t>(seen - this->m_targetsSeen.begin()) << 32;
+        | static_cast<uint64_t>(vertices) << 27 | static_cast<uint64_t>(namesBones) << 30 | static_cast<uint64_t>(cover) << 32
+        | static_cast<uint64_t>(seen - this->m_targetsSeen.begin()) << 34;
     Choice& choice = this->m_choices[key];
     const uint64_t now = this->m_frames->Current();
     const bool wasRefused = choice.state == Choice::State::Refused;
@@ -436,7 +446,7 @@ Models::Choice Models::FindChoice(const Modern::ModelMaterial& material, Modern:
     bool isRefused = pair->found.state == FoundPrograms::State::Never;
 
     if (pair->found.state == FoundPrograms::State::Ready) {
-        choice.pipeline = this->m_maker.Get(this->Describe(pair->found, kind, namesBones, targets), &isRefused);
+        choice.pipeline = this->m_maker.Get(this->Describe(pair->found, kind, namesBones, cover, targets), &isRefused, ahead);
     }
 
     choice.lightIsOfDraw = Modern::ModelLightIsOfDraw(kind);
@@ -458,12 +468,12 @@ void Models::Say(const Modern::ModelMaterial& material, const char* why) {
     }
 }
 
-ModelRenderer::Kind Models::FindKind(const Modern::ModelMaterial& material, Modern::ModelVertices vertices, bool namesBones, const TargetFormats& targets) {
+ModelRenderer::Kind Models::FindKind(const Modern::ModelMaterial& material, Modern::ModelVertices vertices, bool namesBones, ModelCover cover, const TargetFormats& targets) {
     if (!this->m_context || !this->m_programs) {
         return ModelRenderer::Kind::Never;
     }
 
-    switch (this->FindChoice(material, vertices, namesBones, targets).state) {
+    switch (this->FindChoice(material, vertices, namesBones, cover, targets).state) {
         case Choice::State::Ready:
             return ModelRenderer::Kind::Ready;
 
@@ -472,6 +482,13 @@ ModelRenderer::Kind Models::FindKind(const Modern::ModelMaterial& material, Mode
 
         default:
             return ModelRenderer::Kind::Never;
+    }
+}
+
+void Models::AskFaded(const Modern::ModelMaterial& material, Modern::ModelVertices vertices, bool namesBones, const TargetFormats& targets) {
+    if (this->m_context && this->m_programs) {
+        this->FindChoice(material, vertices, namesBones, ModelCover::DepthOnly, targets, true);
+        this->FindChoice(material, vertices, namesBones, ModelCover::Faded, targets, true);
     }
 }
 
@@ -668,7 +685,7 @@ uint32_t Models::Prepare(const ModelPass& pass, const TargetFormats& targets, st
     for (uint32_t i = 0; i < count; i++) {
         const ModelItem& item = items[i];
         Choice& choice = choices[i];
-        choice = this->FindChoice(pass.materials[item.material], item.vertices, item.namesBones, targets);
+        choice = this->FindChoice(pass.materials[item.material], item.vertices, item.namesBones, item.cover, targets);
 
         if (choice.state != Choice::State::Ready) {
             (choice.state == Choice::State::Loading ? this->m_leftOut.loading : choice.state == Choice::State::Refused ? this->m_leftOut.refused : this->m_leftOut.otherShader)++;
@@ -740,7 +757,8 @@ uint32_t Models::Prepare(const ModelPass& pass, const TargetFormats& targets, st
             continue;
         }
 
-        this->m_drawn[i] = { choices[i].pipeline, number, pass.runs[item.run].copyCount, item.vertexBuffer, item.vertexOffset, item.indices, item.firstIndex, item.indexCount };
+        this->m_drawn[i] = { choices[i].pipeline, number, pass.runs[item.run].copyCount, item.vertexBuffer, item.vertexOffset, item.indices, item.firstIndex, item.indexCount,
+            item.cover == ModelCover::Faded ? item.shown : -1.0f };
         drawn++;
     }
 
@@ -780,6 +798,11 @@ void Models::Draw(VkCommandBuffer commands, uint32_t item) {
 
     if (this->m_bound.indices != drawn.indices) {
         vkCmdBindIndexBuffer(commands, drawn.indices, 0, VK_INDEX_TYPE_UINT16);
+    }
+
+    if (drawn.shown >= 0.0f && this->m_bound.shown != drawn.shown) {
+        const float shown[4] = { drawn.shown, drawn.shown, drawn.shown, drawn.shown };
+        vkCmdSetBlendConstants(commands, shown);
     }
 
     vkCmdPushConstants(commands, this->m_bindless->RecordsLayout(), Bindless::PUSH_STAGES, Modern::RECORD_NUMBER_PUSH_OFFSET, sizeof(drawn.number), &drawn.number);
