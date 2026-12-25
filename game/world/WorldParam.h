@@ -39,6 +39,8 @@ class CWorldParam {
     static CVar* cvar_gxTextureCacheSize;
     /// GroundDraw reads it when a map is loaded.
     static CVar* cvar_modernGround;
+    /// CMap::LoadModelsByNumber reads it when a map is loaded.
+    static CVar* cvar_modernModels;
     static CVar* cvar_modernGroundLightScale;
     static CVar* cvar_modernBuildingReflections;
     static CVar* cvar_modernBuildingLayers;

@@ -20,6 +20,8 @@
 #include "engine/models/M2Model.h"
 #include "engine/models/M2Scene.h"
 #include "engine/models/M2Shared.h"
+#include "engine/models/ModelDraws.h"
+#include "engine/models/ModelGeometry.h"
 #include "engine/models/ModelMaterials.h"
 #include "engine/models/ModelSurfaces.h"
 #include "engine/models/Refusals.h"
@@ -139,7 +141,7 @@ uint32_t FindObject(Drawn& drawn, const M2Element& element) {
 
     GxVk::ObjectGpu object = {};
 
-    if (!drawn.model->PlaceBones(element.m_skinSection, object.firstBone)) {
+    if (!drawn.model->PlaceBones(*element.m_skinSection, object.firstBone)) {
         return NO_OBJECT;
     }
 
@@ -207,19 +209,19 @@ bool MakeGroups(WorldRenderer& renderer, std::span<const M2Element> elements, st
 WorldPipeline MakePipeline(const Group& group, bool shadows) {
     const std::span<const Instance> instances = std::span(s_instances).subspan(group.first, group.count);
     const M2Element& element = *instances[0].element;
-    const M2Material& settings = element.m_model->m_shared->m_data->materials[element.m_batch->m_materialIndex];
+    const ModelFileMaterial& settings = element.m_model->m_shared->Model().materials[element.m_batch->material];
     const ModelProgram program = element.m_model->GetMaterial(element.index, *element.m_skinSection).program;
     WorldPipeline pipeline;
     pipeline.formula = program.formula;
     pipeline.unread = program.unread;
     pipeline.vertices = GxVBF_PBNT2;
-    pipeline.blend = static_cast<EGxBlend>(s_blendModes[M2PASS_0][settings.m_blendMode]);
-    pipeline.shadow = shadows && !(settings.m_flags & (M2Material::FLAGS::UNLIT | M2Material::FLAGS::NO_SHADOW_RECEIVE)) && std::ranges::any_of(instances, [](const Instance& instance) {
+    pipeline.blend = static_cast<EGxBlend>(s_blendModes[M2PASS_0][settings.blend]);
+    pipeline.shadow = shadows && !(settings.flags & (ModelFileMaterial::F_UNLIT | ModelFileMaterial::F_NO_SHADOW_RECEIVE)) && std::ranges::any_of(instances, [](const Instance& instance) {
         return s_lights[s_drawn[instance.model].light].lighting->m_flags & CM2Lighting::SHADOW_MAP_ALLOWED;
     });
-    pipeline.culling = !(settings.m_flags & M2Material::FLAGS::TWO_SIDED);
-    pipeline.depthTest = !(settings.m_flags & M2Material::FLAGS::NO_DEPTH_TEST);
-    pipeline.depthWrite = !(settings.m_flags & M2Material::FLAGS::NO_DEPTH_WRITE);
+    pipeline.culling = !(settings.flags & ModelFileMaterial::F_TWO_SIDED);
+    pipeline.depthTest = !(settings.flags & ModelFileMaterial::F_NO_DEPTH_TEST);
+    pipeline.depthWrite = !(settings.flags & ModelFileMaterial::F_NO_DEPTH_WRITE);
     return pipeline;
 }
 
@@ -349,30 +351,31 @@ C4Vector Extend(const C3Vector& vector, float w) {
 /// Writes the rows of an element. @return how many
 uint32_t MakeRows(const M2Element& element, const ModelMaterial& material, std::span<C4Vector, MOST_ROWS> rows) {
     const CM2Model& model = *element.m_model;
-    const M2Data& data = *model.m_shared->m_data;
-    const M2Batch& batch = *element.m_batch;
-    const M2Material& settings = data.materials[batch.m_materialIndex];
+    const ModelData& data = model.m_shared->Model();
+    const ModelBatch& batch = *element.m_batch;
+    const ModelFileMaterial& settings = data.materials[batch.material];
+    const std::span<const ModelTextureStage> stages = model.m_shared->GetDraws().drawn.Stages(batch);
     C3Vector diffuse = model.m_diffuseColor;
     C3Vector emissive = model.m_emissiveColor;
 
-    if (settings.m_blendMode == M2BLEND_MOD || settings.m_blendMode == M2BLEND_MOD2X) {
+    if (settings.blend == M2BLEND_MOD || settings.blend == M2BLEND_MOD2X) {
         // What changes nothing under these blends.
-        const float neutral = settings.m_blendMode == M2BLEND_MOD2X ? 0.5f : 1.0f;
+        const float neutral = settings.blend == M2BLEND_MOD2X ? 0.5f : 1.0f;
         diffuse = C3Vector(0.0f, 0.0f, 0.0f);
         emissive = C3Vector(neutral, neutral, neutral);
-    } else if (batch.m_colorIndex < data.colors.count) {
-        const C3Vector& color = model.m_colors[batch.m_colorIndex].m_colorTrack.m_currentValue;
+    } else if (batch.color < data.colors.size()) {
+        const C3Vector& color = model.m_colors[batch.color].m_colorTrack.m_currentValue;
         diffuse = C3Vector(color.x * diffuse.x, color.y * diffuse.y, color.z * diffuse.z);
     }
 
-    const float limit = settings.m_blendMode == M2BLEND_OPAQUE ? 0.0f : settings.m_blendMode == M2BLEND_ALPHA_KEY ? element.m_alpha * ALPHA_KEY : 1.0f / 255.0f;
+    const float limit = settings.blend == M2BLEND_OPAQUE ? 0.0f : settings.blend == M2BLEND_ALPHA_KEY ? element.m_alpha * ALPHA_KEY : 1.0f / 255.0f;
     rows[0] = Extend(diffuse, element.m_alpha);
     rows[1] = Extend(emissive, limit);
     uint32_t count = GXVK_MODEL_ROWS;
 
     for (uint32_t i = 0; i < 2; i++) {
         if (material.moves[i]) {
-            const C44Matrix& matrix = model.m_textureMatrices[data.textureTransformCombos[batch.m_textureTransformComboIndex + i]];
+            const C44Matrix& matrix = model.m_textureMatrices[stages[i].transform];
             rows[count++] = Extend(C3Vector(matrix.a0, matrix.b0, matrix.c0), matrix.d0);
             rows[count++] = Extend(C3Vector(matrix.a1, matrix.b1, matrix.c1), matrix.d1);
         }
@@ -468,15 +471,14 @@ void SetWraps(const Group& group) {
 
         const M2Element& element = *s_instances[number].element;
         const CM2Model& model = *element.m_model;
-        const M2Data& data = *model.m_shared->m_data;
+        const std::span<const ModelTexture> textures = model.m_shared->Model().textures;
 
-        for (uint32_t i = 0; i < element.m_batch->m_textureCount; i++) {
-            const uint32_t place = data.textureCombos[element.m_batch->m_textureComboIndex + i];
-            const HTEXTURE texture = place < data.textures.count ? model.m_textures[place] : nullptr;
+        for (const ModelTextureStage& stage : model.m_shared->GetDraws().drawn.Stages(*element.m_batch)) {
+            const HTEXTURE texture = stage.texture < textures.size() ? model.m_textures[stage.texture] : nullptr;
             CGxTex* const gxTex = texture ? TextureGetGxTex(texture, 0, nullptr) : nullptr;
 
             if (gxTex) {
-                const uint32_t flags = data.textures[place].m_flags;
+                const uint32_t flags = textures[stage.texture].flags;
                 GxTexSetWrap(gxTex, static_cast<EGxTexWrapMode>(flags & 1), static_cast<EGxTexWrapMode>(flags >> 1 & 1));
             }
         }
@@ -494,8 +496,7 @@ bool DrawGroup(const Group& group) {
         return false;
     }
 
-    // They fill the buffers, and the first says where each section starts.
-    if (!(IsJoined(element) ? model.SetIndices() : shared.SetIndices()) || !shared.SetVertices(0)) {
+    if (!model.SetBuffers()) {
         return false;
     }
 
@@ -503,9 +504,9 @@ bool DrawGroup(const Group& group) {
     draw.pipeline = group.pipeline;
     // For it never to wait.
     draw.standIn = group.pipeline.formula;
-    draw.vertices = shared.m_vertexBuf;
-    draw.indices = IsJoined(element) ? model.m_optGeo->m_indexBuf : shared.m_indexBuf;
-    draw.firstIndex = element.m_skinSection->indexStart;
+    draw.vertices = shared.GetGeometry()->VertexBuffer();
+    draw.indices = IsJoined(element) ? model.m_optGeo->m_indexBuf : shared.GetGeometry()->IndexBuffer();
+    draw.firstIndex = element.m_skinSection->firstIndex;
     draw.indexCount = element.m_skinSection->indexCount;
     draw.view = s_view;
 
@@ -524,8 +525,7 @@ bool ModelGroups::CanGroup(const CM2Model& model, bool projects) {
         return false;
     }
 
-    const M2SkinProfile& skin = *model.m_shared->m_skinData;
-    const M2Data& data = *model.m_shared->m_data;
+    const ModelData& data = model.m_shared->Model();
     const ModelMaterials& materials = *model.m_shared->m_materials;
 
     if (!materials.SharesSurfaces()) {
@@ -533,21 +533,21 @@ bool ModelGroups::CanGroup(const CM2Model& model, bool projects) {
     }
 
     const M2ModelOptGeo* const joined = model.m_optGeo;
-    const uint32_t count = joined ? joined->m_batchCount : skin.batches.count;
+    const std::span<const ModelDrawnBatch> batches = model.GetDrawnBatches();
+    const std::span<const ModelSection> sections = model.GetDrawnSections();
     SurfaceSides sides;
 
-    for (uint32_t i = 0; i < count; i++) {
-        const M2Batch& batch = joined ? joined->m_batches[i] : skin.batches[i];
-        const M2SkinSection& section = joined ? joined->m_skinSections[batch.m_skinSectionIndex] : skin.skinSections[batch.m_skinSectionIndex];
+    for (uint32_t i = 0; i < batches.size(); i++) {
+        const ModelBatch& batch = batches[i].batch;
 
-        if (!joined && !model.m_skinSections[batch.m_skinSectionIndex]) {
+        if (!model.IsBatchShown(batch)) {
             continue;
         }
 
         const float alpha = model.GetBatchAlpha(batch);
 
-        // What is projected is drawn on the triangles of the ground.
-        if (alpha < CM2Model::LEAST_ALPHA || (projects && batch.m_flags & M2Batch::FLAGS::PROJECTED_TEXTURE)) {
+        // What is projected is drawn on the triangles of the ground, and what no program does is on none.
+        if (alpha < CM2Model::LEAST_ALPHA || (projects && batch.flags & ModelBatch::F_PROJECTED_TEXTURE) || model.m_shared->GetDraws().leftOut[model.GetDrawnPart(i)]) {
             continue;
         }
 
@@ -560,7 +560,7 @@ bool ModelGroups::CanGroup(const CM2Model& model, bool projects) {
             surfaces |= materials.SharedSurfaces(part);
         }
 
-        sides.Add(surfaces, !CM2Model::IsBatchTransparent(data, batch, alpha) && model.GetMaterial(i, section).number.value);
+        sides.Add(surfaces, !CM2Model::IsBatchTransparent(data, batch, alpha) && model.GetMaterial(i, sections[batch.section]).number.value);
     }
 
     return sides.AreApart();
@@ -578,7 +578,7 @@ uint32_t ModelGroups::Write(const CM2Scene& scene, std::span<const M2Element> el
     s_objects.clear();
     s_ready.clear();
     s_late.clear();
-    WorldRenderer* const renderer = CShaderEffect::s_enableShaders ? g_theGxDevicePtr->World() : nullptr;
+    WorldRenderer* const renderer = g_theGxDevicePtr->World();
 
     if (!renderer || std::ranges::none_of(order, [&](uint32_t element) { return (elements[element].m_flags & M2Element::FLAGS::GROUPED) != 0; })) {
         return s_pass;

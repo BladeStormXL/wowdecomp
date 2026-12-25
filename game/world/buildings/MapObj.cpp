@@ -653,13 +653,14 @@ void CMapObj::CreateRefs(CMapObj* mapObj, CMapObjGroup* mapObjGroup, CMapObjDef*
 
         const BuildingDoodad* def = &mapObj->root->doodads[doodadRef];
 
-        // A doodad named by number is a model of the newer kind, which waits for its reader: it is held and not made.
-        // One that names nothing is not made either.
-        if (def->model.id || def->model.name == FileRef::NO_NAME) {
+        const char* const byNumber = def->model.id ? CMap::FindModelByNumber(def->model.id) : nullptr;
+
+        // One that names nothing is not made.
+        if (def->model.id ? !byNumber : def->model.name == FileRef::NO_NAME) {
             continue;
         }
 
-        CMapDoodadDef* doodadDef = CMap::CreateDoodadDef(doodadRef, def, mapObj->root->Name(def->model.name), mapObjDef->m_hashval + 1, &mapObjDef->mat, static_cast<uint16_t>(overrideSet));
+        CMapDoodadDef* doodadDef = CMap::CreateDoodadDef(doodadRef, def, def->model.id ? byNumber : mapObj->root->Name(def->model.name), mapObjDef->m_hashval + 1, &mapObjDef->mat, static_cast<uint16_t>(overrideSet));
         STORM_ASSERT(doodadDef);
         CMapBaseObjLink* link = CMap::AllocBaseObjLink(doodadDef);
         link->ref = mapObjDefGroup;

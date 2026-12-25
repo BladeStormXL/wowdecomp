@@ -79,6 +79,7 @@ class WorldRendererVulkan final : public WorldRenderer {
     bool DrawWorld(const WorldDraw& draw, uint32_t firstInstance, uint32_t count) override;
     UnreadyDraws Unready() const override { return this->m_unready; }
     void CountLeftOut(uint32_t draws) override { this->m_unready.leftOut += draws; }
+    void CountWithoutProgram(uint32_t draws) override { this->m_unready.withoutProgram += draws; }
     bool DrawParticles(const ParticleDraw& draw, uint32_t firstCommand, uint32_t count) override;
     bool JoinsParticles() const override;
 

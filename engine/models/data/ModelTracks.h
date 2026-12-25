@@ -1,5 +1,6 @@
 #pragma once
 
+#include <type_traits>
 #include "engine/models/data/ModelData.h"
 
 /**
@@ -21,6 +22,11 @@ struct ModelTrackTime {
     std::span<const uint32_t> loopTimes;
     /// The keys of `sequence` when its file was read later, for the tracks of the asset the track is of; else null.
     const ModelSequenceKeys* late = nullptr;
+    /// The same for the first sequence: a track without a list for `sequence` plays it.
+    const ModelSequenceKeys* lateFirst = nullptr;
+    /// The sequence is the one that goes out of a blend. Its curves are the same sums made in another order, as the
+    /// client has always made them.
+    bool outgoing = false;
 };
 
 /**
@@ -113,13 +119,9 @@ ModelKeys<T> ModelKeysAt(const ModelTrack<T>& track, const ModelTrackTime& at, u
     }
 
     // A sequence the track has no list for plays the first one.
-    const size_t list = at.sequence < count ? at.sequence : 0;
-
-    if (at.late && at.late->sequence == list) {
-        return at.late->Keys(track);
-    }
-
-    return track.sequences[list];
+    const bool own = at.sequence < count;
+    const ModelSequenceKeys* const late = own ? at.late : at.lateFirst;
+    return late ? late->Keys(track) : track.sequences[own ? at.sequence : 0];
 }
 
 namespace ModelTrackValues {
@@ -146,6 +148,35 @@ inline C4Quaternion Unpack(const ModelPackedQuaternion& packed) {
     value.y = packed.values[1] * 0.000030518044f - 1.0f;
     value.z = packed.values[2] * 0.000030518044f - 1.0f;
     value.w = packed.values[3] * 0.000030518044f - 1.0f;
+    return value;
+}
+
+/// The curve of the sequence that goes out of a blend: ModelTrackTime::outgoing.
+inline C3Vector OutgoingCurve(const ModelSplineKey<C3Vector>& k0, const ModelSplineKey<C3Vector>& k1, float ratio, uint16_t interpolation) {
+    const float r2 = ratio * ratio;
+    const float r3 = ratio * ratio * ratio;
+    C3Vector value;
+
+    if (interpolation == ModelTrackBase::BEZIER) {
+        const float b0 = ratio * ratio * 3.0f - r3 - ratio * 3.0f + 1.0f;
+        const float b1 = ratio * 3.0f + 3.0f * r3 - r2 * 6.0f;
+        const float b2 = ratio * ratio * 3.0f - 3.0f * r3;
+        value.x = k1.value.x * r3 + k0.value.x * b0 + b1 * k0.outTan.x + b2 * k1.inTan.x;
+        value.y = k1.inTan.y * b2 + k0.outTan.y * b1 + k0.value.y * b0 + k1.value.y * r3;
+        value.z = r3 * k1.value.z + (b0 * k0.value.z + b1 * k0.outTan.z + b2 * k1.inTan.z);
+    } else if (interpolation == ModelTrackBase::HERMITE) {
+        const float r2x3 = ratio * ratio * 3.0f;
+        const float h3 = ratio + r3 - 2.0f * (ratio * ratio);
+        const float h4 = r3 - r2;
+        const float h1 = r3 * 2.0f - r2x3 + 1.0f;
+        const float h2 = r2x3 - r3 * 2.0f;
+        value.x = k1.value.x * h2 + k1.inTan.x * h4 + k0.outTan.x * h3 + k0.value.x * h1;
+        value.y = k0.outTan.y * h3 + k1.inTan.y * h4 + k1.value.y * h2 + k0.value.y * h1;
+        value.z = h1 * k0.value.z + h2 * k1.value.z + (h4 * k1.inTan.z + h3 * k0.outTan.z);
+    } else {
+        value = Between(k0.value, k1.value, ratio);
+    }
+
     return value;
 }
 
@@ -238,6 +269,12 @@ V ModelSampleTrack(const ModelTrack<T>& track, const ModelTrackTime& at, uint32_
 
     if (track.interpolation == ModelTrackBase::STEP) {
         return ModelTrackValues::One(keys.values[key]);
+    }
+
+    if constexpr (std::is_same_v<T, ModelSplineKey<C3Vector>>) {
+        if (at.outgoing) {
+            return ModelTrackValues::OutgoingCurve(keys.values[key], keys.values[key1], ratio, track.interpolation);
+        }
     }
 
     return ModelTrackValues::Two(keys.values[key], keys.values[key1], ratio, track.interpolation);

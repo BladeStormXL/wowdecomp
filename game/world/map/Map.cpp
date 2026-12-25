@@ -870,6 +870,7 @@ void CMap::Load(const char* mapName, int32_t zoneID) {
     CMap::s_lowDetail.Load(CMap::mapPath, CMap::mapName);
     CMap::LoadWdt();
     GroundDraw::Load();
+    CMap::LoadModelsByNumber();
     CMap::LoadTex();
     DayNight::LoadMap(zoneID);
     CMap::PrepareUpdate(false);

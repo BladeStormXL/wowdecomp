@@ -17,11 +17,11 @@
 #include "engine/graphics/util/Gxu.h"
 #include "engine/math/CImVector.h"
 #include "engine/models/M2Cache.h"
-#include "engine/models/M2Data.h"
 #include "engine/models/M2Light.h"
 #include "engine/models/M2Model.h"
 #include "engine/models/M2Scene.h"
 #include "engine/models/M2Shared.h"
+#include "engine/models/ModelDraws.h"
 #include "engine/models/ModelGroups.h"
 #include "engine/models/ModelMaterials.h"
 #include "tools/render-bench/Image.h"
@@ -146,11 +146,11 @@ bool Load(const std::string& name) {
             return false;
         }
 
-        const M2Data& data = *model->m_shared->m_data;
+        const std::span<const ModelTexture> textures = model->m_shared->Model().textures;
 
-        for (uint32_t texture = 0; texture < data.textures.count; texture++) {
-            if (data.textures[texture].m_type) {
-                model->ReplaceTexture(data.textures[texture].m_type, s_skins[i]);
+        for (uint32_t texture = 0; texture < textures.size(); texture++) {
+            if (textures[texture].kind) {
+                model->ReplaceTexture(textures[texture].kind, s_skins[i]);
             } else if (model->m_textures[texture]) {
                 Fill(model->m_textures[texture]);
             }
@@ -183,7 +183,7 @@ void Unload() {
 
 /// Puts the copies next to each other: they are drawn in the frame that asks for it.
 void Place() {
-    const float radius = std::max(s_shown.models[0]->m_shared->m_data->bounds.m_radius, 0.1f);
+    const float radius = std::max(s_shown.models[0]->m_shared->Model().radius, 0.1f);
 
     for (uint32_t i = 0; i < COPIES.size(); i++) {
         const float side = (static_cast<float>(i) - 1.0f) * 1.6f * radius;
@@ -194,9 +194,9 @@ void Place() {
 }
 
 void SetCamera() {
-    const M2Bounds& bounds = s_shown.models[0]->m_shared->m_data->bounds;
-    const float radius = std::max(bounds.m_radius, 0.1f);
-    const C3Vector center(0.0f, 0.0f, 0.5f * (bounds.m_extent.b.z + bounds.m_extent.t.z));
+    const ModelData& shown = s_shown.models[0]->m_shared->Model();
+    const float radius = std::max(shown.radius, 0.1f);
+    const C3Vector center(0.0f, 0.0f, 0.5f * (shown.bounds.b.z + shown.bounds.t.z));
     const C3Vector eye = center + C3Vector(-4.0f * radius, 0.0f, radius);
     C44Matrix view;
     C44Matrix projection;
@@ -244,7 +244,7 @@ void Count(std::span<const M2Element* const> grouped, const ModelGroups::Counts&
     s_seen.joined += counts.joined;
 
     for (const M2Element* const element : grouped) {
-        const M2BLEND blend = static_cast<M2BLEND>(element->m_model->m_shared->m_data->materials[element->m_batch->m_materialIndex].m_blendMode);
+        const uint16_t blend = element->m_model->m_shared->Model().materials[element->m_batch->material].blend;
         s_seen.rigid += !element->m_skinSection->boneInfluences;
         s_seen.multiplied += blend == M2BLEND_MOD || blend == M2BLEND_MOD2X;
         s_seen.blended += blend > M2BLEND_ALPHA_KEY;
@@ -290,22 +290,22 @@ SKIP FindReason() {
  * game repeat a texture in one way at a time, that of the last stage; ours do as the file says.
  */
 bool RepeatsInTwoWays(const M2Element& element) {
-    const M2Data& data = *element.m_model->m_shared->m_data;
+    const std::span<const ModelTexture> textures = element.m_model->m_shared->Model().textures;
+    const std::span<const ModelTextureStage> stages = element.m_model->m_shared->GetDraws().drawn.Stages(*element.m_batch);
 
-    if (element.m_batch->m_textureCount < 2) {
+    if (stages.size() < 2) {
         return false;
     }
 
-    const auto texture = [&](uint32_t stage) { return data.textureCombos[element.m_batch->m_textureComboIndex + stage]; };
-    const uint32_t first = texture(0);
-    const uint32_t second = texture(1);
+    const uint32_t first = stages[0].texture;
+    const uint32_t second = stages[1].texture;
 
-    if (first >= data.textures.count || second >= data.textures.count || !element.m_model->m_textures[first] || !element.m_model->m_textures[second]) {
+    if (first >= textures.size() || second >= textures.size() || !element.m_model->m_textures[first] || !element.m_model->m_textures[second]) {
         return false;
     }
 
     return TextureGetGxTex(element.m_model->m_textures[first], 0, nullptr) == TextureGetGxTex(element.m_model->m_textures[second], 0, nullptr)
-        && ((data.textures[first].m_flags ^ data.textures[second].m_flags) & 3) != 0;
+        && ((textures[first].flags ^ textures[second].flags) & (ModelTexture::F_WRAP_U | ModelTexture::F_WRAP_V)) != 0;
 }
 
 /// @return false while the pipelines of its groups are being made

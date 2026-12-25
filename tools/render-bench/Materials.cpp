@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <bit>
 #include <cstdio>
+#include <iterator>
 #include <ranges>
 #include <span>
 #include <vector>
@@ -12,10 +13,10 @@
 #include "engine/graphics/device/gpu-resources/CGxTex.h"
 #include "engine/graphics/textures/Texture.h"
 #include "engine/math/CImVector.h"
-#include "engine/models/M2Data.h"
 #include "engine/models/M2Model.h"
 #include "engine/models/M2Scene.h"
 #include "engine/models/M2Shared.h"
+#include "engine/models/ModelDraws.h"
 #include "engine/models/ModelMaterials.h"
 #include "game/world/World.h"
 
@@ -52,7 +53,7 @@ CM2Model* CreateModel(const char* file) {
     if (model) {
         model->WaitForLoad(nullptr);
 
-        for (uint32_t i = 0; i < model->m_shared->m_data->textures.count; i++) {
+        for (uint32_t i = 0; i < model->m_shared->Model().textures.size(); i++) {
             if (model->m_textures[i]) {
                 Fill(model->m_textures[i]);
             }
@@ -64,13 +65,11 @@ CM2Model* CreateModel(const char* file) {
 
 /// The numbers of the materials of its batches, in order. 0 for a batch the programs of the game have to draw.
 std::vector<uint32_t> Numbers(const CM2Model& model) {
-    const M2SkinProfile& skin = *model.m_shared->m_skinData;
-    const uint32_t count = model.m_optGeo ? model.m_optGeo->m_batchCount : skin.batches.count;
+    const std::span<const ModelDrawnBatch> batches = model.GetDrawnBatches();
     std::vector<uint32_t> numbers;
 
-    for (uint32_t i = 0; i < count; i++) {
-        const M2SkinSection& section = model.m_optGeo ? model.m_optGeo->m_skinSections[model.m_optGeo->m_batches[i].m_skinSectionIndex] : skin.skinSections[skin.batches[i].m_skinSectionIndex];
-        numbers.push_back(model.GetMaterial(i, section).number.value);
+    for (uint32_t i = 0; i < batches.size(); i++) {
+        numbers.push_back(model.GetMaterial(i, model.GetDrawnSections()[batches[i].batch.section]).number.value);
     }
 
     return numbers;
@@ -92,16 +91,10 @@ void Update(CM2Model& model) {
 
 /// The words the records of a batch should name: the texture the old draws read, repeated as the file asks.
 bool NamesItsTextures(const CM2Model& model) {
-    const M2Data& data = *model.m_shared->m_data;
-    const M2SkinProfile& skin = *model.m_shared->m_skinData;
     const std::span<const uint32_t> places = model.m_shared->GetMaterials().Textures();
+    const std::span<const ModelTextureStage> stages = model.m_shared->GetDraws().drawn.stages;
     std::vector<uint32_t> read;
-
-    for (uint32_t i = 0; i < skin.batches.count; i++) {
-        for (uint32_t texture = 0; texture < skin.batches[i].m_textureCount; texture++) {
-            read.push_back(data.textureCombos[skin.batches[i].m_textureComboIndex + texture]);
-        }
-    }
+    std::ranges::transform(stages, std::back_inserter(read), &ModelTextureStage::texture);
 
     return std::ranges::all_of(read, [&](uint32_t place) { return std::ranges::find(places, place) != places.end(); })
         && std::ranges::all_of(places, [&](uint32_t place) { return std::ranges::find(read, place) != read.end(); });
@@ -158,6 +151,24 @@ void CheckSharing() {
     Expect(Numbers(*s_second) == Numbers(*s_first) && materials.SetCount() == 2, "the skin of before brings those of before");
 }
 
+/// Whether two batches of a stock file list the same, as the client asks it before it draws them as one.
+bool ListsTheSame(const ModelSkin& skin, const ModelBatch& a, const ModelBatch& b) {
+    if (a.color != b.color || a.material != b.material || a.stageCount != b.stageCount || skin.sections[a.section].boneListPlace != skin.sections[b.section].boneListPlace) {
+        return false;
+    }
+
+    for (uint32_t i = 0; i < a.stageCount; i++) {
+        const ModelTextureStage& x = skin.stages[a.firstStage + i];
+        const ModelTextureStage& y = skin.stages[b.firstStage + i];
+
+        if (x.texture != y.texture || x.transform != y.transform || x.weight != y.weight) {
+            return false;
+        }
+    }
+
+    return true;
+}
+
 void CheckJoined() {
     for (CM2Model* const model : { s_person, s_whole }) {
         model->ReplaceTexture(M2TEX_SKIN, s_red);
@@ -180,42 +191,58 @@ void CheckJoined() {
 
     Update(*s_person);
     Update(*s_whole);
-    const M2SkinProfile& skin = *s_whole->m_shared->m_skinData;
+    const ModelDraws& draws = s_whole->m_shared->GetDraws();
+    const ModelSkin& skin = *s_whole->m_shared->GetSkin();
     const std::vector<uint32_t> whole = Numbers(*s_whole);
     const std::vector<uint32_t> joined = Numbers(*s_person);
-    // Those of the parts that show, one for each run of the same.
+    // From the batches as the file has them, with the rule of the stock client: those that follow each other and list the same color, material,
+    // bones and textures are one. What the drawing made of them only says which have a draw.
     std::vector<uint32_t> expected;
-    const M2Batch* last = nullptr;
+    std::vector<uint32_t> triangles;
+    const ModelBatch* first = nullptr;
+    uint32_t shown = 0;
 
-    for (uint32_t i = 0; i < skin.batches.count; i++) {
-        const M2Batch& batch = skin.batches[i];
+    for (uint32_t place = 0; place < skin.batches.size(); place++) {
+        const ModelBatch& batch = skin.batches[place];
 
-        if (!s_whole->m_skinSections[batch.m_skinSectionIndex]) {
+        if (!s_whole->m_skinSections[batch.section]) {
             continue;
         }
 
-        if (!last || last->m_materialIndex != batch.m_materialIndex || last->m_textureComboIndex != batch.m_textureComboIndex || last->m_shader != batch.m_shader || last->m_colorIndex != batch.m_colorIndex
-            || last->m_textureWeightComboIndex != batch.m_textureWeightComboIndex) {
-            expected.push_back(whole[i]);
+        const uint32_t part = draws.numbers[place];
+
+        if (part == ModelDraws::NONE) {
+            first = nullptr;
+            continue;
         }
 
-        last = &batch;
+        shown++;
+
+        if (!first || !ListsTheSame(skin, *first, batch)) {
+            expected.push_back(whole[part]);
+            triangles.push_back(0);
+            first = &batch;
+        }
+
+        triangles.back() += skin.sections[batch.section].indexCount / 3;
     }
 
-    printf("joined parts: %zu of %u batches; their materials:", joined.size(), skin.batches.count);
+    std::vector<uint32_t> drawn;
+
+    for (const ModelDrawnBatch& batch : s_person->GetDrawnBatches()) {
+        drawn.push_back(s_person->GetDrawnSections()[batch.batch.section].indexCount / 3);
+    }
+
+    printf("joined parts: %zu for %u batches that show; their materials:", joined.size(), shown);
 
     for (const uint32_t number : joined) {
         printf(" %u", number);
     }
 
     printf("\n");
-    // A joined part may be split where a section has other bones: the runs then say the same twice.
-    const auto runs = [](std::vector<uint32_t> numbers) {
-        const auto [first, end] = std::ranges::unique(numbers);
-        numbers.erase(first, end);
-        return numbers;
-    };
-    Expect(HasAll(*s_person) && runs(joined) == runs(expected), "a joined part has the material of those it is made of");
+    Expect(shown > expected.size(), "some of its parts follow each other and list the same");
+    Expect(drawn == triangles, "each run of them is one part, with the triangles of all");
+    Expect(HasAll(*s_person) && joined == expected, "a joined part has the material of those it is made of");
     Expect(!std::ranges::equal(joined, whole | std::views::take(joined.size())), "which is not that of the batch of its number");
 }
 

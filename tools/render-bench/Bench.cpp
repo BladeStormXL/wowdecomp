@@ -47,6 +47,10 @@
 #include "game/world/terrain/GroundDraw.h"
 #include "game/app/WowSysMessageOutput.h"
 #include "tools/render-bench/Buildings.h"
+#include "tools/render-bench/ModelBatches.h"
+#include "tools/render-bench/ModelHits.h"
+#include "tools/render-bench/ModelLoads.h"
+#include "tools/render-bench/ModelPoses.h"
 #include "tools/render-bench/Models.h"
 #include "tools/render-bench/Chunks.h"
 #include "tools/render-bench/Terrain.h"
@@ -115,6 +119,9 @@ static const char USAGE[] =
     "                     world's x and y\n"
     "  -queries <count>   asks the world that many points around the camera of each scene, once it is loaded, and writes\n"
     "                     the answers to <scene>-queries.txt: two builds that answer the same write the same bytes\n"
+    "  -hits <count>      after the picture of each scene, points at its models that many times as the mouse does, and\n"
+    "                     writes what it finds to <scene>-hits.txt, which compares in the same way\n"
+    "  -seen 1            after the picture of each scene, writes the models it drew to <scene>-seen.txt, with their places\n"
     "  -shadows 1         compares what the game's program and ours draw in the shadow of the maps of each scene, in place of\n"
     "                     its pictures; fails when no scene has a shadow outside, or none inside: the scenes\n"
     "                     of shadow-scenes.txt, next to the sources, have both at every quality\n"
@@ -125,7 +132,8 @@ static const char USAGE[] =
     "                     game, then pictures of them with those of its programs\n"
     "  -particles 2       compares the quads of all the emitters of each scene, after its picture\n"
     "  -plain <n>         each n-th emitter of the scenes has one colour in place of its texture\n"
-    "  -device 1          no scene: small drawings with one right answer for the depth bias and the occlusion queries\n"
+    "  -device 1          no scene: small drawings with one right answer for the depth bias, the buffers of a model and the\n"
+    "                     occlusion queries\n"
     "  -tables 1          no scene: prints what the client holds of the tables it reads as rows, from which files, and\n"
     "                     writes those files under <out>\\tables\n"
     "  -light-places <maps>  no scene: the light of ten places of each map at four hours, beside a second rule, written to\n"
@@ -137,6 +145,12 @@ static const char USAGE[] =
     "  -light <count>     no scene: asks the day and night code for the light of that many places, times and weathers of\n"
     "                     the maps of the light table, and writes the answers to light-answers.txt\n"
     "  -materials 1       no scene: the materials our programs draw some models of the game with, as their textures change\n"
+    "  -model-loads <list>  no scene: loads the models of the list at once as the client does, and says how long it takes; then\n"
+    "                     the cases of the life of a file, and damaged copies in the run folder. The list is a file with\n"
+    "                     the name of a model at the end of each line, or a number: each n-th model of the archives\n"
+    "  -model-loads-end <list>  only asks for them, and ends while they load\n"
+    "  -model-poses <n>   no scene: each n-th model of the archives plays its sequences; hashes of its bones, its lights, its events\n"
+    "                     and all that is asked of it are written to model-poses.txt, to compare two builds\n"
     "  -groups <n>        no scene: each n-th model of the archives, three copies drawn in groups, compared with the same drawn one by\n"
     "                     one by the programs of the game; needs the debug features\n"
     "  -decals 1          circles of selected units and footprints on the ground ahead of the camera of each scene\n"
@@ -159,12 +173,16 @@ static const char USAGE[] =
     "  refusals, then reads damaged copies of them for that many seconds; draws nothing. Exit code 4 when a file was\n"
     "  refused or has a chunk no reader knows\n"
     "RenderBench64 -data <Data folder> -models <seconds> [-model-kinds 1|2|3] [-run <folder>]\n"
-    "  reads every model of the archives with its skins, skeleton and keys into the client's own structures, compares\n"
-    "  the stock ones with the client's reading of today, then reads damaged copies for that many seconds; draws\n"
+    "  reads every model of the archives with its skins, skeleton and keys into the client's own structures and writes\n"
+    "  a number for each to model-reads.txt, to compare two builds, then reads damaged copies for that many seconds; draws\n"
     "  nothing. -model-kinds: 1 the stock models, 2 the newer ones, 3 both; with 8 added, every model\n"
     "  is read again by all the threads of the processor at once; with 4 added, the files\n"
-    "  kept for the damaged copies are written to the run folder. Exit code 4 for an unknown chunk, a difference\n"
-    "  without a reason or an unsafe copy\n"
+    "  kept for the damaged copies are written to the run folder. Exit code 4 for an unknown chunk\n"
+    "  or an unsafe copy\n"
+    "RenderBench64 -data <Data folder> -model-batches 1|2|3|6 [-run <folder>]\n"
+    "  writes a number for what the batches of each skin are drawn with to model-batches.txt, to compare two builds.\n"
+    "  1: the stock models; 2: the newer ones, and counts what their batches ask for; 3: both; 6: 2 and the\n"
+    "  effects of each model. Exit code 4 for a refused file\n"
     "RenderBench64 -data <Data folder> -buildings <seconds> [-run <folder>]\n"
     "  reads every building of the archives with the client's readers and prints the counts and the refusals, then\n"
     "  reads damaged copies of them for that many seconds; draws nothing. Exit code 4 when a file was refused\n"
@@ -313,10 +331,18 @@ struct Options {
     bool tables = false;
     /// In place of the scenes: the checks of Materials.h.
     int32_t materials = 0;
+    /// In place of the scenes: loads the models of this list (ModelLoads.h); empty for none.
+    std::string modelLoads;
+    bool modelLoadsEnd = false;
+    /// In place of the scenes: plays one of so many models (ModelPoses.h); 0 for none.
+    uint32_t modelPoses = 0;
     /// In place of the scenes: draws one of so many models (Groups.h); 0 for none.
     uint32_t groups = 0;
     /// Points asked around the camera of each scene; 0 for none.
     uint32_t queries = 0;
+    uint32_t hits = 0;
+    /// Writes the models of each picture: ModelSeenWrite.
+    bool seen = false;
     /// Yards around the camera of each scene where the ground is checked against the heights of its files; 0 for none.
     float ground = 0.0f;
     /// A listener of the chunks of ground (Chunks.h); 0 for none.
@@ -337,6 +363,8 @@ struct Options {
     /// Reads the models in place of drawing; seconds of damaged copies, and which versions (Models.h).
     int32_t models = -1;
     uint32_t modelKinds = 3;
+    /// Follows what the models are drawn with in place of drawing (ModelBatches.h): which versions; 0 for none.
+    uint32_t modelBatches = 0;
     /// Buildings drawn alone, in place of the scenes.
     std::vector<std::string> building;
     /// Buildings drawn alone from inside their first liquid.
@@ -559,6 +587,10 @@ static void WriteResults(const Scene& scene) {
     // Of the last frame.
     if (const ModelGroups::Counts& groups = ModelGroups::LastCounts(); groups.elements || groups.left) {
         printf("; %u batches of models in %u groups, %u of one, %u of these of joined parts; %u batches left to the game's programs", groups.elements, groups.groups, groups.alone, groups.joined, groups.left);
+    }
+
+    if (s_unready.withoutProgram) {
+        printf("; %u batches of models that no program draws", s_unready.withoutProgram);
     }
 
     // Of the last frame too.
@@ -793,6 +825,8 @@ static void OpenScene() {
     s_sceneStart = ClockRealSeconds();
 
     if (s_options.memory) {
+        // What the place before holds while it is shown, then what stays once it is left.
+        WorldPrintMemory("before leaving");
         WorldClose();
         WorldPrintMemory(scene.name.c_str());
     }
@@ -962,6 +996,28 @@ static void PaintMaterials() {
     }
 }
 
+/** The only frame of -model-poses. */
+static void PaintModelPoses() {
+    if (s_step == STEP_DONE) {
+        return;
+    }
+
+    s_exitCode = ModelPosesPaint(s_options.modelPoses, "model-poses.txt") ? EXIT_DONE : EXIT_SCENE;
+    SetStep(STEP_DONE);
+    EventPostCloseEx(s_context);
+}
+
+/** The only frame of -model-loads. */
+static void PaintModelLoads() {
+    if (s_step == STEP_DONE) {
+        return;
+    }
+
+    s_exitCode = ModelLoadsPaint(s_options.modelLoads, s_options.modelLoadsEnd) == MODEL_LOADS_RIGHT ? EXIT_DONE : EXIT_SCENE;
+    SetStep(STEP_DONE);
+    EventPostCloseEx(s_context);
+}
+
 /** A frame of -groups. */
 static void PaintGroups() {
     if (s_step == STEP_DONE) {
@@ -1050,6 +1106,16 @@ static void PaintScene(void* param, const RECTF* rect, const RECTF* visible, flo
 
     if (s_options.materials) {
         PaintMaterials();
+        return;
+    }
+
+    if (!s_options.modelLoads.empty()) {
+        PaintModelLoads();
+        return;
+    }
+
+    if (s_options.modelPoses) {
+        PaintModelPoses();
         return;
     }
 
@@ -1235,6 +1301,17 @@ void __wrap__Z14GxScenePresentv() {
         TakePicture(s_scenes[s_scene]);
 
         if (s_options.particles == 2 && !ParticlesCheckScene(s_scenes[s_scene].name.c_str())) {
+            s_exitCode = EXIT_SCENE;
+        }
+
+        const std::string hits = s_options.out + "\\" + s_scenes[s_scene].name + "-hits.txt";
+
+        if (s_options.hits && !ModelHitsWrite(hits.c_str(), s_scenes[s_scene].name.c_str(), s_options.hits)) {
+            printf("%s: nothing written to %s\n", s_scenes[s_scene].name.c_str(), hits.c_str());
+            s_exitCode = EXIT_SCENE;
+        }
+
+        if (s_options.seen && !ModelSeenWrite((s_options.out + "\\" + s_scenes[s_scene].name + "-seen.txt").c_str())) {
             s_exitCode = EXIT_SCENE;
         }
 
@@ -1486,6 +1563,13 @@ static int RunEngine() {
         StartupCloseData();
         s_step = STEP_DONE;
         return read ? EXIT_DONE : EXIT_SCENE;
+    }
+
+    if (s_options.modelBatches) {
+        const bool same = ModelBatchesCheck(s_options.modelBatches);
+        StartupCloseData();
+        s_step = STEP_DONE;
+        return same ? EXIT_DONE : EXIT_SCENE;
     }
 
     if (s_options.buildings >= 0) {
@@ -1994,6 +2078,8 @@ static int Run(int argc, char** argv) {
             s_options.models = std::max(atoi(value), 0);
         } else if (option == "-model-kinds") {
             s_options.modelKinds = static_cast<uint32_t>(atoi(value));
+        } else if (option == "-model-batches") {
+            s_options.modelBatches = static_cast<uint32_t>(atoi(value)) & 7;
         } else if (option == "-buildings") {
             s_options.buildings = std::max(atoi(value), 0);
         } else if (option == "-tables") {
@@ -2018,6 +2104,10 @@ static int Run(int argc, char** argv) {
             s_options.ground = static_cast<float>(atof(value));
         } else if (option == "-queries") {
             s_options.queries = static_cast<uint32_t>(atoi(value));
+        } else if (option == "-hits") {
+            s_options.hits = static_cast<uint32_t>(atoi(value));
+        } else if (option == "-seen") {
+            s_options.seen = atoi(value) != 0;
         } else if (option == "-pictures") {
             s_options.pictures = static_cast<uint32_t>(std::max(atoi(value), 1));
         } else if (option == "-players-buildings") {
@@ -2040,6 +2130,11 @@ static int Run(int argc, char** argv) {
             s_options.device = atoi(value);
         } else if (option == "-materials") {
             s_options.materials = atoi(value);
+        } else if (option == "-model-loads" || option == "-model-loads-end") {
+            s_options.modelLoads = value;
+            s_options.modelLoadsEnd = option == "-model-loads-end";
+        } else if (option == "-model-poses") {
+            s_options.modelPoses = static_cast<uint32_t>(std::max(atoi(value), 0));
         } else if (option == "-groups") {
             s_options.groups = static_cast<uint32_t>(std::max(atoi(value), 0));
         } else if (option == "-move" && sscanf(value, "%f,%f,%f,%f", &s_options.move[0], &s_options.move[1], &s_options.move[2], &s_options.move[3]) == 4) {

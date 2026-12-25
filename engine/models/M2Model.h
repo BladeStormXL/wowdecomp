@@ -2,10 +2,10 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <span>
 #include <windows.h>
 #include "engine/models/Types.h"
 #include "engine/graphics/device/Types.h"
-#include "engine/graphics/device/gpu-resources/CGxVertexPNT0.h"
 #include "engine/models/Attachment.h"
 #include <cstring>
 #include "engine/models/M2Light.h"
@@ -34,11 +34,13 @@ struct CM2SequencePlayBack;
 class CParticleEmitter2;
 class CRibbonEmitter;
 class CShaderEffect;
-class M2Batch;
-class M2SkinSection;
-class M2VertexPNT2;
+struct M2ModelOptGeo;
+struct ModelBatch;
+struct ModelData;
+struct ModelDrawnBatch;
 struct ModelMaterial;
 class ModelMaterialSet;
+struct ModelSection;
 class WorldRenderer;
 class CM2ModelCall;
 class CM2Scene;
@@ -60,7 +62,7 @@ class M2ModelTextureTransform;
 static const uint32_t M2_KEY_BONE_NONE = 0xFFFFFFFF;
 static const uint32_t M2_RANDOM_VARIATION = 0xFFFFFFFF;
 
-// M2 key bone IDs (M2CompBone::m_boneId and boneId arguments). Bones named after a $ model
+// M2 key bone IDs (ModelBones::keyBone and boneId arguments). Bones named after a $ model
 // marker use that marker's M2_EVENT_ID name; $CHD has no event name here.
 enum KEY_BONE_ID : uint32_t {
     KEY_BONE_ARM_L = 0,
@@ -173,26 +175,6 @@ class M2BoneSequenceInfo {
     uint32_t m_complete;
 };
 
-class M2BatchRange {
-    public:
-    uint32_t m_first;
-    uint32_t m_last;
-
-    M2BatchRange();
-};
-
-class M2ModelOptGeo {
-    public:
-    M2Batch* m_batches;
-    uint32_t m_batchCount;
-    M2SkinSection* m_skinSections;
-    uint32_t m_skinSectionCount;
-    M2BatchRange* m_batchRanges;
-    CGxPool* m_indexPool;
-    CGxBuf* m_indexBuf;
-    CShaderEffect** m_effects;
-};
-
 class CM2Model {
     public:
     // SetWorldTransform resolves this sentinel from the model file options.
@@ -211,7 +193,7 @@ class CM2Model {
     // Geometry a model is tested against once linked into CM2Scene's hit-test list.
     enum HIT_TEST_MODE : uint32_t {
         HIT_TEST_RENDER = 0, // All hit-testable render batches.
-        HIT_TEST_OPAQUE = 1, // Skips blended materials without M2Material::HIT_TEST_NON_OPAQUE.
+        HIT_TEST_OPAQUE = 1, // Skips blended materials without ModelFileMaterial::F_HIT_TEST_BLENDED.
         HIT_TEST_NON_OPAQUE = 2, // Skips opaque materials.
         HIT_TEST_COLLISION = 3, // Collision bounds and collision mesh.
         HIT_TEST_UNKNOWN_4 = 4, // Set by CGWorldFrame for HIT_TEST_UNKNOWN_8000000; no reader distinguishes it from HIT_TEST_RENDER.
@@ -246,7 +228,7 @@ class CM2Model {
     uint32_t m_lastAnimTime;
     CM2Model** m_drawPrev;
     CM2Model* m_drawNext;
-    int32_t* m_loops;
+    uint32_t* m_loops;
     uint32_t m_loopOrigin;
     M2SequenceCallback m_sequenceCallback;
     uint32_t unused_007C;
@@ -345,7 +327,6 @@ class CM2Model {
     static DebugSequenceCallback s_debugSequenceCallback;
 #endif
 
-    static void (*const s_transformVertices[5])(CM2Model*, M2SkinSection*, uint8_t*, int32_t);
     static TSGrowableArray<M2ModelCallback> s_callbacks;
     static TSGrowableArray<C3Vector> s_collisionPositions;
     static TSGrowableArray<uint32_t> s_collisionCodes;
@@ -353,11 +334,6 @@ class CM2Model {
     static int32_t __stdcall SequenceCallback(M2SequenceCallback callback, CM2Model* model, uint32_t boneId, uint32_t sequenceId, int32_t interrupted, uint32_t time, uint32_t sequenceIndex, uint32_t startTime, uint64_t param);
     static void RenderModelBatchesShadowMap(const CModelBatchList& untextured, const CModelBatchList& textured);
     static void RenderModelBatchListShadowMap(int32_t untextured, const CModelBatchList& list);
-    static void TransformVertices_cpp(CM2Model* model, M2SkinSection* section, uint8_t* vertices, int32_t texCoord);
-    static void TransformVertices_sse(CM2Model* model, M2SkinSection* section, uint8_t* vertices, int32_t texCoord);
-    static void TransformVerticesNoUVSelect_cpp(const CM2Model* model, const M2SkinSection* section, M2VertexPNT2* out);
-    static void TransformVerticesOneBone_cpp(CM2Model* model, M2SkinSection* section, uint8_t* vertices, int32_t texCoord);
-    static void TransformVerticesOneBone_sse(CM2Model* model, M2SkinSection* section, uint8_t* vertices, int32_t texCoord);
 
     CM2Model();
     ~CM2Model();
@@ -378,10 +354,13 @@ class CM2Model {
      * @param firstBone  receives the number of the bone that the program of a skin section takes for bone 0
      * @return false when there is no memory for them
      */
-    bool PlaceBones(const M2SkinSection* section, uint32_t& firstBone);
+    bool PlaceBones(const ModelSection& section, uint32_t& firstBone);
     void DetachAllChildrenById(uint32_t id);
     void DetachFromParent();
-    int32_t FindEvent(uint32_t id, C3Vector** position, uint16_t* bone);
+    /// The place of the bone with a meaning, the first bone for M2_KEY_BONE_NONE; 0xFFFF for none.
+    uint16_t FindBone(uint32_t boneId) const;
+    /// How many bones the model moves: one at least.
+    uint32_t GetBoneCount() const;
     C3Vector GetAttachmentPivot(uint32_t id);
     C3Vector GetEventPivot(uint32_t id);
     uint32_t GetEventSequenceTime(uint32_t sequenceId, uint32_t eventId);
@@ -395,8 +374,8 @@ class CM2Model {
     void SetBoneSequenceTime(uint32_t boneId, uint32_t time);
     void SetupBoneSequence(uint16_t sequenceIndex, M2SequenceFallback fallback, uint32_t time, float speed, M2ModelBoneSeq* boneSequence);
     void DetachFromScene();
-    uint16_t FindSequenceIndex(const M2Data* data, uint32_t id, int32_t variation);
-    uint32_t FindSequenceVariationCount(const M2Data* data, uint32_t id);
+    uint16_t FindSequenceIndex(uint32_t id, int32_t variation) const;
+    uint32_t FindSequenceVariationCount(uint32_t id) const;
     C3Vector GetBonePivot(uint32_t boneId);
     uint32_t GetBoneSequenceAnimId(uint32_t boneId, uint32_t* variation);
     uint32_t GetBoneSequenceId(uint32_t boneId);
@@ -412,7 +391,6 @@ class CM2Model {
     CAaBox GetSplitBodyBoundingBox(uint32_t boneId);
     C3Vector GetWorldPosition();
     BOOL HasBone(uint32_t boneId);
-    BOOL HasSequence(const M2Data* data, uint32_t id);
     BOOL HasSequence(uint32_t id);
     BOOL IsSequenceLoaded(uint32_t id);
     uint32_t ResolveSequenceFallback(uint32_t id);
@@ -442,7 +420,7 @@ class CM2Model {
     void CancelDeferredSequences(uint16_t boneIndex, bool primary);
     int32_t ProcessCallbacks();
     void SetBoneSequence(uint32_t boneId, uint32_t sequenceId, uint32_t variation, uint32_t time, float speed, int32_t blend, int32_t primary);
-    void SetBoneSequenceDeferred(uint16_t sequenceIndex, M2Data* data, uint16_t boneIndex, uint32_t time, float speed, M2SequenceFallback fallback, int32_t blend, int32_t primary, int32_t pickRandom);
+    void SetBoneSequenceDeferred(uint16_t sequenceIndex, uint16_t boneIndex, uint32_t time, float speed, M2SequenceFallback fallback, int32_t blend, int32_t primary, int32_t pickRandom);
     void UnsetBoneSequence(uint32_t boneId, int32_t blend, int32_t primary);
     void AnimateSM();
     void AttachToParent(CM2Model* parent, uint32_t id, const C3Vector* position, int32_t attachToRoot);
@@ -466,7 +444,6 @@ class CM2Model {
     void OptimizeVisibleGeometry();
     void SetGeometryVisible(uint32_t first, uint32_t last, BOOL visible);
     void SetGeosetVisibilityRange(uint32_t first, uint32_t last, BOOL visible);
-    void FindKey(M2ModelBoneSeq* sequence, const M2TrackBase& track, uint32_t& key0, uint32_t& key1, float& ratio);
     void FreeExternalResources();
     HCAMERA GetCameraById(uint32_t id);
     uint32_t GetNumCombinableDoodadBatches();
@@ -529,34 +506,60 @@ class CM2Model {
     }
     void UpdateLoaded();
     void WaitForLoad(const char* reason);
-    // INLINED: blocks until the model's shared data is loaded and it is initialized.
-    void EnsureInitialized() {
+    /**
+     * INLINED: blocks until the model's shared data is loaded and it is initialized.
+     *
+     * @return    false for a model that stays as it is: its file was refused, or nothing reads it yet. It has no bones then
+     */
+    bool EnsureInitialized() {
         if (!(this->m_runtimeFlags & M2_FLAGS::M2_INITIALIZED)) {
             this->WaitForLoad(nullptr);
         }
+
+        return (this->m_runtimeFlags & M2_FLAGS::M2_INITIALIZED) != 0;
     }
     CParticleEmitter2* GetParticleEmitter(uint32_t particleIndex); // M2Model.inl
+    /// How many there are: none before the model is initialized, and none for a file whose emitters are not drawn: ModelDraws::emitters.
+    uint32_t GetParticleEmitterCount() const;
     void AddToHitList(uint32_t mode, uint32_t group, void* owner); // M2Model.inl
     void AnimateMT(const C44Matrix* view, const C3Vector& diffuse, const C3Vector& emissive, float parentEffectiveAlpha, float parentAlpha);
     void AnimateMTSimple(const C44Matrix* view, const C3Vector& diffuse, const C3Vector& emissive, float parentEffectiveAlpha, float parentAlpha);
     void AnimateParts();
+    void AnimateRoot(uint32_t delta);
     void AnimateParticleEmitter(uint32_t index);
     void AnimateST();
     /** Whether the state of its attachment point keeps an attached model from being animated and drawn. */
     bool IsAttachmentHidden(const CM2Model* child) const; // M2Model.inl
-    int32_t GetRegionBounds(M2SkinSection* section, CAaBox& box, C44Matrix& matrix);
+    /**
+     * The batches the model is drawn in: those of its file, or its own where it joins its parts. Of a model that is initialized, as all
+     * that follows.
+     */
+    std::span<const ModelDrawnBatch> GetDrawnBatches() const;
+    /// The sections ModelBatch::section names in GetDrawnBatches.
+    std::span<const ModelSection> GetDrawnSections() const;
+    /// The number in ModelDraws::drawn of one of GetDrawnBatches. All the parts it may join ask for the same.
+    uint32_t GetDrawnPart(uint32_t batch) const;
+    /// Whether the game shows the part a batch of GetDrawnBatches draws.
+    bool IsBatchShown(const ModelBatch& batch) const;
+    /**
+     * The opacity of a batch: that of the model, of its colour and of its first texture.
+     *
+     * @param batch  one of GetDrawnBatches
+     */
+    float GetBatchAlpha(const ModelBatch& batch) const;
+    /// The same for one of CM2Shared::GetSkin.
+    float GetFileBatchAlpha(const ModelBatch& batch) const;
+    int32_t GetRegionBounds(const ModelSection& section, CAaBox& box, C44Matrix& matrix);
     int32_t Initialize(CM2Scene* scene, CM2Shared* shared, CM2Model* source, uint32_t flags);
     int32_t InitializeLoaded();
     /** Whether its batches that allow it may be drawn together with those of other models of its file. */
     bool CanGroupBatches() const;
-    /// With the color and the texture weight of the batch.
-    float GetBatchAlpha(const M2Batch& batch) const;
     /**
      * Whether a batch is drawn with those that are blended: its material is, or the one of the layer it lies on, or it fades.
      *
      * @param alpha  GetBatchAlpha
      */
-    static bool IsBatchTransparent(const M2Data& data, const M2Batch& batch, float alpha);
+    static bool IsBatchTransparent(const ModelData& data, const ModelBatch& batch, float alpha);
     /**
      * Finds the records of its textures, for GetMaterial. In each frame it is drawn in, on the main thread, once its textures are there.
      *
@@ -568,27 +571,31 @@ class CM2Model {
      * What our own programs draw a batch with, on any thread, between UpdateMaterials and the next change of the model or the end of
      * the frame.
      *
-     * @param batch  in the skin, or in m_optGeo where there is one
+     * @param batch  in GetDrawnBatches
      * @return with number 0 when the programs of the game have to draw it, as in a frame without UpdateMaterials
      */
-    ModelMaterial GetMaterial(uint32_t batch, const M2SkinSection& section) const;
+    ModelMaterial GetMaterial(uint32_t batch, const ModelSection& section) const;
     void ReleaseMaterials();
     /// How often a model of any scene gave its records back, as when one of its own textures is replaced. For the main thread.
     static uint32_t MaterialReleases();
-    BOOL IsBatchDoodadCompatible(M2Batch* batch);
+    BOOL IsBatchDoodadCompatible(const ModelBatch& batch);
     BOOL IsDrawable(int32_t a, int32_t b);
     void LinkToCallbackListTail();
     int32_t OnSequenceInterrupted(uint32_t boneId, uint16_t boneIndex);
     void ProcessCallbacksRecursive();
-    void RenderBatchShadowMap(int32_t untextured, M2Batch* batch, const CModelBatchList& list, uint32_t index, M2SkinSection* section, M2SkinSection* prevSection);
+    void RenderBatchShadowMap(int32_t untextured, const ModelBatch& batch, const CModelBatchList& list, uint32_t index, const ModelSection& section, const ModelSection* prevSection);
     void RenderModelBatchesForProjectedTexture();
     int32_t Release();
-    int32_t SetIndices();
+    /**
+     * Has the next draws read the vertices of its file, with the indices of the file or, for one that joins its parts, its own. On the main
+     * thread, outside of the loops of Jobs.
+     *
+     * @return false when nothing of it can be drawn
+     */
+    bool SetBuffers();
     void SetPrimaryBoneSequence(uint16_t sequenceIndex, uint16_t boneIndex, M2SequenceFallback fallback, uint32_t time, float speed, int32_t blend);
     void SetSecondaryBoneSequence(uint16_t sequenceIndex, uint16_t boneIndex, M2SequenceFallback fallback, uint32_t time, float speed);
     void SetupLighting();
-    int32_t SetVertices(int32_t optimized, M2SkinSection* skinSection, int32_t texCoord);
-    int32_t SetVerticesMultiSample(int32_t optimized, M2SkinSection* skinSection);
     void UnlinkFromCallbackList();
     void UpdateParticles(uint32_t index);
 
@@ -634,7 +641,7 @@ class M2SequenceFallback {
 
 struct CM2SequencePlayBack : public TSLinkedNode<CM2SequencePlayBack> {
     public:
-    // Deferred request flags; distinct from M2Sequence flags and retained as a raw 16-bit word.
+    // Deferred request flags; distinct from the flags of ModelSequence and retained as a raw 16-bit word.
     enum FLAGS : uint16_t {
         NONE = 0,
         BLEND = 1,
@@ -705,6 +712,7 @@ class M2ModelCamera {
     M2ModelTrack<C3Vector> m_positionTrack;
     M2ModelTrack<C3Vector> m_targetTrack;
     M2ModelTrack<float> m_rollTrack;
+    M2ModelTrack<float> m_fieldOfViewTrack;
     HCAMERA m_camera;
 };
 
@@ -751,12 +759,6 @@ class M2ModelTextureTransform {
     M2ModelTrack<C4Quaternion> m_rotation;
     M2ModelTrack<C3Vector> m_scaling;
 };
-
-template <class T, class V>
-void M2AnimateSplineTrack(CM2Model* model, M2ModelBone* bone, const M2Track<T>& track, M2ModelTrack<V>& modelTrack, const V& defaultValue);
-
-template <class T, class V>
-void M2AnimateTrack(CM2Model* model, M2ModelBone* bone, const M2Track<T>& track, M2ModelTrack<V>& modelTrack, const V& defaultValue);
 
 template <class T>
 M2ModelTrack<T>::M2ModelTrack() {

@@ -19,6 +19,7 @@
 #include "engine/models/M2Model.h"
 #include "engine/models/M2Scene.h"
 #include "engine/models/M2Shared.h"
+#include "engine/models/data/ModelData.h"
 #include "engine/platform/TimeManager.h"
 #include "engine/services/SysMessage.h"
 #include "engine/storm/storm.h"
@@ -1577,7 +1578,7 @@ void CGUnit_C::PreAnimate(CGWorldFrame* worldFrame) {
                 }
 
                 float angle = delta < 0.0f ? -twist : twist;
-                this->m_worldModel->SetBoneFlags(KEY_BONE_SPINE_LOW, M2CompBone::FLAGS::PROCEDURAL_TRANSFORM, M2CompBone::FLAGS::PROCEDURAL_TRANSFORM);
+                this->m_worldModel->SetBoneFlags(KEY_BONE_SPINE_LOW, ModelBones::F_PROCEDURAL, ModelBones::F_PROCEDURAL);
                 CM2Model* model = this->m_worldModel;
                 C3Vector axis(0.0f, 0.0f, 1.0f);
                 model->SetBoneProceduralTransform(KEY_BONE_SPINE_LOW, C44Matrix::Rotation(angle, axis, true));
@@ -1587,7 +1588,7 @@ void CGUnit_C::PreAnimate(CGWorldFrame* worldFrame) {
             if (this->m_animFlags & UNIT_ANIM_FLAGS::UNIT_ANIM_FLAG_HAS_HEAD_BONE) {
                 float twist = 0.7853982f <= remaining ? 0.7853982f : remaining;
                 float angle = delta < 0.0f ? -twist : twist;
-                this->m_worldModel->SetBoneFlags(KEY_BONE_HEAD, M2CompBone::FLAGS::PROCEDURAL_TRANSFORM, M2CompBone::FLAGS::PROCEDURAL_TRANSFORM);
+                this->m_worldModel->SetBoneFlags(KEY_BONE_HEAD, ModelBones::F_PROCEDURAL, ModelBones::F_PROCEDURAL);
                 CM2Model* model = this->m_worldModel;
                 C3Vector axis(0.0f, 0.0f, 1.0f);
                 model->SetBoneProceduralTransform(KEY_BONE_HEAD, C44Matrix::Rotation(angle, axis, true));
@@ -1596,12 +1597,12 @@ void CGUnit_C::PreAnimate(CGWorldFrame* worldFrame) {
     }
 
     if (clearTwist) {
-        this->m_worldModel->SetBoneFlags(KEY_BONE_SPINE_LOW, M2CompBone::FLAGS::NONE, M2CompBone::FLAGS::PROCEDURAL_TRANSFORM);
-        this->m_worldModel->SetBoneFlags(KEY_BONE_HEAD, M2CompBone::FLAGS::NONE, M2CompBone::FLAGS::PROCEDURAL_TRANSFORM);
+        this->m_worldModel->SetBoneFlags(KEY_BONE_SPINE_LOW, 0, ModelBones::F_PROCEDURAL);
+        this->m_worldModel->SetBoneFlags(KEY_BONE_HEAD, 0, ModelBones::F_PROCEDURAL);
     }
 
     if (pitchBone) {
-        this->m_worldModel->SetBoneFlags(KEY_BONE_SPINE_LOW, M2CompBone::FLAGS::PROCEDURAL_TRANSFORM, M2CompBone::FLAGS::PROCEDURAL_TRANSFORM);
+        this->m_worldModel->SetBoneFlags(KEY_BONE_SPINE_LOW, ModelBones::F_PROCEDURAL, ModelBones::F_PROCEDURAL);
         C3Vector axis(0.0f, 1.0f, 0.0f);
         CM2Model* model = this->m_worldModel;
         model->SetBoneProceduralTransform(KEY_BONE_SPINE_LOW, C44Matrix::Rotation(-this->GetPitch(), axis, true));
@@ -1927,7 +1928,7 @@ void CGUnit_C::RotateWheels() {
     if ((spline && !(spline->flags & SPLINEFLAG_NO_SPLINE) && (spline->flags & SPLINEFLAG_FLYING)) || (flags & MOVEMENTFLAG_SWIMMING_OR_FLYING_MASK)) {
         for (int32_t i = 0; i < NUM_WHEEL_KEY_BONES; i++) {
             if ((1 << i) & this->m_wheelMask) {
-                model->SetBoneFlags(KEY_BONE_WHEEL1 + i, M2CompBone::FLAGS::PROCEDURAL_TRANSFORM, M2CompBone::FLAGS::PROCEDURAL_TRANSFORM);
+                model->SetBoneFlags(KEY_BONE_WHEEL1 + i, ModelBones::F_PROCEDURAL, ModelBones::F_PROCEDURAL);
                 C3Vector axis(0.0f, 1.0f, 0.0f);
                 model->SetBoneProceduralTransform(KEY_BONE_WHEEL1 + i, C44Matrix::Rotation(this->m_wheelAngles[i], axis, true));
             }
@@ -1954,7 +1955,7 @@ void CGUnit_C::RotateWheels() {
                     }
                 }
 
-                model->SetBoneFlags(KEY_BONE_WHEEL1 + i, M2CompBone::FLAGS::PROCEDURAL_TRANSFORM, M2CompBone::FLAGS::PROCEDURAL_TRANSFORM);
+                model->SetBoneFlags(KEY_BONE_WHEEL1 + i, ModelBones::F_PROCEDURAL, ModelBones::F_PROCEDURAL);
                 C3Vector axis(0.0f, 1.0f, 0.0f);
                 model->SetBoneProceduralTransform(KEY_BONE_WHEEL1 + i, C44Matrix::Rotation(this->m_wheelAngles[i], axis, true));
             }
@@ -13173,7 +13174,8 @@ void CGUnit_C::BowModelLoaded(CM2Model* model, void* arg) {
 
     model->EnsureInitialized();
 
-    SysMsgPrintf(SYSMSG_WARNING, "Bow model '%s' equipped without proper events.  Bowstring won't draw.", model->m_shared->m_data->name.Data());
+    const ModelData& data = model->m_shared->Model();
+    SysMsgPrintf(SYSMSG_WARNING, "Bow model '%s' equipped without proper events.  Bowstring won't draw.", data.names.data() + data.name);
 }
 
 BOOL CGUnit_C::ShowRangedWeapon(bool sheathed, bool* rightHand) {
@@ -22263,11 +22265,11 @@ void CGUnit_C::MountTransitionSetCharacterTransform(float elapsed) {
 
     mountModel->EnsureInitialized();
 
-    uint32_t modelFlags = mountModel->m_shared->m_data->flags;
+    uint32_t modelFlags = mountModel->m_shared->Model().flags;
     CM2Model* model = this->GetObjectModel();
 
     if (model) {
-        model->SetWorldTransform(this->GetPosition(), this->GetRenderFacing(), this->GetTrueScale(), this->m_groundNormal, modelFlags & M2Data::FLAGS::UP_ALIGNMENT_MASK);
+        model->SetWorldTransform(this->GetPosition(), this->GetRenderFacing(), this->GetTrueScale(), this->m_groundNormal, modelFlags & (ModelData::F_TILT_X | ModelData::F_TILT_Y));
     }
 
     C44Matrix transform = this->GetObjectModel()->m_worldTransform;

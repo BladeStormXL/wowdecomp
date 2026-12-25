@@ -1729,7 +1729,7 @@ void CMissile::CalcPosition(int32_t advance) {
 
                     emitterModel->EnsureInitialized();
 
-                    if (i >= emitterModel->m_shared->m_data->particles.count) {
+                    if (i >= emitterModel->GetParticleEmitterCount()) {
                         break;
                     }
 
@@ -1998,7 +1998,7 @@ void CMissile::FireMissiles(const C3Vector* position) {
                 float speedScale;
                 M2SequenceInfo info;
 
-                if (this->m_model->IsLoaded(0, 0) && this->m_model->HasSequence(ANIM_ITEM_INFLIGHT) && (info.Clear(), this->m_model->GetSequenceInfo(ANIM_ITEM_INFLIGHT, 0, info), info.m_flags & M2Sequence::FLAGS::NON_LOOPING)) {
+                if (this->m_model->IsLoaded(0, 0) && this->m_model->HasSequence(ANIM_ITEM_INFLIGHT) && (info.Clear(), this->m_model->GetSequenceInfo(ANIM_ITEM_INFLIGHT, 0, info), info.m_flags & ModelSequence::F_NOT_LOOPING)) {
                     speedScale = info.m_duration * this->m_speed * TIME_SECONDS_PER_MILLISECOND_FLOAT / distance;
                 } else {
                     speedScale = 1.0f;

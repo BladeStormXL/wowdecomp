@@ -25,6 +25,8 @@
 #include "engine/models/M2Light.h"
 #include "engine/models/M2Model.h"
 #include "engine/models/M2Scene.h"
+#include "engine/models/M2Shared.h"
+#include "engine/models/data/ModelData.h"
 #include "engine/platform/Processor.h"
 #include "engine/platform/System.h"
 #include "engine/platform/TimeManager.h"
@@ -260,11 +262,11 @@ static void AddHitDebugModel(World::HitTestDebug* hitInfo, int32_t depth, CM2Mod
         entry->m_numGeometryBatches = model->GetNumGeometryBatches();
         entry->m_numPrimitives = model->GetNumPrimitives();
         entry->m_numOtherBatches = model->GetNumBatches() - entry->m_numGeometryBatches;
-        entry->m_numBones = (model->m_runtimeFlags & M2_FLAGS::M2_INITIALIZED) ? model->m_shared->m_data->bones.count : 0;
+        entry->m_numBones = (model->m_runtimeFlags & M2_FLAGS::M2_INITIALIZED) ? model->m_shared->Model().skeleton->bones.Count() : 0;
 
         model->EnsureInitialized();
 
-        entry->m_numLights = model->m_shared->m_data->lights.count;
+        entry->m_numLights = static_cast<uint32_t>(model->m_shared->Model().lights.size());
         entry->m_numCurrentLights = model->GetCurrentLightCount();
         entry->m_attachmentId = model->m_attachmentId;
         entry->m_attachmentScale = 1.0f;

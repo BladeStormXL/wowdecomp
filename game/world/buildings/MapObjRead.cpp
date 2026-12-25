@@ -16,7 +16,7 @@
 #include "game/world/map/CMap.h"
 #include "game/world/buildings/CMapObj.h"
 #include "game/world/buildings/MapObjGroup.h"
-#include "game/world/map/WorldFileNames.h"
+#include "engine/services/WorldFileNames.h"
 #include "game/world/liquid/KnownLiquidType.h"
 #include "engine/console/IConsole.h"
 

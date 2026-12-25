@@ -19,8 +19,11 @@
 #include "engine/models/M2Model.h"
 #include "engine/models/M2ParticleBatches.h"
 #include "engine/models/M2Shared.h"
+#include "engine/models/ModelDraws.h"
+#include "engine/models/ModelGeometry.h"
 #include "engine/models/ModelGroups.h"
 #include "engine/models/ModelMaterials.h"
+#include "engine/models/data/ModelData.h"
 #include "engine/models/CM2SceneRender.h"
 #include "engine/graphics/particles/GfxSingletonManager.h"
 #include "engine/graphics/particles/ParticleSystem2.h"
@@ -100,18 +103,18 @@ uint32_t ParticleBlendToM2Blend(uint32_t blend) {
 }
 
 uint32_t ParticleFlagsToM2Flags(uint32_t flags) {
-    uint32_t result = M2Material::FLAGS::TWO_SIDED;
+    uint32_t result = ModelFileMaterial::F_TWO_SIDED;
 
     if (!(flags & CParticleMat::FLAGS::LIT)) {
-        result = M2Material::FLAGS::UNLIT_TWO_SIDED;
+        result = ModelFileMaterial::F_UNLIT | ModelFileMaterial::F_TWO_SIDED;
     }
 
     if (!(flags & CParticleMat::FLAGS::FOGGED)) {
-        result |= M2Material::FLAGS::UNFOGGED;
+        result |= ModelFileMaterial::F_UNFOGGED;
     }
 
     if (!(flags & CParticleMat::FLAGS::DEPTH_WRITE)) {
-        result |= M2Material::FLAGS::NO_DEPTH_WRITE;
+        result |= ModelFileMaterial::F_NO_DEPTH_WRITE;
     }
 
     return result;
@@ -251,15 +254,26 @@ uint32_t CM2Scene::SphereTestModels(const C3Vector& start, const C3Vector& dir, 
             model->m_matrixF4 = model->m_worldTransform * this->m_view;
         }
 
-        M2Data* data = model->m_shared->m_data;
-        const M2Bounds* bounds = model->m_hitTestMode == CM2Model::HIT_TEST_COLLISION ? &data->collisionBounds : &data->sequences[model->m_bones->sequence.m_sequenceIndex].bounds;
+        const ModelData& data = model->m_shared->Model();
+        const std::span<const ModelSequence> sequences = data.skeleton->sequences;
+        const uint32_t sequence = model->m_bones->sequence.m_sequenceIndex;
+        const CAaBox* bounds = &data.bounds;
+        float boundsRadius = data.radius;
 
-        if (fabsf(bounds->m_radius) < 0.00000023841858f) {
+        if (model->m_hitTestMode == CM2Model::HIT_TEST_COLLISION) {
+            bounds = &data.collisionBounds;
+            boundsRadius = data.collisionRadius;
+        } else if (sequence < sequences.size()) {
+            bounds = &sequences[sequence].bounds;
+            boundsRadius = sequences[sequence].radius;
+        }
+
+        if (fabsf(boundsRadius) < 0.00000023841858f) {
             continue;
         }
 
         const C44Matrix& matrix = model->m_matrixF4;
-        C3Vector center((bounds->m_extent.t.x + bounds->m_extent.b.x) * 0.5f, (bounds->m_extent.t.y + bounds->m_extent.b.y) * 0.5f, 0.5f * (bounds->m_extent.t.z + bounds->m_extent.b.z));
+        C3Vector center((bounds->t.x + bounds->b.x) * 0.5f, (bounds->t.y + bounds->b.y) * 0.5f, 0.5f * (bounds->t.z + bounds->b.z));
         C3Vector position = center * matrix;
         float vx = position.x - start.x;
         float vy = position.y - start.y;
@@ -268,7 +282,7 @@ uint32_t CM2Scene::SphereTestModels(const C3Vector& start, const C3Vector& dir, 
         float px = dir.x * proj - vx;
         float py = dir.y * proj - vy;
         float pz = dir.z * proj - vz;
-        float radiusSq = bounds->m_radius * ((matrix.a2 * matrix.a2 + matrix.a1 * matrix.a1 + matrix.a0 * matrix.a0) * bounds->m_radius);
+        float radiusSq = boundsRadius * ((matrix.a2 * matrix.a2 + matrix.a1 * matrix.a1 + matrix.a0 * matrix.a0) * boundsRadius);
         float distSq = px * px + py * py + pz * pz;
 
         if (distSq > radiusSq) {
@@ -316,28 +330,28 @@ uint32_t CM2Scene::SphereTestModels(const C3Vector& start, const C3Vector& dir, 
     return count;
 }
 
-void M2BlendBoneMatrices(const C44Matrix* bones, ubyte4 weights, ubyte4 indices, C44Matrix* result) {
-    const float* bone = reinterpret_cast<const float*>(&bones[indices.b[0]]);
-    __m128 weight = _mm_set1_ps(weights.b[0] * ONE_OVER_255);
+void M2BlendBoneMatrices(const C44Matrix* bones, const ModelVertex& vertex, C44Matrix* result) {
+    const float* bone = &bones[vertex.bones[0]].a0;
+    __m128 weight = _mm_set1_ps(vertex.weights[0] * ONE_OVER_255);
     __m128 row0 = _mm_mul_ps(_mm_loadu_ps(&bone[0]), weight);
     __m128 row1 = _mm_mul_ps(_mm_loadu_ps(&bone[4]), weight);
     __m128 row2 = _mm_mul_ps(_mm_loadu_ps(&bone[8]), weight);
     __m128 row3 = _mm_mul_ps(_mm_loadu_ps(&bone[12]), weight);
 
     for (uint32_t i = 1; i < 4; i++) {
-        if (!weights.b[i]) {
+        if (!vertex.weights[i]) {
             break;
         }
 
-        bone = reinterpret_cast<const float*>(&bones[indices.b[i]]);
-        weight = _mm_set1_ps(weights.b[i] * ONE_OVER_255);
+        bone = &bones[vertex.bones[i]].a0;
+        weight = _mm_set1_ps(vertex.weights[i] * ONE_OVER_255);
         row0 = _mm_add_ps(_mm_mul_ps(_mm_loadu_ps(&bone[0]), weight), row0);
         row1 = _mm_add_ps(_mm_mul_ps(_mm_loadu_ps(&bone[4]), weight), row1);
         row2 = _mm_add_ps(_mm_mul_ps(_mm_loadu_ps(&bone[8]), weight), row2);
         row3 = _mm_add_ps(_mm_mul_ps(_mm_loadu_ps(&bone[12]), weight), row3);
     }
 
-    float* out = reinterpret_cast<float*>(result);
+    float* out = &result->a0;
     _mm_storeu_ps(&out[0], row0);
     _mm_storeu_ps(&out[4], row1);
     _mm_storeu_ps(&out[8], row2);
@@ -346,6 +360,10 @@ void M2BlendBoneMatrices(const C44Matrix* bones, ubyte4 weights, ubyte4 indices,
     result->b3 = 0.0f;
     result->c3 = 0.0f;
     result->d3 = 1.0f;
+}
+
+bool M2SameBones(const ModelVertex& a, const ModelVertex& b) {
+    return std::ranges::equal(a.weights, b.weights) && std::ranges::equal(a.bones, b.bones);
 }
 
 M2HitRec* CM2Scene::IntersectHitTestTriangles(const uint16_t* indices, const uint16_t* end, uint32_t vertexStart, const C3Vector& start, uint32_t pass, M2HitRec* rec, float& t, M2HitRec* best) {
@@ -395,29 +413,23 @@ M2HitRec* CM2Scene::IntersectHitTestTriangles(const uint16_t* indices, const uin
     return best;
 }
 
-void CM2Scene::TransformHitTestVerticesBlend(const CM2Model* model, const M2SkinProfile* skinData, const M2SkinSection* section, int32_t normals, const C3Vector& dir, float d) {
-    M2Data* data = model->m_shared->m_data;
+void CM2Scene::TransformHitTestVerticesBlend(const CM2Model* model, std::span<const ModelVertex> vertices, int32_t normals, const C3Vector& dir, float d) {
     C3Vector* out = this->m_hitVerts;
     C44Matrix matrix;
-    uint32_t weights = 0;
-    uint32_t indices = 0;
-    uint32_t end = section->vertexStart + section->vertexCount;
+    const ModelVertex* last = nullptr;
 
-    for (uint32_t i = section->vertexStart; i < end; i++) {
-        M2Vertex* vertex = &data->vertices[skinData->vertices[i]];
-
-        if (*reinterpret_cast<uint32_t*>(&vertex->m_weights) != weights || *reinterpret_cast<uint32_t*>(&vertex->m_indices) != indices) {
-            weights = *reinterpret_cast<uint32_t*>(&vertex->m_weights);
-            indices = *reinterpret_cast<uint32_t*>(&vertex->m_indices);
-            M2BlendBoneMatrices(model->m_boneMatrices, vertex->m_weights, vertex->m_indices, &matrix);
+    for (const ModelVertex& vertex : vertices) {
+        if (!last || !M2SameBones(vertex, *last)) {
+            M2BlendBoneMatrices(model->m_boneMatrices, vertex, &matrix);
         }
 
-        C3Vector p = vertex->m_position * matrix;
+        last = &vertex;
+        C3Vector p = vertex.position * matrix;
 
         if (normals) {
-            p.x = vertex->m_normal.z * matrix.c0 + vertex->m_normal.y * matrix.b0 + vertex->m_normal.x * matrix.a0 + p.x;
-            p.y = vertex->m_normal.z * matrix.c1 + vertex->m_normal.y * matrix.b1 + vertex->m_normal.x * matrix.a1 + p.y;
-            p.z = vertex->m_normal.z * matrix.c2 + vertex->m_normal.y * matrix.b2 + vertex->m_normal.x * matrix.a2 + p.z;
+            p.x = vertex.normal.z * matrix.c0 + vertex.normal.y * matrix.b0 + vertex.normal.x * matrix.a0 + p.x;
+            p.y = vertex.normal.z * matrix.c1 + vertex.normal.y * matrix.b1 + vertex.normal.x * matrix.a1 + p.y;
+            p.z = vertex.normal.z * matrix.c2 + vertex.normal.y * matrix.b2 + vertex.normal.x * matrix.a2 + p.z;
         }
 
         float dist = dir.z * p.z + dir.y * p.y + dir.x * p.x - d;
@@ -428,20 +440,17 @@ void CM2Scene::TransformHitTestVerticesBlend(const CM2Model* model, const M2Skin
     }
 }
 
-void CM2Scene::TransformHitTestVertices(const CM2Model* model, const M2SkinProfile* skinData, const M2SkinSection* section, int32_t normals, const C3Vector& dir, float d) {
-    M2Data* data = model->m_shared->m_data;
+void CM2Scene::TransformHitTestVertices(const CM2Model* model, std::span<const ModelVertex> vertices, const ModelSection& section, int32_t normals, const C3Vector& dir, float d) {
     C3Vector* out = this->m_hitVerts;
-    uint32_t end = section->vertexStart + section->vertexCount;
 
-    for (uint32_t i = section->vertexStart; i < end; i++) {
-        M2Vertex* vertex = &data->vertices[skinData->vertices[i]];
-        const C44Matrix& matrix = model->m_boneMatrices[vertex->m_indices.b[0]];
-        C3Vector p = vertex->m_position * matrix;
+    for (const ModelVertex& vertex : vertices) {
+        const C44Matrix& matrix = model->m_boneMatrices[section.boneInfluences ? vertex.bones[0] : section.bone];
+        C3Vector p = vertex.position * matrix;
 
         if (normals) {
-            p.x = matrix.c0 * vertex->m_normal.z + matrix.b0 * vertex->m_normal.y + vertex->m_normal.x * matrix.a0 + p.x;
-            p.y = matrix.c1 * vertex->m_normal.z + matrix.b1 * vertex->m_normal.y + matrix.a1 * vertex->m_normal.x + p.y;
-            p.z = matrix.c2 * vertex->m_normal.z + matrix.b2 * vertex->m_normal.y + matrix.a2 * vertex->m_normal.x + p.z;
+            p.x = matrix.c0 * vertex.normal.z + matrix.b0 * vertex.normal.y + vertex.normal.x * matrix.a0 + p.x;
+            p.y = matrix.c1 * vertex.normal.z + matrix.b1 * vertex.normal.y + matrix.a1 * vertex.normal.x + p.y;
+            p.z = matrix.c2 * vertex.normal.z + matrix.b2 * vertex.normal.y + matrix.a2 * vertex.normal.x + p.z;
         }
 
         float dist = dir.z * p.z + dir.y * p.y + dir.x * p.x - d;
@@ -453,92 +462,91 @@ void CM2Scene::TransformHitTestVertices(const CM2Model* model, const M2SkinProfi
 }
 
 M2HitRec* CM2Scene::HitTestGeometry(const CM2Model* model, uint32_t pass, const C3Vector& dir, float d, const C3Vector& start, M2HitRec* rec, float& t, M2HitRec* best) {
-    M2SkinProfile* skinData = model->m_shared->m_skinData;
-    M2Data* data = model->m_shared->m_data;
+    const ModelData& data = model->m_shared->Model();
+    const ModelSkin& skin = *model->m_shared->GetSkin();
+    const ModelGeometryStore& geometry = *model->m_shared->GetGeometry();
+    const ModelDraws& draws = model->m_shared->GetDraws();
 
-    for (uint32_t i = 0; i < skinData->batches.count; i++) {
-        M2Batch* batch = &skinData->batches[i];
-
-        if (batch->m_materialLayer || (batch->m_flags & M2Batch::FLAGS::NO_HIT_TEST)) {
+    // The batches as the file has them: those the drawing merges into another are among them, and count.
+    for (const ModelBatch& batch : skin.batches) {
+        if (batch.layer || (batch.flags & ModelBatch::F_NO_HIT_TEST)) {
             continue;
         }
 
-        M2Material* material = &data->materials[batch->m_materialIndex];
+        // What nothing draws is not hit: a click would land on a surface the player does not see. Asked of the batch that draws
+        // it; one drawn as a part of another has no answer of its own and is hit.
+        const uint32_t drawn = draws.numbers[&batch - skin.batches.data()];
 
-        if (model->m_hitTestMode == CM2Model::HIT_TEST_NON_OPAQUE && material->m_blendMode == M2BLEND_OPAQUE) {
+        if (drawn != ModelDraws::NONE && draws.leftOut[drawn]) {
             continue;
         }
 
-        if (model->m_hitTestMode == CM2Model::HIT_TEST_OPAQUE && material->m_blendMode && !(material->m_flags & M2Material::FLAGS::HIT_TEST_NON_OPAQUE)) {
+        const ModelFileMaterial& material = data.materials[batch.material];
+
+        if (model->m_hitTestMode == CM2Model::HIT_TEST_NON_OPAQUE && material.blend == M2BLEND_OPAQUE) {
             continue;
         }
 
-        if (!model->m_skinSections[batch->m_skinSectionIndex]) {
+        if (model->m_hitTestMode == CM2Model::HIT_TEST_OPAQUE && material.blend != M2BLEND_OPAQUE && !(material.flags & ModelFileMaterial::F_HIT_TEST_BLENDED)) {
             continue;
         }
 
-        float alpha = model->m_alpha;
-
-        if (batch->m_colorIndex < data->colors.count) {
-            alpha *= model->m_colors[batch->m_colorIndex].m_alphaTrack.m_currentValue;
-        }
-
-        if (batch->m_textureCount) {
-            alpha *= model->m_textureWeights[data->textureWeightCombos[batch->m_textureWeightComboIndex]].m_currentValue;
-        }
-
-        if (alpha <= 0.0f) {
+        if (!model->m_skinSections[batch.section] || model->GetFileBatchAlpha(batch) <= 0.0f) {
             continue;
         }
 
-        M2SkinSection* section = &skinData->skinSections[batch->m_skinSectionIndex];
+        const ModelSection& section = skin.sections[batch.section];
 
-        if (section->vertexCount > this->m_hitVertCapacity) {
+        if (section.vertexCount > this->m_hitVertCapacity) {
             delete[] this->m_hitVerts;
 
             if (!this->m_hitVertCapacity) {
                 this->m_hitVertCapacity = 1;
             }
 
-            while (this->m_hitVertCapacity < section->vertexCount) {
+            while (this->m_hitVertCapacity < section.vertexCount) {
                 this->m_hitVertCapacity *= 2;
             }
 
             this->m_hitVerts = new (__FILE__, __LINE__) C3Vector[this->m_hitVertCapacity];
         }
 
-        if (section->boneInfluences == 1) {
-            this->TransformHitTestVertices(model, skinData, section, pass, dir, d);
+        const std::span<const ModelVertex> vertices = geometry.Vertices().subspan(section.firstVertex, section.vertexCount);
+
+        if (section.boneInfluences <= 1) {
+            this->TransformHitTestVertices(model, vertices, section, pass, dir, d);
         } else {
-            this->TransformHitTestVerticesBlend(model, skinData, section, pass, dir, d);
+            this->TransformHitTestVerticesBlend(model, vertices, pass, dir, d);
         }
 
-        const uint16_t* indices = &skinData->indices[section->indexStart];
-        best = this->IntersectHitTestTriangles(indices, indices + section->indexCount, section->vertexStart, start, pass, rec, t, best);
+        const std::span<const uint16_t> indices = geometry.Indices().subspan(section.firstIndex, section.indexCount);
+        best = this->IntersectHitTestTriangles(indices.data(), indices.data() + indices.size(), section.firstVertex, start, pass, rec, t, best);
     }
 
     return best;
 }
 
 M2HitRec* CM2Scene::HitTestCollision(const CM2Model* model, uint32_t pass, const C3Vector& dir, float d, const C3Vector& start, M2HitRec* rec, float& t, M2HitRec* best) {
-    M2Data* data = model->m_shared->m_data;
+    const ModelData& data = model->m_shared->Model();
+    const std::span<const C3Vector> positions = data.collisionPositions;
+    const std::span<const uint16_t> indices = data.collisionIndices;
 
-    if (data->collisionPositions.count > this->m_hitVertCapacity) {
+    if (positions.size() > this->m_hitVertCapacity) {
         delete[] this->m_hitVerts;
 
         if (!this->m_hitVertCapacity) {
             this->m_hitVertCapacity = 1;
         }
 
-        while (this->m_hitVertCapacity < data->collisionPositions.count) {
+        while (this->m_hitVertCapacity < positions.size()) {
             this->m_hitVertCapacity *= 2;
         }
 
         this->m_hitVerts = new (__FILE__, __LINE__) C3Vector[this->m_hitVertCapacity];
     }
 
-    for (uint32_t i = 0; i < data->collisionPositions.count; i++) {
-        C3Vector p = data->collisionPositions[i] * model->m_matrixF4;
+    for (size_t i = 0; i < positions.size(); i++) {
+        C3Vector p = positions[i] * model->m_matrixF4;
         C3Vector* out = &this->m_hitVerts[i];
         float dist = dir.y * p.y + dir.x * p.x + dir.z * p.z - d;
         out->x = p.x - dir.x * dist;
@@ -546,9 +554,7 @@ M2HitRec* CM2Scene::HitTestCollision(const CM2Model* model, uint32_t pass, const
         out->z = dist;
     }
 
-    const uint16_t* indices = data->collisionIndices.Data();
-
-    return this->IntersectHitTestTriangles(indices, indices + data->collisionIndices.count, 0, start, pass, rec, t, best);
+    return this->IntersectHitTestTriangles(indices.data(), indices.data() + indices.size(), 0, start, pass, rec, t, best);
 }
 
 void* CM2Scene::EndHitTest(const C3Vector& start, const C3Vector& end, float& t, int32_t twoPass) {
@@ -660,7 +666,7 @@ void* CM2Scene::EndHitTestCollisionWorld(const C3Vector& start, const C3Vector& 
         }
 
         CM2Model* model = rec->m_model;
-        M2Data* data = model->m_shared->m_data;
+        const ModelData& data = model->m_shared->Model();
 
         if (model->m_hitTestMode != CM2Model::HIT_TEST_COLLISION) {
             continue;
@@ -680,13 +686,13 @@ void* CM2Scene::EndHitTestCollisionWorld(const C3Vector& start, const C3Vector& 
         ray.dir.y = dy * invLength;
         ray.dir.z = invLength * dz;
 
-        const uint16_t* indices = data->collisionIndices.Data();
-        const uint16_t* indicesEnd = indices + data->collisionIndices.count;
+        const uint16_t* indices = data.collisionIndices.data();
+        const uint16_t* const indicesEnd = indices + data.collisionIndices.size();
 
         for (; indices < indicesEnd; indices += 3) {
             float hitT;
 
-            if (NTempest::Intersect(ray, data->collisionPositions.Data(), indices, &hitT, nullptr, 0.000001f) && hitT >= 0.0f) {
+            if (NTempest::Intersect(ray, data.collisionPositions.data(), indices, &hitT, nullptr, 0.000001f) && hitT >= 0.0f) {
                 float dist = hitT * invLength * length;
 
                 if (tMax >= dist) {
@@ -773,17 +779,17 @@ void CM2Scene::SetProjectPositionCallback(int32_t (*callback)(const C3Vector&, f
 }
 
 void __stdcall CM2Scene::ComputeElementShaders(M2Element* element) {
-    M2Material* material = &element->m_model->m_shared->m_data->materials[element->m_batch->m_materialIndex];
+    const ModelFileMaterial* material = &element->m_model->m_shared->Model().materials[element->m_batch->material];
     CM2Lighting* lighting = element->m_model->m_currentLighting;
     uint32_t specular;
     uint32_t lightCount;
     uint32_t shadow;
 
-    if ((material->m_flags & M2Material::FLAGS::UNLIT) || s_localLighting[material->m_blendMode] == (material->m_flags & M2Material::FLAGS::UNLIT)) {
+    if ((material->flags & ModelFileMaterial::F_UNLIT) || s_localLighting[material->blend] == (material->flags & ModelFileMaterial::F_UNLIT)) {
         shadow = 0;
         specular = 0;
 
-        if (material->m_flags & M2Material::FLAGS::UNLIT) {
+        if (material->flags & ModelFileMaterial::F_UNLIT) {
             lightCount = 0;
         } else {
             lightCount = lighting->m_lightCount;
@@ -797,16 +803,16 @@ void __stdcall CM2Scene::ComputeElementShaders(M2Element* element) {
     uint32_t boneInfluences = element->m_skinSection->boneInfluences;
     int32_t alphaTest;
 
-    if (material->m_blendMode == M2BLEND_OPAQUE) {
+    if (material->blend == M2BLEND_OPAQUE) {
         alphaTest = 0;
-    } else if (material->m_blendMode == M2BLEND_ALPHA_KEY) {
+    } else if (material->blend == M2BLEND_ALPHA_KEY) {
         alphaTest = static_cast<int32_t>(element->m_alpha * 224.0f);
     } else {
         alphaTest = 1;
     }
 
-    if (!(material->m_flags & M2Material::FLAGS::UNLIT) && (lighting->m_flags & CM2Lighting::SHADOW_MAP_ALLOWED)) {
-        if (material->m_flags & M2Material::FLAGS::NO_SHADOW_RECEIVE) {
+    if (!(material->flags & ModelFileMaterial::F_UNLIT) && (lighting->m_flags & CM2Lighting::SHADOW_MAP_ALLOWED)) {
+        if (material->flags & ModelFileMaterial::F_NO_SHADOW_RECEIVE) {
             shadow = 0;
         } else {
             shadow = CShadowCache::GetShadowValue();
@@ -906,6 +912,8 @@ namespace {
         uint32_t firstItem;
         uint32_t counts[ELEMENT_LIST_COUNT];
         uint32_t additiveCount;
+        uint32_t withoutProgram; // Batches that would be seen, but that nothing draws as the model is now.
+        uint32_t late; // Batches a group draws, whose record was not there yet.
     };
 
     /**
@@ -919,8 +927,8 @@ namespace {
         void Set(const M2Element& element) {
             const CM2Model* model = element.m_model;
             const CM2Lighting* lighting = model->m_currentLighting;
-            const uint32_t colorIndex = element.m_batch->m_colorIndex;
-            const bool hasColor = colorIndex < model->m_shared->m_data->colors.count;
+            const uint32_t colorIndex = element.m_batch->color;
+            const bool hasColor = colorIndex < model->m_shared->Model().colors.size();
             const C3Vector vectors[] = {
                 lighting->m_fogColor,
                 lighting->m_sunDiffuse,
@@ -1254,7 +1262,7 @@ void CM2Scene::MakeElements(uint32_t& additiveCount) {
     s_elementModels.m_count = 0;
     uint32_t elements = 0;
     uint32_t doodads = 0;
-    WorldRenderer* const records = this->m_cache->m_flags & CM2Cache::CACHE_FLAGS::CACHE_GROUP_MODELS && CShaderEffect::s_enableShaders ? g_theGxDevicePtr->World() : nullptr;
+    WorldRenderer* const records = this->m_cache->m_flags & CM2Cache::CACHE_FLAGS::CACHE_GROUP_MODELS ? g_theGxDevicePtr->World() : nullptr;
 
     while (this->m_drawList) {
         CM2Model* model = this->m_drawList;
@@ -1281,8 +1289,9 @@ void CM2Scene::MakeElements(uint32_t& additiveCount) {
         s_elementModels.New({ model, elements, doodads, 0 });
 
         // One more for the callback.
-        const uint32_t batches = model->m_optGeo ? model->m_optGeo->m_batchCount : model->m_shared->m_skinData->batches.count;
-        elements += (CanCopyDepth(this->m_cache, model) ? 2 * batches : batches) + model->m_shared->m_data->ribbons.count + 1;
+        const uint32_t batches = static_cast<uint32_t>(model->GetDrawnBatches().size());
+        const uint32_t ribbons = static_cast<uint32_t>(model->m_shared->GetDraws().ribbons.size());
+        elements += (CanCopyDepth(this->m_cache, model) ? 2 * batches : batches) + ribbons + 1;
         doodads += model->CanGroupBatches() ? batches : 0;
     }
 
@@ -1299,10 +1308,10 @@ void CM2Scene::MakeElements(uint32_t& additiveCount) {
         s_elementModels.New({ model, elements, doodads, 1 });
 
         // Only an emitter whose file names a second model has children.
-        const M2Array<M2Particle>& particles = model->m_shared->m_data->particles;
+        const ModelData& data = model->m_shared->Model();
 
-        for (uint32_t i = 0; i < particles.count; i++) {
-            elements += particles[i].m_recursionMdl.offset ? 1 + CParticleEmitter2::MAX_CHILD_EMITTERS : 1;
+        for (const ModelEmitter& emitter : model->m_shared->GetDraws().emitters) {
+            elements += *data.Name(emitter.recursionModel) ? 1 + CParticleEmitter2::MAX_CHILD_EMITTERS : 1;
         }
     }
 
@@ -1374,21 +1383,32 @@ void CM2Scene::MakeElements(uint32_t& additiveCount) {
         s_items[list].m_count = count;
     }
 
+    uint32_t withoutProgram = 0;
+    uint32_t late = 0;
+
     for (uint32_t i = 0; i < blocks; i++) {
         additiveCount += s_elementBlocks.m_data[i].additiveCount;
+        withoutProgram += s_elementBlocks.m_data[i].withoutProgram;
+        late += s_elementBlocks.m_data[i].late;
+    }
+
+    if (WorldRenderer* const renderer = g_theGxDevicePtr->World()) {
+        renderer->CountWithoutProgram(withoutProgram);
+        renderer->CountLeftOut(late);
     }
 }
 
 void CM2Scene::MakeModelElements(CM2Model* model, M2ElementWriter& writer) {
     CM2Lighting* lighting = model->m_currentLighting;
-    M2Data* data = model->m_shared->m_data;
+    const ModelData& data = model->m_shared->Model();
+    const ModelDraws& draws = model->m_shared->GetDraws();
     int32_t above = lighting->m_flags & CM2Lighting::ABOVE_LIQUID;
     int32_t below = lighting->m_flags & CM2Lighting::BELOW_LIQUID;
 
     if (above && below) {
-        C3Vector center((data->bounds.m_extent.b.x + data->bounds.m_extent.t.x) * 0.5f, (data->bounds.m_extent.t.y + data->bounds.m_extent.b.y) * 0.5f, 0.5f * (data->bounds.m_extent.t.z + data->bounds.m_extent.b.z));
+        C3Vector center((data.bounds.b.x + data.bounds.t.x) * 0.5f, (data.bounds.t.y + data.bounds.b.y) * 0.5f, 0.5f * (data.bounds.t.z + data.bounds.b.z));
         const C44Matrix& matrix = model->m_matrixF4;
-        float radius = CMath::sqrt_(matrix.a2 * matrix.a2 + matrix.a1 * matrix.a1 + matrix.a0 * matrix.a0) * data->bounds.m_radius;
+        float radius = CMath::sqrt_(matrix.a2 * matrix.a2 + matrix.a1 * matrix.a1 + matrix.a0 * matrix.a0) * data.radius;
         C3Vector position = center * matrix;
         const C4Plane& plane = lighting->m_liquidPlane;
         float dist = plane.n.y * position.y + plane.n.z * position.z + position.x * plane.n.x + plane.d;
@@ -1407,51 +1427,42 @@ void CM2Scene::MakeModelElements(CM2Model* model, M2ElementWriter& writer) {
         }
     }
 
-    M2ModelOptGeo* optGeo = model->m_optGeo;
-    M2SkinProfile* skinData = model->m_shared->m_skinData;
-    int32_t optimized = optGeo != nullptr;
     const bool depthSort = CanCopyDepth(this->m_cache, model);
-    uint32_t batchCount = optGeo ? optGeo->m_batchCount : skinData->batches.count;
+    const std::span<const ModelDrawnBatch> batches = model->GetDrawnBatches();
+    const std::span<const ModelSection> sections = model->GetDrawnSections();
     const bool grouped = this->m_cache->m_flags & CM2Cache::CACHE_FLAGS::CACHE_GROUP_MODELS && ModelGroups::CanGroup(*model, this->m_projectTextureCallback != nullptr);
 
-    for (uint32_t i = 0; i < batchCount; i++) {
-        M2Batch* batch;
-        M2SkinSection* section;
+    for (uint32_t i = 0; i < batches.size(); i++) {
+        const ModelBatch& batch = batches[i].batch;
 
-        if (optimized) {
-            batch = &optGeo->m_batches[i];
-            section = &optGeo->m_skinSections[batch->m_skinSectionIndex];
-        } else {
-            batch = &skinData->batches[i];
-            section = &model->m_shared->m_skinSections[batch->m_skinSectionIndex];
-
-            if (!model->m_skinSections[batch->m_skinSectionIndex]) {
-                continue;
-            }
-        }
-
-        if (batch->m_shader == M2Batch::SHADER_ID::SPECIAL_COMBINED) {
+        if (!model->IsBatchShown(batch)) {
             continue;
         }
 
-        const float alpha = model->GetBatchAlpha(*batch);
+        const ModelSection& section = sections[batch.section];
+        const float alpha = model->GetBatchAlpha(batch);
 
         if (alpha < CM2Model::LEAST_ALPHA) {
             continue;
         }
 
-        M2Material* material = &data->materials[batch->m_materialIndex];
-        BOOL projected = (batch->m_flags & M2Batch::FLAGS::PROJECTED_TEXTURE) && this->m_projectTextureCallback;
-        int32_t transparent = CM2Model::IsBatchTransparent(*data, *batch, alpha);
-        CShaderEffect* effect = optimized ? model->m_optGeo->m_effects[i] : model->m_shared->m_effects[i];
+        const ModelFileMaterial& material = data.materials[batch.material];
+        BOOL projected = (batch.flags & ModelBatch::F_PROJECTED_TEXTURE) && this->m_projectTextureCallback;
+        int32_t transparent = CM2Model::IsBatchTransparent(data, batch, alpha);
+        const uint32_t part = model->GetDrawnPart(i);
+        CShaderEffect* effect = draws.effects[part];
+        const ModelMaterial record = grouped && !projected && !transparent ? model->GetMaterial(i, section) : ModelMaterial();
 
-        if (!effect) {
+        // The formulas are for those that go to the groups alone. One of them whose record is only late is drawn by a later frame; the
+        // others are not, as long as the model fades or stands outside the groups.
+        if (!effect && !record.number.value) {
+            const bool late = grouped && !projected && !transparent && !draws.leftOut[part];
+            (late ? writer.m_block.late : writer.m_block.withoutProgram)++;
             continue;
         }
 
         const uint32_t index = writer.New();
         M2Element* element = &writer.Get(index);
-        const ModelMaterial record = grouped && !projected && !transparent ? model->GetMaterial(i, *section) : ModelMaterial();
 
         if (projected) {
             element->m_type = M2_ELEMENT_PROJECTED_BATCH;
@@ -1468,7 +1479,7 @@ void CM2Scene::MakeModelElements(CM2Model* model, M2ElementWriter& writer) {
             element->m_flags = M2Element::FLAGS::LIQUID_CLIP;
         }
 
-        if (optimized) {
+        if (model->m_optGeo) {
             element->m_flags |= M2Element::FLAGS::OPTIMIZED;
         }
 
@@ -1478,9 +1489,9 @@ void CM2Scene::MakeModelElements(CM2Model* model, M2ElementWriter& writer) {
 
         element->m_alpha = alpha;
         element->index = i;
-        element->m_priorityPlane = batch->m_priorityPlane;
-        element->m_batch = batch;
-        element->m_skinSection = section;
+        element->m_priorityPlane = batch.priority;
+        element->m_batch = &batch;
+        element->m_skinSection = &section;
         element->m_effect = effect;
         CM2Scene::ComputeElementShaders(element);
 
@@ -1489,16 +1500,16 @@ void CM2Scene::MakeModelElements(CM2Model* model, M2ElementWriter& writer) {
         if (transparent < 1) {
             element->m_depth = model->m_scaleSq;
             sortDepth = model->m_scaleSq;
-        } else if (data->flags & M2Data::FLAGS::SORT_BY_DISTANCE) {
-            C3Vector position = section->sortCenterPosition * model->m_boneMatrices[section->centerBoneIndex];
+        } else if (data.flags & ModelData::F_SORT_BY_DISTANCE) {
+            C3Vector position = section.sortCenter * model->m_boneMatrices[section.centerBone];
             element->m_depth = position.z * position.z + position.y * position.y + position.x * position.x;
             sortDepth = model->m_scaleSq;
         } else {
-            const C44Matrix& bone = model->m_boneMatrices[section->centerBoneIndex];
+            const C44Matrix& bone = model->m_boneMatrices[section.centerBone];
             float depth;
 
-            if (batch->m_flags & M2Batch::FLAGS::SURFACE_SORT_MASK) {
-                C3Vector position = section->sortCenterPosition * bone;
+            if (batch.flags & (ModelBatch::F_SORT_NEAR | ModelBatch::F_SORT_FAR)) {
+                C3Vector position = section.sortCenter * bone;
                 C3Vector normal = position;
                 float lengthSq = position.x * position.x + position.z * position.z + position.y * position.y;
 
@@ -1509,9 +1520,9 @@ void CM2Scene::MakeModelElements(CM2Model* model, M2ElementWriter& writer) {
                     normal.z = inv * position.z;
                 }
 
-                float radius = CMath::sqrt_(bone.a2 * bone.a2 + bone.a1 * bone.a1 + bone.a0 * bone.a0) * section->sortRadius;
+                float radius = CMath::sqrt_(bone.a2 * bone.a2 + bone.a1 * bone.a1 + bone.a0 * bone.a0) * section.sortRadius;
 
-                if (batch->m_flags & M2Batch::FLAGS::SORT_NEAR_SURFACE) {
+                if (batch.flags & ModelBatch::F_SORT_NEAR) {
                     position.x = position.x - normal.x * radius;
                     position.y = position.y - normal.y * radius;
                     position.z = position.z - normal.z * radius;
@@ -1527,13 +1538,13 @@ void CM2Scene::MakeModelElements(CM2Model* model, M2ElementWriter& writer) {
                     depth = -depth;
                 }
             } else {
-                C3Vector position = section->sortCenterPosition * bone;
+                C3Vector position = section.sortCenter * bone;
                 depth = position.z * position.z + position.y * position.y + position.x * position.x;
             }
 
             element->m_depth = depth;
 
-            if (!depthSort || projected || (material->m_flags & M2Material::FLAGS::NO_DEPTH_WRITE)) {
+            if (!depthSort || projected || (material.flags & ModelFileMaterial::F_NO_DEPTH_WRITE)) {
                 sortDepth = element->m_depth;
             } else {
                 sortDepth = model->m_scaleSq;
@@ -1542,7 +1553,7 @@ void CM2Scene::MakeModelElements(CM2Model* model, M2ElementWriter& writer) {
 
         element->m_sortDepth = sortDepth;
 
-        const bool depthCopy = depthSort && !projected && transparent >= 1 && !(material->m_flags & M2Material::FLAGS::NO_DEPTH_WRITE);
+        const bool depthCopy = depthSort && !projected && transparent >= 1 && !(material.flags & ModelFileMaterial::F_NO_DEPTH_WRITE);
 
         if (depthCopy) {
             element->m_depth = FLT_MAX;
@@ -1588,19 +1599,18 @@ void CM2Scene::MakeModelElements(CM2Model* model, M2ElementWriter& writer) {
         }
     }
 
-    for (uint32_t i = 0; i < data->ribbons.count; i++) {
+    for (uint32_t i = 0; i < draws.ribbons.size(); i++) {
         if (model->m_ribbonEmitters[i]->IsDead()) {
             continue;
         }
 
         float alpha = model->m_effectiveAlpha;
-        M2Ribbon* ribbon = &data->ribbons[i];
+        const ModelRibbon& ribbon = draws.ribbons[i];
 
-        if (ribbon->m_alphaTrack.m_sequenceTimes.count) {
+        if (!ribbon.alpha.sequences.empty()) {
             alpha *= model->m_ribbons[i].m_alphaTrack.m_currentValue;
         }
 
-        M2Material* material = &data->materials[ribbon->m_materialIndices[0]];
         const uint32_t index = writer.New();
         M2Element* element = &writer.Get(index);
 
@@ -1609,7 +1619,7 @@ void CM2Scene::MakeModelElements(CM2Model* model, M2ElementWriter& writer) {
         element->m_type = M2_ELEMENT_RIBBON;
         element->m_model = model;
         element->m_flags = M2Element::FLAGS::NONE;
-        element->m_priorityPlane = ribbon->m_priorityPlane;
+        element->m_priorityPlane = ribbon.priorityPlane;
         element->m_sortDepth = model->m_scaleSq;
         element->m_effect = nullptr;
         element->m_depth = model->m_scaleSq;
@@ -1617,7 +1627,7 @@ void CM2Scene::MakeModelElements(CM2Model* model, M2ElementWriter& writer) {
         element->m_pixelPermute = 0xFFFFFFFF;
         element->m_shadowValue = 0;
 
-        if (material->m_blendMode > M2BLEND_ALPHA_KEY || alpha < 0.99999f) {
+        if (ModelDraws::RibbonMaterial(data, ribbon).blend > M2BLEND_ALPHA_KEY || alpha < 0.99999f) {
             if (above) {
                 writer.AddToPass(1, index);
             } else {
@@ -1656,19 +1666,20 @@ void CM2Scene::MakeModelElements(CM2Model* model, M2ElementWriter& writer) {
 
 void CM2Scene::MakeParticleElements(CM2Model* model, M2ElementWriter& writer) {
     CM2Lighting* lighting = model->m_currentLighting;
-    M2Data* data = model->m_shared->m_data;
+    const ModelData& data = model->m_shared->Model();
+    const std::span<const ModelEmitter> emitters = model->m_shared->GetDraws().emitters;
     int32_t split = lighting->m_flags & CM2Lighting::ABOVE_LIQUID;
 
     if ((lighting->m_flags & CM2Lighting::ABOVE_LIQUID) && (lighting->m_flags & CM2Lighting::BELOW_LIQUID)) {
-        C3Vector center((data->bounds.m_extent.t.x + data->bounds.m_extent.b.x) * 0.5f, (data->bounds.m_extent.t.y + data->bounds.m_extent.b.y) * 0.5f, 0.5f * (data->bounds.m_extent.t.z + data->bounds.m_extent.b.z));
+        C3Vector center((data.bounds.t.x + data.bounds.b.x) * 0.5f, (data.bounds.t.y + data.bounds.b.y) * 0.5f, 0.5f * (data.bounds.t.z + data.bounds.b.z));
         const C44Matrix& matrix = model->m_matrixF4;
-        float radius = CMath::sqrt_(matrix.a2 * matrix.a2 + matrix.a1 * matrix.a1 + matrix.a0 * matrix.a0) * data->bounds.m_radius;
+        float radius = CMath::sqrt_(matrix.a2 * matrix.a2 + matrix.a1 * matrix.a1 + matrix.a0 * matrix.a0) * data.radius;
         C3Vector position = center * matrix;
         const C4Plane& plane = lighting->m_liquidPlane;
         split = -radius <= plane.n.y * position.y + plane.n.z * position.z + plane.n.x * position.x + plane.d;
     }
 
-    for (uint32_t i = 0; i < data->particles.count; i++) {
+    for (uint32_t i = 0; i < emitters.size(); i++) {
         CParticleEmitter2* emitter = model->m_particleEmitters[i];
 
         if ((model->m_runtimeFlags & M2_FLAGS::M2_CULLED) && (emitter->m_flags & CParticleEmitter2::RUNTIME_FLAGS::LOCAL_SPACE)) {
@@ -1689,8 +1700,7 @@ void CM2Scene::MakeParticleElements(CM2Model* model, M2ElementWriter& writer) {
             continue;
         }
 
-        M2Particle* particle = &data->particles[i];
-        C3Vector position = particle->m_position * model->m_boneMatrices[particle->m_boneIndex];
+        C3Vector position = emitters[i].position * model->m_boneMatrices[emitters[i].bone];
         float depth = position.z * position.z + position.y * position.y + position.x * position.x;
 
         this->AddParticleElement(emitter, model, depth, alpha, split, writer);
@@ -1967,12 +1977,10 @@ CM2SceneRender::CM2SceneRender(CM2Scene* scene) {
     this->m_curFogMode = FOG_UNSET;
     this->m_prevBatch = nullptr;
     this->m_curBatch = nullptr;
-    this->m_prevSkinSection = nullptr;
+    this->m_buffersSet = false;
     this->m_skinSection = nullptr;
     this->m_prevMaterial = nullptr;
     this->m_curMaterial = nullptr;
-    this->m_defaultMaterial.m_flags = M2Material::FLAGS::NONE;
-    this->m_defaultMaterial.m_blendMode = M2BLEND_OPAQUE;
     this->m_hParticleEffect = CShaderEffectManager::GetEffect("Particle");
     this->m_hParticleUnlitEffect = CShaderEffectManager::GetEffect("Particle_Unlit");
     this->m_hProjOpaqueEffect = CShaderEffectManager::GetEffect("Projected_ModMod");
@@ -1998,19 +2006,11 @@ void CM2SceneRender::SetupTextures() {
         return;
     }
 
-    M2Batch* batch = this->m_curBatch;
-    uint32_t count = batch->m_textureCount;
-    int32_t envSecond;
-
-    if (!CShaderEffect::s_enableShaders) {
-        if (batch->m_shader & M2Batch::SHADER_ID::SPECIAL) {
-            count = 1;
-        }
-
-        envSecond = 0;
-    } else {
-        envSecond = (batch->m_shader & M2Batch::SHADER_ID::TEX_COORD_1) && count == 1;
-    }
+    const std::span<const ModelTextureStage> stages = this->m_curShared->GetDraws().drawn.Stages(*this->m_curBatch);
+    const uint16_t effect = this->m_curBatch->effect;
+    // No program reads a third.
+    const uint32_t count = std::min<uint32_t>(static_cast<uint32_t>(stages.size()), 2);
+    const bool envSecond = (effect & ModelBatch::EFFECT_SECOND_COORDINATES) && !(effect & ModelBatch::EFFECT_ENVIRONMENT << 4) && count == 1;
 
     uint32_t i = 0;
 
@@ -2018,27 +2018,26 @@ void CM2SceneRender::SetupTextures() {
         uint32_t shift = 4;
 
         do {
-            uint32_t combo = this->m_data->textureCombos[i + this->m_curBatch->m_textureComboIndex];
+            const uint32_t number = stages[i].texture;
             CGxTex* gxTex = nullptr;
             HTEXTURE texture;
 
-            if (combo < this->m_data->textures.count && (texture = this->m_curModel->m_textures[combo]) != nullptr) {
+            if (number < this->m_data->textures.size() && (texture = this->m_curModel->m_textures[number]) != nullptr) {
                 gxTex = TextureGetGxTex(texture, 1, nullptr);
 
                 if (gxTex) {
-                    uint32_t flags = this->m_data->textures[combo].m_flags;
+                    uint32_t flags = this->m_data->textures[number].flags;
                     GxTexSetWrap(gxTex, static_cast<EGxTexWrapMode>(flags & 1), static_cast<EGxTexWrapMode>((flags >> 1) & 1));
                 }
             }
 
             g_theGxDevicePtr->RsSet(static_cast<EGxRenderState>(GxRs_Texture0 + i), gxTex);
 
-            uint32_t transform = this->m_data->textureTransformCombos[i + this->m_curBatch->m_textureTransformComboIndex];
+            const uint32_t transform = stages[i].transform;
             uint32_t stage = envSecond ? 1 : i;
-            uint16_t shader = this->m_curBatch->m_shader;
 
-            if ((shader & M2Batch::SHADER_ID::SPECIAL) || !((shader >> shift) & M2COMBINER_ENVMAP)) {
-                if (transform >= this->m_data->textureTransforms.count) {
+            if ((effect & ModelBatch::EFFECT_BY_NUMBER) || !((effect >> shift) & ModelBatch::EFFECT_ENVIRONMENT)) {
+                if (transform >= this->m_data->textureTransforms.size()) {
                     CShaderEffect::SetTexMtx_Identity(stage);
                 } else {
                     CShaderEffect::SetTexMtx(this->m_curModel->m_textureMatrices[transform], stage);
@@ -2077,34 +2076,13 @@ void CM2SceneRender::EndFixed() {
     GxXformSet(GxXform_World, s_identity);
 }
 
-void CM2SceneRender::SetBatchVertices() {
-    if (CShaderEffect::s_enableShaders) {
-        if (this->m_curType != this->m_prevType || this->m_curShared != this->m_prevShared) {
-            this->m_curShared->SetVertices(0);
-        }
-
-        return;
-    }
-
-    uint32_t env = this->m_curBatch->m_shader & M2Batch::SHADER_ID::TEX_COORD_1;
-    int32_t sameEnv = this->m_prevBatch && env == (this->m_prevBatch->m_shader & M2Batch::SHADER_ID::TEX_COORD_1);
-
-    if (this->m_curType != this->m_prevType || this->m_curModel != this->m_prevModel || this->m_skinSection != this->m_prevSkinSection || !sameEnv) {
-        if (this->m_curBatch->m_flags & M2Batch::FLAGS::MULTI_SAMPLE_VERTICES) {
-            this->m_curModel->SetVerticesMultiSample(this->m_curElement->m_flags & M2Element::FLAGS::OPTIMIZED, this->m_skinSection);
-        } else {
-            this->m_curModel->SetVertices(this->m_curElement->m_flags & M2Element::FLAGS::OPTIMIZED, this->m_skinSection, env != 0);
-        }
-    }
-}
-
 int32_t CM2SceneRender::LightingColorsMatch(const CM2Lighting* a, const CM2Lighting* b) {
     return fabsf(a->m_sunAmbient.x - b->m_sunAmbient.x) < ONE_OVER_255 && fabsf(a->m_sunAmbient.y - b->m_sunAmbient.y) < ONE_OVER_255 && fabsf(a->m_sunAmbient.z - b->m_sunAmbient.z) < ONE_OVER_255 && fabsf(a->m_sunDiffuse.x - b->m_sunDiffuse.x) < ONE_OVER_255 && fequalz(a->m_sunDiffuse.y, b->m_sunDiffuse.y, ONE_OVER_255) && fequalz(a->m_sunDiffuse.z, b->m_sunDiffuse.z, ONE_OVER_255);
 }
 
 void CM2SceneRender::SetupLighting() {
-    M2Material* material = this->m_curMaterial;
-    BOOL localLighting = !(material->m_flags & M2Material::FLAGS::UNLIT) && s_localLighting[material->m_blendMode];
+    const ModelFileMaterial* material = this->m_curMaterial;
+    BOOL localLighting = !(material->flags & ModelFileMaterial::F_UNLIT) && s_localLighting[material->blend];
     uint32_t shadow = this->m_curElement->m_shadowValue;
 
     this->m_curLocalLighting = localLighting;
@@ -2113,10 +2091,10 @@ void CM2SceneRender::SetupLighting() {
 
     FOG_MODE fogMode;
 
-    if ((this->m_curMaterial->m_flags & M2Material::FLAGS::UNFOGGED) || this->m_curLighting->m_fogScale <= 0.0f) {
+    if ((this->m_curMaterial->flags & ModelFileMaterial::F_UNFOGGED) || this->m_curLighting->m_fogScale <= 0.0f) {
         fogMode = FOG_DISABLED;
     } else {
-        fogMode = s_fogModes[this->m_curMaterial->m_blendMode];
+        fogMode = s_fogModes[this->m_curMaterial->blend];
     }
 
     this->m_curFogMode = fogMode;
@@ -2163,9 +2141,7 @@ void CM2SceneRender::SetupLighting() {
         plane.z = this->m_curLighting->m_liquidPlane.n.z;
         plane.w = this->m_curLighting->m_liquidPlane.d;
 
-        if (CShaderEffect::s_enableShaders) {
-            plane = plane * this->m_matrix;
-        }
+        plane = plane * this->m_matrix;
 
         if (this->m_pass == M2PASS_2) {
             plane.x = -plane.x;
@@ -2186,9 +2162,9 @@ void CM2SceneRender::SetupMaterial() {
         int32_t blend;
 
         if (this->m_curElement->m_flags & M2Element::FLAGS::DEPTH_ONLY) {
-            blend = this->m_curMaterial->m_blendMode == M2BLEND_ALPHA_KEY;
+            blend = this->m_curMaterial->blend == M2BLEND_ALPHA_KEY;
         } else {
-            blend = s_blendModes[this->m_pass][this->m_curMaterial->m_blendMode];
+            blend = s_blendModes[this->m_pass][this->m_curMaterial->blend];
         }
 
         GxRsSet(GxRs_ColorWrite, (this->m_curElement->m_flags & M2Element::FLAGS::DEPTH_ONLY) ? 0 : 15);
@@ -2196,9 +2172,9 @@ void CM2SceneRender::SetupMaterial() {
 
         float alphaRef;
 
-        if (this->m_curMaterial->m_blendMode == M2BLEND_OPAQUE) {
+        if (this->m_curMaterial->blend == M2BLEND_OPAQUE) {
             alphaRef = 0.0f;
-        } else if (this->m_curMaterial->m_blendMode == M2BLEND_ALPHA_KEY) {
+        } else if (this->m_curMaterial->blend == M2BLEND_ALPHA_KEY) {
             alphaRef = this->m_curElement->m_alpha * 0.87843138f;
         } else {
             alphaRef = ONE_OVER_255;
@@ -2208,29 +2184,9 @@ void CM2SceneRender::SetupMaterial() {
     }
 
     if (this->m_curType != this->m_prevType || this->m_curMaterial != this->m_prevMaterial) {
-        GxRsSet(GxRs_Culling, !(this->m_curMaterial->m_flags & M2Material::FLAGS::TWO_SIDED));
-        GxRsSet(GxRs_DepthTest, !(this->m_curMaterial->m_flags & M2Material::FLAGS::NO_DEPTH_TEST));
-        GxRsSet(GxRs_DepthWrite, !(this->m_curMaterial->m_flags & M2Material::FLAGS::NO_DEPTH_WRITE));
-    }
-
-    float scale = 1.0f;
-
-    if (!CShaderEffect::s_enableShaders && this->m_curType != M2_ELEMENT_DOODAD_BATCH) {
-        int32_t normalize;
-
-        if (this->m_curType > M2_ELEMENT_DOODAD_BATCH) {
-            const C44Matrix& matrix = this->m_curModel->m_matrixF4;
-            normalize = fabsf(matrix.a2 * matrix.a2 + matrix.a1 * matrix.a1 + matrix.a0 * matrix.a0 - 1.0f) > 0.001f;
-            GxRsSet(GxRs_NormalizeNormals, normalize);
-        } else if (this->m_skinSection->boneCount != 1) {
-            GxRsSet(GxRs_NormalizeNormals, 1);
-        } else {
-            const C44Matrix& bone = this->m_curModel->m_boneMatrices[this->m_data->boneCombos[this->m_skinSection->boneComboIndex]];
-            normalize = fabsf(bone.a2 * bone.a2 + bone.a1 * bone.a1 + bone.a0 * bone.a0 - 1.0f) > 0.001f;
-            GxRsSet(GxRs_NormalizeNormals, normalize);
-        }
-
-        scale = 1.0f;
+        GxRsSet(GxRs_Culling, !(this->m_curMaterial->flags & ModelFileMaterial::F_TWO_SIDED));
+        GxRsSet(GxRs_DepthTest, !(this->m_curMaterial->flags & ModelFileMaterial::F_NO_DEPTH_TEST));
+        GxRsSet(GxRs_DepthWrite, !(this->m_curMaterial->flags & ModelFileMaterial::F_NO_DEPTH_WRITE));
     }
 
     M2Element* element = this->m_curElement;
@@ -2238,9 +2194,9 @@ void CM2SceneRender::SetupMaterial() {
     if (element->m_type > M2_ELEMENT_DOODAD_BATCH) {
         if (this->m_curType != this->m_prevType || this->m_prevElement->m_alpha != element->m_alpha) {
             C4Vector diffuse;
-            diffuse.x = scale;
-            diffuse.y = scale;
-            diffuse.z = scale;
+            diffuse.x = 1.0f;
+            diffuse.y = 1.0f;
+            diffuse.z = 1.0f;
             diffuse.w = element->m_alpha;
             CShaderEffect::SetDiffuse(diffuse);
 
@@ -2255,24 +2211,18 @@ void CM2SceneRender::SetupMaterial() {
         return;
     }
 
-    if (this->m_curType == this->m_prevType && this->m_curShared == this->m_prevShared && this->m_curLocalLighting == this->m_prevLocalLighting && this->m_curMaterial->m_blendMode == this->m_prevMaterial->m_blendMode && this->m_prevBatch && this->m_curBatch->m_colorIndex == this->m_prevBatch->m_colorIndex && this->m_prevElement->m_alpha == element->m_alpha) {
+    if (this->m_curType == this->m_prevType && this->m_curShared == this->m_prevShared && this->m_curLocalLighting == this->m_prevLocalLighting && this->m_curMaterial->blend == this->m_prevMaterial->blend && this->m_prevBatch && this->m_curBatch->color == this->m_prevBatch->color && this->m_prevElement->m_alpha == element->m_alpha) {
         if (!(this->m_curModel->m_diffuseColor != this->m_prevModel->m_diffuseColor) && !(this->m_curModel->m_emissiveColor != this->m_prevModel->m_emissiveColor)) {
             return;
         }
-
-        scale = 1.0f;
-        element = this->m_curElement;
     }
 
     C3Vector diffuse = this->m_curModel->m_diffuseColor;
     C3Vector emissive = this->m_curModel->m_emissiveColor;
-    M2BLEND blend = this->m_curMaterial->m_blendMode;
+    const M2BLEND blend = static_cast<M2BLEND>(this->m_curMaterial->blend);
 
     if (blend == M2BLEND_MOD || blend == M2BLEND_MOD2X) {
-        if (blend == M2BLEND_MOD2X) {
-            scale = 0.5f;
-        }
-
+        const float scale = blend == M2BLEND_MOD2X ? 0.5f : 1.0f;
         diffuse.x = 0.0f;
         diffuse.y = 0.0f;
         diffuse.z = 0.0f;
@@ -2280,9 +2230,9 @@ void CM2SceneRender::SetupMaterial() {
         emissive.y = scale;
         emissive.z = scale;
     } else {
-        uint32_t colorIndex = this->m_curBatch->m_colorIndex;
+        uint32_t colorIndex = this->m_curBatch->color;
 
-        if (colorIndex < this->m_data->colors.count) {
+        if (colorIndex < this->m_data->colors.size()) {
             const C3Vector& color = this->m_curModel->m_colors[colorIndex].m_colorTrack.m_currentValue;
             diffuse.x = color.x * diffuse.x;
             diffuse.y = color.y * diffuse.y;
@@ -2319,41 +2269,36 @@ void CM2SceneRender::DrawBatch() {
     M2Element* element = this->m_curElement;
     this->m_curBatch = element->m_batch;
     this->m_skinSection = element->m_skinSection;
-    this->m_curMaterial = &this->m_data->materials[this->m_curBatch->m_materialIndex];
+    this->m_curMaterial = &this->m_data->materials[this->m_curBatch->material];
     element->m_effect->SetCurrent();
 
     this->SetupLighting();
     this->SetupMaterial();
     this->SetupTextures();
 
-    if (this->m_curElement->m_flags & M2Element::FLAGS::OPTIMIZED) {
-        if (this->m_curType != this->m_prevType || this->m_curModel != this->m_prevModel) {
-            this->m_curModel->SetIndices();
-        }
-    } else if (this->m_curType != this->m_prevType || this->m_curShared != this->m_prevShared || (this->m_prevElement->m_flags & M2Element::FLAGS::OPTIMIZED)) {
-        this->m_curShared->SetIndices();
+    const uint32_t joined = this->m_curElement->m_flags & M2Element::FLAGS::OPTIMIZED;
+
+    if (this->m_curType != this->m_prevType || this->m_curShared != this->m_prevShared || joined != (this->m_prevElement->m_flags & M2Element::FLAGS::OPTIMIZED) || (joined && this->m_curModel != this->m_prevModel)) {
+        this->m_buffersSet = this->m_curModel->SetBuffers();
     }
 
-    this->SetBatchVertices();
+    if (!this->m_buffersSet) {
+        return;
+    }
+
     CShaderEffect::SetShaders(this->m_curElement->m_vertexPermute, this->m_curElement->m_pixelPermute);
 
     CGxBatch batch;
     batch.m_primType = GxPrim_Triangles;
-    batch.m_start = this->m_skinSection->indexStart;
+    batch.m_start = this->m_skinSection->firstIndex;
     batch.m_count = this->m_skinSection->indexCount;
 
-    if (CShaderEffect::s_enableShaders) {
-        batch.m_minIndex = this->m_skinSection->vertexStart;
-        batch.m_maxIndex = this->m_skinSection->vertexCount + this->m_skinSection->vertexStart - 1;
-        uint32_t firstBone;
+    batch.m_minIndex = this->m_skinSection->firstVertex;
+    batch.m_maxIndex = this->m_skinSection->vertexCount + this->m_skinSection->firstVertex - 1;
+    uint32_t firstBone;
 
-        if (this->m_curModel->PlaceBones(this->m_skinSection, firstBone)) {
-            g_theGxDevicePtr->DrawBones(&batch, &firstBone, 1);
-        }
-    } else {
-        batch.m_minIndex = 0;
-        batch.m_maxIndex = this->m_skinSection->vertexCount - 1;
-        g_theGxDevicePtr->Draw(&batch, 1);
+    if (this->m_curModel->PlaceBones(*this->m_skinSection, firstBone)) {
+        g_theGxDevicePtr->DrawBones(&batch, &firstBone, 1);
     }
 }
 
@@ -2371,11 +2316,11 @@ void CM2SceneRender::DrawBatchProj() {
     box.t.x = 0.0f;
     box.t.y = 0.0f;
     box.t.z = 0.0f;
-    this->m_curMaterial = &this->m_data->materials[this->m_curBatch->m_materialIndex];
+    this->m_curMaterial = &this->m_data->materials[this->m_curBatch->material];
 
     C44Matrix texMatrix;
 
-    if (!this->m_curModel->GetRegionBounds(this->m_skinSection, box, texMatrix)) {
+    if (!this->m_curModel->GetRegionBounds(*this->m_skinSection, box, texMatrix)) {
         return;
     }
 
@@ -2401,9 +2346,9 @@ void CM2SceneRender::DrawBatchProj() {
     depthMatrix.d3 = 1.0f;
 
     C3Vector color = this->m_curModel->m_diffuseColor;
-    uint32_t colorIndex = this->m_curBatch->m_colorIndex;
+    uint32_t colorIndex = this->m_curBatch->color;
 
-    if (colorIndex < this->m_data->colors.count) {
+    if (colorIndex < this->m_data->colors.size()) {
         const C3Vector& modelColor = this->m_curModel->m_colors[colorIndex].m_colorTrack.m_currentValue;
         color.x = modelColor.x * color.x;
         color.y = modelColor.y * color.y;
@@ -2450,7 +2395,7 @@ void CM2SceneRender::DrawBatchDoodad(M2Element* elements, uint32_t* indices) {
     M2Element* element = this->m_curElement;
     this->m_curBatch = element->m_batch;
     this->m_skinSection = element->m_skinSection;
-    this->m_curMaterial = &this->m_data->materials[this->m_curBatch->m_materialIndex];
+    this->m_curMaterial = &this->m_data->materials[this->m_curBatch->material];
     CShaderEffect* pEffect = element->m_effect;
     STORM_ASSERT(pEffect != nullptr);
     pEffect->SetCurrent();
@@ -2459,56 +2404,25 @@ void CM2SceneRender::DrawBatchDoodad(M2Element* elements, uint32_t* indices) {
     this->SetupMaterial();
     this->SetupTextures();
 
-    uint32_t total = this->m_curElement->m_count;
-    this->m_curShared->SetIndices();
+    if (!this->m_curShared->SetBuffers()) {
+        return;
+    }
 
     CGxBatch batch;
     batch.m_primType = GxPrim_Triangles;
-    batch.m_start = this->m_skinSection->indexStart;
+    batch.m_start = this->m_skinSection->firstIndex;
     batch.m_count = this->m_skinSection->indexCount;
     batch.m_minIndex = 0;
+    batch.m_maxIndex = this->m_curShared->GetSkin()->vertexCount - 1;
 
-    if (CShaderEffect::s_enableShaders) {
-        this->m_curShared->SetVertices(0);
-
-        CShaderEffect::SetShaders(this->m_curElement->m_vertexPermute, this->m_curElement->m_pixelPermute);
-        batch.m_maxIndex = static_cast<uint16_t>(this->m_curShared->m_skinData->vertices.count - 1);
-        DrawModelGroup(batch, this->m_skinSection, total, [&](uint32_t i) { return elements[indices[i]].m_model; });
-    } else {
-        M2SkinSection* section = this->m_skinSection;
-        batch.m_maxIndex = static_cast<uint16_t>(section->vertexCount - 1);
-
-        for (uint32_t i = 0; i < total; i++) {
-            CGxBuf* buf = g_theGxDevicePtr->BufStream(GxPoolTarget_Vertex, sizeof(CGxVertexPNT0), section->vertexCount);
-            uint8_t* vertices = reinterpret_cast<uint8_t*>(g_theGxDevicePtr->BufLock(buf));
-
-            if (!vertices) {
-                return;
-            }
-
-            CM2Model* model = elements[indices[i]].m_model;
-            STORM_ASSERT(m_skinSection->boneInfluences <= 4);
-            CM2Model::s_transformVertices[section->boneInfluences](model, section, vertices, 0);
-            int32_t normalize = section->boneCount != 1;
-
-            if (!normalize) {
-                const C44Matrix& bone = model->m_boneMatrices[this->m_data->boneCombos[section->boneComboIndex]];
-                normalize = fabsf(bone.a2 * bone.a2 + bone.a1 * bone.a1 + bone.a0 * bone.a0 - 1.0f) > 0.001f;
-            }
-
-            g_theGxDevicePtr->BufUnlock(buf, 0);
-            buf->m_hasData = 1;
-            GxPrimVertexPtr(buf, GxVBF_PNT);
-            GxRsSet(GxRs_NormalizeNormals, normalize);
-            g_theGxDevicePtr->Draw(&batch, 1);
-        }
-    }
+    CShaderEffect::SetShaders(this->m_curElement->m_vertexPermute, this->m_curElement->m_pixelPermute);
+    DrawModelGroup(batch, *this->m_skinSection, this->m_curElement->m_count, [&](uint32_t i) { return elements[indices[i]].m_model; });
 }
 
 void CM2SceneRender::DrawRibbon() {
     DebugLog("Ribbon: model=%s index=%d", this->m_curModel->m_shared->m_fileNameWithoutPath, this->m_curElement->index);
 
-    this->m_curMaterial = &this->m_data->materials[this->m_data->ribbons[this->m_curElement->index].m_materialIndices[0]];
+    this->m_curMaterial = &ModelDraws::RibbonMaterial(*this->m_data, this->m_curShared->GetDraws().ribbons[this->m_curElement->index]);
     CShaderEffect* pEffect = this->m_hParticleUnlitEffect;
     STORM_ASSERT(pEffect != nullptr);
     pEffect->SetCurrent();
@@ -2712,23 +2626,9 @@ uint32_t CM2SceneRender::DrawBatchedParticle(uint32_t index, M2Element* elements
 uint32_t CM2SceneRender::DrawParticle(uint32_t index, M2Element* elements, uint32_t* indices, uint32_t count) {
     CParticleEmitter2* emitter = this->m_curElement->emitter;
     uint32_t flags = emitter->m_particle.material.flags;
-    M2Material material;
-    material.m_flags = M2Material::FLAGS::TWO_SIDED;
-
-    if (!(flags & CParticleMat::FLAGS::LIT)) {
-        material.m_flags = M2Material::FLAGS::UNLIT_TWO_SIDED;
-    }
-
-    if (!(flags & CParticleMat::FLAGS::FOGGED)) {
-        material.m_flags |= M2Material::FLAGS::UNFOGGED;
-    }
-
-    if (!(flags & CParticleMat::FLAGS::DEPTH_WRITE)) {
-        material.m_flags |= M2Material::FLAGS::NO_DEPTH_WRITE;
-    }
-
-    material.m_blendMode = static_cast<M2BLEND>(ParticleBlendToM2Blend(emitter->m_particle.material.blendMode));
-
+    ModelFileMaterial material;
+    material.flags = static_cast<uint16_t>(ParticleFlagsToM2Flags(flags));
+    material.blend = static_cast<uint16_t>(ParticleBlendToM2Blend(emitter->m_particle.material.blendMode));
     this->m_curMaterial = &material;
     this->m_prevMaterial = nullptr;
 
@@ -2802,15 +2702,13 @@ void CM2SceneRender::Draw(M2PASS pass, M2Element* elements, uint32_t* indices, u
     GxRsSet(GxRs_Fog, 0);
     GxRsSet(GxRs_MatSpecularExp, 0.0f);
 
-    if (CShaderEffect::s_enableShaders) {
-        C44Matrix projection;
-        GxXformProjNative(projection);
+    C44Matrix projection;
+    GxXformProjNative(projection);
 
-        this->m_matrix = projection.Inverse(projection.Determinant());
-        this->m_matrix = this->m_matrix.Transpose();
-        CShaderEffect::UpdateProjMatrix();
-        CShadowCache::SetShadowMapGenericGlobal();
-    }
+    this->m_matrix = projection.Inverse(projection.Determinant());
+    this->m_matrix = this->m_matrix.Transpose();
+    CShaderEffect::UpdateProjMatrix();
+    CShadowCache::SetShadowMapGenericGlobal();
 
     this->m_pass = pass;
     this->m_particlePass = 0;
@@ -2837,6 +2735,12 @@ void CM2SceneRender::Draw(M2PASS pass, M2Element* elements, uint32_t* indices, u
             }
         }
 
+        // No program of the game does what it asks, and its group could not be drawn.
+        if (element->m_type <= M2_ELEMENT_DOODAD_BATCH && !element->m_effect) {
+            g_theGxDevicePtr->World()->CountLeftOut(1);
+            continue;
+        }
+
         this->m_curElement = element;
         this->m_curType = element->m_type;
         this->m_curModel = element->m_model;
@@ -2847,7 +2751,7 @@ void CM2SceneRender::Draw(M2PASS pass, M2Element* elements, uint32_t* indices, u
         this->m_skinSection = nullptr;
         this->m_curLighting = this->m_curModel->m_currentLighting;
         this->m_curMaterial = &this->m_defaultMaterial;
-        this->m_data = this->m_curShared->m_data;
+        this->m_data = &this->m_curShared->Model();
         this->m_cache->LinkToSharedUpdateList(this->m_curShared);
 
         switch (this->m_curElement->m_type) {
@@ -2882,7 +2786,6 @@ void CM2SceneRender::Draw(M2PASS pass, M2Element* elements, uint32_t* indices, u
         this->m_prevLocalLighting = this->m_curLocalLighting;
         this->m_prevFogMode = this->m_curFogMode;
         this->m_prevBatch = this->m_curBatch;
-        this->m_prevSkinSection = this->m_skinSection;
         this->m_prevMaterial = this->m_curMaterial;
     }
 

@@ -35,6 +35,7 @@ ModelMaterials::ModelMaterials(std::span<const ModelBatchSurface> batches) {
         this->m_sharesSurfaces |= given.shared != 0;
 
         if (!program) {
+            batch.leftOut = surface.newer;
             continue;
         }
 
@@ -120,6 +121,7 @@ ModelMaterial ModelMaterials::Find(const ModelMaterialSet& set, uint32_t batch, 
     ModelMaterial material;
 
     if (wanted.record == NO_RECORD) {
+        material.leftOut = wanted.leftOut;
         return material;
     }
 

@@ -6,7 +6,7 @@
 #include <iterator>
 #include "engine/graphics/device/world-programs/Formulas.h"
 #include "engine/math/C2Vector.h"
-#include "engine/models/M2Data.h"
+#include "engine/models/data/ModelData.h"
 
 using GxVk::ParticleRowGpu;
 using RUNTIME_FLAGS = CParticleEmitter2::RUNTIME_FLAGS;
@@ -32,8 +32,8 @@ static ParticleRowGpu Row(float x, float y, float z, float w) {
  * The keys of a curve that a program can read: the game would read past the end of a track that has fewer times than values.
  */
 template<typename Value>
-static uint32_t CountKeys(const M2PartTrack<Value>& track) {
-    return track.m_values.count > 1 ? std::clamp(std::min(track.m_values.count, track.m_times.count), 1u, MOST_KEYS) : track.m_values.count;
+static uint32_t CountKeys(const ModelLifeTrack<Value>& track) {
+    return static_cast<uint32_t>(track.values.size() > 1 ? std::clamp<size_t>(std::min(track.values.size(), track.times.size()), 1, MOST_KEYS) : track.values.size());
 }
 
 /**
@@ -43,12 +43,12 @@ static uint32_t CountKeys(const M2PartTrack<Value>& track) {
  * @return what the style says of the curve
  */
 template<typename Value, typename Write>
-static uint32_t AddKeys(std::vector<ParticleRowGpu>& rows, const M2PartTrack<Value>& track, Write&& write) {
+static uint32_t AddKeys(std::vector<ParticleRowGpu>& rows, const ModelLifeTrack<Value>& track, Write&& write) {
     const uint32_t first = static_cast<uint32_t>(rows.size());
     const uint32_t count = CountKeys(track);
 
     for (uint32_t i = 0; i < count; i++) {
-        rows.push_back(write(i < track.m_times.count ? static_cast<float>(track.m_times[i].m_value) : 0.0f, i));
+        rows.push_back(write(i < track.times.size() ? static_cast<float>(track.times[i].value) : 0.0f, i));
     }
 
     // The program needs one key at least: an empty curve is one of zeros.
@@ -139,19 +139,19 @@ std::vector<ParticleRowGpu> ParticleRecords::MakeStyle(const CParticleEmitter2& 
         style.colorKeys = AddShortKeys(rows, particle.simpleKeys);
     } else {
         // A track of one key keeps its colour, whatever the emitter was given.
-        const bool replaced = emitter.m_flags & RUNTIME_FLAGS::PROP_PARTICLE_COLOR_SET && particle.colorTrack->m_values.count != 1;
+        const bool replaced = emitter.m_flags & RUNTIME_FLAGS::PROP_PARTICLE_COLOR_SET && particle.colorTrack->values.size() != 1;
         style.colorKeys = AddKeys(rows, *particle.colorTrack, [&](float time, uint32_t key) {
-            const C3Vector& color = replaced ? particle.replacementColors[std::min<size_t>(key, std::size(particle.replacementColors) - 1)] : particle.colorTrack->m_values[key];
+            const C3Vector& color = replaced ? particle.replacementColors[std::min<size_t>(key, std::size(particle.replacementColors) - 1)] : particle.colorTrack->values[key];
             return Row(time, color.x, color.y, color.z);
         });
-        style.alphaKeys = AddKeys(rows, *particle.alphaTrack, [&](float time, uint32_t key) { return Row(time, particle.alphaTrack->m_values[key].m_value, 0.0f, 0.0f); });
+        style.alphaKeys = AddKeys(rows, *particle.alphaTrack, [&](float time, uint32_t key) { return Row(time, particle.alphaTrack->values[key].value, 0.0f, 0.0f); });
         style.sizeKeys = AddKeys(rows, *particle.scaleTrack, [&](float time, uint32_t key) {
-            const C2Vector& size = particle.scaleTrack->m_values[key];
+            const C2Vector& size = particle.scaleTrack->values[key];
             return Row(time, size.x, size.y, 0.0f);
         });
 
-        const auto addCells = [&rows](const M2PartTrack<uint16_t>& track) {
-            return track.m_times.count ? AddKeys(rows, track, [&](float time, uint32_t key) { return Row(time, track.m_values[key], 0.0f, 0.0f); }) : 0;
+        const auto addCells = [&rows](const ModelLifeTrack<uint16_t>& track) {
+            return track.times.size() ? AddKeys(rows, track, [&](float time, uint32_t key) { return Row(time, track.values[key], 0.0f, 0.0f); }) : 0;
         };
         style.headKeys = addCells(*particle.headCellTrack);
         style.tailKeys = addCells(*particle.tailCellTrack);

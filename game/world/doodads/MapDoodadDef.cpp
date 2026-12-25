@@ -3,10 +3,10 @@
 #include "engine/storm/storm.h"
 #include "game/entities/units/Types.h"
 #include "game/world/lighting/WorldLightingConstants.h"
-#include "engine/models/M2Data.h"
 #include "engine/models/M2Light.h"
 #include "engine/models/M2Model.h"
 #include "engine/models/M2Shared.h"
+#include "engine/models/data/ModelData.h"
 #include "engine/math/C3Vector.h"
 #include "engine/math/geometry/CAaSphere.h"
 #include "game/world/map/CMapBaseObjLink.h"
@@ -105,7 +105,7 @@ void CMapDoodadDef::UpdateBounds() {
             model->WaitForLoad(nullptr);
         }
 
-        collisionBox = model->m_shared->m_data->collisionBounds.m_extent;
+        collisionBox = model->m_shared->Model().collisionBounds;
     }
 
     this->sphere.c = sphere.c * this->mat;
@@ -443,7 +443,7 @@ void CMapDoodadDef::Update(const C44Matrix& newMat) {
             model->WaitForLoad(nullptr);
         }
 
-        collisionBox = model->m_shared->m_data->collisionBounds.m_extent;
+        collisionBox = model->m_shared->Model().collisionBounds;
         localSphere = this->model->GetBoundingSphere();
     } else {
         collisionBox = this->model->m_shared->m_boundingBox;

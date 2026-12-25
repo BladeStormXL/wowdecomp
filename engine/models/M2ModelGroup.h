@@ -11,7 +11,7 @@
  * @param model  gives the model of a number, 0 to count - 1
  */
 template <class F>
-void DrawModelGroup(CGxBatch& batch, const M2SkinSection* section, uint32_t count, F&& model) {
+void DrawModelGroup(CGxBatch& batch, const ModelSection& section, uint32_t count, F&& model) {
     // A larger group takes several draws.
     constexpr uint32_t MODELS = 256;
     uint32_t firstBones[MODELS];

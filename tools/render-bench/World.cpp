@@ -564,6 +564,10 @@ void WorldPrintMemory(const char* name) {
         static_cast<double>(card.total.statistics.allocationBytes) / 1048576.0, card.total.statistics.allocationCount);
     const GxVk::WorldTables::Counts counts = static_cast<WorldRendererVulkan*>(g_theGxDevicePtr->World())->Tables().Count();
     printf("memory: %s: %u materials and %u textures with a number, room for %u lights\n", name, counts.materials, counts.textures, counts.lightRoom);
+    // Both read now: what the device keeps of them is up to a second old.
+    const GxVk::VideoMemoryUse use = static_cast<CGxDeviceVulkan*>(g_theGxDevicePtr)->m_vk.VideoMemoryInUse();
+    printf("memory: %s: the card says %.1f MB used; the blocks of the textures %.1f MB, the textures %.1f MB; %u textures lack levels\n", name, static_cast<double>(use.used) / 1048576.0,
+        static_cast<double>(use.textureBlocks) / 1048576.0, static_cast<double>(g_theGxDevicePtr->m_videoMemory.textures) / 1048576.0, g_theGxDevicePtr->m_videoMemory.lacking);
 }
 
 void WorldSeeAsFarAs(float distance) {

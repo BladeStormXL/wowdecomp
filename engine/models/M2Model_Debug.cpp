@@ -3,9 +3,10 @@
 #ifdef WOWDECOMP_DEBUG_FEATURES
 
 #include "engine/graphics/util/GxuDebugDraw.h"
-#include "engine/models/M2Data.h"
 #include "engine/models/M2Scene.h"
 #include "engine/models/M2Shared.h"
+#include "engine/models/ModelGeometry.h"
+#include "engine/models/data/ModelData.h"
 #include "engine/storm/stpl.h"
 #include "engine/math/cmath.h"
 
@@ -56,15 +57,15 @@ static CImVector MakeColor(uint32_t argb) {
     return color;
 }
 
-static void DrawBounds(const M2Data* data, CM2Model::DEBUG_BOUNDS mode, const C44Matrix& world) {
-    const M2Bounds& bounds = data->bounds;
+static void DrawBounds(const ModelData& data, CM2Model::DEBUG_BOUNDS mode, const C44Matrix& world) {
+    const CAaBox& bounds = data.bounds;
     CImVector color = MakeColor(BOUNDS_COLOR);
 
     if (mode == CM2Model::DEBUG_BOUNDS_SPHERE) {
-        C3Vector center((bounds.m_extent.b.x + bounds.m_extent.t.x) * 0.5f, (bounds.m_extent.b.y + bounds.m_extent.t.y) * 0.5f, (bounds.m_extent.b.z + bounds.m_extent.t.z) * 0.5f);
-        GxuDebugDrawBoundsSphere(center, bounds.m_radius, world, color, GXUDEBUGSTYLE_SOLID);
+        C3Vector center((bounds.b.x + bounds.t.x) * 0.5f, (bounds.b.y + bounds.t.y) * 0.5f, (bounds.b.z + bounds.t.z) * 0.5f);
+        GxuDebugDrawBoundsSphere(center, data.radius, world, color, GXUDEBUGSTYLE_SOLID);
     } else {
-        GxuDebugDrawBoundsBox(bounds.m_extent.b, bounds.m_extent.t, world, color, GXUDEBUGSTYLE_SOLID);
+        GxuDebugDrawBoundsBox(bounds.b, bounds.t, world, color, GXUDEBUGSTYLE_SOLID);
     }
 }
 
@@ -83,59 +84,42 @@ static const float HIT_TEST_LIFT = 0.06f; // yards the display sits outside the 
 // camera and movement collision), so it changes from one query to the next and a display following it flickers
 // between the render triangles and the collision mesh. The collision mesh has its own display (showCollision).
 static void DrawHitTestGeometry(const CM2Model* model, const C44Matrix& viewInv, bool unselectable, uint32_t argb) {
-    M2Data* data = model->m_shared->m_data;
-    M2SkinProfile* skinData = model->m_shared->m_skinData;
-
-    if (!skinData || !model->m_boneMatrices) {
+    if (!(model->m_runtimeFlags & M2_FLAGS::M2_INITIALIZED)) {
         return;
     }
 
+    const ModelSkin& skin = *model->m_shared->GetSkin();
+    const ModelGeometryStore& geometry = *model->m_shared->GetGeometry();
     CImVector color = MakeColor(argb);
     static TSGrowableArray<C3Vector> s_vertices;
 
-    for (uint32_t i = 0; i < skinData->batches.count; i++) {
-        M2Batch* batch = &skinData->batches[i];
-
-        if (batch->m_materialLayer || ((batch->m_flags & M2Batch::FLAGS::NO_HIT_TEST) != 0) != unselectable) {
+    for (const ModelBatch& batch : skin.batches) {
+        if (batch.layer || ((batch.flags & ModelBatch::F_NO_HIT_TEST) != 0) != unselectable) {
             continue;
         }
 
-        if (!model->m_skinSections[batch->m_skinSectionIndex]) {
+        if (!model->m_skinSections[batch.section] || model->GetFileBatchAlpha(batch) <= 0.0f) {
             continue;
         }
 
-        float alpha = model->m_alpha;
+        const ModelSection& section = skin.sections[batch.section];
+        s_vertices.SetCount(section.vertexCount);
 
-        if (batch->m_colorIndex < data->colors.count) {
-            alpha *= model->m_colors[batch->m_colorIndex].m_alphaTrack.m_currentValue;
-        }
-
-        if (batch->m_textureCount) {
-            alpha *= model->m_textureWeights[data->textureWeightCombos[batch->m_textureWeightComboIndex]].m_currentValue;
-        }
-
-        if (alpha <= 0.0f) {
-            continue;
-        }
-
-        M2SkinSection* section = &skinData->skinSections[batch->m_skinSectionIndex];
-        s_vertices.SetCount(section->vertexCount);
-
-        for (uint32_t v = 0; v < section->vertexCount; v++) {
-            M2Vertex* vertex = &data->vertices[skinData->vertices[section->vertexStart + v]];
+        for (uint32_t v = 0; v < section.vertexCount; v++) {
+            const ModelVertex& vertex = geometry.Vertices()[section.firstVertex + v];
             C44Matrix matrix;
 
-            if (section->boneInfluences == 1) {
-                matrix = model->m_boneMatrices[vertex->m_indices.b[0]];
+            if (section.boneInfluences <= 1) {
+                matrix = model->m_boneMatrices[section.boneInfluences ? vertex.bones[0] : section.bone];
             } else {
-                M2BlendBoneMatrices(model->m_boneMatrices, vertex->m_weights, vertex->m_indices, &matrix);
+                M2BlendBoneMatrices(model->m_boneMatrices, vertex, &matrix);
             }
 
             // Pushed out along the skinned normal so the display does not z-fight with the model it covers (the CPU
             // skinning here and the GPU skinning of the model differ in the last bits, more than the debug-draw depth
             // bias absorbs).
-            C3Vector position = vertex->m_position * matrix * viewInv;
-            C3Vector tip = (vertex->m_position + vertex->m_normal) * matrix * viewInv;
+            C3Vector position = vertex.position * matrix * viewInv;
+            C3Vector tip = (vertex.position + vertex.normal) * matrix * viewInv;
             C3Vector normal(tip.x - position.x, tip.y - position.y, tip.z - position.z);
             float length = CMath::sqrt_(normal.x * normal.x + normal.y * normal.y + normal.z * normal.z);
 
@@ -149,14 +133,14 @@ static void DrawHitTestGeometry(const CM2Model* model, const C44Matrix& viewInv,
             s_vertices.m_data[v] = position;
         }
 
-        const uint16_t* indices = &skinData->indices[section->indexStart];
+        const std::span<const uint16_t> indices = geometry.Indices().subspan(section.firstIndex, section.indexCount);
 
-        for (uint32_t t = 0; t + 2 < section->indexCount; t += 3) {
-            uint32_t a = indices[t] - section->vertexStart;
-            uint32_t b = indices[t + 1] - section->vertexStart;
-            uint32_t c = indices[t + 2] - section->vertexStart;
+        for (uint32_t t = 0; t + 2 < indices.size(); t += 3) {
+            uint32_t a = indices[t] - section.firstVertex;
+            uint32_t b = indices[t + 1] - section.firstVertex;
+            uint32_t c = indices[t + 2] - section.firstVertex;
 
-            if (a >= section->vertexCount || b >= section->vertexCount || c >= section->vertexCount) {
+            if (a >= section.vertexCount || b >= section.vertexCount || c >= section.vertexCount) {
                 continue;
             }
 
@@ -172,20 +156,20 @@ static void DrawHitTestGeometry(const CM2Model* model, const C44Matrix& viewInv,
 static const uint32_t COLLISION_FACE_COLOR = 0x60FFFFFF;
 static const uint32_t COLLISION_NORMAL_COLOR = 0xFFFF0000;
 
-static void DrawCollisionMesh(const M2Data* data, const C44Matrix& world) {
-    uint32_t indexCount = data->collisionIndices.count;
-    uint32_t positionCount = data->collisionPositions.count;
+static void DrawCollisionMesh(const ModelData& data, const C44Matrix& world) {
+    const size_t indexCount = data.collisionIndices.size();
+    const size_t positionCount = data.collisionPositions.size();
 
     if (indexCount < 3 || !positionCount) {
         return;
     }
 
-    const uint16_t* indices = data->collisionIndices.Data();
-    const C3Vector* positions = data->collisionPositions.Data();
-    const C3Vector* normals = data->collisionFaceNormals.count ? data->collisionFaceNormals.Data() : nullptr;
-    uint32_t faceCount = indexCount / 3;
+    const std::span<const uint16_t> indices = data.collisionIndices;
+    const std::span<const C3Vector> positions = data.collisionPositions;
+    const std::span<const C3Vector> normals = data.collisionNormals;
+    const size_t faceCount = indexCount / 3;
 
-    const CAaBox& box = data->collisionBounds.m_extent;
+    const CAaBox& box = data.collisionBounds;
     float dimX = box.t.x - box.b.x;
     float dimY = box.t.y - box.b.y;
     float dimZ = box.t.z - box.b.z;
@@ -195,7 +179,7 @@ static void DrawCollisionMesh(const M2Data* data, const C44Matrix& world) {
     CImVector faceColor = MakeColor(COLLISION_FACE_COLOR);
     CImVector normalColor = MakeColor(COLLISION_NORMAL_COLOR);
 
-    for (uint32_t face = 0; face < faceCount; face++) {
+    for (size_t face = 0; face < faceCount; face++) {
         uint16_t i0 = indices[face * 3 + 0];
         uint16_t i1 = indices[face * 3 + 1];
         uint16_t i2 = indices[face * 3 + 2];
@@ -209,7 +193,7 @@ static void DrawCollisionMesh(const M2Data* data, const C44Matrix& world) {
         const C3Vector& c = positions[i2];
         GxuDebugDrawTriangle(a * world, b * world, c * world, faceColor, GXUDEBUGSTYLE_SOLID);
 
-        if (normals && face < data->collisionFaceNormals.count) {
+        if (face < normals.size()) {
             C3Vector center((a.x + b.x + c.x) * (1.0f / 3.0f), (a.y + b.y + c.y) * (1.0f / 3.0f), (a.z + b.z + c.z) * (1.0f / 3.0f));
             const C3Vector& n = normals[face];
             C3Vector tip(center.x + n.x * normalScale, center.y + n.y * normalScale, center.z + n.z * normalScale);
@@ -222,8 +206,8 @@ static void DrawCollisionMesh(const M2Data* data, const C44Matrix& world) {
 // transparent cyan).
 static const uint32_t COLLISION_AABOX_COLOR = 0x8000FFFF;
 
-static void DrawCollisionAaBox(const M2Data* data, const C44Matrix& world) {
-    const CAaBox& box = data->collisionBounds.m_extent;
+static void DrawCollisionAaBox(const ModelData& data, const C44Matrix& world) {
+    const CAaBox& box = data.collisionBounds;
 
     if (!(box.b.x < box.t.x) && !(box.b.y < box.t.y) && !(box.b.z < box.t.z)) {
         return;
@@ -234,18 +218,18 @@ static void DrawCollisionAaBox(const M2Data* data, const C44Matrix& world) {
 
 // Port: queues the shown bounds and collision displays. Called by CM2Scene::Animate for each model on the draw list,
 // where m_matrixF4 (model to M2 view space) is current; viewInv is the scene's m_viewInv, so m_matrixF4 * viewInv is
-// the model's world transform, as in CM2Model::GetAnimatedWorldTransform. The bounds are the model file's (M2Data
-// m_bounds: the extent box, and a sphere of m_radius around the extent center, as CM2Model::GetBoundingSphere builds
+// the model's world transform, as in CM2Model::GetAnimatedWorldTransform. The bounds are the model file's (ModelData::
+// bounds: the extent box, and a sphere of ModelData::radius around its center, as CM2Model::GetBoundingSphere builds
 // it); the collision displays use the file's collision mesh and collision bounds. Models without collision data show
 // no collision display, as in 0.5.3 (which checked the shared collision data first).
 void CM2Model::DebugDraw(const C44Matrix& viewInv) const {
     uint32_t collision = this->m_debugCollision | CM2Model::s_debugWorldCollision;
 
-    if ((this->m_debugBounds == DEBUG_BOUNDS_NONE && !collision) || !this->m_shared || !this->m_shared->m_data) {
+    if ((this->m_debugBounds == DEBUG_BOUNDS_NONE && !collision) || !this->m_shared) {
         return;
     }
 
-    const M2Data* data = this->m_shared->m_data;
+    const ModelData& data = this->m_shared->Model();
     C44Matrix world = this->m_matrixF4 * viewInv;
 
     if (this->m_debugBounds != DEBUG_BOUNDS_NONE) {
@@ -256,7 +240,7 @@ void CM2Model::DebugDraw(const C44Matrix& viewInv) const {
         DrawCollisionMesh(data, world);
     }
 
-    if ((collision & DEBUG_COLLISION_AABOX) && data->collisionIndices.count) {
+    if ((collision & DEBUG_COLLISION_AABOX) && !data.collisionIndices.empty()) {
         DrawCollisionAaBox(data, world);
     }
 
@@ -332,7 +316,7 @@ BOOL CM2Model::IsShowingHitTestGeometry() const {
 // 0.5.3 reference: ModelShowUnselectable (0x00443200), GeosetShowUnselectable: on the model and its attached models,
 // each geoset whose flags say it cannot be selected ((flags & 3) == 1) was marked (flag 2) and its color set to
 // red, green, blue (its material duplicated first when shared). Nothing in 0.5.3 calls it.
-// 3.3.5 M2 has the same notion per batch: M2Batch NO_HIT_TEST, the batches cursor picking skips. Here the model draws
+// 3.3.5 M2 has the same notion per batch: ModelBatch::F_NO_HIT_TEST, the batches cursor picking skips. Here the model draws
 // those batches over itself in the color, half transparent, with the hit-test display (DrawHitTestGeometry), the
 // model's own colors left alone. Attached models are not followed.
 void CM2Model::ShowUnselectable(uint8_t red, uint8_t green, uint8_t blue) {

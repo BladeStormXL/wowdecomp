@@ -1,8 +1,9 @@
 #pragma once
 
 /**
- * What a card decides for the client, asked in small drawings with one right answer: how far a depth bias moves a surface, and
- * the pixels counted by more occlusion queries than a frame of the game begins.
+ * What a card decides for the client, asked in small drawings with one right answer: how far a depth bias moves a surface, the
+ * pixels counted by more occlusion queries than a frame of the game begins, and the buffers of the geometry of a model
+ * (ModelGeometryStore): filled, given back, filled again, emptied, and destroyed while draws still read them.
  */
 
 enum DEVICE_STATE {

@@ -465,7 +465,7 @@ bool ModelUse(const ModelData& model, ModelRandom& random) {
         user.sum += Touch(emitter.spline);
     }
 
-    if (model.collisionIndices.size() % 3 || model.collisionNormals.size() < model.collisionIndices.size() / 3) {
+    if (model.collisionIndices.size() % 3 || model.collisionNormals.size() != model.collisionIndices.size() / 3) {
         return Fault("a collision that is not three corners and a normal a face");
     }
 
@@ -530,8 +530,8 @@ bool ModelUse(const ModelSkin& skin, const ModelCheckSink& sink, const ModelData
 
         for (uint32_t j = section.firstVertex; j < section.firstVertex + section.vertexCount; j++) {
             for (uint32_t k = 0; k < 4; k++) {
-                if (section.boneInfluences && sink.vertices[j].weights[k] && sink.vertices[j].bones[k] >= bones) {
-                    return Fault("a vertex with a weight on a bone that is none");
+                if (sink.vertices[j].bones[k] >= std::max<size_t>(bones, 1)) {
+                    return Fault("a vertex that names a bone that is none");
                 }
             }
         }

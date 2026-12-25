@@ -1,8 +1,11 @@
 #include "game/world/buildings/BuildingData.h"
 #include "game/world/terrain/TerrainRead.h"
 #include "game/world/map/MapLoad.h"
+#include <algorithm>
 #include <memory>
-#include "game/world/map/WorldFileNames.h"
+#include <string>
+#include <unordered_map>
+#include "engine/services/WorldFileNames.h"
 #include "engine/console/IConsole.h"
 #include "engine/math/cmath.h"
 #include "engine/math/NTempest.h"
@@ -240,6 +243,43 @@ CMapDoodadDef* CMap::CreateDoodadDef(const char* fileName, const C3Vector* posit
     return doodadDef;
 }
 
+namespace {
+
+/// The setting modernModels as it was when the map was loaded, and the answers of CMap::FindModelByNumber since: an empty name for a
+/// model that is not made.
+bool s_modelsByNumber = true;
+std::unordered_map<uint32_t, std::string> s_modelNames;
+
+} // namespace
+
+void CMap::LoadModelsByNumber() {
+    s_modelsByNumber = CWorldParam::cvar_modernModels->m_intValue != 0;
+    s_modelNames.clear();
+}
+
+const char* CMap::FindModelByNumber(uint32_t file) {
+    if (!s_modelsByNumber) {
+        return nullptr;
+    }
+
+    const auto [found, isNew] = s_modelNames.try_emplace(file);
+
+    // Asked once for each number: every chunk a model stands on names it, and so does every tile and building that has it.
+    if (isNew) {
+        char name[260];
+        // A file no table names may still be there under the name made of its number.
+        const bool named = WorldFileNames::Find(file, "m2", name, sizeof(name));
+
+        if (SFile::FileExists(name)) {
+            found->second = name;
+        } else {
+            ConsoleWriteA(named ? "Model %u is missing: %s, left out of %s" : "Model %u has no name in the tables and no file %s: left out of %s", WARNING_COLOR, file, name, CMap::mapName);
+        }
+    }
+
+    return found->second.empty() ? nullptr : found->second.c_str();
+}
+
 CMapDoodadDef* CMap::CreateDoodadDef(const char* fileName, const DoodadPlacement& placement, C3Vector* center) {
     const DoodadPlacement* def = &placement;
     STORM_ASSERT(bActive);
@@ -344,7 +384,17 @@ CMapDoodadDef* CMap::CreateDoodadDef(uint32_t doodadRef, const BuildingDoodad* d
 
     CImVector limit;
     *reinterpret_cast<uint32_t*>(&limit) = MIN_DOODAD_DIRCOLOR;
-    doodadDef->AdjustLightmap(&def->color, &doodadDef->m2DiffuseColor, limit, &doodadDef->m2AmbientColor, MAX_AMBIENT);
+    // The colour the furniture of a room is lit with, multiplied by what a newer building gives for it. The alpha is not a colour.
+    CImVector color = def->color;
+
+    if (def->colorScale != 1.0f) {
+        const auto scaled = [def](uint8_t value) { return static_cast<uint8_t>(std::clamp(static_cast<float>(value) * def->colorScale, 0.0f, 255.0f)); };
+        color.r = scaled(color.r);
+        color.g = scaled(color.g);
+        color.b = scaled(color.b);
+    }
+
+    doodadDef->AdjustLightmap(&color, &doodadDef->m2DiffuseColor, limit, &doodadDef->m2AmbientColor, MAX_AMBIENT);
 
     CM2Model* model = World::s_m2Scene->CreateModel(name, CM2Model::INSTANCE_INITIALIZE_ON_DEMAND);
     doodadDef->model = model;

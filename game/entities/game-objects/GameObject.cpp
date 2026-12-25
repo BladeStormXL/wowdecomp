@@ -12,7 +12,6 @@
 #include "engine/base/Types.h"
 #include "engine/console/ConsoleVar.h"
 #include "engine/graphics/device/gpu-resources/CGxTexFlags.h"
-#include "engine/models/M2Data.h"
 #include "engine/models/M2Model.h"
 #include "engine/models/M2Scene.h"
 #include "engine/models/M2Shared.h"

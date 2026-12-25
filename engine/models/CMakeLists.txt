@@ -2,7 +2,6 @@
 # by hand.
 add_library(Model2 STATIC
     M2Cache.cpp
-    M2Data.cpp
     M2ElementSort.cpp
     M2Light.cpp
     M2LightRecords.cpp
@@ -12,9 +11,16 @@ add_library(Model2 STATIC
     M2ParticleBatches.cpp
     M2Scene.cpp
     M2Shared.cpp
+    ModelBatchSurfaces.cpp
+    ModelDrawnBatches.cpp
+    ModelDraws.cpp
+    ModelFileLoad.cpp
     ModelFormulas.cpp
+    ModelGeometry.cpp
     ModelGroups.cpp
+    ModelKeysLoad.cpp
     ModelMaterials.cpp
+    ModelSkeletonFile.cpp
     ModelSurfaces.cpp
 )
 
@@ -23,6 +29,6 @@ target_include_directories(Model2
         ${CMAKE_SOURCE_DIR}
 )
 
-target_link_libraries(Model2 PRIVATE unordered_dense)
+target_link_libraries(Model2 PRIVATE unordered_dense ModelData)
 
 add_subdirectory(data)

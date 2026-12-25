@@ -5,11 +5,13 @@
 #include <atomic>
 #include <bit>
 #include <cctype>
+#include <cfloat>
 #include <cstdio>
 #include <cstring>
 #include <map>
 #include <memory>
 #include <mutex>
+#include <set>
 #include <string>
 #include <thread>
 #include <type_traits>
@@ -18,9 +20,7 @@
 #include "engine/blizzard-core/files/SFile2-Core.h"
 #include "engine/formats/layouts/ModelChunks.h"
 #include "engine/formats/names/FileNames.h"
-#include "engine/models/M2Data.h"
 #include "engine/models/data/ModelRead.h"
-#include "tools/render-bench/ModelReference.h"
 #include "tools/render-bench/ModelUse.h"
 #include "tools/render-bench/Startup.h"
 
@@ -168,7 +168,6 @@ struct Counts {
     double modelSeconds = 0.0;
     double skinSeconds = 0.0;
     double keysSeconds = 0.0;
-    double clientSeconds = 0.0;
     double longest = 0.0;
     std::string longestName;
     uint64_t largestHeld = 0;
@@ -182,6 +181,8 @@ struct Counts {
     uint64_t sectionBonesChecked = 0;
     uint64_t sectionBonesWrong = 0;
     std::string sectionBoneWrongFirst;
+    /// The models with a skin that names, without a weight, a bone that is none of theirs.
+    std::set<std::string> idleBonesModels;
     Reasons withoutFile;
     Reasons withoutName;
     ModelReadNotes notes;
@@ -197,14 +198,16 @@ struct Counts {
             sequencesLate, keysFiles, keysRead, refusedKeys.count, keysMissing, sequencesWithoutFile);
         printf("%s bytes: models %llu in the files, %llu held; skins %llu in the files, %llu held and %llu handed over as geometry; keys %llu in the files, %llu held\n", kind, U(modelBytes),
             U(modelHeld), U(skinBytes), U(skinHeld), U(geometryBytes), U(keysBytes), U(keysHeld));
-        printf("%s time: models %.2f s, skins %.2f s, keys %.2f s; the client's own reading of the models %.2f s; longest model %.2f ms (%s); largest held %llu bytes (%s)\n", kind, modelSeconds,
-            skinSeconds, keysSeconds, clientSeconds, longest * 1000.0, longestName.c_str(), U(largestHeld), largestName.c_str());
+        printf("%s time: models %.2f s, skins %.2f s, keys %.2f s; longest model %.2f ms (%s); largest held %llu bytes (%s)\n", kind, modelSeconds,
+            skinSeconds, keysSeconds, longest * 1000.0, longestName.c_str(), U(largestHeld), largestName.c_str());
         printf("%s notes: %u files named by a number without a name; %u lists of keys past the sequences; %u lists whose counts of times and values differ; %u lists whose times do not go up; "
                "%u tracks that follow a loop with several lists\n", kind, notes.filesWithoutName, notes.tracksPastSequences, notes.keyCountsOff, notes.timesOutOfOrder, notes.loopTracksSeveralLists);
         printf("%s memory: the most a model holds for a byte of its file: %.2f (%s); the most it holds past the size of its file: %llu bytes (%s); the most bytes of keys for a byte of their file: %.2f\n",
             kind, mostHeldPerByte, mostHeldPerByteName.c_str(), U(mostHeldPastFile), mostHeldPastFileName.c_str(), notes.mostKeyBytesPerFileByte);
         printf("%s sections: the bone of %llu sections looked up again in the bytes of the files, %llu not the one of the skin%s%s\n", kind, U(sectionBonesChecked), U(sectionBonesWrong),
             sectionBonesWrong ? ", first in " : "", sectionBoneWrongFirst.c_str());
+        printf("%s notes: %u bones of vertices without a weight that are no bone of the model, read as 0, in %zu models%s%s\n", kind, notes.idleBonesPastEnd, idleBonesModels.size(), idleBonesModels.empty() ? "" : ", first ",
+            idleBonesModels.empty() ? "" : idleBonesModels.begin()->c_str());
         withoutFile.Print("sequences without a file");
         withoutName.Print("skins without a name");
         printf("%s notes: batches: %u colours, %u transforms past the end, read as none; weights past the end, read as none: %u of a first texture, %u of a later one; %u textures past the end, kept; "
@@ -213,9 +216,9 @@ struct Counts {
             notes.batchesOverFourTextures, notes.mostTextures);
         printf("%s notes: %u centre bones past the end, read as 0; %u models whose coordinates name bones; %u batches with second flags left out; %u textures without a file number; "
                "%u emitters past the extras, %u past the older extras, %u past the geosets, %u past the models by number, %u past those they recurse to, %u materials or emitters past the material extras; %u stock blocks inside a chunk; %u lists of a parent's chunk that do not fit; "
-               "%u ribbon transforms past the end; blend out of 0: %u take the blend in, %u kept at 0\n", kind, notes.centerBonesPastEnd, notes.transformsByBone, notes.secondFlagsLeftOut,
+               "%u normals past the faces of a collision; %u ribbon transforms past the end; %u ribbons and %u emitters left out, %u textures of emitters past the end; blend out of 0: %u take the blend in, %u kept at 0\n", kind, notes.centerBonesPastEnd, notes.transformsByBone, notes.secondFlagsLeftOut,
             notes.texturesWithoutNumber, notes.emitterExtrasShort, notes.emitterOldExtrasShort, notes.emitterGeosetsShort, notes.emitterGeometryShort, notes.emitterRecursionShort, notes.materialExtrasShort, notes.stockBlocksInChunks, notes.parentKeysPastChunk,
-            notes.ribbonTransformsPastEnd, notes.blendOutFromIn, notes.blendOutZeroKept);
+            notes.collisionNormalsPastFaces, notes.ribbonTransformsPastEnd, notes.ribbonsLeftOut, notes.emittersLeftOut, notes.emitterTexturesPastEnd, notes.blendOutFromIn, notes.blendOutZeroKept);
         printf("%s notes: %u bones of vertices past the list of their section; %u sections of a stock skin with a level; %u sections whose indices are not whole triangles; %u weighted bones that differ from the vertex's own; "
                "%u stock emitters marked for several textures; %u blocks made twice\n", kind, notes.bonesPastPalette, notes.stockSectionsWithLevel, notes.sectionsNotWholeTriangles, notes.vertexBonesDiffer, notes.stockEmittersSeveralTextures,
             notes.blocksMadeTwice);
@@ -328,6 +331,26 @@ struct ReadResult {
         if (asset) {
             this->PutMembers(*asset, holder ? *holder : asset->block);
             blocks.push_back(std::move(asset->block));
+        }
+    }
+
+    /// The members of an asset, then its block when it has one of its own.
+    template <class T>
+    static void AddTo(ModelDigest& digest, const T& asset, const ModelBlock* holder = nullptr) {
+        ReadResult result;
+        result.PutMembers(asset, holder ? *holder : asset.block);
+        digest.Add(std::as_bytes(std::span(result.numbers)));
+
+        if (!holder) {
+            digest.Add(Bytes(asset.block.bytes.get(), asset.block.size), std::bit_cast<uintptr_t>(asset.block.bytes.get()));
+        }
+    }
+
+    static void AddTo(ModelDigest& digest, const ModelData& model) {
+        AddTo<ModelData>(digest, model);
+
+        if (model.ownSkeleton) {
+            AddTo<SkeletonData>(digest, *model.ownSkeleton, &model.block);
         }
     }
 
@@ -452,14 +475,26 @@ class Check {
     const File* KeysFile(const std::string& name, Counts& counts);
     void Stock(const std::string& name, File& file, uint32_t index);
     void Newer(const std::string& name, File& file, const ModelFileFacts& facts, uint32_t index);
-    void Skin(const std::string& skinName, const std::shared_ptr<Context>& context, Counts& counts, bool compare, bool keep);
+    void Skin(const std::string& skinName, const std::shared_ptr<Context>& context, Counts& counts, bool keep);
     void Keep(ModelSample::KIND kind, const File& file, const std::shared_ptr<Context>& context, uint32_t sequence = 0);
     void Count(const ModelData& model, uint64_t fileBytes, double seconds, const std::string& name, Counts& counts);
     void Damaged();
     void Others();
     void Threads();
     bool Unreadable(const std::string& name, File& file);
+    void WriteDigest(const std::string& name, ModelDigest& digest);
 
+    struct CloseFile {
+        void operator()(FILE* file) const {
+            fclose(file);
+        }
+    };
+
+    /// A line for each model and each skeleton: what was read of it.
+    std::unique_ptr<FILE, CloseFile> m_reads;
+    /// Of the model, or of the skeleton, that is read now, with its skins and its keys.
+    ModelDigest m_modelDigest;
+    ModelDigest m_skeletonDigest;
     uint32_t m_damagedSeconds;
     uint32_t m_kinds;
     std::string m_samplesFolder;
@@ -469,8 +504,6 @@ class Check {
     /// Skins that lie beside a newer model under its name and that its list does not name.
     Counts m_beside;
     std::unordered_set<std::string> m_skinNames;
-    ModelDifferences m_differences;
-    ModelReference m_reference;
     ModelRandom m_random;
     std::map<uint32_t, std::shared_ptr<Skeleton>> m_skeletons;
     std::map<std::string, File> m_keysFiles;
@@ -486,21 +519,31 @@ class Check {
     Refusals m_refusedBoneSets;
     std::map<uint32_t, uint32_t> m_versions;
     uint32_t m_faults = 0;
-    uint32_t m_skinOutcomes = 0;
     uint32_t m_skeletonKeysRead = 0;
     uint32_t m_skeletonKeysMissing = 0;
     uint32_t m_modelsWithSkeletonFile = 0;
     uint32_t m_boneSets = 0;
-    uint32_t m_valuesModels = 0;
     uint32_t m_unreadable = 0;
     std::vector<std::string> m_unreadableNames;
-    uint32_t m_modelsCompared = 0;
-    uint32_t m_clientRefused = 0;
     uint32_t m_keysWithoutChunks = 0;
     // What a newer skin says of where its vertices are in the model.
     uint32_t m_lowerSkins = 0;
     uint32_t m_lowerSkinsFitFromStart = 0;
     uint32_t m_lowerSkinsFitFromZero = 0;
+
+    /// What the edges that fade say.
+    struct Fades {
+        uint32_t models = 0;
+        uint32_t records = 0;
+        uint32_t cosinesWrong = 0;
+        uint32_t materialsWrong = 0;
+        /// The surface is gone at a smaller cosine than it is whole at, at a larger one, at the same.
+        uint32_t order[3] = {};
+        uint32_t unknownC = 0;
+        uint32_t unknown10 = 0;
+        float cosines[2] = { 2.0f, -2.0f };
+        float powers[2] = { FLT_MAX, -FLT_MAX };
+    } m_fades;
 };
 
 void Check::LoadNames() {
@@ -615,7 +658,15 @@ const File* Check::KeysFile(const std::string& name, Counts& counts) {
     return &m_keysFiles.emplace(name, std::move(file)).first->second;
 }
 
-void Check::Skin(const std::string& skinName, const std::shared_ptr<Context>& context, Counts& counts, bool compare, bool keep) {
+void Check::WriteDigest(const std::string& name, ModelDigest& digest) {
+    if (m_reads) {
+        fprintf(m_reads.get(), "%s\t%016llx\n", name.c_str(), U(digest.Value()));
+    }
+
+    digest = ModelDigest();
+}
+
+void Check::Skin(const std::string& skinName, const std::shared_ptr<Context>& context, Counts& counts, bool keep) {
     File file;
 
     if (!ReadFile(skinName, file)) {
@@ -628,11 +679,14 @@ void Check::Skin(const std::string& skinName, const std::shared_ptr<Context>& co
     ModelCheckSink sink;
     ReadReport report;
     report.file = skinName;
+    const uint32_t idleBones = counts.notes.idleBonesPastEnd;
     const double start = Seconds();
     const std::unique_ptr<ModelSkin> skin = ReadModelSkin(file.All(), context->modelFile.All(), model, &sink, report, &counts.notes);
     counts.skinSeconds += Seconds() - start;
-    const char* why = nullptr;
-    const bool clientReads = compare && m_reference.LoadSkin(file.All(), why);
+
+    if (counts.notes.idleBonesPastEnd != idleBones) {
+        counts.idleBonesModels.insert(context->name);
+    }
 
     if (model.filesByNumber && file.bytes.size() >= 0x30) {
         // Where the vertices of a lower level are: counted from the start the skin gives, or from the first vertex.
@@ -664,10 +718,6 @@ void Check::Skin(const std::string& skinName, const std::shared_ptr<Context>& co
             m_faults++;
         }
 
-        if (clientReads) {
-            m_differences.Same(false, "a skin the client reads and the reader refuses");
-            m_skinOutcomes++;
-        }
 
         return;
     }
@@ -712,15 +762,9 @@ void Check::Skin(const std::string& skinName, const std::shared_ptr<Context>& co
     }
 
     m_faults += !ModelUse(*skin, sink, model);
-
-    if (compare) {
-        if (clientReads) {
-            m_reference.CompareSkin(*skin, sink.geometry, model, m_differences);
-        } else {
-            printf("the client refuses a skin the reader reads: %s: %s\n", skinName.c_str(), why ? why : "");
-            m_differences.Same(false, "a skin the reader reads and the client refuses");
-        }
-    }
+    ReadResult::AddTo(m_modelDigest, *skin);
+    m_modelDigest.Add(std::as_bytes(std::span(sink.vertices)));
+    m_modelDigest.Add(std::as_bytes(std::span(sink.indices)));
 
     if (keep) {
         this->Keep(ModelSample::SKIN, file, context);
@@ -732,7 +776,6 @@ void Check::Stock(const std::string& name, File& file, uint32_t index) {
     const std::string base = name.substr(0, name.size() - 3);
     auto context = std::make_shared<Context>();
     context->name = name;
-    m_differences.file = &name;
     ReadReport report;
     report.file = name;
     ModelReadContext readContext;
@@ -741,9 +784,8 @@ void Check::Stock(const std::string& name, File& file, uint32_t index) {
     context->model = ReadModel(file.All(), readContext, report);
     const double seconds = Seconds() - start;
 
-    // The files of the keys of its sequences, for the room the client's reading needs after the model.
+    // The files of the keys of its sequences.
     std::vector<std::pair<uint32_t, const File*>> keys;
-    size_t room = 0;
 
     if (context->model) {
         const std::span<const ModelSequence> sequences = context->model->skeleton->sequences;
@@ -757,20 +799,12 @@ void Check::Stock(const std::string& name, File& file, uint32_t index) {
 
             if (const File* keysFile = this->KeysFile(KeysNameAfter(base, sequences[i]), m_stock)) {
                 keys.push_back({ i, keysFile });
-                room = std::max(room, keysFile->bytes.size());
             }
         }
     }
 
-    const bool clientReads = m_reference.Load(file.All(), room);
-    m_stock.clientSeconds += m_reference.seconds;
-
     if (!context->model) {
         m_stock.refusedModels.Add(name, report);
-
-        if (clientReads) {
-            m_differences.Same(false, "a model the client reads and the reader refuses");
-        }
 
         m_keysFiles.clear();
         return;
@@ -779,21 +813,7 @@ void Check::Stock(const std::string& name, File& file, uint32_t index) {
     const ModelData& model = *context->model;
     this->Count(model, file.bytes.size(), seconds, name, m_stock);
     m_faults += !ModelUse(model, m_random);
-    const bool values = index % 8 == 0;
-
-    if (clientReads) {
-        m_modelsCompared++;
-        m_reference.Compare(model, m_differences);
-
-        if (values) {
-            m_valuesModels++;
-            m_reference.CompareValues(model, -1, nullptr, nullptr, m_differences);
-        }
-    } else {
-        m_clientRefused++;
-        m_differences.Same(false, "a model the reader reads and the client refuses");
-    }
-
+    ReadResult::AddTo(m_modelDigest, model);
     const bool keep = index % 23 == 0;
     context->modelFile = std::move(file);
 
@@ -804,7 +824,7 @@ void Check::Stock(const std::string& name, File& file, uint32_t index) {
     for (uint32_t i = 0; i < model.skinCount; i++) {
         char suffix[16];
         snprintf(suffix, sizeof(suffix), "%02u.skin", i);
-        this->Skin(base + suffix, context, m_stock, clientReads, keep);
+        this->Skin(base + suffix, context, m_stock, keep);
     }
 
     for (const auto& [first, keysFile] : keys) {
@@ -812,7 +832,6 @@ void Check::Stock(const std::string& name, File& file, uint32_t index) {
 
         for (const uint32_t sequence : Ring(model.skeleton->sequences, first)) {
             if (model.skeleton->sequences[sequence].flags & ModelSequence::F_KEYS_HELD) {
-                m_differences.Explain("a sequence that shares the file of another and has its keys in the model: the client moves its lists again, the reader leaves them");
                 continue;
             }
 
@@ -829,16 +848,10 @@ void Check::Stock(const std::string& name, File& file, uint32_t index) {
             }
 
             m_stock.keysRead++;
+            ReadResult::AddTo(m_modelDigest, *modelKeys);
+            ReadResult::AddTo(m_modelDigest, *skeletonKeys);
             m_stock.keysHeld += modelKeys->block.size + skeletonKeys->block.size;
             m_faults += !ModelUse(*modelKeys, model.tracks) || !ModelUse(*skeletonKeys, model.skeleton->tracks);
-
-            if (clientReads) {
-                m_reference.CompareKeys(sequence, keysFile->All(), model, modelKeys.get(), skeletonKeys.get(), m_differences);
-
-                if (values) {
-                    m_reference.CompareValues(model, sequence, modelKeys.get(), skeletonKeys.get(), m_differences);
-                }
-            }
 
             if (keep && !kept) {
                 kept = true;
@@ -900,7 +913,9 @@ std::shared_ptr<Skeleton> Check::SkeletonOf(uint32_t id) {
     context->skeleton = skeleton->data;
     context->skeletonFile = skeleton;
     this->Keep(ModelSample::SKELETON, skeleton->file, context);
+    ReadResult::AddTo(m_skeletonDigest, data);
     this->ReadSkeletonKeys(skeleton);
+    this->WriteDigest(skeleton->name, m_skeletonDigest);
     return skeleton;
 }
 
@@ -951,6 +966,7 @@ void Check::ReadSkeletonKeys(const std::shared_ptr<Skeleton>& entry) {
             }
 
             m_skeletonKeysRead++;
+            ReadResult::AddTo(m_skeletonDigest, *keys);
             m_newer.keysHeld += keys->block.size;
             m_faults += !ModelUse(*keys, data.tracks);
         }
@@ -1003,6 +1019,25 @@ void Check::Newer(const std::string& name, File& file, const ModelFileFacts& fac
     const ModelData& model = *context->model;
     this->Count(model, file.bytes.size(), seconds, name, m_newer);
     m_faults += !ModelUse(model, m_random);
+    ReadResult::AddTo(m_modelDigest, model);
+
+    if (model.extras) {
+        m_fades.models += !model.extras->edgeFades.empty();
+
+        for (const ModelExtras::EdgeFade& fade : model.extras->edgeFades) {
+            m_fades.records++;
+            m_fades.cosinesWrong += !(fade.wholeCosine >= -1.0f && fade.wholeCosine <= 1.0f && fade.goneCosine >= -1.0f && fade.goneCosine <= 1.0f);
+            m_fades.materialsWrong += fade.material >= model.materials.size();
+            m_fades.order[fade.goneCosine < fade.wholeCosine ? 0 : fade.goneCosine > fade.wholeCosine ? 1 : 2]++;
+            m_fades.unknownC += fade.unknownC != 0;
+            m_fades.unknown10 += std::any_of(std::begin(fade.unknown10), std::end(fade.unknown10), [](uint8_t byte) { return byte != 0; });
+            m_fades.cosines[0] = std::min({ m_fades.cosines[0], fade.wholeCosine, fade.goneCosine });
+            m_fades.cosines[1] = std::max({ m_fades.cosines[1], fade.wholeCosine, fade.goneCosine });
+            m_fades.powers[0] = std::min(m_fades.powers[0], fade.power);
+            m_fades.powers[1] = std::max(m_fades.powers[1], fade.power);
+        }
+    }
+
     const bool keep = index % 23 == 0;
     context->modelFile = std::move(file);
 
@@ -1014,7 +1049,7 @@ void Check::Newer(const std::string& name, File& file, const ModelFileFacts& fac
         for (uint32_t i = 0; i < model.skinCount; i++) {
             char suffix[16];
             snprintf(suffix, sizeof(suffix), "%02u.skin", i);
-            this->Skin(base + suffix, context, m_newer, false, keep);
+            this->Skin(base + suffix, context, m_newer, keep);
         }
     }
 
@@ -1032,7 +1067,7 @@ void Check::Newer(const std::string& name, File& file, const ModelFileFacts& fac
             continue;
         }
 
-        this->Skin(skinName, context, m_newer, false, keep);
+        this->Skin(skinName, context, m_newer, keep);
     }
 
     for (uint32_t i = 0; i < 10; i++) {
@@ -1042,7 +1077,7 @@ void Check::Newer(const std::string& name, File& file, const ModelFileFacts& fac
 
         if (m_skinNames.count(beside) && !m_reached.count(beside)) {
             printf("skin beside a newer model that does not name it: %s\n", beside.c_str());
-            this->Skin(beside, context, m_beside, false, false);
+            this->Skin(beside, context, m_beside, false);
         }
     }
 
@@ -1105,6 +1140,12 @@ void Check::Newer(const std::string& name, File& file, const ModelFileFacts& fac
             }
 
             m_newer.keysRead++;
+            ReadResult::AddTo(m_modelDigest, *modelKeys);
+
+            if (skeletonKeys) {
+                ReadResult::AddTo(m_modelDigest, *skeletonKeys);
+            }
+
             m_newer.keysHeld += modelKeys->block.size + (skeletonKeys ? skeletonKeys->block.size : 0);
             m_faults += !ModelUse(*modelKeys, model.tracks) || (skeletonKeys && !ModelUse(*skeletonKeys, bones.tracks));
 
@@ -1305,6 +1346,12 @@ bool Check::Run() {
     names.erase(std::unique(names.begin(), names.end()), names.end());
     printf("files of models in the archives: %zu\n", names.size());
     uint32_t index = 0;
+    m_reads.reset(fopen("model-reads.txt", "wb"));
+
+    if (!m_reads) {
+        printf("cannot write model-reads.txt\n");
+        m_faults++;
+    }
 
     for (const std::string& name : names) {
         File file;
@@ -1328,12 +1375,15 @@ bool Check::Run() {
         if (facts.version == Formats::Models::STOCK_VERSION) {
             if (m_kinds & 1) {
                 this->Stock(name, file, index);
+                this->WriteDigest(name, m_modelDigest);
             }
         } else if (m_kinds & 2) {
             this->Newer(name, file, facts, index);
+            this->WriteDigest(name, m_modelDigest);
         }
     }
 
+    m_reads.reset();
     printf("models by version:");
 
     for (const auto& [version, count] : m_versions) {
@@ -1345,8 +1395,6 @@ bool Check::Run() {
 
     if (m_kinds & 1) {
         m_stock.Print("stock");
-        printf("stock models read by the client too and compared: %u, %u the client refuses; tracks read at several times in %u of them\n", m_modelsCompared, m_clientRefused, m_valuesModels);
-        m_differences.Print();
     }
 
     if (m_kinds & 2) {
@@ -1357,6 +1405,9 @@ bool Check::Run() {
         printf("files of keys without chunks: %u\n", m_keysWithoutChunks);
         printf("skins of a lower level (their vertices start inside the model): %u; %u fit the model counted from that start, %u counted from the first vertex\n", m_lowerSkins, m_lowerSkinsFitFromStart,
             m_lowerSkinsFitFromZero);
+        printf("edges that fade: %u of %u models; cosines %g to %g, %u records outside of -1 to 1; %u materials that are not there; gone at a smaller cosine than whole %u, at a larger one %u, at the same %u; powers %g to %g; the two unknown fields hold something in %u and %u\n",
+            m_fades.records, m_fades.models, m_fades.cosines[0], m_fades.cosines[1], m_fades.cosinesWrong, m_fades.materialsWrong, m_fades.order[0], m_fades.order[1], m_fades.order[2], m_fades.powers[0], m_fades.powers[1],
+            m_fades.unknownC, m_fades.unknown10);
         this->Others();
         printf("sets of bones: %u read, %u refused\n", m_boneSets, m_refusedBoneSets.count);
         m_refusedBoneSets.Print("sets of bones");
@@ -1388,7 +1439,7 @@ bool Check::Run() {
 
     printf("faults: %u\n", m_faults);
     fflush(stdout);
-    return !unknown && !m_faults && m_differences.found.empty() && !m_stock.sectionBonesWrong && !m_newer.sectionBonesWrong;
+    return !unknown && !m_faults && !m_stock.sectionBonesWrong && !m_newer.sectionBonesWrong;
 }
 
 void Check::Threads() {

@@ -22,11 +22,11 @@
 #include "engine/math/CImVector.h"
 #include "engine/math/geometry/CRect.h"
 #include "engine/math/geometry/CiRect.h"
-#include "engine/models/M2Data.h"
 #include "engine/models/M2Light.h"
 #include "engine/models/M2LightRecords.h"
 #include "engine/models/M2Model.h"
 #include "engine/models/M2Scene.h"
+#include "engine/models/data/ModelData.h"
 #include "game/world/World.h"
 #include "tools/render-bench/Image.h"
 #include "tools/render-bench/Particles.h"
@@ -68,18 +68,16 @@ class Dice {
     std::mt19937 m_engine;
 };
 
-/** A curve with its keys beside it: the arrays of a file name their data by how far it is. */
+/** A curve with its keys beside it. */
 template<typename Value>
 struct Curve {
-    M2PartTrack<Value> track;
-    std::array<fixed16, MOST_KEYS> times;
+    ModelLifeTrack<Value> track;
+    std::array<ModelFixed16, MOST_KEYS> times;
     std::array<Value, MOST_KEYS> values;
 
     void SetCount(uint32_t count) {
-        this->track.m_times.count = count;
-        this->track.m_times.Set(this->times.data());
-        this->track.m_values.count = count;
-        this->track.m_values.Set(this->values.data());
+        this->track.times = std::span(this->times).first(count);
+        this->track.values = std::span(this->values).first(count);
     }
 };
 
@@ -191,7 +189,7 @@ class TestEmitter {
 
     /** The game reads what lies behind the times when a track has fewer than values: the right answer is that of whole tracks. */
     void DropValuesWithoutTime() {
-        const auto drop = [](auto& curve) { curve.track.m_values.count = std::min(curve.track.m_values.count, curve.track.m_times.count); };
+        const auto drop = [](auto& curve) { curve.track.values = curve.track.values.first(std::min(curve.track.values.size(), curve.track.times.size())); };
         drop(this->m_colors);
         drop(this->m_alphas);
         drop(this->m_sizes);
@@ -203,7 +201,7 @@ class TestEmitter {
     Kind m_kind;
     Extent m_extent;
     Curve<C3Vector> m_colors;
-    Curve<fixed16> m_alphas;
+    Curve<ModelFixed16> m_alphas;
     Curve<C2Vector> m_sizes;
     Curve<uint16_t> m_headCells;
     Curve<uint16_t> m_tailCells;
@@ -233,11 +231,11 @@ class TestEmitter {
 
     /// @param count  of keys; the first is for a birth, the last for a death
     template<typename Value, typename Roll>
-    static const M2PartTrack<Value>* SetKeys(Curve<Value>& curve, uint32_t count, int32_t middle, Dice& dice, Roll&& roll) {
+    static const ModelLifeTrack<Value>* SetKeys(Curve<Value>& curve, uint32_t count, int32_t middle, Dice& dice, Roll&& roll) {
         int32_t time = 0;
 
         for (uint32_t i = 0; i < count; i++) {
-            curve.times[i].m_value = static_cast<int16_t>(i && i == count - 1 ? KEY_UNIT : count == 3 && i ? middle : time);
+            curve.times[i].value = static_cast<int16_t>(i && i == count - 1 ? KEY_UNIT : count == 3 && i ? middle : time);
             curve.values[i] = roll();
             // Now and then the next key is at the same time.
             time += dice.Number(5) ? 300 + static_cast<int32_t>(dice.Number(KEY_UNIT / MOST_KEYS - 300)) : 0;
@@ -259,8 +257,8 @@ class TestEmitter {
             return C3Vector(red, green, dice.Between(0.0f, 255.0f));
         });
         particle.alphaTrack = SetKeys(this->m_alphas, count(), middle, dice, [&] {
-            fixed16 alpha;
-            alpha.m_value = static_cast<int16_t>(dice.Between(this->m_extent.leastAlpha, 1.0f) * static_cast<float>(KEY_UNIT));
+            ModelFixed16 alpha;
+            alpha.value = static_cast<int16_t>(dice.Between(this->m_extent.leastAlpha, 1.0f) * static_cast<float>(KEY_UNIT));
             return alpha;
         });
         particle.scaleTrack = SetKeys(this->m_sizes, count(), middle, dice, [&, shortened] {
@@ -279,12 +277,13 @@ class TestEmitter {
         if (this->m_kind.tracks != Kind::TRACKS_WHOLE) {
             const bool stuck = this->m_kind.tracks == Kind::TRACKS_STUCK;
             const auto drop = [&dice, stuck](auto& curve) {
-                uint32_t& times = curve.track.m_times.count;
+                uint32_t times = static_cast<uint32_t>(curve.track.times.size());
                 times -= !stuck && times > 1 ? 1 + dice.Number(times - 1) : 0;
+                curve.track.times = curve.track.times.first(times);
 
                 if (times > 1) {
-                    const int32_t before = curve.times[times - 2].m_value;
-                    curve.times[times - 1].m_value = static_cast<int16_t>(stuck ? before : std::max<int32_t>(curve.times[times - 1].m_value, before + 100));
+                    const int32_t before = curve.times[times - 2].value;
+                    curve.times[times - 1].value = static_cast<int16_t>(stuck ? before : std::max<int32_t>(curve.times[times - 1].value, before + 100));
                 }
             };
             drop(this->m_colors);
@@ -321,9 +320,9 @@ class TestEmitter {
             const float across = depth * tanf(FIELD_OF_VIEW * 0.5f);
             particle.m_position = C3Vector(dice.Between(-across, across), dice.Between(-across, across) / ASPECT, depth) * fromView;
             particle.m_velocity = dice.Number(12) ? dice.Vector(4.0f) : C3Vector(0.0f, 0.0f, 0.0f);
-            particle.m_lifeSeed.m_value = static_cast<int16_t>(static_cast<int32_t>(dice.Number(65535)) - KEY_UNIT);
+            particle.m_lifeSeed.value = static_cast<int16_t>(static_cast<int32_t>(dice.Number(65535)) - KEY_UNIT);
             particle.m_randomSeed = static_cast<uint16_t>(dice.Number(65536));
-            const float life = static_cast<float>(particle.m_lifeSeed.m_value) * this->emitter.m_particle.lifeVariation / static_cast<float>(KEY_UNIT) + this->emitter.m_particle.life;
+            const float life = static_cast<float>(particle.m_lifeSeed.value) * this->emitter.m_particle.lifeVariation / static_cast<float>(KEY_UNIT) + this->emitter.m_particle.life;
             // Some have just been born, and some are at the end of their life or past it.
             const uint32_t stage = dice.Number(24);
             const float whole = std::max(life, 0.001f);
@@ -1147,7 +1146,7 @@ void ParticlesMakePlain(uint32_t every) {
     std::vector<CParticleEmitter2*> emitters;
 
     for (const CM2Model* model = World::s_m2Scene->m_modelList; model; model = model->m_sceneNext) {
-        for (uint32_t i = 0; model->m_particleEmitters && i < model->m_shared->m_data->particles.count; i++) {
+        for (uint32_t i = 0; i < model->GetParticleEmitterCount(); i++) {
             ListEmitters(emitters, model->m_particleEmitters[i]);
         }
     }
@@ -1168,7 +1167,7 @@ bool ParticlesCheckScene(const char* scene) {
     std::vector<Asked> asked;
 
     for (const CM2Model* model = models->m_modelList; model; model = model->m_sceneNext) {
-        for (uint32_t i = 0; model->m_particleEmitters && i < model->m_shared->m_data->particles.count; i++) {
+        for (uint32_t i = 0; i < model->GetParticleEmitterCount(); i++) {
             AskEmitter(asked, model->m_particleEmitters[i], model);
         }
     }

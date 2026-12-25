@@ -3,6 +3,7 @@
 #include <memory>
 #include "engine/formats/Chunks.h"
 #include "engine/models/data/ModelData.h"
+#include "engine/models/data/ModelGeometrySink.h"
 
 namespace Formats {
 class FileNames;
@@ -16,9 +17,6 @@ class FileNames;
  * version. A file is read whole or refused whole: every count, offset, index and track is checked once, here, and
  * the spans of the result are then trusted. The report names the file, the part and the reason.
  */
-
-using Formats::Bytes;
-using Formats::ReadReport;
 
 /**
  * What a reader saw that is neither a fault nor in the structures; for the check tools. All are counts. A reader
@@ -69,8 +67,15 @@ struct ModelReadNotes {
     uint32_t stockBlocksInChunks = 0;
     /// Lists of keys of the chunks for the sequences of a parent that do not fit their chunk: left empty.
     uint32_t parentKeysPastChunk = 0;
+    /// Normals of a collision past those of its faces: left out.
+    uint32_t collisionNormalsPastFaces = 0;
     /// Ribbons that name a texture transform past the end of a list: read as none.
     uint32_t ribbonTransformsPastEnd = 0;
+    /// Ribbons with a texture or a material the model does not have, and emitters of no known type: not in the lists.
+    uint32_t ribbonsLeftOut = 0;
+    uint32_t emittersLeftOut = 0;
+    /// Textures of emitters past the end of the list: ModelEmitter::NO_TEXTURE.
+    uint32_t emitterTexturesPastEnd = 0;
     /// Sequences with a blend out of 0 that takes the time of the blend in, and sequences whose 0 is kept.
     uint32_t blendOutFromIn = 0;
     uint32_t blendOutZeroKept = 0;
@@ -88,6 +93,8 @@ struct ModelReadNotes {
     uint32_t stockEffectsByNumber = 0;
     /// Vertices that name a place past the end of the list of bones of their section: bone 0.
     uint32_t bonesPastPalette = 0;
+    /// Bones of vertices, without a weight, that are none of the model or are past the first 256: bone 0.
+    uint32_t idleBonesPastEnd = 0;
     /// Sections of a stock skin with a level: the stock client reads their first index in 16 bits.
     uint32_t stockSectionsWithLevel = 0;
     /// Sections whose count of indices is not whole triangles: the count of a section past 65,535 indices, cut.
@@ -113,7 +120,7 @@ struct ModelFileFacts {
 };
 
 /** Looks at the start of the file of a model. False for a file that is no model, or of a version no reader knows. */
-bool ReadModelFacts(Bytes file, ModelFileFacts& facts, ReadReport& report);
+bool ReadModelFacts(Formats::Bytes file, ModelFileFacts& facts, Formats::ReadReport& report);
 
 /** What the reader of a model is given beside the file. */
 struct ModelReadContext {
@@ -129,35 +136,10 @@ struct ModelReadContext {
  *
  * @return    null for a refused file
  */
-std::unique_ptr<ModelData> ReadModel(Bytes file, const ModelReadContext& context, ReadReport& report);
+std::unique_ptr<ModelData> ReadModel(Formats::Bytes file, const ModelReadContext& context, Formats::ReadReport& report);
 
 /** Reads a skeleton of its own file (.skel). */
-std::unique_ptr<SkeletonData> ReadSkeleton(Bytes file, ReadReport& report, ModelReadNotes* notes = nullptr);
-
-/** The vertices, the indices and the sections of a skin, as they go to the graphics card. */
-struct ModelSkinGeometry {
-    /// In the order of the skin. Each names its bones by their number in the model.
-    std::span<const ModelVertex> vertices;
-    /// Section after section; each is a number of `vertices`.
-    std::span<const uint16_t> indices;
-    std::span<const ModelSection> sections;
-};
-
-/**
- * Who receives the geometry of a skin. The reader asks for the memory, writes into it, and calls Take once, at the
- * end of the read and from its thread, while the bytes of the files are still there. Nothing is called for a skin
- * that is refused after the memory was asked for but Drop.
- */
-class ModelGeometrySink {
-    public:
-    virtual ~ModelGeometrySink() = default;
-    /// Memory for the vertices and for the indices: a buffer to send to the card, or the sink's own.
-    virtual std::span<ModelVertex> MakeVertices(uint32_t count) = 0;
-    virtual std::span<uint16_t> MakeIndices(uint32_t count) = 0;
-    virtual void Take(const ModelSkin& skin, const ModelSkinGeometry& geometry) = 0;
-    /// The skin was refused: what was made is not used.
-    virtual void Drop() = 0;
-};
+std::unique_ptr<SkeletonData> ReadSkeleton(Formats::Bytes file, Formats::ReadReport& report, ModelReadNotes* notes = nullptr);
 
 /**
  * Reads a skin: one level of detail of a model.
@@ -166,7 +148,7 @@ class ModelGeometrySink {
  * @param sink         receives the geometry; null to check the file only
  * @return             null for a refused file
  */
-std::unique_ptr<ModelSkin> ReadModelSkin(Bytes skinFile, Bytes modelFile, const ModelData& model, ModelGeometrySink* sink, ReadReport& report, ModelReadNotes* notes = nullptr);
+std::unique_ptr<ModelSkin> ReadModelSkin(Formats::Bytes skinFile, Formats::Bytes modelFile, const ModelData& model, ModelGeometrySink* sink, Formats::ReadReport& report, ModelReadNotes* notes = nullptr);
 
 /**
  * Reads the keys of one sequence from its file (.anim), for the tracks of the model itself, and for those of a
@@ -175,8 +157,8 @@ std::unique_ptr<ModelSkin> ReadModelSkin(Bytes skinFile, Bytes modelFile, const 
  *
  * @return    null for a refused file, and for a sequence whose keys the asset already holds
  */
-std::unique_ptr<ModelSequenceKeys> ReadModelSequenceKeys(Bytes file, const ModelData& model, uint32_t sequence, ReadReport& report, ModelReadNotes* notes = nullptr);
-std::unique_ptr<ModelSequenceKeys> ReadSkeletonSequenceKeys(Bytes file, const SkeletonData& skeleton, uint32_t sequence, ReadReport& report, ModelReadNotes* notes = nullptr);
+std::unique_ptr<ModelSequenceKeys> ReadModelSequenceKeys(Formats::Bytes file, const ModelData& model, uint32_t sequence, Formats::ReadReport& report, ModelReadNotes* notes = nullptr);
+std::unique_ptr<ModelSequenceKeys> ReadSkeletonSequenceKeys(Formats::Bytes file, const SkeletonData& skeleton, uint32_t sequence, Formats::ReadReport& report, ModelReadNotes* notes = nullptr);
 
 /** Reads a set of bones (.bone). */
-std::unique_ptr<BoneSetData> ReadBoneSet(Bytes file, ReadReport& report, ModelReadNotes* notes = nullptr);
+std::unique_ptr<BoneSetData> ReadBoneSet(Formats::Bytes file, Formats::ReadReport& report, ModelReadNotes* notes = nullptr);

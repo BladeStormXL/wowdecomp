@@ -26,7 +26,7 @@
 #include "game/world/buildings/BuildingRead.h"
 #include "game/world/buildings/MapObjGroup.h"
 #include "game/world/queries/AaBsp.h"
-#include "game/world/map/WorldFileNames.h"
+#include "engine/services/WorldFileNames.h"
 #include "tools/render-bench/Startup.h"
 
 // See Buildings.h.
@@ -939,6 +939,14 @@ bool BuildingsCheck(uint32_t damagedSeconds) {
     Counts stock;
     Counts modern;
     GroupLight modernLight;
+    // The doodads of the newer roots, and those whose colour has another scale than 1.
+    uint32_t doodadCount = 0;
+    uint32_t scaledDoodads = 0;
+    uint32_t rootsWithScaled = 0;
+    float leastScale = 1.0f;
+    float mostScale = 1.0f;
+    std::string mostScaledName;
+    uint32_t mostScaled = 0;
     LampCounts lampCounts;
     NamedFiles textures;
     NamedFiles models;
@@ -1050,8 +1058,22 @@ bool BuildingsCheck(uint32_t damagedSeconds) {
             }
         }
 
+        uint32_t scaledHere = 0;
+
         for (const BuildingDoodad& doodad : root->doodads) {
             models.Add(doodad.model.id, "m2");
+            doodadCount++;
+            scaledHere += doodad.colorScale != 1.0f;
+            leastScale = std::min(leastScale, doodad.colorScale);
+            mostScale = std::max(mostScale, doodad.colorScale);
+        }
+
+        scaledDoodads += scaledHere;
+        rootsWithScaled += scaledHere != 0;
+
+        if (scaledHere > mostScaled) {
+            mostScaled = scaledHere;
+            mostScaledName = name;
         }
 
         // A root without second facts leaves all of them at 0.
@@ -1170,6 +1192,8 @@ bool BuildingsCheck(uint32_t damagedSeconds) {
         printf("newer groups: %u named by the tables, %u by the name of their root; %u group files no root names\n", groupsNamedByTable, groupsNamedByRoot, groupFilesNotNamed);
         printf("biggest newer building: %s, %u files, %llu bytes, %llu held, %.3f s\n", biggestName.c_str(), biggestFiles, static_cast<unsigned long long>(biggestBytes),
             static_cast<unsigned long long>(biggestHeld), biggestSeconds);
+        printf("doodads of the roots: %u, %u of them in %u roots with a colour scaled by another number than 1, from %.3f to %.3f; most in %s (%u)\n", doodadCount, scaledDoodads, rootsWithScaled,
+            leastScale, mostScale, mostScaledName.c_str(), mostScaled);
         printf("last level in the second facts of a group: %u groups; %u differ from the last file their root names; "
                "largest %u; largest unknown number after it %u\n",
             lastLevelGroups, lastLevelDifferent, lastLevelMost, unknownMost);

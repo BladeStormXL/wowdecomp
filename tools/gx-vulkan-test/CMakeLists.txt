@@ -12,6 +12,7 @@ add_executable(GxVulkanTest EXCLUDE_FROM_ALL
     GamePipelines.cpp
     Ground.cpp
     Layouts.cpp
+    ModelDrawnBatches.cpp
     ModelMaterials.cpp
     Particles.cpp
     GroundLighting.cpp
@@ -55,6 +56,7 @@ add_executable(GxVulkanTest EXCLUDE_FROM_ALL
     ${CMAKE_SOURCE_DIR}/engine/graphics/device/gpu-resources/Buffer.cpp
     ${CMAKE_SOURCE_DIR}/engine/math/C2Vector.cpp
     ${CMAKE_SOURCE_DIR}/engine/math/C3Vector.cpp
+    ${CMAKE_SOURCE_DIR}/engine/models/ModelDrawnBatches.cpp
     ${CMAKE_SOURCE_DIR}/engine/models/ModelFormulas.cpp
     ${CMAKE_SOURCE_DIR}/engine/models/ModelMaterials.cpp
     ${CMAKE_SOURCE_DIR}/engine/models/ModelSurfaces.cpp
@@ -67,6 +69,7 @@ target_include_directories(GxVulkanTest
 
 target_link_libraries(GxVulkanTest
     PRIVATE
+        ModelData
         ModernPrograms
         volk
         vulkan-memory-allocator
