@@ -655,7 +655,8 @@ void SceneCharacterChoices(Script& script) {
     });
     script.When("the card lost its textures: the skin is given again", [] { return SkinFrame(ComponentOf(s_dead.guid)) != s_skinFrame; }, 60000);
     script.After(500, "the dead changes once more", [] {
-        Check(!(ComponentOf(s_dead.guid)->m_flags & CCharacterComponent::FLAGS::TEXTURES_AND_GEOSETS_DIRTY), "all of its look is there again");
+        const CCharacterComponent* component = ComponentOf(s_dead.guid);
+        Check(!component->m_link.m_next && !(component->m_flags & CCharacterComponent::FLAGS::TEXTURES_AND_GEOSETS_DIRTY), "all of its look is there again");
         Become(LOOK_B, HAIR_COLOR_B);
     });
     script.When("it still follows its choices", HasBecome, 60000, [] {
