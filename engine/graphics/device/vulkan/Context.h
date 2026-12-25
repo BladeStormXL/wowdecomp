@@ -39,6 +39,8 @@ struct Features {
     bool cacheControl = false;
     /// VK_EXT_sample_locations: the sample counts whose samples can be moved, 0 without it.
     VkSampleCountFlags movableSamples = 0;
+    /// VK_EXT_full_screen_exclusive: the driver can be asked never to take the whole screen for itself.
+    bool sharedScreen = false;
     /// A program may index the images by a number that is the same for a whole draw, without saying that it is not.
     bool dynamicImageIndexing = false;
 };
@@ -178,6 +180,8 @@ class Context {
     VkResult Allocate(VmaAllocationCreateInfo& allocation, bool onCard, Function&& create);
 
     VkDebugUtilsMessengerEXT m_messenger = VK_NULL_HANDLE;
+    /// The instance has VK_KHR_get_surface_capabilities2.
+    bool m_surfaceQueries = false;
     uint32_t m_budgetNumber = 0;
 };
 

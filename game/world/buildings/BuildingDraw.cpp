@@ -88,7 +88,7 @@ struct BuildingsInView {
     std::vector<SeenThrough> seenThrough;
     /// The programs of the player's files are asked: the scene is for them, and the parts are draws, then seenThrough.
     bool hasScene = false;
-    /// The scene was opened for this view: it holds until the next Begin, for who shares it.
+    /// The scene was opened for this view, by a building or by the passes: it holds until the next Begin, for who shares it.
     bool isSceneOpen = false;
     BuildingScene scene;
     std::vector<BuildingPart> parts;
@@ -719,9 +719,13 @@ void BuildingDraw::End() {
             C44Matrix view;
             GxXformView(view);
             s_frame.scene.Open(view);
+            s_frame.isSceneOpen = true;
         }
 
         s_frame.scene.SetPasses({ .drawn = true, .occlusion = ScreenPassDraw::HasOcclusion(), .depthEqual = ScreenPassDraw::TestsDepthEqual() });
+        // Before the prepass is open: the models in it share the scene, which is made ready for the targets of the colours, and may draw
+        // the maps of the sun.
+        BuildingDraw::PrepareScene();
     }
 
     if (renderer && (first || passes)) {

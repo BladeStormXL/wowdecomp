@@ -1003,9 +1003,6 @@ namespace {
         }
     }
 
-    /// More than two planes of a file can be apart: a batch goes that far under the planes of all that is blended of its model.
-    constexpr int32_t UNDER_ALL_PLANES = 0x10000;
-
     /**
      * Whether what the programs of the game draw of a model among the blended things, and that writes the depth, gets a copy that
      * only writes it, drawn before the others of their pass.
@@ -1405,6 +1402,9 @@ void CM2Scene::MakeElements(uint32_t& additiveCount) {
 }
 
 void CM2Scene::MakeModelElements(CM2Model* model, M2ElementWriter& writer) {
+    /// More than two priorities of a file are apart, those of its emitters too, of 16 bits with a sign: a body lowered by it is drawn
+    /// before all that is blended, in its own order.
+    constexpr int32_t BODY_PRIORITY_STEP = 0x10000;
     CM2Lighting* lighting = model->m_currentLighting;
     const ModelData& data = model->m_shared->Model();
     const ModelDraws& draws = model->m_shared->GetDraws();
@@ -1587,10 +1587,14 @@ void CM2Scene::MakeModelElements(CM2Model* model, M2ElementWriter& writer) {
         const bool fadesByFile = filePrograms && material.blend <= M2BLEND_ALPHA_KEY && alpha < CM2Model::WHOLE_ALPHA;
         const bool depthCopy = (filePrograms ? fadesByFile : depthSort) && !projected && transparent >= 1 && !(material.flags & ModelFileMaterial::F_NO_DEPTH_WRITE);
 
-        if (depthCopy && fadesByFile) {
+        // A model that fades stays in one piece among what is blended: its glows come after its body, wherever their centres are and
+        // whatever their priorities, as when the model is whole.
+        if ((depthCopy && fadesByFile) || (filePrograms && transparent >= 1 && model->m_effectiveAlpha < CM2Model::WHOLE_ALPHA)) {
             element->m_sortDepth = model->m_scaleSq;
-            // Before all that is blended of its model, particles too, whatever their planes: as when the model is whole.
-            element->m_priorityPlane -= UNDER_ALL_PLANES;
+        }
+
+        if (depthCopy && fadesByFile) {
+            element->m_priorityPlane -= BODY_PRIORITY_STEP;
         }
 
         if (depthCopy) {
@@ -1999,14 +2003,26 @@ void CM2Scene::Draw(M2PASS pass) {
 const CM2SceneRender::FOG_MODE s_fogModes[M2BLEND_COUNT] = { CM2SceneRender::FOG_LIGHTING_COLOR, CM2SceneRender::FOG_LIGHTING_COLOR, CM2SceneRender::FOG_LIGHTING_COLOR, CM2SceneRender::FOG_BLACK, CM2SceneRender::FOG_BLACK, CM2SceneRender::FOG_WHITE, CM2SceneRender::FOG_GRAY };
 
 uint32_t CM2Scene::DrawDepths() {
-    if (!((1 << M2PASS_0) & this->m_passMask) || !(this->m_cache->m_flags & CM2Cache::CACHE_FLAGS::CACHE_GROUP_MODELS)) {
+    if (!((1 << M2PASS_0) & this->m_passMask)) {
         return 0;
     }
 
     PROFILE_ZONE_N("M2 depths");
     const std::span<const M2Element> elements(this->m_elements.m_data, this->m_elements.m_count);
-    return ModelGroups::DrawDepths(*this, elements, { this->m_passElements[M2PASS_0].m_data, this->m_passElements[M2PASS_0].m_count })
-        + ModelGroups::DrawDepths(*this, elements, { this->m_doodadElements.m_data, this->m_doodadElements.m_count });
+    const std::span<const uint32_t> orders[] = { { this->m_passElements[M2PASS_0].m_data, this->m_passElements[M2PASS_0].m_count }, { this->m_doodadElements.m_data, this->m_doodadElements.m_count } };
+    C44Matrix view;
+    GxXformView(view);
+    uint32_t draws = 0;
+
+    for (const std::span<const uint32_t> order : orders) {
+        if (this->m_cache->m_flags & CM2Cache::CACHE_FLAGS::CACHE_GROUP_MODELS) {
+            draws += ModelGroups::DrawDepths(*this, elements, order);
+        }
+
+        draws += ModelFilePrograms::DrawDepths(*this, view, elements, order);
+    }
+
+    return draws;
 }
 
 static C44Matrix s_identity;

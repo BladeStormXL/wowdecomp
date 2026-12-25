@@ -1191,7 +1191,8 @@ DXIL_SPV_PUBLIC_API void dxil_spv_reset_thread_allocator_context(void);
 
 /* Local change, not upstream: the functions the thread allocator contexts of every thread take their blocks from
  * (64 KiB each, or larger for one large allocation) and give them back to. malloc and free when never called.
- * Call it before the first context begins. take may return NULL. */
+ * Call it before the first context begins. take must not return NULL, which the code here writes through: it throws
+ * when it has no memory. */
 DXIL_SPV_PUBLIC_API void dxil_spv_set_thread_allocator_block_functions(void *(*take)(size_t), void (*give)(void *));
 
 /* Converter API */

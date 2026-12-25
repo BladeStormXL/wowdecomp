@@ -62,5 +62,6 @@ void ModelScene::Register() {
             BuildingScene::FindQuality(HasSunMaps() && ScreenPassDraw::ShowsSunShadows(), quality, ways);
             // As the renderer of the buildings has it: no maps of the sun without its shadow.
             ways.shadowMaps = ways.shadowMaps && quality.shadows;
-        } });
+        },
+        ScreenPassDraw::HasModels });
 }

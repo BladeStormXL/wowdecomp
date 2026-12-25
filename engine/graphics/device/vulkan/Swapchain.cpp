@@ -173,6 +173,15 @@ bool Swapchain::Recreate(bool vsync) {
     info.clipped = VK_TRUE;
     info.oldSwapchain = this->m_swapchain;
 
+    // A window as large as the screen may be given the whole screen by the driver, past the compositor of the desktop: a recording
+    // or a shared screen is then black. Asked never to, the driver leaves the picture to the desktop.
+    VkSurfaceFullScreenExclusiveInfoEXT screen = { VK_STRUCTURE_TYPE_SURFACE_FULL_SCREEN_EXCLUSIVE_INFO_EXT };
+    screen.fullScreenExclusive = VK_FULL_SCREEN_EXCLUSIVE_DISALLOWED_EXT;
+
+    if (context.m_features.sharedScreen) {
+        info.pNext = &screen;
+    }
+
     // The presentations under way still use the old images and their semaphores.
     vkQueueWaitIdle(context.m_queue);
     VkSwapchainKHR swapchain = VK_NULL_HANDLE;
@@ -213,7 +222,8 @@ bool Swapchain::Recreate(bool vsync) {
     this->m_vsync = vsync;
     this->m_stale = false;
     this->m_optimal = false;
-    CGxDevice::Log("Vulkan: %u window images of %ux%u, present mode %d", count, extent.width, extent.height, static_cast<int32_t>(mode));
+    CGxDevice::Log("Vulkan: %u window images of %ux%u, present mode %d, whole screen for the driver %s", count, extent.width, extent.height, static_cast<int32_t>(mode),
+        context.m_features.sharedScreen ? "refused" : "allowed");
     return true;
 }
 

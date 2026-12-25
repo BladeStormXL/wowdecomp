@@ -43,6 +43,12 @@ class ScreenPassRenderer {
      * @return whether the passes are drawn for this view: all that the settings ask for is ready
      */
     virtual bool Prepare(const ModernPrograms::PassSettings& settings) = 0;
+    /**
+     * A view of the world begins, with passes or without: what the one before left is not of this one.
+     *
+     * @param depthFade  whether what is drawn after the passes may fade against the depth of their prepass
+     */
+    virtual void BeginView(bool depthFade) = 0;
     /// The last Prepare said yes, and the frame was not cut in two since.
     virtual bool IsReady() const = 0;
     /// The prepass writes the depth the colours test: what was in it can be drawn where its depth is equal, without writing it.
