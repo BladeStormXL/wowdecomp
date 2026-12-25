@@ -68,6 +68,9 @@ int32_t DriverExitCode(int32_t clientResult);
 void RunLua(const char* source);
 /** A global of the interface as text (a number as its text). False when it is nil or not a text. */
 bool LuaGlobal(const char* name, std::string& value);
+/** Writes the texts of a table of the interface in the trace, in their order, and empties the table: how an addon hands
+ *  what it saw to a scene. */
+void TraceLines(const char* table);
 /** Milliseconds of the clock since the scene began. */
 uint32_t SceneTime();
 const char* Option(const char* name, const char* fallback);
@@ -324,6 +327,21 @@ void SendAuras(uint64_t unit, const std::vector<AuraSlot>& auras, bool all);
 void ServerForgetAuras();
 /** Once a frame, before the messages written since the last one are handed to the client. */
 void ServerFrame();
+
+// ---- AuraScenes.cpp
+
+/** The start of a cast, the end of one before its time, a channel, what is left of it (0 ends it), as a server tells them. */
+void SendSpellStart(uint64_t caster, uint8_t castCount, uint32_t spell, uint32_t castTimeMs, uint64_t target);
+void SendSpellFailure(uint64_t caster, uint8_t castCount, uint32_t spell, uint8_t reason);
+void SendChannelStart(uint64_t caster, uint32_t spell, uint32_t durationMs);
+void SendChannelUpdate(uint64_t caster, uint32_t remainingMs);
+/** The fields a server sets on who channels: the spell and who it is channelled on. */
+void SetChannelFields(Thing& unit, uint32_t spell, uint64_t target);
+/** The memory the process holds for itself, in bytes. */
+uint64_t MemoryNow();
+/** The frames between the two calls: how many, their time, and the cycles of the main thread, in the log. */
+void FramesStart();
+void FramesEnd(const char* what);
 
 // ---- Scenes.cpp
 

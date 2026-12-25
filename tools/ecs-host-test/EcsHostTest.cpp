@@ -3,6 +3,7 @@
 //
 // EcsHostTest [folder of probe.dll and sample.dll] [--no-fault]
 #include <windows.h>
+#include <algorithm>
 #include <atomic>
 #include <psapi.h>
 #include <cstdio>
@@ -1304,20 +1305,91 @@ int main(int argc, char** argv) {
         uint32_t* second = new uint32_t[4];
         CHECK(Ecs::BoxAttach(unit->entity, Ecs::BOX_AURAS, second));
 
-        // Each kind of box has its own place: one comes and goes many times while the other stays.
+        // Each kind of box has its own place: a cast and a name plate come and go many times, one inside the other or
+        // one after the other, while the auras stay.
         for (uint32_t round = 0; round < 3; round++) {
             uint32_t* cast = new uint32_t[4];
-            CHECK(Ecs::BoxOf(unit->entity, Ecs::BOX_CAST) == nullptr);
+            uint32_t* plate = new uint32_t[4];
+            CHECK(Ecs::BoxOf(unit->entity, Ecs::BOX_CAST) == nullptr && Ecs::BoxOf(unit->entity, Ecs::BOX_NAME_PLATE) == nullptr);
             CHECK(Ecs::BoxAttach(unit->entity, Ecs::BOX_CAST, cast));
-            CHECK(Ecs::BoxOf(unit->entity, Ecs::BOX_CAST) == cast && Ecs::BoxOf(unit->entity, Ecs::BOX_AURAS) == second);
-            Ecs::BoxRelease(unit->entity, Ecs::BOX_CAST);
-            CHECK(freed.back().first == Ecs::BOX_CAST && freed.back().second == cast);
+            CHECK(Ecs::BoxOf(unit->entity, Ecs::BOX_CAST) == cast && Ecs::BoxOf(unit->entity, Ecs::BOX_AURAS) == second && Ecs::BoxOf(unit->entity, Ecs::BOX_NAME_PLATE) == nullptr);
+            CHECK(Ecs::BoxAttach(unit->entity, Ecs::BOX_NAME_PLATE, plate));
+            CHECK(Ecs::BoxOf(unit->entity, Ecs::BOX_NAME_PLATE) == plate && Ecs::BoxOf(unit->entity, Ecs::BOX_CAST) == cast);
+            Ecs::Box firstOut = round % 2 ? Ecs::BOX_CAST : Ecs::BOX_NAME_PLATE;
+            Ecs::Box lastOut = round % 2 ? Ecs::BOX_NAME_PLATE : Ecs::BOX_CAST;
+            Ecs::BoxRelease(unit->entity, firstOut);
+            CHECK(freed.back().first == firstOut && freed.back().second == (round % 2 ? cast : plate));
+            CHECK(Ecs::BoxOf(unit->entity, firstOut) == nullptr && Ecs::BoxOf(unit->entity, lastOut) == (round % 2 ? plate : cast));
+            Ecs::BoxRelease(unit->entity, lastOut);
+            CHECK(freed.back().first == lastOut && freed.back().second == (round % 2 ? plate : cast));
         }
 
-        CHECK(freed.size() == 4 && Ecs::BoxOf(unit->entity, Ecs::BOX_AURAS) == second);
-        freed.resize(1);
+        CHECK(freed.size() == 7 && Ecs::BoxOf(unit->entity, Ecs::BOX_AURAS) == second);
+
+        // A plate goes when its unit goes out of range and another comes with the return: the entity is the same one, and
+        // its place for the plate serves while it is absent too.
+        uint32_t* shown = new uint32_t[4];
+        CHECK(Ecs::BoxAttach(unit->entity, Ecs::BOX_NAME_PLATE, shown));
+        OutOfRange(unit);
+        Ecs::BoxRelease(unit->entity, Ecs::BOX_NAME_PLATE);
+        CHECK(freed.size() == 8 && freed.back().first == Ecs::BOX_NAME_PLATE && freed.back().second == shown);
+        Frame();
+        CHECK(Ecs::BoxOf(unit->entity, Ecs::BOX_NAME_PLATE) == nullptr);
+        Return(unit);
+        shown = new uint32_t[4];
+        CHECK(Ecs::BoxAttach(unit->entity, Ecs::BOX_NAME_PLATE, shown));
+        Frame();
+        CHECK(Ecs::BoxOf(unit->entity, Ecs::BOX_NAME_PLATE) == shown);
+        // An object that has no plate in the world has no place for one.
+        uint32_t* none = new uint32_t[4];
+        CHECK(!Ecs::BoxAttach(chest->entity, Ecs::BOX_NAME_PLATE, none) && !Ecs::BoxAttach(item->entity, Ecs::BOX_NAME_PLATE, none));
+        CHECK(!Ecs::BoxAttach(unit->entity, Ecs::BOX_NAME_PLATE, none) && LogLines("has one already") == 2);
+        delete[] none;
+        Ecs::BoxRelease(unit->entity, Ecs::BOX_NAME_PLATE);
+
+        // Many units: each has its own plate, half of them lose it, the others keep theirs when their neighbours die.
+        std::vector<std::pair<Object*, uint32_t*>> many;
+
+        for (uint32_t i = 0; i < 40; i++) {
+            Object* one = Create(0xB100 + i, i % 5 ? 3 : 4);
+            uint32_t* plate = new uint32_t[4];
+            plate[0] = i;
+            CHECK(Ecs::BoxAttach(one->entity, Ecs::BOX_NAME_PLATE, plate));
+            many.push_back({ one, plate });
+        }
+
+        Frame();
+        freed.clear();
+
+        for (uint32_t i = 0; i < 40; i += 2) {
+            Ecs::BoxRelease(many[i].first->entity, Ecs::BOX_NAME_PLATE);
+        }
+
+        CHECK(freed.size() == 20);
+
+        for (uint32_t i = 0; i < 40; i += 4) {
+            Destroy(many[i].first);
+        }
+
+        CHECK(freed.size() == 20);
+
+        for (uint32_t i = 1; i < 40; i += 2) {
+            uint32_t* plate = static_cast<uint32_t*>(Ecs::BoxOf(many[i].first->entity, Ecs::BOX_NAME_PLATE));
+            CHECK(plate == many[i].second && plate[0] == i);
+            Destroy(many[i].first);
+        }
+
+        CHECK(freed.size() == 40);
+
+        for (uint32_t i = 2; i < 40; i += 4) {
+            Destroy(many[i].first);
+        }
+
+        CHECK(freed.size() == 40);
+        freed.assign(1, std::pair<uint32_t, void*>{ Ecs::BOX_AURAS, nullptr });
         uint32_t* dying = new uint32_t[4];
-        CHECK(Ecs::BoxAttach(unit->entity, Ecs::BOX_CAST, dying));
+        uint32_t* lastPlate = new uint32_t[4];
+        CHECK(Ecs::BoxAttach(unit->entity, Ecs::BOX_CAST, dying) && Ecs::BoxAttach(unit->entity, Ecs::BOX_NAME_PLATE, lastPlate));
 
         // The death of the entity frees it, after the object said it was dying; out of range or not.
         uint32_t* third = new uint32_t[4];
@@ -1326,10 +1398,18 @@ int main(int argc, char** argv) {
         CHECK(freed.size() == 2 && freed[1].second == third);
         OutOfRange(unit);
         Destroy(unit);
-        CHECK(freed.size() == 4 && ((freed[2].second == second && freed[3].second == dying) || (freed[2].second == dying && freed[3].second == second)));
+        CHECK(freed.size() == 5);
+
+        // The three boxes of a unit that dies, each given back once and under its own name, in any order.
+        const std::pair<uint32_t, void*> boxes[3] = { { Ecs::BOX_AURAS, second }, { Ecs::BOX_CAST, dying }, { Ecs::BOX_NAME_PLATE, lastPlate } };
+
+        for (const std::pair<uint32_t, void*>& box : boxes) {
+            CHECK(std::count(freed.begin() + 2, freed.end(), box) == 1);
+        }
+
         Destroy(chest);
         Destroy(item);
-        CHECK(freed.size() == 4);
+        CHECK(freed.size() == 5);
         freed.resize(3);
 
         // The world of the game ends and the box stays with its entity; the end of all the entities frees it.

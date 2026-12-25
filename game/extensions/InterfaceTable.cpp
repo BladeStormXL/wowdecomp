@@ -1,6 +1,8 @@
 #include "game/extensions/Common.h"
 #include "engine/ui/script/FrameScript.h"
 #include "game/ecs/Ecs.h"
+#include "third-party/lua-5.1/src/lgc.h"
+#include "third-party/lua-5.1/src/lstate.h"
 #include <memory>
 #include <set>
 #include <string>
@@ -14,13 +16,10 @@ namespace ExtensionTables {
     bool g_eventNames;
     bool g_loadWork;
 
-    // One name a DLL registered. It is never freed and never moves: the Lua closures hold its address. A closure also
-    // holds the generation it was made for, so that the one of a function since removed or replaced calls nothing.
-    struct Function {
-        std::string name;
-        ext_lua_fn fn = nullptr;
-        void* user = nullptr;
-        uintptr_t generation = 0;
+    // One name a DLL registered: a global, or the entry of a global table when it is written "Table.Name".
+    struct Function : HostFunction {
+        size_t dot = std::string::npos; // the place of the dot in the name
+        bool refused = false;           // the log was told, in this context, that the global is not a table
     };
 
     static std::unordered_map<std::string, std::unique_ptr<Function>> s_functions;
@@ -45,10 +44,14 @@ namespace ExtensionTables {
 
     // What Lua calls for every function of the DLL. A script error jumps over this frame: no destructor here.
     static int Dispatch(lua_State* L) {
-        Function* function = static_cast<Function*>(lua_touserdata(L, lua_upvalueindex(1)));
-        uintptr_t generation = reinterpret_cast<uintptr_t>(lua_touserdata(L, lua_upvalueindex(2)));
+        HostFunction* function = static_cast<HostFunction*>(lua_touserdata(L, lua_upvalueindex(1)));
 
-        if (!function->fn || function->generation != generation) {
+        // Most functions of the tables allocate with the collector stopped. A script that does nothing but call them
+        // would never give it a turn: it has one here, before anything of the DLL runs, and a finalizer that raises is
+        // an error of that script, as in any function of the client that allocates.
+        luaC_checkGC(L);
+
+        if (!function->fn || static_cast<double>(function->generation) != lua_tonumber(L, lua_upvalueindex(2))) {
             lua_pushfstring(L, "the function %s of an extension is no longer there", function->name.c_str());
             return RaiseAtScript(L, lua_tostring(L, -1));
         }
@@ -70,52 +73,122 @@ namespace ExtensionTables {
         return results;
     }
 
-    // True when the global of this name is still the closure the client wrote for it.
-    static bool IsOurs(lua_State* L, const Function& function) {
-        // Reading the global of an addon must not taint the code that removes a function.
-        Aside aside = AsideBegin(L);
-        lua_pushstring(L, function.name.c_str());
-        lua_rawget(L, LUA_GLOBALSINDEX);
-        bool ours = lua_tocfunction(L, -1) == Dispatch;
-
-        if (ours) {
-            lua_getupvalue(L, -1, 1);
-            ours = lua_touserdata(L, -1) == &function;
-            lua_settop(L, -2);
-        }
-
-        lua_settop(L, -2);
-        AsideEnd(aside);
-        return ours;
+    void PushHostFunction(lua_State* L, const HostFunction& function) {
+        lua_pushlightuserdata(L, const_cast<HostFunction*>(&function));
+        lua_pushnumber(L, static_cast<double>(function.generation));
+        lua_pushcclosure(L, Dispatch, 2);
     }
 
-    // Written as the code of the client, and raw: a metatable of the globals has no say.
-    static void Write(lua_State* L, const Function& function) {
-        if (!lua_checkstack(L, 4)) {
+    // Pushes the table that holds the function, then its key there. Read raw: no metatable has a say. False, with one
+    // value pushed, when the global is not a table; one that is absent is made when `make` is set.
+    static bool PushPlace(lua_State* L, const Function& function, bool make) {
+        const char* name = function.name.c_str();
+
+        if (function.dot == std::string::npos) {
+            lua_pushvalue(L, LUA_GLOBALSINDEX);
+            lua_pushstring(L, name);
+            return true;
+        }
+
+        lua_pushlstring(L, name, function.dot);
+        lua_rawget(L, LUA_GLOBALSINDEX);
+
+        if (make && lua_type(L, -1) == LUA_TNIL) {
+            lua_settop(L, -2);
+            lua_createtable(L, 0, 1);
+            lua_pushlstring(L, name, function.dot);
+            lua_pushvalue(L, -2);
+            lua_rawset(L, LUA_GLOBALSINDEX);
+        }
+
+        if (lua_type(L, -1) != LUA_TTABLE) {
+            return false;
+        }
+
+        lua_pushstring(L, name + function.dot + 1);
+        return true;
+    }
+
+    enum class Written { NoMemory, NoTable, Done };
+
+    struct PlaceWork {
+        const Function* function;
+        Written written;
+        bool ours;
+    };
+
+    static void OursBody(lua_State* L, void* user) {
+        PlaceWork* work = static_cast<PlaceWork*>(user);
+
+        if (!lua_checkstack(L, 6) || !PushPlace(L, *work->function, false)) {
             return;
         }
 
-        Aside aside = AsideBegin(L);
-        lua_pushstring(L, function.name.c_str());
+        lua_rawget(L, -2);
 
-        if (function.fn) {
-            lua_pushlightuserdata(L, const_cast<Function*>(&function));
-            lua_pushlightuserdata(L, reinterpret_cast<void*>(function.generation));
-            lua_pushcclosure(L, Dispatch, 2);
+        if (lua_tocfunction(L, -1) == Dispatch) {
+            lua_getupvalue(L, -1, 1);
+            work->ours = lua_touserdata(L, -1) == work->function;
+        }
+    }
+
+    static void WriteBody(lua_State* L, void* user) {
+        PlaceWork* work = static_cast<PlaceWork*>(user);
+
+        if (!lua_checkstack(L, 6)) {
+            return;
+        }
+
+        if (!PushPlace(L, *work->function, work->function->fn != nullptr)) {
+            work->written = Written::NoTable;
+            return;
+        }
+
+        if (work->function->fn) {
+            PushHostFunction(L, *work->function);
         } else {
             lua_pushnil(L);
         }
 
-        lua_rawset(L, LUA_GLOBALSINDEX);
-        AsideEnd(aside);
+        lua_rawset(L, -3);
+        work->written = Written::Done;
+    }
+
+    // Runs one of the two as the code of the client: what is made and written is clean, a value of an addon that is
+    // read taints nothing, and no finalizer runs.
+    static PlaceWork AtPlace(lua_State* L, const Function& function, void (*body)(lua_State* L, void* user)) {
+        PlaceWork work = { &function, Written::NoMemory, false };
+        Taint found = TaintSetAside();
+        int top = lua_gettop(L);
+        Guarded(L, body, &work);
+        lua_settop(L, top);
+        TaintSet(found);
+        return work;
     }
 
     static void WriteAll(lua_State* L) {
-        for (const Function* function : s_order) {
-            if (function->fn) {
-                Write(L, *function);
+        for (Function* function : s_order) {
+            if (!function->fn) {
+                continue;
             }
+
+            bool refused = AtPlace(L, *function, WriteBody).written == Written::NoTable;
+
+            if (refused && !function->refused) {
+                std::string line = "interface: " + function->name + " is not written: the global " + function->name.substr(0, function->dot) + " is not a table";
+                Ecs::ExtensionHostLog(EXT_LOG_ERROR, line.c_str());
+            }
+
+            function->refused = refused;
         }
+    }
+
+    static void ContextMade(lua_State* L) {
+        for (Function* function : s_order) {
+            function->refused = false;
+        }
+
+        WriteAll(L);
     }
 
     static int ApiRegisterFunction(const char* name, ext_lua_fn fn, void* user) {
@@ -123,7 +196,15 @@ namespace ExtensionTables {
             return 0;
         }
 
-        auto found = s_functions.find(name);
+        std::string text = name;
+        size_t dot = text.find('.');
+
+        // One dot at most, with a text on each side.
+        if (dot != std::string::npos && (dot == 0 || dot + 1 == text.size() || text.find('.', dot + 1) != std::string::npos)) {
+            return 0;
+        }
+
+        auto found = s_functions.find(text);
 
         if (found == s_functions.end()) {
             if (!fn) {
@@ -131,9 +212,10 @@ namespace ExtensionTables {
             }
 
             auto function = std::make_unique<Function>();
-            function->name = name;
+            function->name = text;
+            function->dot = dot;
             s_order.push_back(function.get());
-            found = s_functions.emplace(name, std::move(function)).first;
+            found = s_functions.emplace(text, std::move(function)).first;
         }
 
         Function& function = *found->second;
@@ -144,14 +226,19 @@ namespace ExtensionTables {
 
         lua_State* L = FrameScript_GetContext();
         // A removal leaves a global that a script has since put something else into.
-        bool write = L && (fn || IsOurs(L, function));
+        bool write = L && (fn || AtPlace(L, function, OursBody).ours);
+        HostFunction before = function;
 
         function.fn = fn;
         function.user = user;
         function.generation++;
 
-        if (write) {
-            Write(L, function);
+        if (write && AtPlace(L, function, WriteBody).written != Written::Done && fn) {
+            // Nothing was written: what a script holds under this name goes on as before.
+            function.fn = before.fn;
+            function.user = before.user;
+            function.generation = before.generation;
+            return 0;
         }
 
         RefreshWork();
@@ -296,10 +383,11 @@ namespace ExtensionTables {
     static void ContextClosed() {
         KeptContextClosed();
         WidgetsContextClosed();
+        ObjectsContextClosed();
     }
 
     void InterfacePublish() {
-        FrameScript_SetContextCallback(WriteAll);
+        FrameScript_SetContextCallback(ContextMade);
         FrameScript_SetContextClosedCallback(ContextClosed);
     }
 

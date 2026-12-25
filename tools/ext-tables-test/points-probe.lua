@@ -307,8 +307,50 @@ local function kept(frame)
     check(calls == 5, "the host called the function it kept " .. calls .. " times")
 end
 
+-- Objects of the host, an entry of a table, a global read raw.
+local function objects()
+    -- In a function of its own: what its frame held is gone when it returns.
+    local function used()
+        local object = ProbeObject()
+        local number = object:Number()
+        check(type(object) == "userdata" and number ~= 0 and getmetatable(object) == false and object:Add(5) == 15, "an object with methods")
+        check(not pcall(function() object.field = 1 end) and object.field == nil and object:__gc() == number, "no field can be written, and a method is no metamethod")
+        check(rawequal(ProbeObjectDo("push", number), object), "the same value each time")
+        check(not pcall(object.Add, {}, 5) and not pcall(object.Add, newproxy(), 5), "another value is not an object")
+        return number
+    end
+
+    local function known(number)
+        return ProbeObjectDo("push", number):Number() == number
+    end
+
+    local number = used()
+    local ended = ProbeObjectDo("ended")
+    collectgarbage()
+    check(ProbeObjectDo("alive", number) == 0 and ProbeObjectDo("push", number) == nil and ProbeObjectDo("hold", number) == 0 and ProbeObjectDo("ended") >= ended + 1, "over once no script holds it")
+
+    number = (function() return ProbeObject(true):Number() end)()
+    collectgarbage()
+    check(ProbeObjectDo("alive", number) == 1 and known(number), "alive while the host holds it")
+    ProbeObjectDo("release", number)
+    collectgarbage()
+    check(ProbeObjectDo("alive", number) == 0, "over once the host lets go")
+
+    for i = 1, 20000 do
+        ProbeObject()
+    end
+
+    ProbeDo("object")
+    check(ProbeLib.Add(40, 2) == 42 and issecurevariable("ProbeLib") and issecurevariable(ProbeLib, "Add"), "an entry of a table")
+    PROBE_POINTS = "of " .. where
+    local value, kind = ProbeGlobal("PROBE_POINTS")
+    local none, nothing = ProbeGlobal("PROBE_NO_SUCH_GLOBAL")
+    check(value == PROBE_POINTS and kind == 4 and none == nil and nothing == 0, "a global read raw")
+end
+
 local ok, message = pcall(function()
     kept(made())
+    objects()
 end)
 
 if not ok then
