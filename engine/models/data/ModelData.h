@@ -435,7 +435,7 @@ struct ModelRibbon {
     uint16_t bone = 0;
     uint16_t unknown = 0;
     C3Vector position;
-    /// Numbers of ModelData::textures and of ModelData::materials, kept as the file has them.
+    /// Numbers of ModelData::textures and of ModelData::materials. The reader leaves out a ribbon that names one past their end.
     std::span<const uint16_t> textures;
     std::span<const uint16_t> materials;
     ModelTrack<C3Vector> color;
@@ -460,8 +460,9 @@ struct ModelRibbon {
 
 struct ModelEmitter {
     static constexpr uint32_t MAX_TEXTURES = 3;
+    static constexpr uint16_t NO_TEXTURE = 0xFFFF;
 
-    /// Values of emitterType. For any other the client makes no emitter.
+    /// Values of emitterType. The reader leaves out an emitter with any other.
     enum TYPE : uint8_t {
         TYPE_PLANE = 1,
         TYPE_SPHERE = 2,
@@ -499,7 +500,7 @@ struct ModelEmitter {
     uint32_t flags = 0;
     C3Vector position;
     uint16_t bone = 0;
-    /// Numbers of ModelData::textures, kept as the file has them; one, or three for F_SEVERAL_TEXTURES.
+    /// Numbers of ModelData::textures, or NO_TEXTURE for one the model does not have; one, or three for F_SEVERAL_TEXTURES.
     uint16_t textures[MAX_TEXTURES] = {};
     uint8_t textureCount = 1;
     uint8_t blend = 0;

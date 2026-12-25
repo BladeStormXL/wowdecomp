@@ -262,6 +262,41 @@ Crafted ModelOfNormals(uint32_t normals) {
     return file;
 }
 
+/// Two ribbons and two emitters, of one texture and one material. `harm`: the first of each names what is not there.
+Crafted ModelOfEmitters(bool harm) {
+    Crafted file = Model();
+    Bones(file, 1);
+    file.Array(0x50, 1, file.More(TEXTURE_SIZE));
+    file.Array(0x70, 1, file.More(4));
+    const size_t numbers = file.More(8);
+    file.Put<uint16_t>(numbers + 2, harm ? 1 : 0);
+    const size_t ribbons = file.More(2 * RIBBON_SIZE);
+    file.Array(0x120, 2, ribbons);
+    const size_t emitters = file.More(2 * STOCK_PARTICLE_SIZE);
+    file.Array(0x128, 2, emitters);
+
+    for (uint32_t i = 0; i < 2; i++) {
+        const size_t ribbon = ribbons + i * RIBBON_SIZE;
+        file.Put<uint32_t>(ribbon, i);
+        file.Array(ribbon + 0x14, 1, i ? numbers : numbers + 2);
+        file.Array(ribbon + 0x1C, 1, numbers);
+        const size_t emitter = emitters + i * STOCK_PARTICLE_SIZE;
+        file.Put<uint32_t>(emitter, i);
+        file.Put<uint8_t>(emitter + 0x29, harm && !i ? 0 : ModelEmitter::TYPE_SPHERE);
+        file.Put<uint16_t>(emitter + 0x16, harm ? 1 : 0);
+
+        for (const size_t track : { 0x24, 0x38, 0x4C, 0x60, 0x84, 0x98 }) {
+            file.Put<uint16_t>(ribbon + track + 2, ModelTrackBase::NO_LOOP);
+        }
+
+        for (const size_t track : { 0x34, 0x48, 0x5C, 0x70, 0x84, 0x98, 0xB0, 0xC8, 0xDC, 0xF0, 0x1C8 }) {
+            file.Put<uint16_t>(emitter + track + 2, ModelTrackBase::NO_LOOP);
+        }
+    }
+
+    return file;
+}
+
 PROCESS_MEMORY_COUNTERS Memory() {
     PROCESS_MEMORY_COUNTERS counters = {};
     counters.cb = sizeof(counters);
@@ -352,6 +387,14 @@ bool ModelCrafted() {
         whole &= Outcome("a collision with more normals than faces", file.bytes.size(), 0, nullptr, [&](ReadReport& report) {
             const std::unique_ptr<ModelData> solid = ReadModel(file.bytes, ModelReadContext(), report);
             return solid && solid->collisionIndices.size() == 3 && solid->collisionNormals.size() == 1;
+        });
+
+        file = ModelOfEmitters(harm);
+        whole &= Outcome("a ribbon with a texture the model does not have, an emitter of no type", file.bytes.size(), 0, nullptr, [&](ReadReport& report) {
+            const std::unique_ptr<ModelData> left = ReadModel(file.bytes, ModelReadContext(), report);
+            const size_t expected = harm ? 1 : 2;
+            return left && left->ribbons.size() == expected && left->ribbons.back().id == 1 && left->emitters.size() == expected && left->emitters.back().id == 1
+                && left->emitters.back().textures[0] == (harm ? ModelEmitter::NO_TEXTURE : 0);
         });
 
         const auto drawn = [&](const char* what, uint16_t named, const Crafted& skinFile, const char* why) {

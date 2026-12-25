@@ -558,7 +558,13 @@ bool BlockReader::ReadRibbons() {
         }
     }
 
-    m_model->ribbons = ribbons;
+    const auto drawn = [&](const ModelRibbon& ribbon) {
+        return std::ranges::all_of(ribbon.textures, [&](uint16_t texture) { return texture < m_model->textures.size(); })
+            && std::ranges::all_of(ribbon.materials, [&](uint16_t material) { return material < m_model->materials.size(); });
+    };
+    const auto left = std::ranges::stable_partition(ribbons, drawn);
+    m_notes.ribbonsLeftOut += static_cast<uint32_t>(left.size());
+    m_model->ribbons = ribbons.first(ribbons.size() - left.size());
     return true;
 }
 
@@ -660,8 +666,25 @@ bool BlockReader::ReadEmitters() {
         }
     }
 
-    m_model->emitters = emitters;
-    return !m_chunks || this->ReadEmitterChunks(emitters);
+    if (m_chunks && !this->ReadEmitterChunks(emitters)) {
+        return false;
+    }
+
+    for (ModelEmitter& emitter : emitters) {
+        for (uint32_t i = 0; i < emitter.textureCount; i++) {
+            if (emitter.textures[i] >= m_model->textures.size()) {
+                emitter.textures[i] = ModelEmitter::NO_TEXTURE;
+                m_notes.emitterTexturesPastEnd++;
+            }
+        }
+    }
+
+    // Once what lies beside the block is read, which counts them all.
+    const auto made = [](const ModelEmitter& emitter) { return emitter.emitterType >= ModelEmitter::TYPE_PLANE && emitter.emitterType <= ModelEmitter::TYPE_SPLINE; };
+    const auto left = std::ranges::stable_partition(emitters, made);
+    m_notes.emittersLeftOut += static_cast<uint32_t>(left.size());
+    m_model->emitters = emitters.first(emitters.size() - left.size());
+    return true;
 }
 
 bool BlockReader::ReadEmitterChunks(std::span<ModelEmitter> emitters) {

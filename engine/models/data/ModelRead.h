@@ -71,6 +71,11 @@ struct ModelReadNotes {
     uint32_t collisionNormalsPastFaces = 0;
     /// Ribbons that name a texture transform past the end of a list: read as none.
     uint32_t ribbonTransformsPastEnd = 0;
+    /// Ribbons with a texture or a material the model does not have, and emitters of no known type: not in the lists.
+    uint32_t ribbonsLeftOut = 0;
+    uint32_t emittersLeftOut = 0;
+    /// Textures of emitters past the end of the list: ModelEmitter::NO_TEXTURE.
+    uint32_t emitterTexturesPastEnd = 0;
     /// Sequences with a blend out of 0 that takes the time of the blend in, and sequences whose 0 is kept.
     uint32_t blendOutFromIn = 0;
     uint32_t blendOutZeroKept = 0;

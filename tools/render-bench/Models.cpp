@@ -216,9 +216,9 @@ struct Counts {
             notes.batchesOverFourTextures, notes.mostTextures);
         printf("%s notes: %u centre bones past the end, read as 0; %u models whose coordinates name bones; %u batches with second flags left out; %u textures without a file number; "
                "%u emitters past the extras, %u past the older extras, %u past the geosets, %u past the models by number, %u past those they recurse to, %u materials or emitters past the material extras; %u stock blocks inside a chunk; %u lists of a parent's chunk that do not fit; "
-               "%u normals past the faces of a collision; %u ribbon transforms past the end; blend out of 0: %u take the blend in, %u kept at 0\n", kind, notes.centerBonesPastEnd, notes.transformsByBone, notes.secondFlagsLeftOut,
+               "%u normals past the faces of a collision; %u ribbon transforms past the end; %u ribbons and %u emitters left out, %u textures of emitters past the end; blend out of 0: %u take the blend in, %u kept at 0\n", kind, notes.centerBonesPastEnd, notes.transformsByBone, notes.secondFlagsLeftOut,
             notes.texturesWithoutNumber, notes.emitterExtrasShort, notes.emitterOldExtrasShort, notes.emitterGeosetsShort, notes.emitterGeometryShort, notes.emitterRecursionShort, notes.materialExtrasShort, notes.stockBlocksInChunks, notes.parentKeysPastChunk,
-            notes.collisionNormalsPastFaces, notes.ribbonTransformsPastEnd, notes.blendOutFromIn, notes.blendOutZeroKept);
+            notes.collisionNormalsPastFaces, notes.ribbonTransformsPastEnd, notes.ribbonsLeftOut, notes.emittersLeftOut, notes.emitterTexturesPastEnd, notes.blendOutFromIn, notes.blendOutZeroKept);
         printf("%s notes: %u bones of vertices past the list of their section; %u sections of a stock skin with a level; %u sections whose indices are not whole triangles; %u weighted bones that differ from the vertex's own; "
                "%u stock emitters marked for several textures; %u blocks made twice\n", kind, notes.bonesPastPalette, notes.stockSectionsWithLevel, notes.sectionsNotWholeTriangles, notes.vertexBonesDiffer, notes.stockEmittersSeveralTextures,
             notes.blocksMadeTwice);
