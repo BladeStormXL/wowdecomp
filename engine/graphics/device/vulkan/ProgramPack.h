@@ -207,8 +207,10 @@ class ProgramPack {
     void LimitWrites(uint64_t bytes);
 
     Contents Describe() const;
-    /// Seconds spent deflating and writing since Open, by all threads together.
+    /// Seconds spent deflating since Open, by all threads together.
     double DeflateSeconds() const;
+    /// Seconds the threads spent writing modules since Open, their wait for one another and for the index included.
+    double WriteSeconds() const;
 
     /// The name of a file of the game as the sources have it.
     static std::string SourceName(std::string_view file);
@@ -261,6 +263,7 @@ class ProgramPack {
     bool m_failed = false;
     mutable std::mutex m_timeLock;
     double m_deflateSeconds = 0.0;
+    double m_writeSeconds = 0.0;
 };
 
 } // namespace GxVk

@@ -585,6 +585,7 @@ uint32_t ProgramPack::Add(const TranslationKey& key, Stage stage, std::span<cons
 
     record.packedBytes = static_cast<uint32_t>(packed.size());
     uint32_t at = NO_RECORD;
+    const auto deflated = std::chrono::steady_clock::now();
 
     {
         const std::unique_lock lock(this->m_lock);
@@ -611,7 +612,8 @@ uint32_t ProgramPack::Add(const TranslationKey& key, Stage stage, std::span<cons
     }
 
     const std::lock_guard lock(this->m_timeLock);
-    this->m_deflateSeconds += SecondsSince(start);
+    this->m_deflateSeconds += std::chrono::duration<double>(deflated - start).count();
+    this->m_writeSeconds += SecondsSince(deflated);
     return at;
 }
 
@@ -860,6 +862,11 @@ ProgramPack::Contents ProgramPack::Describe() const {
 double ProgramPack::DeflateSeconds() const {
     const std::lock_guard lock(this->m_timeLock);
     return this->m_deflateSeconds;
+}
+
+double ProgramPack::WriteSeconds() const {
+    const std::lock_guard lock(this->m_timeLock);
+    return this->m_writeSeconds;
 }
 
 bool ProgramPack::Compact() {

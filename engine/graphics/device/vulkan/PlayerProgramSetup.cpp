@@ -432,8 +432,8 @@ ProgramSetup::Result PreparePlayerPrograms(const std::function<bool()>& cancelle
             CGxDevice::Log("Program pack: %u of %u files done, %u programs: %u translated, %u known, %u taken from the old files, %u refused, %u left%s", result.filesToDo, result.files, result.programs,
                 result.translated, result.known, result.taken, result.refused, result.suspected,
                 result.outcome == ProgramSetup::Outcome::Stopped ? ", stopped by the player" : result.outcome == ProgramSetup::Outcome::NoDisk ? ", the disk refused a write" : "");
-            CGxDevice::Log("Program pack: made in %.0f ms on %u threads: names %.0f, check %.0f; by all threads: files %.0f, inflating %.0f, translation %.0f, deflating and writing %.0f", listMs + result.wholeMs,
-                result.threads, listMs, result.checkMs, result.readMs, result.inflateMs, result.translateMs, result.deflateMs);
+            CGxDevice::Log("Program pack: made in %.0f ms on %u threads: names %.0f, check %.0f; by all threads: files %.0f, inflating %.0f, translation %.0f, deflating %.0f, writing %.0f", listMs + result.wholeMs,
+                result.threads, listMs, result.checkMs, result.readMs, result.inflateMs, result.translateMs, result.deflateMs, result.writeMs);
             CGxDevice::Log("Program pack: %u modules, %u refused, %.1f MB of which %.1f in use%s%s", result.contents.records, result.contents.refused, megabytes,
                 static_cast<double>(result.contents.usedBytes) / 1048576.0, result.compacted ? ", written again without the rest" : "", result.dropped ? ", damaged modules taken away" : "");
             LogRefusals(pack);

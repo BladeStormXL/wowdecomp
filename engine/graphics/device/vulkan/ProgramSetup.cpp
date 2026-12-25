@@ -740,6 +740,7 @@ ProgramSetup::Result Making::Run() {
         result.oldFilesRemoved = this->m_job.oldFolder.empty() ? 0 : ProgramSetup::RemoveOldFiles(this->m_pack, this->m_job.oldFolder);
         result.contents = this->m_pack.Describe();
         result.deflateMs = this->m_pack.DeflateSeconds() * 1000.0;
+        result.writeMs = this->m_pack.WriteSeconds() * 1000.0;
 
         for (const Times& times : this->m_times) {
             result.inflateMs += times.inflateMs;

@@ -126,6 +126,8 @@ class ProgramSetup {
         double inflateMs = 0.0;
         double translateMs = 0.0;
         double deflateMs = 0.0;
+        /// Writing the modules, the wait of the threads for one another included.
+        double writeMs = 0.0;
         ProgramPack::Contents contents;
     };
 
