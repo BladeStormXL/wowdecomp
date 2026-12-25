@@ -227,7 +227,8 @@ static std::string NameOf(uint64_t guid) {
 
 // ---- What the client holds for a unit: the three functions below are the only ones that know where.
 
-// The threat list of a unit, in the order the client keeps it.
+// The threat list of a unit, in the order the client keeps it, after whom it attacks. A unit attacks somebody of its
+// list: without a list nothing is written.
 static std::string ThreatsOf(CGUnit_C* unit) {
     std::string text;
 
@@ -237,7 +238,7 @@ static std::string ThreatsOf(CGUnit_C* unit) {
         text += one;
     }
 
-    if (unit->GetHighestThreatGuid().m_guid || !text.empty()) {
+    if (!text.empty()) {
         text = "highest " + NameOf(unit->GetHighestThreatGuid().m_guid) + ":" + text;
     }
 
@@ -277,13 +278,26 @@ static SI2SoundHandle* SoundOf(CGUnit_C* unit, uint32_t index) {
     return sounds[index];
 }
 
+static uint32_t s_boxChecks;
+
+// A check that writes only when it fails.
+template <typename... Args>
+static void Fault(bool ok, const char* format, Args... args) {
+    s_boxChecks++;
+
+    if (!ok) {
+        Check(false, format, args...);
+    }
+}
+
 // What must hold of the boxes of every unit, in range or not. Only a fault is written.
 static void CheckBoxes();
 
 // What must hold once the character has left the world: nothing of any unit is left. Only a fault is written.
 static void CheckNothingLeft() {
+    Log("measure: %u checks of the boxes of units until now", s_boxChecks);
     for (uint32_t box = 0; box < Ecs::NUM_BOXES; box++) {
-        Check(Ecs::BoxCount(static_cast<Ecs::Box>(box)) == 0, "no box of kind %u is left once the character is out of the world: %u", box, Ecs::BoxCount(static_cast<Ecs::Box>(box)));
+        Fault(Ecs::BoxCount(static_cast<Ecs::Box>(box)) == 0, "no box of kind %u is left once the character is out of the world: %u", box, Ecs::BoxCount(static_cast<Ecs::Box>(box)));
     }
 }
 
@@ -299,11 +313,11 @@ static void CheckBoxesOf(Ecs::Box box, const char* name, const std::function<voi
         void* data = pointer(unit);
         held += data ? 1 : 0;
         std::string who = NameOf(unit->m_obj->m_guid.m_guid) + (inRange ? "" : " (out of range)");
-        Check(unit->m_entity != 0, "%s has an entity", who.c_str());
-        Check(Ecs::BoxOf(unit->m_entity, box) == data, "%s: the box of %s of its entity is the one the unit points at", who.c_str(), name);
-        Check((data != nullptr) == needed(unit), "%s: it has a box of %s (%s) exactly while it has something to keep there (%s)", who.c_str(), name, data ? "yes" : "no", needed(unit) ? "yes" : "no");
+        Fault(unit->m_entity != 0, "%s has an entity", who.c_str());
+        Fault(Ecs::BoxOf(unit->m_entity, box) == data, "%s: the box of %s of its entity is the one the unit points at", who.c_str(), name);
+        Fault((data != nullptr) == needed(unit), "%s: it has a box of %s (%s) exactly while it has something to keep there (%s)", who.c_str(), name, data ? "yes" : "no", needed(unit) ? "yes" : "no");
     });
-    Check(Ecs::BoxCount(box) == held, "%u boxes of %s in the world for %u units that hold one", Ecs::BoxCount(box), name, held);
+    Fault(Ecs::BoxCount(box) == held, "%u boxes of %s in the world for %u units that hold one", Ecs::BoxCount(box), name, held);
 }
 
 static void CheckBoxesNow() {
@@ -314,7 +328,7 @@ static void CheckBoxesNow() {
 static void CheckBoxesOfRound() {
     CheckBoxesOf(Ecs::BOX_COMBAT_ROUND, "round", [](CGUnit_C* unit) -> void* { return unit->m_attackRound; },
         [](CGUnit_C* unit) { return unit->m_attackRound && (unit->m_attackRound->m_round.attacker.m_guid || unit->m_attackRound->m_round.victim.m_guid); });
-    EachUnit([](CGUnit_C* unit, bool) { Check(!unit->m_attackRound || !unit->m_attackRound->m_held, "no function holds the round of %s between two frames", NameOf(unit->m_obj->m_guid.m_guid).c_str()); });
+    EachUnit([](CGUnit_C* unit, bool) { Fault(!unit->m_attackRound || !unit->m_attackRound->m_held, "no function holds the round of %s between two frames", NameOf(unit->m_obj->m_guid.m_guid).c_str()); });
 }
 
 // A sound ends by the clock of the sound card, and its box goes at the next frame its unit is drawn: a box found
@@ -327,7 +341,7 @@ static void CheckBoxesOfSound() {
         if (unit->m_sound && unit->m_sound->IsSilent() && inRange) {
             uint64_t guid = unit->m_obj->m_guid.m_guid;
             auto before = s_silent.find(guid);
-            Check(before == s_silent.end() || before->second != unit->m_sound, "%s: its box of sound goes once it holds no sound", NameOf(guid).c_str());
+            Fault(before == s_silent.end() || before->second != unit->m_sound, "%s: its box of sound goes once it holds no sound", NameOf(guid).c_str());
             silent[guid] = unit->m_sound;
         }
     });
@@ -344,7 +358,7 @@ static void CheckBoxesOfEffects() {
         if (unit->m_effects && unit->m_effects->HoldsNone() && inRange) {
             uint64_t guid = unit->m_obj->m_guid.m_guid;
             auto before = s_empty.find(guid);
-            Check(before == s_empty.end() || before->second != unit->m_effects, "%s: its box of effects goes once it holds none", NameOf(guid).c_str());
+            Fault(before == s_empty.end() || before->second != unit->m_effects, "%s: its box of effects goes once it holds none", NameOf(guid).c_str());
             empty[guid] = unit->m_effects;
         }
     });
@@ -495,10 +509,13 @@ static void CheckBoxes() {
     CheckBoxesOf(Ecs::BOX_PASSENGER, "passenger", [](CGUnit_C* unit) -> void* { return unit->m_vehiclePassenger; }, [](CGUnit_C* unit) { return unit->m_vehiclePassenger != nullptr; });
 }
 
+static void TellNewUnits();
+
 static void Drain() {
     TraceLines("ScriptedWorldRare_Lines");
     Show();
     CheckBoxes();
+    TellNewUnits();
 }
 
 // ---- The linker's --wrap: what is asked of the sound and of the texts over heads, while the scene listens.
@@ -511,9 +528,10 @@ extern "C" SI2_RESULT __real__ZN3SI215PlayMissedSoundEbPK8C3Vectori(bool oneHand
 extern "C" SI2_RESULT __real__ZN3SI221PlayWeaponSwooshSoundE22WEAPONSWING_SOUNDTYPESiPK8C3Vectorii(WEAPONSWING_SOUNDTYPES type, int32_t crit, const C3Vector* position, int32_t quiet, int32_t self);
 extern "C" void __real__Z20PlayerNameCreateTextP14PLAYERNAMEDESCjPKcPK9CImVectorPKi(PLAYERNAMEDESC* desc, uint32_t type, const char* text, const CImVector* color, const int32_t* pvpRank);
 
-static const char* KitName(int32_t soundKitId) {
+// A kit that does not exist is written without its number: the client may ask for one with a number it read nowhere.
+static std::string KitName(int32_t soundKitId) {
     SOUNDKITDEF* def = SI2::GetSoundKitDef(soundKitId);
-    return def && def->m_name ? def->m_name : "(no such kit)";
+    return def && def->m_name ? "kit " + std::to_string(soundKitId) + " " + def->m_name : "a kit that does not exist";
 }
 
 // A sound asked for with a place to keep it: written when the place is one of the five of a unit of the scene.
@@ -525,7 +543,7 @@ extern "C" SI2_RESULT __wrap__ZN3SI212PlaySoundKitEiPK8C3VectorP14SI2SoundHandle
         EachUnit([&](CGUnit_C* unit, bool inRange) {
             for (uint32_t i = 0; i < 5; i++) {
                 if (SoundOf(unit, i) == object) {
-                    Trace("  sound: %s of %s%s: kit %d %s, %s, answer %d, %s", SOUND_NAMES[i], NameOf(unit->m_obj->m_guid.m_guid).c_str(), inRange ? "" : " (out of range)", soundKitId, KitName(soundKitId),
+                    Trace("  sound: %s of %s%s: %s, %s, answer %d, %s", SOUND_NAMES[i], NameOf(unit->m_obj->m_guid.m_guid).c_str(), inRange ? "" : " (out of range)", KitName(soundKitId).c_str(),
                         position ? "at its place" : "at the listener", static_cast<int32_t>(result), SI2::IsPlaying(object) ? "it plays" : "it does not play");
                 }
             }
@@ -537,7 +555,7 @@ extern "C" SI2_RESULT __wrap__ZN3SI212PlaySoundKitEiPK8C3VectorP14SI2SoundHandle
 
 extern "C" SI2_RESULT __wrap__ZN3SI211PlayUISoundEi(int32_t soundKitId) {
     if (s_listening) {
-        Trace("  sound of the interface: kit %d %s", soundKitId, KitName(soundKitId));
+        Trace("  sound of the interface: %s", KitName(soundKitId).c_str());
     }
 
     return __real__ZN3SI211PlayUISoundEi(soundKitId);
@@ -609,6 +627,28 @@ static void SendHighestThreat(const Thing& unit, uint64_t highest, const Threats
     }
 
     out.Send(SMSG_HIGHEST_THREAT_UPDATE);
+}
+
+// A client that keeps whom a unit attacks inside the unit may start a new unit with what its memory held there. The
+// scene tells every new unit that it attacks nobody, as a server does with the first list it sends, so that nothing
+// after depends on it. A unit is new when its entity is.
+static void TellNewUnits() {
+    static std::map<uint64_t, uint64_t> s_told;
+    std::map<uint64_t, uint64_t> now;
+    EachUnit([&](CGUnit_C* unit, bool inRange) {
+        uint64_t guid = unit->m_obj->m_guid.m_guid;
+        auto told = s_told.find(guid);
+
+        if (told != s_told.end() && told->second == unit->m_entity) {
+            now[guid] = unit->m_entity;
+        } else if (inRange) {
+            now[guid] = unit->m_entity;
+            Thing who;
+            who.guid = guid;
+            SendHighestThreat(who, 0, {});
+        }
+    });
+    s_told = now;
 }
 
 static void SendThreatRemove(const Thing& unit, uint64_t who) {
