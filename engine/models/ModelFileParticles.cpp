@@ -3,6 +3,7 @@
 #include <bit>
 #include <cmath>
 #include <cstring>
+#include <deque>
 #include <vector>
 #include "engine/base/Jobs.h"
 #include "engine/base/Profile.h"
@@ -71,6 +72,9 @@ std::vector<Drawn> s_drawn;
 std::vector<std::byte> s_corners;
 std::vector<CParticleEmitter2::ParticleSource> s_sources;
 std::vector<CSortableParticleRecord> s_records;
+/// The lights of the rooms of the pass, one for each lighting met. A deque: the draws keep their addresses.
+std::deque<Modern::Light> s_roomLights;
+std::vector<const CM2Lighting*> s_roomLightings;
 ModelFileParticles::Counts s_counts;
 ModelFileParticles::Counts s_said;
 int32_t s_frameOfCounts = -1;
@@ -133,6 +137,27 @@ float Sample(const ModelLifeTrack<ModelFixed16>& track, float share, float other
     const float to = static_cast<float>(track.times[key + 1].value) * UNIT;
     const float next = static_cast<float>(track.values[key + 1].value) * UNIT;
     return to > from ? value + (next - value) * (share - from) / (to - from) : value;
+}
+
+/// The light of a model that stands in a room, null for one outside: the colours of the room in place of those of the frame.
+const Modern::Light* FindRoomLight(const CM2Lighting& lighting, const Modern::Light& ofFrame, const C44Matrix& toView) {
+    if (!(lighting.m_flags & CM2Lighting::INTERIOR)) {
+        return nullptr;
+    }
+
+    const auto found = std::ranges::find(s_roomLightings, &lighting);
+
+    if (found != s_roomLightings.end()) {
+        return &s_roomLights[found - s_roomLightings.begin()];
+    }
+
+    Modern::Light& light = s_roomLights.emplace_back(ofFrame);
+    const C3Vector& way = lighting.m_sunDir;
+    light.sunColour = { lighting.m_sunDiffuse.x, lighting.m_sunDiffuse.y, lighting.m_sunDiffuse.z };
+    light.sunDirection = { toView.a0 * way.x + toView.a1 * way.y + toView.a2 * way.z, toView.b0 * way.x + toView.b1 * way.y + toView.b2 * way.z, toView.c0 * way.x + toView.c1 * way.y + toView.c2 * way.z };
+    light.skyAmbient = light.horizonAmbient = light.groundAmbient = { lighting.m_sunAmbient.x, lighting.m_sunAmbient.y, lighting.m_sunAmbient.z };
+    s_roomLightings.push_back(&lighting);
+    return &light;
 }
 
 /// The word of a texture of an emitter. @return false when the model has none there
@@ -270,6 +295,8 @@ uint32_t ModelFileParticles::Write(const CM2Scene& scene, const C44Matrix& toVie
     s_vertices.clear();
     s_draws.clear();
     s_drawn.clear();
+    s_roomLights.clear();
+    s_roomLightings.clear();
 
     if (std::ranges::none_of(order, [&](uint32_t element) { return (elements[element].m_flags & M2Element::FLAGS::FILE_PARTICLES) != 0; })) {
         return s_pass;
@@ -338,6 +365,8 @@ uint32_t ModelFileParticles::Write(const CM2Scene& scene, const C44Matrix& toVie
         draw.doubled = ((data.flags & F_COLOURS_TWICE) ? 1u : 0u) | ((data.flags & F_ALPHA_TWICE) ? 2u : 0u);
         draw.colourScale = data.colorScale;
         draw.inRoom = model.m_currentLighting && (model.m_currentLighting->m_flags & CM2Lighting::INTERIOR) != 0;
+        // A particle without light of its own reads none.
+        draw.light = model.m_currentLighting && !draw.unlit ? FindRoomLight(*model.m_currentLighting, view.frame.frame.light, toView) : nullptr;
         draw.firstVertex = static_cast<uint32_t>(s_vertices.size());
         draw.vertexCount = WriteEmitter(emitter, data, model.m_frameOfReference, billboard);
 
