@@ -4,17 +4,27 @@
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
+#include <memory>
+#include <span>
 #include <string>
 #include <vector>
+#include "engine/base/Status.h"
+#include "engine/graphics/device/CGxDevice.h"
+#include "engine/graphics/device/Gx.h"
+#include "engine/graphics/device/gpu-resources/CGxTex.h"
+#include "engine/graphics/device/gpu-resources/CGxTexFlags.h"
+#include "engine/graphics/textures/Texture.h"
 #include "engine/models/M2Model.h"
 #include "engine/models/M2Shared.h"
 #include "engine/models/data/ModelData.h"
 #include "engine/services/WorldFileNames.h"
 #include "game/data/db/DBClient.h"
 #include "game/data/tables/CharacterLooks.h"
+#include "game/data/tables/ClientTables.h"
 #include "game/data/tables/CreatureLooks.h"
 #include "game/entities/appearance/CharacterChoices.h"
 #include "game/entities/appearance/CharacterComponent.h"
+#include "game/entities/appearance/CharacterSheet.h"
 #include "game/entities/corpses/Corpse.h"
 #include "game/entities/corpses/Corpses.h"
 #include "game/entities/manager/ObjectMgrClient.h"
@@ -281,6 +291,10 @@ constexpr uint32_t MOTTLED = 6528;
 constexpr uint32_t FACE_OF_OTHER_SKIN = 50245;
 // Eyes that do not glow: their texture is put together, and the mesh of what they reflect is shown.
 constexpr uint32_t DULL_EYES = 45121;
+// A face of the orcs that only a death knight may have.
+constexpr uint32_t FACE_OF_DEATH_KNIGHT = 393;
+// The texture of the eyes of a model.
+constexpr uint32_t EYES = 19;
 
 constexpr const char* ORC = "orcmale_hd";
 constexpr const char* UPRIGHT_ORC = "orcmaleupright";
@@ -288,6 +302,8 @@ constexpr const char* UPRIGHT_ORC = "orcmaleupright";
 Thing s_dead;
 Thing s_orc;
 Thing s_orcCorpse;
+Thing s_knight;
+Thing s_knightCorpse;
 std::vector<std::pair<uint64_t, uint32_t>> s_told;
 bool s_setting = false;
 
@@ -355,6 +371,121 @@ void TraceLook(uint64_t subject, const CCharacterComponent* component) {
     }
 
     Trace("%llX: model %u, race %u, sex %u, class %u, %u of %u kept; look%s; meshes %s", static_cast<unsigned long long>(subject), state.modelId, state.raceId, state.sexId, state.classId, state.keptCount, state.setCount, text.c_str(), MeshesOf(*component->m_data.model2).c_str());
+}
+
+/// The texture a model wears for one of its own kinds.
+const CGxTex* Worn(const CCharacterComponent& component, uint32_t kind) {
+    const CM2Model& model = *component.m_data.model2;
+    const auto textures = model.m_shared->Model().textures;
+
+    for (size_t i = 0; i < textures.size(); i++) {
+        if (textures[i].kind == kind && model.m_textures[i]) {
+            return TextureGetGxTex(model.m_textures[i], 0, nullptr);
+        }
+    }
+
+    return nullptr;
+}
+
+/// Whether the eyes of a character are put together, and not a file as it is.
+bool HasMadeEyes(const CCharacterComponent& component) {
+    const CGxTex *eyes = Worn(component, EYES), *skin = Worn(component, M2TEX_SKIN);
+    return eyes && skin && eyes->m_userFunc == skin->m_userFunc;
+}
+
+/// The frame a skin was given its pixels at.
+int32_t SkinFrame(const CCharacterComponent* component) {
+    const CGxTex* skin = component && component->GetBaseTexture() ? TextureGetGxTex(component->GetBaseTexture(), 0, nullptr) : nullptr;
+    return skin ? skin->m_writtenFrame : -1;
+}
+
+/// The two looks the dead goes to and from: in one its eyes are a file, in the other they are put together.
+const std::vector<GivenChoice> LOOK_A = { { 0, MOTTLED } };
+const std::vector<GivenChoice> LOOK_B = { { DEAD_SKIN, OTHER_SKIN }, { 0, FACE_OF_OTHER_SKIN }, { 0, DULL_EYES } };
+constexpr uint32_t HAIR_COLOR_A = 4;
+constexpr uint32_t HAIR_COLOR_B = 2;
+
+/// What the test of a change keeps: the pictures of the next skin, and textures that are read before those of the change.
+std::vector<std::shared_ptr<CharacterPicture>> s_skinPictures;
+std::vector<HTEXTURE> s_before;
+int32_t s_skinFrame = 0;
+bool s_skinWasFirst = false;
+
+/// Gives the dead a look and a colour of hair. The pictures of its new skin are read already, and what else the look needs has to
+/// wait for many others: a skin that is shown as soon as it is made is then seen on the old look.
+void Become(const std::vector<GivenChoice>& choices, uint32_t hairColor) {
+    CCharacterComponent* component = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(WOWGUID{ s_dead.guid }, TYPE_UNIT, __FILE__, __LINE__))->m_appearance->m_characterComponent;
+    CharacterValues values = CharacterChoices::ValuesOf(component->m_data.preferences);
+    values.hairColor = hairColor;
+    const CharacterLook look = CharacterLooks::Choose(*component->GetNewerModel(), values, choices);
+
+    for (const CharacterTexture& texture : look.textures) {
+        for (const CharacterLayer& layer : texture.layers) {
+            if (texture.type == M2TEX_SKIN) {
+                s_skinPictures.push_back(CharacterPicture::Of(layer.file));
+                s_skinPictures.back()->IsReady(true);
+            }
+        }
+    }
+
+    static size_t s_next = 0;
+    const std::span<const TextureFileRow> files = g_textureFileTable.Rows();
+
+    for (uint32_t opened = 0; opened < 1200 && s_next < files.size(); s_next += 7) {
+        char path[260];
+
+        if (WorldFileNames::Find(files[s_next].id, "blp", path, sizeof(path))) {
+            CStatus status;
+            const CGxTexFlags flags(GxTex_LinearMipLinear, 1, 1, 0, 0, 0, 1);
+
+            if (HTEXTURE texture = TextureCreate(path, flags, &status, 0)) {
+                s_before.push_back(texture);
+                opened++;
+            }
+        }
+    }
+
+    s_skinFrame = SkinFrame(component);
+    s_skinWasFirst = false;
+    component->SetHairColor(static_cast<int32_t>(hairColor), true, nullptr);
+    SetChoices(s_dead.guid, choices);
+}
+
+/// Whether the dead shows its last look whole. Asked at each frame, it sees a skin that changes before the rest.
+bool HasBecome() {
+    const CCharacterComponent* component = ComponentOf(s_dead.guid);
+    const bool whole = Shows(s_dead.guid, component, "scourgemale_hd");
+    s_skinWasFirst |= !whole && SkinFrame(component) != s_skinFrame;
+    return whole;
+}
+
+void CheckBecome(bool madeEyes) {
+    const CCharacterComponent* component = ComponentOf(s_dead.guid);
+    TraceLook(s_dead.guid, component);
+    Check(!s_skinWasFirst, "the skin changed with the rest of the look, not before");
+    Check(SkinFrame(component) != s_skinFrame, "the skin changed");
+    Check(HasMadeEyes(*component) == madeEyes, "the eyes are %s", madeEyes ? "put together" : "a file as it is");
+    s_skinPictures.clear();
+
+    for (const HTEXTURE texture : s_before) {
+        TextureClose(texture);
+    }
+
+    s_before.clear();
+}
+
+/// How many times the interface was told that the model of the target changed.
+int32_t ModelsTold() {
+    std::string count;
+    return LuaGlobal("ScriptedModelsTold", count) ? atoi(count.c_str()) : 0;
+}
+
+int32_t s_modelsTold = 0;
+
+/// Whether the five numbers of a character give it a choice.
+bool IsGiven(const CCharacterComponent* component, uint32_t choice) {
+    const std::vector<GivenChoice> look = CharacterLooks::Judge(*component->GetNewerModel(), CharacterChoices::ValuesOf(component->m_data.preferences), {}, {});
+    return std::any_of(look.begin(), look.end(), [choice](const GivenChoice& one) { return one.choice == choice; });
 }
 
 bool CorpseHas(const char* model) {
@@ -461,9 +592,63 @@ void SceneCharacterChoices(Script& script) {
         TraceLook(s_player, ComponentOf(s_player));
         SetChoices(s_player, { { 0, UPRIGHT } });
     });
-    script.When("the character stands upright once more", [] { return Shows(s_player, ComponentOf(s_player), UPRIGHT_ORC); }, 60000);
+    script.When("the character stands upright once more", [] { return Shows(s_player, ComponentOf(s_player), UPRIGHT_ORC); }, 60000, [] {
+        CGGameUI::Target(WOWGUID{ s_dead.guid });
+        Become(LOOK_A, HAIR_COLOR_A);
+    });
+
+    // ---- A look changes in one frame, and a texture may be a file in one look and put together in the next
+    script.When("the dead has another skin, other hair and other eyes", HasBecome, 60000, [] {
+        CheckBecome(false);
+        Become(LOOK_B, HAIR_COLOR_B);
+    });
+    script.When("it has the look before again", HasBecome, 60000, [] {
+        CheckBecome(true);
+        Become(LOOK_A, HAIR_COLOR_A);
+    });
+    script.When("and the other one again", HasBecome, 60000, [] {
+        CheckBecome(false);
+        g_theGxDevicePtr->DeviceSetBaseMipLevel(g_theGxDevicePtr->DeviceBaseMipLevel());
+        s_skinFrame = SkinFrame(ComponentOf(s_dead.guid));
+    });
+    script.When("the card lost its textures: the skin is given again", [] { return SkinFrame(ComponentOf(s_dead.guid)) != s_skinFrame; }, 60000);
+    script.After(500, "the dead changes once more", [] { Become(LOOK_B, HAIR_COLOR_B); });
+    script.When("it still follows its choices", HasBecome, 60000, [] {
+        CheckBecome(true);
+        RunLua("ScriptedModelsTold = 0 local f = CreateFrame('Frame') f:RegisterEvent('UNIT_MODEL_CHANGED') f:SetScript('OnEvent', function(_, _, unit) if unit == 'target' then ScriptedModelsTold = ScriptedModelsTold + 1 end end)");
+    });
+    // The frames of the interface copy a model when they are told: before the new look is there they would keep the old one.
+    script.After(500, "the dead has the colour of its hair from the server", [] {
+        Update update;
+        s_dead.SetBytes(F_PLAYER_BYTES, 1, 1, 3, HAIR_COLOR_A + 1);
+        update.Values(s_dead, { F_PLAYER_BYTES });
+        update.Send();
+    });
+    script.When("it has it", [] {
+        const CCharacterComponent* component = ComponentOf(s_dead.guid);
+        const bool whole = component->m_data.preferences.m_hairColorId == HAIR_COLOR_A + 1 && !(component->m_flags & CCharacterComponent::FLAGS::TEXTURES_AND_GEOSETS_DIRTY);
+        s_modelsTold = whole ? s_modelsTold : ModelsTold();
+        return whole;
+    }, 60000);
+    script.After(200, "the interface was told once it was there", [] {
+        Check(ModelsTold() > s_modelsTold, "told %d times before, %d after", s_modelsTold, ModelsTold());
+        const float ahead[2] = { std::cos(SPOT[3]), std::sin(SPOT[3]) };
+        s_knight = MakePerson(702, "2:0:1:9:3:2:1:6", SPOT[0] + ahead[0] * 3.0f, SPOT[1] + ahead[1] * 3.0f, SPOT[3] + 3.14159f);
+        s_knightCorpse = MakeCorpse(802, s_knight, SPOT[0] - ahead[0] * 3.0f, SPOT[1] - ahead[1] * 3.0f);
+        Update().Create(s_knight).Create(s_knightCorpse).Send();
+    });
+    script.When("a death knight and its corpse are there", [] {
+        const Corpse corpse = Corpse::Find(WOWGUID{ s_knightCorpse.guid });
+        const CCharacterComponent* lies = corpse ? corpse.State().m_component : nullptr;
+        return Shows(s_knight.guid, ComponentOf(s_knight.guid), ORC) && lies && lies->GetNewerModel() && !(lies->m_flags & CCharacterComponent::FLAGS::TEXTURES_AND_GEOSETS_DIRTY); }, 60000, [] {
+        const CCharacterComponent* lies = Corpse::Find(WOWGUID{ s_knightCorpse.guid }).State().m_component;
+        Check(IsGiven(ComponentOf(s_knight.guid), FACE_OF_DEATH_KNIGHT), "the death knight has a face of its class");
+        Check(IsGiven(lies, FACE_OF_DEATH_KNIGHT), "its corpse, which does not say its class, has the same face");
+        Trace("the death knight: meshes %s; bone sets%s", MeshesOf(*ComponentOf(s_knight.guid)->m_data.model2).c_str(), BoneSetsOf(*ComponentOf(s_knight.guid)).c_str());
+        Trace("its corpse: meshes %s; bone sets%s", MeshesOf(*lies->m_data.model2).c_str(), BoneSetsOf(*lies).c_str());
+    });
     script.After(static_cast<uint32_t>(atoi(Option("hold", "3000"))), "they go", [] {
-        Update().OutOfRange({ s_dead.guid, s_orc.guid, s_orcCorpse.guid }).Send();
+        Update().OutOfRange({ s_dead.guid, s_orc.guid, s_orcCorpse.guid, s_knight.guid, s_knightCorpse.guid }).Send();
     });
     script.After(200, "their lists stay", [] {
         Check(!CharacterChoices::Read(s_orc.guid).isDrawn, "the orc is no longer there");
