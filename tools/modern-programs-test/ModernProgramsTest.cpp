@@ -17,6 +17,7 @@
 //   --damaged <n>                   does not translate the folder: damages its containers and programs, cases 0 to
 //                                   n - 1 (Damaged.cpp)
 //   --damaged-first <n>             starts at this case, so that several runs can share the cases
+//   --list                          only the checks of the list of programs, with the folder if one is given
 //   --seed <n>                      the damages are the same for the same seed
 //   --spirv-tools <dll>             the validator; default: the one of the SDK the client was built with
 //   --dxc <exe>                     the HLSL compiler; default: the one the client was built with
@@ -54,6 +55,7 @@ struct Arguments {
     fs::path dump;
     unsigned threads = std::max(1u, std::thread::hardware_concurrency());
     bool oneThreadToo = false;
+    bool listOnly = false;
     bool bonesApart = false;
     uint32_t damaged = 0;
     uint32_t damagedFirst = 0;
@@ -431,6 +433,8 @@ int main(int argc, char** argv) {
             arguments.dump = argv[++i];
         } else if (argument == "--bones") {
             arguments.bonesApart = true;
+        } else if (argument == "--list") {
+            arguments.listOnly = true;
         } else if (argument == "--one-thread-too") {
             arguments.oneThreadToo = true;
         } else if (argument == "--damaged" && hasValue) {
@@ -444,7 +448,7 @@ int main(int argc, char** argv) {
         } else if (argument == "--seed" && hasValue) {
             arguments.seed = strtoull(argv[++i], nullptr, 10);
         } else if (argument.rfind("--", 0) == 0) {
-            printf("usage: ModernProgramsTest [--form natural|single|numbered] [--bones] [--threads <n>] [--one-thread-too] [--dump <folder>] [--damaged <n>] [--damaged-first <n>] [--seed <n>] [--spirv-tools <dll>] [--dxc <exe>] [<folder of containers> [<folder of expected modules>]]\n");
+            printf("usage: ModernProgramsTest [--form natural|single|numbered] [--bones] [--threads <n>] [--one-thread-too] [--dump <folder>] [--damaged <n>] [--damaged-first <n>] [--seed <n>] [--list] [--spirv-tools <dll>] [--dxc <exe>] [<folder of containers> [<folder of expected modules>]]\n");
             return 2;
         } else {
             positional.push_back(argument);
@@ -469,6 +473,22 @@ int main(int argc, char** argv) {
     }
 
     uint32_t wrong = 0;
+
+    {
+        const uint32_t failed = RunListChecks();
+        printf("checks on the list of programs: %u wrong\n", failed);
+        wrong += failed;
+    }
+
+    if (arguments.listOnly) {
+        if (!arguments.folder.empty()) {
+            const uint32_t failed = RunListFolderChecks(arguments.folder, arguments.validatorDll, arguments.threads);
+            printf("checks on the list of programs with the folder: %u wrong\n", failed);
+            wrong += failed;
+        }
+
+        return wrong == 0 ? 0 : 1;
+    }
 
     {
         const Validator validator(arguments.validatorDll);
@@ -542,6 +562,9 @@ int main(int argc, char** argv) {
             const uint32_t failedPasses = RunPassFolderChecks(arguments.folder, Validator(arguments.validatorDll));
             printf("checks on the passes' programs of the folder: %u wrong\n", failedPasses);
             wrong += failedPasses;
+            const uint32_t failedList = RunListFolderChecks(arguments.folder, arguments.validatorDll, arguments.threads);
+            printf("checks on the list of programs with the folder: %u wrong\n", failedList);
+            wrong += failedList;
             const uint32_t failedFog = RunFogFolderChecks(arguments.folder, Validator(arguments.validatorDll));
             printf("checks on the fog's programs of the folder: %u wrong\n", failedFog);
             wrong += failedFog;
