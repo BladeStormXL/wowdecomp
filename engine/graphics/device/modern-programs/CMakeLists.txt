@@ -12,8 +12,13 @@ add_library(ModernPrograms STATIC
     Ground.cpp
     Ground.h
     Layout.h
+    Model.cpp
+    Model.h
     Program.cpp
     Program.h
+    Scene.cpp
+    Scene.h
+    SceneBlocks.h
     SpirvBarycentrics.cpp
     SpirvBarycentrics.h
     SpirvModule.h

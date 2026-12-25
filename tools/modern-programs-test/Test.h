@@ -119,6 +119,22 @@ uint32_t RunBuildingChecks();
 uint32_t RunBuildingFolderChecks(const std::filesystem::path& folder, const Validator& validator);
 
 /**
+ * The checks of the models: the choice of programs for every shader of the newer and of the stock files, every blend, quality and
+ * way, the sizes and the places of what the blocks hold, the bones written apart from the rest, and fills from several threads.
+ *
+ * @return the number of failed checks, each printed
+ */
+uint32_t RunModelChecks();
+
+/**
+ * With a player's files: every program the choice can give for a model is in the folder, translates for its stage, is valid, and
+ * reads no register, no list and no vertex location but those the library names.
+ *
+ * @return the number of failed checks, each printed
+ */
+uint32_t RunModelFolderChecks(const std::filesystem::path& folder, const Validator& validator);
+
+/**
  * The checks on small programs written in the test and compiled when it runs: what the layout has no place for is
  * refused, and a translated program reads the record of its draw, at the bytes of the layout, from the binding of
  * its stage.
