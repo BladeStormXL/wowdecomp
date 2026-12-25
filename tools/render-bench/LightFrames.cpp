@@ -559,9 +559,9 @@ bool ShapesAgree(const DayNight::LightCover& cover) {
     agree = agree && ((cover.given & Column::FOG_HEIGHT_COEFFICIENTS) != 0) == (curved || curvedAfter);
     g_lineShapes += curved != curvedAfter;
 
-    // The curve by height: four zeros beside a curve are the straight line, whose third number is 1. It is never held.
+    // The curve by height: four zeros beside a curve are the straight line, whose second number is 1. It is never held.
     for (uint32_t i = 0; i < 4; i++) {
-        const float line = i == 2 && curved != curvedAfter ? 1.0f : 0.0f;
+        const float line = i == 1 && curved != curvedAfter ? 1.0f : 0.0f;
         compare(cover.data.fogHeightCoefficients[i], curved ? before.fogHeightCoefficients[i] : line, curvedAfter ? after.fogHeightCoefficients[i] : line, true, true);
     }
 
@@ -602,7 +602,7 @@ bool RowsAgree(const DayNight::LightCover& cover, int32_t time) {
 
 /**
  * The curve by height as the time passes each row of every set: just before the row and just after it, read the way
- * LightCover asks for, 0, 0, 1, 0 when neither row has one.
+ * LightCover asks for, 0, 1, 0, 0 when neither row has one.
  *
  * @return    how many rows the curve changes at once at
  */
@@ -627,7 +627,7 @@ uint32_t CheckCurvesMeet(FILE* file) {
             bool apart = false;
 
             for (uint32_t number = 0; number < 4; number++) {
-                const float line = number == 2 ? 1.0f : 0.0f;
+                const float line = number == 1 ? 1.0f : 0.0f;
                 const float last = givenBefore & Column::FOG_HEIGHT_COEFFICIENTS ? before.fogHeightCoefficients[number] : line;
                 const float next = givenAfter & Column::FOG_HEIGHT_COEFFICIENTS ? after.fogHeightCoefficients[number] : line;
                 apart = apart || !(std::fabs(last - next) <= 1.0e-5f * std::max({ std::fabs(last), std::fabs(next), 1.0f }));

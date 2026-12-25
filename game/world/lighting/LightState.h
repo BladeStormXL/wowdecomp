@@ -75,9 +75,11 @@ struct FogCurve {
  * are 0 the row has no such curve, while a single 0 is a number of the curve. This is deduced from the numbers, which
  * look like the cubics of a fog that ends: it is not proved.
  *
- * FogHeightCoefficients is in neither. Four zeros there stand for 0, 0, 1, 0: a straight line over the band the scaler
+ * FogHeightCoefficients is in neither. Four zeros there stand for 0, 1, 0, 0: a straight line over the band the scaler
  * gives. This is deduced as well, and not proved: nearly all the rows with four zeros beside a row with a curve have a
  * scaler and a density by height, so they have that fog, and four zeros taken as they are would make it nothing.
+ * Its constant is the first of the four: read so, nine curves in ten go from 0 to 1 and only rise, and the plainest is a
+ * straight line. This is deduced from the numbers too. The two other curves are supposed to have the same order.
  *
  * In the other columns 0 is a value like any other.
  */
@@ -204,9 +206,9 @@ struct LightCover {
     /// before that one gives to what the row after it gives, or to 0. A reader that wants it smooth has `before`,
     /// `after` and `t`. The colours of the state do not change at once.
     ///
-    /// `fogHeightCoefficients` is always mixed. When all four are 0 in one row only, that row counts as 0, 0, 1, 0, the
+    /// `fogHeightCoefficients` is always mixed. When all four are 0 in one row only, that row counts as 0, 1, 0, 0, the
     /// straight line: a curve is the sum of its coefficients, so the four mixed are the mix of the two curves. When all
-    /// four are 0 in both rows they are 0 here and the bit of `given` is not set: the reader is to take 0, 0, 1, 0
+    /// four are 0 in both rows they are 0 here and the bit of `given` is not set: the reader is to take 0, 1, 0, 0
     /// itself, by the bit and not by the zeros, and the curve then never changes at once from one row to the next.
     ///
     /// `shadowOpacity` is 0 in many rows of the newer file, and such a row still has cast shadows at full strength

@@ -240,7 +240,7 @@ void CheckOneCover() {
     Expect(Near(fog.density, 0.003f, 1.0e-9f) && Near(fog.heightDensity, 0.0015f, 1.0e-9f), "the densities are for a yard");
     Expect(fog.height == 50.0f && fog.heightRange == 1.0f / 300.0f, "the plane and the band");
     Expect(fog.colourDistance == 2000.0f && fog.colourStart == 0.0f, "the distance of the far colour");
-    Expect(fog.heightCurve == std::array<float, 4>{ 0.00255f, 0.50607f, 0.36676f, 0.11429f }, "the curve of the height");
+    Expect(fog.heightCurve == std::array<float, 4>{ 0.11429f, 0.36676f, 0.50607f, 0.00255f }, "the curve of the height, the third power first");
     Expect(fog.sunStrength == 0.0f && fog.sunCone == 0.0f, "a sun without a colour is no sun, whatever its strength and its cone");
     Expect(fog.start == 0.0f && fog.end == neutral.end && fog.offset == 0.0f && fog.heightSlack == 0.0f && fog.endShare == 1.0f && fog.endFar == 1.0f && fog.endNear == 0.0f, "the rest is neutral");
     Expect(IsSound(list) && BlockIsFinite(list), "one cover: sound");
@@ -554,7 +554,7 @@ void CheckTimes() {
     AddCover(state, full, sunny, 0.0f, 1.0f);
     GroundFog fog = FogsOf(state).fogs[0];
     Expect(fog.weight == 1.0f && fog.density == 3.0f / 1000.0f && fog.heightDensity == 1.5f / 1000.0f && fog.height == 50.0f && fog.heightRange == 1.0f / 300.0f && fog.colourDistance == 2000.0f && fog.sunStrength == 0.0f &&
-            fog.heightCurve == std::array<float, 4>{ 0.00255f, 0.50607f, 0.36676f, 0.11429f } && Same(fog.nearColour, Rgb(0x5F, 0x4C, 0x5A)) && Same(fog.lowFarColour, Rgb(0x85, 0x68, 0x5C)),
+            fog.heightCurve == std::array<float, 4>{ 0.11429f, 0.36676f, 0.50607f, 0.00255f } && Same(fog.nearColour, Rgb(0x5F, 0x4C, 0x5A)) && Same(fog.lowFarColour, Rgb(0x85, 0x68, 0x5C)),
         "at the row before the fog is that row");
     state.covers[0].t = 1.0f;
     fog = FogsOf(state).fogs[0];
@@ -801,8 +801,8 @@ LightDataRow OtherFullRow() {
     row.sunFogAngle = 0.5f;
     row.sunFogStrength = 1.0f;
     row.fogHeightCoefficients[0] = 0.0f;
-    row.fogHeightCoefficients[1] = 1.0f;
-    row.fogHeightCoefficients[2] = 0.0f;
+    row.fogHeightCoefficients[1] = 0.0f;
+    row.fogHeightCoefficients[2] = 1.0f;
     row.fogHeightCoefficients[3] = 0.0f;
     return row;
 }
@@ -958,9 +958,9 @@ void CheckRandomSweeps() {
             row.sunFogStrength = number(0.1f, 1.0f);
 
             if (below(3)) {
-                const float square = number(0.0f, 1.0f);
-                row.fogHeightCoefficients[1] = square;
-                row.fogHeightCoefficients[2] = 1.0f - square;
+                const float straight = number(0.0f, 1.0f);
+                row.fogHeightCoefficients[1] = straight;
+                row.fogHeightCoefficients[2] = 1.0f - straight;
             }
         }
 
