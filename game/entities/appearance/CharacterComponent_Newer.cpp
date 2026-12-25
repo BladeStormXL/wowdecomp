@@ -37,6 +37,9 @@ constexpr uint32_t CAPE_GROUP = 15;
 
 /// The level of the setting of the textures of characters at which a newer skin has its own size.
 constexpr uint32_t WHOLE_LEVEL = 8;
+/// The texture of the eyes, and how many times it is halved from the size of the skin.
+constexpr uint32_t EYES = 19;
+constexpr uint32_t EYES_LEVEL = 3;
 
 uint32_t MeshOf(uint32_t group, uint32_t mesh) {
     return group * CHARACTER_GEOSET_ID::GROUP_SIZE + mesh;
@@ -274,7 +277,7 @@ void CCharacterComponent::AskNewerSheets() {
         return;
     }
 
-    const uint32_t smaller = CCharacterComponent::s_mipLevels < WHOLE_LEVEL ? WHOLE_LEVEL - CCharacterComponent::s_mipLevels : 0;
+    const uint32_t setting = CCharacterComponent::s_mipLevels < WHOLE_LEVEL ? WHOLE_LEVEL - CCharacterComponent::s_mipLevels : 0;
     const bool noPants = this->m_flags & FLAGS::HIDE_PANTS_AND_BELT;
 
     for (const CharacterTexture& texture : newer.look.textures) {
@@ -283,6 +286,8 @@ void CCharacterComponent::AskNewerSheets() {
         if (IsOnePicture(texture) || (skin && newer.baked)) {
             continue;
         }
+
+        const uint32_t smaller = texture.type == EYES ? EYES_LEVEL : setting;
 
         std::vector<CharacterSheetLayer> layers;
         const auto lay = [&](const std::shared_ptr<CharacterPicture>& picture, CharacterBlend blend, int32_t x, int32_t y, int32_t width, int32_t height) {
@@ -355,7 +360,7 @@ void CCharacterComponent::AskNewerSheets() {
             sheet = newer.sheets.end() - 1;
         }
 
-        sheet->sheet->Ask(std::max(layout->width >> smaller, 8u), std::max(layout->height >> smaller, 8u), this->m_gxTexFormat, std::move(layers));
+        sheet->sheet->Ask(std::max(layout->width >> smaller, 8u), std::max(layout->height >> smaller, 8u), skin ? this->m_gxTexFormat : GxTex_Argb8888, std::move(layers));
     }
 }
 
