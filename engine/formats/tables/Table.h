@@ -265,6 +265,12 @@ class Table {
                 this->m_index.Set(loading.ids[row], static_cast<uint32_t>(row));
             }
         }
+        // The same for the rows that lost their id to a newer one: FindOf gives the last record too.
+        for (size_t shadow = 0; shadow < this->m_shadows.size(); ++shadow) {
+            if (this->m_shadowKinds[shadow] == SourceKind::Stock) {
+                this->m_shadowIndex.Set(loading.shadowIds[shadow], static_cast<uint32_t>(shadow));
+            }
+        }
         if constexpr (ReadsStock<Row>) {
             // In the order of the file: of two records of one id in a 3.3.5 file the last one counts, as its id finds it.
             for (size_t shadow = 0; rule.modernWins && shadow < this->m_shadows.size(); ++shadow) {
