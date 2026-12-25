@@ -5,6 +5,7 @@
 
 namespace GxVk {
 
+class GroundPipelines;
 class TranslatedPrograms;
 
 /** The two programs of a draw, once somebody has them. */
@@ -27,6 +28,8 @@ struct FoundPrograms {
  * Two programs of the player's files, for a device. It never waits: both are asked for before one of them is looked at.
  */
 FoundPrograms FindPlayerPrograms(TranslatedPrograms& programs, Pipelines& pipelines, const ModernPrograms::ProgramPair& chosen);
+/// The same, with the programs made by the thread of `maker`: for who has many of them.
+FoundPrograms FindPlayerPrograms(TranslatedPrograms& programs, GroundPipelines& maker, const ModernPrograms::ProgramPair& chosen);
 
 /// From the view to the clip space of this device, where up is the other way than in the one the caller has.
 ModernPrograms::Matrix TurnOver(ModernPrograms::Matrix viewToClip);
