@@ -29,6 +29,7 @@
 #include "game/world/buildings/CMapObj.h"
 #include "game/world/buildings/MapObjDef.h"
 #include "game/world/buildings/MapObjGroup.h"
+#include "game/world/buildings/StockBuildingLight.h"
 #include "game/world/lighting/DayNight.h"
 #include "game/world/lighting/DayNight__DNInfo.h"
 #include "game/world/lighting/MapLight.h"
@@ -56,9 +57,12 @@ struct SeenThrough {
     /// Of its group, from the camera, and the place of the group among those of the frame.
     float distance;
     uint32_t group;
+    /// Without vertices for a part of a stock building: no program of ours draws it.
     WorldDraw draw;
     GxVk::InstanceGpu instance;
     BuildingPart part;
+    /// As in BuildingsInView::stockOf.
+    uint32_t stock;
 };
 
 /** What is drawn while the program of a surface is not ready: it reads the same record, and no more than its first texture. */
@@ -67,7 +71,15 @@ constexpr uint32_t PLAIN = GXVK_FORMULA_BUILDING_ONE_LAYER;
 /** Of a placed building: the record of our own programs, and the place in the scene of the player's. */
 struct PlacedNumbers {
     uint32_t object = 0;
+    /// And one more: 0 is not yet.
     uint32_t place = 0;
+};
+
+/** A group of a stock building that the programs of the player's files are to draw, all of it or nothing. */
+struct StockGroup {
+    CMapObjDefGroup* placed = nullptr;
+    /// The programs of the game have to draw it in this view.
+    bool isLeft = false;
 };
 
 /** What the visible buildings of a frame have in common. */
@@ -75,7 +87,9 @@ struct BuildingsInView {
     uint32_t number = 0;
     /// Between Begin and End, and once one of the groups is for us.
     bool open = false;
+    /// The records of our own programs are there.
     bool prepared = false;
+    bool sceneAsked = false;
     /// Something was left out.
     bool refused = false;
     uint32_t view = 0;
@@ -85,7 +99,13 @@ struct BuildingsInView {
     /// The instance of a draw has the same place in its list.
     std::vector<WorldDraw> draws;
     std::vector<GxVk::InstanceGpu> instances;
+    /// Of each of the draws: the place of its group in stockGroups, and one more. 0 for one of a newer building.
+    std::vector<uint32_t> stockOf;
     std::vector<SeenThrough> seenThrough;
+    /// Until the next Begin, for DrawSeenThrough.
+    std::vector<StockGroup> stockGroups;
+    std::vector<CMapObjDefGroup*> left;
+    BuildingDraw::StockCounts stockCounts;
     /// The programs of the player's files are asked: the scene is for them, and the parts are draws, then seenThrough.
     bool hasScene = false;
     /// The scene was opened for this view, by a building or by the passes: it holds until the next Begin, for who shares it.
@@ -100,7 +120,7 @@ struct BuildingsInView {
 
 struct Placed {
     const CMapObjDef* def = nullptr;
-    const CMapObjDefGroup* group = nullptr;
+    CMapObjDefGroup* group = nullptr;
     const CM2Lighting* lighting = nullptr;
     bool highlighted = false;
     uint32_t place = 0;
@@ -108,6 +128,10 @@ struct Placed {
     uint32_t lights[LIGHTINGS][2] = {};
     /// Those of the scene, and one more: 0 is not yet.
     uint32_t sceneLights[LIGHTINGS] = {};
+    /// The same of a stock building, by StockLightNumber.
+    std::array<uint32_t, 64> stockLights = {};
+    /// As in BuildingsInView::stockOf, once it is there.
+    uint32_t stock = 0;
 };
 
 BuildingsInView s_frame;
@@ -128,7 +152,29 @@ void Set(GxVk::float3& target, const CImVector& color) {
     target[2] = value.z;
 }
 
-/** What the groups of a frame share, added when the first of them comes: most places have no newer building. */
+/**
+ * Opens the scene for the programs of the player's files when the first group for them comes.
+ *
+ * @return false when the player has none
+ */
+bool OpenScene() {
+    if (!s_frame.sceneAsked) {
+        s_frame.sceneAsked = true;
+        BuildingRenderer* const players = s_playersPrograms ? g_theGxDevicePtr->Buildings() : nullptr;
+        s_frame.hasScene = players && players->HasPrograms();
+
+        if (s_frame.hasScene) {
+            C44Matrix view;
+            GxXformView(view);
+            s_frame.scene.Open(view);
+            s_frame.isSceneOpen = true;
+        }
+    }
+
+    return s_frame.hasScene;
+}
+
+/** What the newer groups of a frame share, added when the first of them comes: most places have none. */
 bool PrepareFrame(WorldRenderer& renderer) {
     if (!s_frame.prepared) {
         s_frame.prepared = true;
@@ -141,13 +187,7 @@ bool PrepareFrame(WorldRenderer& renderer) {
         s_frame.view = renderer.AddView(record);
         // Where they have no room the walls are drawn without shadows, for one frame.
         s_frame.shadows = ScreenPassDraw::ShowsSunShadows() ? AddShadowRecords(renderer, view) : ShadowNumbers();
-        BuildingRenderer* const players = s_playersPrograms ? g_theGxDevicePtr->Buildings() : nullptr;
-        s_frame.hasScene = players && players->HasPrograms();
-
-        if (s_frame.hasScene) {
-            s_frame.scene.Open(view);
-            s_frame.isSceneOpen = true;
-        }
+        OpenScene();
     }
 
     return s_frame.view != 0;
@@ -186,8 +226,19 @@ C44Matrix RelativeToCamera(const CMapObjDef& def) {
     return toWorld;
 }
 
-/** The placed building, relative to the camera. */
-PlacedNumbers FindObject(WorldRenderer& renderer, const CMapObjDef& def) {
+/** The place in the scene of a placed building. */
+uint32_t FindPlace(const CMapObjDef& def) {
+    PlacedNumbers& numbers = s_frame.objects[&def];
+
+    if (!numbers.place) {
+        numbers.place = s_frame.scene.AddPlace(RelativeToCamera(def)) + 1;
+    }
+
+    return numbers.place - 1;
+}
+
+/** The placed building, relative to the camera: its number among the objects of our own programs. */
+uint32_t FindObject(WorldRenderer& renderer, const CMapObjDef& def) {
     PlacedNumbers& numbers = s_frame.objects[&def];
 
     if (!numbers.object) {
@@ -197,13 +248,9 @@ PlacedNumbers FindObject(WorldRenderer& renderer, const CMapObjDef& def) {
         record.scale = C3Vector(toWorld.a0, toWorld.a1, toWorld.a2).Mag();
         record.color = UINT32_MAX;
         numbers.object = renderer.AddObjects({ &record, 1 });
-
-        if (s_frame.hasScene) {
-            numbers.place = s_frame.scene.AddPlace(toWorld);
-        }
     }
 
-    return numbers;
+    return numbers.object;
 }
 
 void SetFog(GxVk::LightGpu& light, bool fogged, bool inside) {
@@ -386,20 +433,58 @@ bool FindTextures(WorldRenderer& renderer, const BuildingMaterial& material, std
     return true;
 }
 
+/** What is kept of a material. */
+BuildingDrawData::Material& DrawnMaterial(CMapObj& building, uint32_t index) {
+    if (!building.drawData) {
+        building.drawData = std::make_unique<BuildingDrawData>();
+        building.drawData->materials.resize(building.root->materials.size());
+    }
+
+    return building.drawData->materials[index];
+}
+
+/**
+ * The textures of a material of a stock building, for the programs of the player's files alone.
+ *
+ * @return null while one is on its way
+ */
+BuildingDrawData::Material* FindStockMaterial(WorldRenderer& renderer, CMapObj& building, uint32_t index) {
+    BuildingDrawData::Material& drawn = DrawnMaterial(building, index);
+
+    if (drawn.frame == s_frame.number) {
+        return drawn.ready ? &drawn : nullptr;
+    }
+
+    const uint32_t replacements = TextureReplacements();
+    drawn.frame = s_frame.number;
+    drawn.surfaces = {};
+
+    if (!drawn.ready || drawn.replacements != replacements) {
+        drawn.words = {};
+        drawn.ready = FindTextures(renderer, building.root->materials[index], drawn.words);
+        drawn.replacements = replacements;
+    }
+
+    return drawn.ready ? &drawn : nullptr;
+}
+
+/** As the game chooses its program, for the batches of the unified renderer and the others. */
+uint32_t StockShader(const BuildingMaterial& material) {
+    const bool isPlain = material.shader == static_cast<uint32_t>(BuildingMaterial::FileShader::Diffuse) && !material.blendMode;
+    return isPlain && !TextureIsOpaque(material.textures[BuildingMaterial::MAPID_DIFFUSE]) ? static_cast<uint32_t>(BuildingMaterial::FileShader::Opaque) : material.shader;
+}
+
+uint32_t StockLightNumber(const BuildingScene::GroupLight& light) {
+    return (light.isWindow ? 1 : 0) + (light.isBetween ? 2 : 0) + (light.isUnlit ? 4 : 0) + (light.isLitAsOutside ? 8 : 0) + (light.isHighlighted ? 16 : 0) + (light.hasRoomFog ? 32 : 0);
+}
+
 /**
  * Writes the record of a material the first time all its textures are there, and again when one of them has another number.
  *
  * @return null while a texture is on its way, or without room
  */
 BuildingDrawData::Material* FindMaterial(WorldRenderer& renderer, CMapObj& building, uint32_t index) {
-    const std::span<const BuildingMaterial> materials = building.root->materials;
-
-    if (!building.drawData) {
-        building.drawData = std::make_unique<BuildingDrawData>();
-        building.drawData->materials.resize(materials.size());
-    }
-
-    BuildingDrawData::Material& drawn = building.drawData->materials[index];
+    BuildingDrawData::Material& drawn = DrawnMaterial(building, index);
 
     if (drawn.frame == s_frame.number) {
         return drawn.ready ? &drawn : nullptr;
@@ -414,7 +499,7 @@ BuildingDrawData::Material* FindMaterial(WorldRenderer& renderer, CMapObj& build
         return &drawn;
     }
 
-    const BuildingMaterial& material = materials[index];
+    const BuildingMaterial& material = building.root->materials[index];
     std::array<uint32_t, BuildingMaterial::MAX_TEXTURES> words = {};
     drawn.ready = false;
 
@@ -501,6 +586,141 @@ class PlayersDraws {
     bool m_begins = true;
 };
 
+/// @param stock  as in BuildingsInView::stockOf
+bool IsLeft(uint32_t stock) {
+    return stock && s_frame.stockGroups[stock - 1].isLeft;
+}
+
+/** Whether the programs of the player's files are to draw a building: the stock ones stay with the game on the maps of the newer files. */
+bool TakesStock(const BuildingRoot& root) {
+    return !root.filesByNumber && !CMap::s_map.filesByNumber && CMap::DrawsNewer();
+}
+
+/** AddGroup for a group of a stock building. What it cannot give to the programs of the player's files leaves the whole group to the game. */
+bool AddStockGroup(WorldRenderer& renderer, CMapObjGroup& group, uint32_t index) {
+    if (!OpenScene()) {
+        return false;
+    }
+
+    if (!s_placed.stock) {
+        s_frame.stockGroups.push_back({ s_placed.group });
+        s_placed.stock = static_cast<uint32_t>(s_frame.stockGroups.size());
+    }
+
+    StockGroup& stock = s_frame.stockGroups[s_placed.stock - 1];
+    CMapObj& building = *group.parent;
+    const BuildingRoot& root = *building.root;
+    BuildingPart part;
+    uint32_t leftOut = 0;
+    group.timer = 0.0f;
+
+    for (BuildingBatch& batch : group.data->batches.first(StockBuildingLight::DrawnBatches(root, *group.data))) {
+        if (!index) {
+            batch.flags &= ~BuildingBatch::F_RENDERED;
+        }
+
+        if (stock.isLeft || (batch.flags & BuildingBatch::F_RENDERED) || !batch.count || CMapObj::CullBatch(&batch)) {
+            continue;
+        }
+
+        batch.flags |= BuildingBatch::F_RENDERED;
+        const BuildingMaterial& material = root.materials[batch.material];
+        const uint32_t number = static_cast<uint32_t>(&batch - group.data->batches.data());
+        StockBuildingLight::BatchLight lit = StockBuildingLight::LightOf(root, *group.data, number, s_placed.group->flags & MAPOBJ_FLAG_INT_FOG);
+
+        if (!lit.use.isSolid && (material.blendMode >= GxBlends_Last || !BuildingScene::KnowsBlend(BlendOf(material)))) {
+            s_frame.stockCounts.otherBlend++;
+            stock.isLeft = true;
+            continue;
+        }
+
+        BuildingDrawData::Material* const drawn = FindStockMaterial(renderer, building, batch.material);
+
+        // The game leaves such a batch out as well.
+        if (!drawn) {
+            leftOut++;
+            continue;
+        }
+
+        if (!part.vertices) {
+            const StockBuildingLight::Colors colors = StockBuildingLight::ColorsOf(root, *group.data);
+            group.UseTwoColors();
+            part.building = s_placed.def;
+            part.hasFirstColors = colors == StockBuildingLight::Colors::OfVertices;
+            part.isOutside = colors == StockBuildingLight::Colors::Outside;
+            part.firstColors = part.hasFirstColors ? group.PrepareStockColors() : nullptr;
+
+            if (!group.PrepareBuffers(part.vertices, part.indices) || (part.hasFirstColors && !part.firstColors)) {
+                s_frame.stockCounts.noMemory++;
+                stock.isLeft = true;
+                continue;
+            }
+
+            part.place = FindPlace(*s_placed.def);
+        }
+
+        uint32_t& surface = drawn->surfaces[lit.use.Number()];
+
+        if (!surface) {
+            surface = s_frame.scene.AddSurface(material, StockShader(material), lit.use.isSolid ? GxBlend_Opaque : BlendOf(material), drawn->words, lit.use) + 1;
+        }
+
+        lit.light.isHighlighted = s_placed.highlighted && lit.use.hasGlow;
+        uint32_t& light = s_placed.stockLights[StockLightNumber(lit.light)];
+
+        if (!light) {
+            light = s_frame.scene.AddLight(lit.light) + 1;
+        }
+
+        part.batch = &batch;
+        part.surface = surface - 1;
+        part.light = light - 1;
+        part.firstIndex = batch.indexStart;
+        part.indexCount = batch.count;
+        part.culling = material.flags & BuildingMaterial::F_UNCULLED ? 0 : 1;
+        s_frame.stockCounts.batches++;
+
+        if (lit.use.isSolid || BlendOf(material) <= GxBlend_AlphaKey) {
+            s_frame.draws.emplace_back();
+            s_frame.instances.emplace_back();
+            s_frame.stockOf.push_back(s_placed.stock);
+            s_frame.parts.push_back(part);
+        } else {
+            s_frame.seenThrough.push_back({ s_placed.group->distanceToCamera, s_placed.place, {}, {}, part, s_placed.stock });
+        }
+    }
+
+    renderer.CountLeftOut(leftOut);
+    return true;
+}
+
+/** Once the scene is ready: the stock groups with a part that cannot be drawn now are left to the game, whole. */
+void LeaveStockGroups(const PlayersDraws* players) {
+    const auto leave = [&](uint32_t stock, size_t part) {
+        if (stock && !s_frame.stockGroups[stock - 1].isLeft && !(players && players->CanDraw(static_cast<uint32_t>(part)))) {
+            s_frame.stockGroups[stock - 1].isLeft = true;
+            s_frame.stockCounts.notReady++;
+        }
+    };
+
+    for (size_t i = 0; i < s_frame.draws.size(); i++) {
+        leave(s_frame.stockOf[i], i);
+    }
+
+    for (size_t i = 0; i < s_frame.seenThrough.size(); i++) {
+        leave(s_frame.seenThrough[i].stock, s_frame.firstPartSeenThrough + i);
+    }
+
+    for (const StockGroup& group : s_frame.stockGroups) {
+        if (group.isLeft) {
+            s_frame.left.push_back(group.placed);
+        }
+    }
+
+    s_frame.stockCounts.groups = static_cast<uint32_t>(s_frame.stockGroups.size() - s_frame.left.size());
+    s_frame.stockCounts.left = static_cast<uint32_t>(s_frame.left.size());
+}
+
 } // namespace
 
 BuildingDrawData::~BuildingDrawData() {
@@ -546,6 +766,7 @@ void BuildingDraw::Begin() {
     s_frame.number++;
     s_frame.open = true;
     s_frame.prepared = false;
+    s_frame.sceneAsked = false;
     s_frame.isSceneOpen = false;
     s_frame.view = 0;
     s_frame.shadows = {};
@@ -554,9 +775,12 @@ void BuildingDraw::Begin() {
     s_frame.firstSeenThrough = 0;
     s_frame.hasScene = false;
     s_frame.parts.clear();
+    s_frame.stockGroups.clear();
+    s_frame.left.clear();
+    s_frame.stockCounts = {};
 }
 
-void BuildingDraw::SetGroup(const CMapObjDef& def, const CMapObjDefGroup& group, const CM2Lighting& lighting, bool highlighted) {
+void BuildingDraw::SetGroup(const CMapObjDef& def, CMapObjDefGroup& group, const CM2Lighting& lighting, bool highlighted) {
     s_placed = { &def, &group, &lighting, highlighted, s_placed.place + 1 };
 }
 
@@ -564,8 +788,12 @@ bool BuildingDraw::AddGroup(CMapObjGroup& group, uint32_t index) {
     CMapObj& building = *group.parent;
     WorldRenderer* const renderer = g_theGxDevicePtr->World();
 
-    if (!building.root->filesByNumber || !s_enabled || !s_frame.open || !s_placed.def || !renderer) {
+    if (!s_enabled || !s_frame.open || !s_placed.def || !renderer) {
         return false;
+    }
+
+    if (!building.root->filesByNumber) {
+        return TakesStock(*building.root) && AddStockGroup(*renderer, group, index);
     }
 
     group.timer = 0.0f;
@@ -606,12 +834,11 @@ bool BuildingDraw::AddGroup(CMapObjGroup& group, uint32_t index) {
             }
 
             draw.view = s_frame.view;
-            const PlacedNumbers numbers = FindObject(*renderer, *s_placed.def);
-            instance.object = numbers.object;
+            instance.object = FindObject(*renderer, *s_placed.def);
 
             if (s_frame.hasScene) {
                 part.building = s_placed.def;
-                part.place = numbers.place;
+                part.place = FindPlace(*s_placed.def);
                 part.vertices = draw.vertices;
                 part.indices = draw.indices;
                 part.hasFirstColors = !group.data->colors.empty();
@@ -651,10 +878,10 @@ bool BuildingDraw::AddGroup(CMapObjGroup& group, uint32_t index) {
         if (s_frame.hasScene) {
             // The game hears the flag outside alone. Between the two the light of the group says it.
             const BuildingScene::SurfaceUse use = { .isUnlit = lighting == OUTSIDE_UNLIT, .isFogged = fogged };
-            uint32_t& surface = drawn->surfaces[use.isUnlit][use.isFogged];
+            uint32_t& surface = drawn->surfaces[use.Number()];
 
             if (!surface) {
-                surface = s_frame.scene.AddSurface(material, BlendOf(material), drawn->words, use) + 1;
+                surface = s_frame.scene.AddSurface(material, material.fileShader, BlendOf(material), drawn->words, use) + 1;
             }
 
             // As the shader the file names reads them, whatever ours do.
@@ -674,12 +901,13 @@ bool BuildingDraw::AddGroup(CMapObjGroup& group, uint32_t index) {
         if (draw.pipeline.depthWrite) {
             s_frame.draws.push_back(draw);
             s_frame.instances.push_back(instance);
+            s_frame.stockOf.push_back(0);
 
             if (s_frame.hasScene) {
                 s_frame.parts.push_back(part);
             }
         } else {
-            s_frame.seenThrough.push_back({ s_placed.group->distanceToCamera, s_placed.place, draw, instance, part });
+            s_frame.seenThrough.push_back({ s_placed.group->distanceToCamera, s_placed.place, draw, instance, part, 0 });
         }
     }
 
@@ -688,7 +916,7 @@ bool BuildingDraw::AddGroup(CMapObjGroup& group, uint32_t index) {
     return true;
 }
 
-void BuildingDraw::End() {
+std::span<CMapObjDefGroup* const> BuildingDraw::End() {
     WorldRenderer* const renderer = g_theGxDevicePtr->World();
     std::ranges::stable_sort(s_frame.seenThrough, std::ranges::greater(), [](const SeenThrough& seen) { return std::pair(seen.distance, seen.group); });
 
@@ -730,6 +958,7 @@ void BuildingDraw::End() {
 
     if (renderer && (first || passes)) {
         PlayersDraws players;
+        LeaveStockGroups(first ? &players : nullptr);
         bool afterPrepass = false;
 
         if (passes && ScreenPassDraw::Begin()) {
@@ -737,7 +966,7 @@ void BuildingDraw::End() {
 
             for (uint32_t i = 0; first && i < solid; i++) {
                 // What our own programs draw gives its depth and its normal with them: the same place, to the bit, as its colours.
-                if (!players.DrawPrepass(i) && !players.CanDraw(i)) {
+                if (!IsLeft(s_frame.stockOf[i]) && !players.DrawPrepass(i) && !players.CanDraw(i)) {
                     renderer->DrawWorld(s_frame.draws[i], first + i, 1);
                 }
             }
@@ -750,10 +979,14 @@ void BuildingDraw::End() {
         players.Restart();
 
         for (uint32_t i = 0; first && i < solid; i++) {
-            if (!players.Draw(i)) {
+            if (IsLeft(s_frame.stockOf[i])) {
+                players.Restart();
+            } else if (!players.Draw(i)) {
                 renderer->DrawWorld(s_frame.draws[i], first + i, 1);
             }
         }
+    } else {
+        LeaveStockGroups(nullptr);
     }
 
     // Whatever became of the passes, no ground is left waiting.
@@ -772,7 +1005,9 @@ void BuildingDraw::End() {
     s_frame.objects.clear();
     s_frame.draws.clear();
     s_frame.instances.clear();
+    s_frame.stockOf.clear();
     s_placed = {};
+    return s_frame.left;
 }
 
 void BuildingDraw::DrawSeenThrough() {
@@ -782,8 +1017,11 @@ void BuildingDraw::DrawSeenThrough() {
         PlayersDraws players;
 
         for (uint32_t i = 0; i < s_frame.seenThrough.size(); i++) {
-            if (!players.Draw(s_frame.firstPartSeenThrough + i)) {
-                renderer->DrawWorld(s_frame.seenThrough[i].draw, s_frame.firstSeenThrough + i, 1);
+            const SeenThrough& seen = s_frame.seenThrough[i];
+
+            // For a stock one that cannot be drawn any more there is no other program: it is out for this frame.
+            if (!IsLeft(seen.stock) && !players.Draw(s_frame.firstPartSeenThrough + i) && !seen.stock) {
+                renderer->DrawWorld(seen.draw, s_frame.firstSeenThrough + i, 1);
             }
         }
     }
@@ -807,6 +1045,10 @@ BuildingScene* BuildingDraw::PrepareScene() {
     }
 
     return &s_frame.scene;
+}
+
+const BuildingDraw::StockCounts& BuildingDraw::LastStockCounts() {
+    return s_frame.stockCounts;
 }
 
 void BuildingDraw::SetEnabled(bool enabled) {

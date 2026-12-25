@@ -2,6 +2,7 @@
 #include "game/world/buildings/BuildingData.h"
 #include "game/world/buildings/BuildingLights.h"
 #include "game/world/buildings/MapObjGroup.h"
+#include "game/world/buildings/StockBuildingLight.h"
 #include "engine/storm/storm.h"
 #include "game/world/map/MapDefs.h"
 #include "game/world/queries/BspQuery_SegmentLink.h"
@@ -807,6 +808,38 @@ bool CMapObjGroup::PrepareFirstColors(CGxBuf*& colors) {
     }
 
     return colors->m_valid;
+}
+
+CGxBuf* CMapObjGroup::PrepareStockColors() {
+    if (!this->firstColorsBlock) {
+        CMapObjGroup::vertexVBList.AllocVBB(&this->firstColorsBlock, sizeof(CImVector), this->VertexCount());
+    }
+
+    if (!this->firstColorsBlock) {
+        return nullptr;
+    }
+
+    CGxBuf* const buf = this->firstColorsBlock->buf;
+
+    if (!buf->m_hasData || !buf->m_valid) {
+        const std::vector<CImVector> colors = StockBuildingLight::MakeColors(*this->parent->root, *this->data);
+        GxBufData(buf, colors.data(), static_cast<uint32_t>(colors.size() * sizeof(CImVector)), 0);
+    }
+
+    return buf->m_valid ? buf : nullptr;
+}
+
+void CMapObjGroup::UseTwoColors() {
+    if (this->runtimeFlags & CMapObjGroup::RUNTIME_FLAGS::EXTENDED_VERTEX_FORMAT) {
+        return;
+    }
+
+    this->runtimeFlags |= CMapObjGroup::RUNTIME_FLAGS::EXTENDED_VERTEX_FORMAT;
+
+    if (this->vertsBlock) {
+        CMapObjGroup::vertexVBList.FreeVBB(this->vertsBlock);
+        this->vertsBlock = nullptr;
+    }
 }
 
 bool CMapObjGroup::GetTris(const C3Segment& seg, float* dist, uint32_t flags, uint16_t faceIgnoreFlags, World::TriData* triData, CMapObjDef* mapObjDef) {

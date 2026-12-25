@@ -2,18 +2,19 @@
 
 #include <array>
 #include <cstdint>
+#include <span>
 #include <vector>
 #include "engine/graphics/device/WorldRenderer.h"
 #include "game/world/buildings/BuildingData.h"
+#include "game/world/buildings/BuildingScene.h"
 
-class BuildingScene;
 class CM2Lighting;
 class CMapObj;
 class CMapObjDef;
 class CMapObjDefGroup;
 class CMapObjGroup;
 
-/** What the drawing keeps of a newer building from one frame to the next. The building owns it. */
+/** What the drawing keeps of a building from one frame to the next. The building owns it. */
 struct BuildingDrawData {
     struct Material {
         MaterialNumber number;
@@ -28,9 +29,8 @@ struct BuildingDrawData {
         bool ready = false;
         /// Rows of parameters: the light it gives by itself, without and with the highlight of the building. 0 while there is none.
         std::array<uint32_t, 2> glow = {};
-        /// Its places in the scene of the player's programs by BuildingScene::SurfaceUse, first unlit and then fogged, and one more. 0 while
-        /// it has none.
-        std::array<std::array<uint32_t, 2>, 2> surfaces = {};
+        /// Its places in the scene of the player's programs by BuildingScene::SurfaceUse::Number, and one more. 0 while it has none.
+        std::array<uint32_t, BuildingScene::SurfaceUse::COUNT> surfaces = {};
     };
 
     BuildingDrawData() = default;
@@ -44,7 +44,11 @@ struct BuildingDrawData {
 };
 
 /**
- * Draws the newer buildings with the programs of the world (WorldRenderer.h). The stock ones keep the client's own.
+ * Draws the newer buildings with the programs of the world (WorldRenderer.h), or with those of the player's files where the player has them.
+ *
+ * On the stock maps that CMap::DrawsNewer says it of, the programs of the player's files draw the stock buildings too, with the light
+ * StockBuildingLight works out: whole groups only. One with a batch they have nothing for, and one whose programs are on their way, keep
+ * those of the game, as do the stock buildings everywhere else. None of our own programs draws a stock building.
  *
  * The visible groups are gathered between Begin and End, which draws the solid surfaces in the order the groups came in. The ones that
  * are seen through write no depth, so what is drawn after them would cover them: they wait for DrawSeenThrough, and go from the
@@ -74,7 +78,7 @@ void Begin();
  * @param lighting     the lights that reach it
  * @param highlighted  whether the building is one the player points at
  */
-void SetGroup(const CMapObjDef& def, const CMapObjDefGroup& group, const CM2Lighting& lighting, bool highlighted);
+void SetGroup(const CMapObjDef& def, CMapObjDefGroup& group, const CM2Lighting& lighting, bool highlighted);
 
 /**
  * Adds what the current frustum sees of the group and was not added yet.
@@ -84,8 +88,13 @@ void SetGroup(const CMapObjDef& def, const CMapObjDefGroup& group, const CM2Ligh
  */
 bool AddGroup(CMapObjGroup& group, uint32_t index);
 
-/** Draws what was added, but for what is seen through. */
-void End();
+/**
+ * Draws what was added, but for what is seen through.
+ *
+ * @return the placed groups that were taken by AddGroup and that these programs cannot draw in this view, until the next Begin: the caller
+ *         draws them, as it would have when AddGroup says no, which it does from here on
+ */
+std::span<CMapObjDefGroup* const> End();
 
 /**
  * Draws the rest, once: after the sky, the solid models and the liquids, and before the models that are seen through. Without
@@ -100,6 +109,21 @@ void DrawSeenThrough();
  * @return null when neither a building of the view nor the passes opened one
  */
 BuildingScene* PrepareScene();
+
+/** Of the last view. */
+struct StockCounts {
+    /// Of the stock buildings, with the programs of the player's files, and with those of the game.
+    uint32_t groups = 0;
+    uint32_t left = 0;
+    /// Those of the groups that were taken.
+    uint32_t batches = 0;
+    /// Why groups were left: a way to mix that these programs do not have, no memory, and a program or a picture on its way or refused.
+    uint32_t otherBlend = 0;
+    uint32_t noMemory = 0;
+    uint32_t notReady = 0;
+};
+
+const StockCounts& LastStockCounts();
 
 /** For the tools: false has the client's own programs draw the newer buildings too, as far as they can. */
 void SetEnabled(bool enabled);

@@ -89,11 +89,11 @@ uint32_t BuildingScene::AddPlace(const C44Matrix& toWorld) {
     return static_cast<uint32_t>(this->m_places.size() - 1);
 }
 
-uint32_t BuildingScene::AddSurface(const BuildingMaterial& material, EGxBlend blend, std::span<const uint32_t> textures, const SurfaceUse& use) {
+uint32_t BuildingScene::AddSurface(const BuildingMaterial& material, uint32_t shader, EGxBlend blend, std::span<const uint32_t> textures, const SurfaceUse& use) {
     BuildingViewSurface& surface = this->m_surfaces.emplace_back();
     ModernPrograms::BuildingMaterial& to = surface.material;
     // The programs have nothing for the other ways to mix.
-    to.shader = blend <= GxBlend_Add ? material.fileShader : NO_SHADER;
+    to.shader = KnowsBlend(blend) ? shader : NO_SHADER;
     to.blend = BlendOf(blend);
     to.unlit = use.isUnlit;
     to.unfogged = !use.isFogged;
@@ -101,7 +101,7 @@ uint32_t BuildingScene::AddSurface(const BuildingMaterial& material, EGxBlend bl
     to.clampV = material.flags & BuildingMaterial::F_CLAMP_T;
     to.tint = Values(material.diffColor);
 
-    if (material.flags & BuildingMaterial::F_SIDN) {
+    if (use.hasGlow && material.flags & BuildingMaterial::F_SIDN) {
         to.glow = Values(material.frameSidnColor);
     }
 
