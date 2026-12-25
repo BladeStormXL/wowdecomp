@@ -468,6 +468,12 @@ int main(int argc, char** argv) {
         wrong += failed;
     }
 
+    {
+        const uint32_t failed = RunPassChecks();
+        printf("checks on the passes: %u wrong\n", failed);
+        wrong += failed;
+    }
+
     if (!arguments.folder.empty()) {
         if (ContainersOf(arguments.folder).empty()) {
             printf("no container in %s\n", arguments.folder.string().c_str());
@@ -484,6 +490,9 @@ int main(int argc, char** argv) {
             const uint32_t failedModels = RunModelFolderChecks(arguments.folder, Validator(arguments.validatorDll));
             printf("checks on the models' programs of the folder: %u wrong\n", failedModels);
             wrong += failedModels;
+            const uint32_t failedPasses = RunPassFolderChecks(arguments.folder, Validator(arguments.validatorDll));
+            printf("checks on the passes' programs of the folder: %u wrong\n", failedPasses);
+            wrong += failedPasses;
             wrong += RunFolder(arguments);
         } else {
             DamagedOptions options;

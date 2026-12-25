@@ -1,0 +1,272 @@
+#pragma once
+
+// The passes over the screen that the programs of the ground, the buildings and the models read: depth and normals, the
+// occlusion of the corners, the mask of the sun's shadow, the picture of the local lights. Which pictures they need, which
+// programs draw them, and what these programs read. Nothing here knows a graphics device: the caller owns the pictures,
+// the memory, the order and the waits.
+//
+// The order of a frame, each step after what it reads:
+//
+//     1  depth and normals (the prepass)   ground, buildings, models: opaque and cut out batches
+//     2  occlusion                         reads 1
+//     3  mask                              reads 1, 2 and the maps of the sun
+//     4  light image                       reads 1
+//     5  colours                           read 3 and 4, and the depth buffer of 1
+//
+// 2 and 4 do not depend on each other. All of them are drawn at one sample a pixel.
+//
+// Every pass over the screen (2, 3, 4) is drawn with clip space as Direct3D has it, y up: on a device where y goes down,
+// through a viewport of negative height. Their programs fix where a pixel reads the pictures, so this is no choice.
+
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <span>
+#include <string_view>
+#include "engine/graphics/device/modern-programs/Frame.h"
+#include "engine/graphics/device/modern-programs/Layout.h"
+#include "engine/graphics/device/modern-programs/Scene.h"
+
+namespace ModernPrograms {
+
+// ---------------------------------------------------------------------------------------------------------------
+// The settings
+// ---------------------------------------------------------------------------------------------------------------
+
+/// The format of the picture of the local lights.
+enum class LightImageFormat : uint8_t {
+    /// Four numbers of 16 bits, with a point: 8 bytes a pixel.
+    Float16,
+    /// Red and green of 11 bits, blue of 10, no alpha, never under 0: 4 bytes a pixel. The same picture within 1 of 255.
+    Packed,
+};
+
+/**
+ * What a player may do without. The defaults are the full picture. A pass that is off is not drawn and has no picture: the
+ * flat picture of its neutral value stands for it (PictureDescription::neutral), so the programs of the colours stay as
+ * they are, or the caller chooses those that do not read it (the qualities of Ground.h, Building.h and Model.h).
+ *
+ * The names of the first ones are those of the newer client's settings, from memory: a guess. The others are ours.
+ */
+struct PassSettings {
+    /// The occlusion of the corners. 0: none. 1 to 3: more points read around each pixel, 4: as 3, with more of them where
+    /// the picture changes most. Which number of the setting takes which of the four programs is a guess.
+    uint32_t ssao = 4;
+    /// How many times the occlusion is smoothed, 0 to 2. Level 4 smooths once at least. Ours.
+    uint32_t ssaoBlur = 2;
+    /// How many maps of the sun the mask reads, 0 to MAX_SHADOW_MAPS. 0: no shadow of the sun, and no map is read. The
+    /// newer client's shadow settings give the number and the size of the maps; nothing here makes them.
+    uint32_t shadowMaps = MAX_SHADOW_MAPS;
+    /// Where two maps meet, the mask mixes them over the last twentieth of the nearer one.
+    bool shadowBlendCascades = true;
+    /// The picture of the local lights.
+    bool localLights = true;
+    LightImageFormat lightFormat = LightImageFormat::Float16;
+    /// Which kinds are in the prepass. Ours, to measure what each costs on a small card. A kind that is left out writes
+    /// its depth with its colours, and the passes do not know it: see "A kind left out" below.
+    bool prepassGround = true;
+    bool prepassBuildings = true;
+    bool prepassModels = true;
+    /// The prepass writes how far each pixel moved. Nothing reads it yet, and nothing here fills what its programs read:
+    /// they are only named (NameMotionPrograms). Leave it off.
+    bool motion = false;
+
+    bool operator==(const PassSettings&) const = default;
+};
+
+/// Whether anything reads the prepass: without occlusion, shadow and local lights there is none, and no picture at all.
+bool NeedsPrepass(const PassSettings& settings);
+
+/// Whether the mask is drawn: it carries the occlusion and the shadow of the sun.
+bool NeedsShadowMask(const PassSettings& settings);
+
+// ---------------------------------------------------------------------------------------------------------------
+// The pictures
+// ---------------------------------------------------------------------------------------------------------------
+
+enum class Picture : uint8_t {
+    /// Red: the distance along the view, in the units of view space, above 0.
+    LinearDepth,
+    /// Red, green, blue: the normal in view space (x right, y up, z forward), times 0.5 plus 0.5. Alpha: how much of the
+    /// light of outside the pixel takes, 1 outside, 0 in a room.
+    Normals,
+    /// With PassSettings::motion only.
+    Motion,
+    /// The linear depth, one pixel in four each. They have OCCLUSION_DEPTH_LEVELS levels.
+    HalfDepth0,
+    HalfDepth1,
+    HalfDepth2,
+    HalfDepth3,
+    /// Where the occlusion of one of the four is made, then smoothed.
+    OcclusionWorkA,
+    OcclusionWorkB,
+    /// The four, a layer each. Red: the occlusion, green: the edges around the pixel.
+    OcclusionLayers,
+    /// Level 4 alone: where the occlusion changes most.
+    OcclusionImportanceA,
+    OcclusionImportanceB,
+    /// Red: 1 where nothing is in the way.
+    Occlusion,
+    /// Red: how much of the sun arrives. Green: the occlusion, or 1. Blue: the share of outside. Alpha: 1.
+    ShadowMask,
+    /// The sum of the local lights, in linear light: above 1 at places.
+    LightImage,
+};
+
+constexpr uint32_t PICTURES = 15;
+constexpr uint32_t OCCLUSION_LAYERS = 4;
+constexpr uint32_t OCCLUSION_DEPTH_LEVELS = 4;
+
+enum class PictureFormat : uint8_t {
+    /// One number of 32 bits with a point.
+    R32Float,
+    /// One, and two, of 16 bits with a point.
+    R16Float,
+    RG16Float,
+    /// One, two and four numbers of 8 bits, 0 to 1.
+    R8,
+    RG8,
+    RGBA8,
+    RGBA16Float,
+    /// Red and green of 11 bits, blue of 10, with a point.
+    B10G11R11Float,
+};
+
+/// The bytes of a pixel.
+uint32_t PictureFormatBytes(PictureFormat format);
+
+/// The size of a picture, from that of the screen: the whole, half of it rounded up, and half of that rounded up.
+enum class PictureScale : uint8_t {
+    Screen,
+    Half,
+    Quarter,
+};
+
+/// A step of the frame, as a bit: who writes a picture, who reads it.
+constexpr uint32_t PASS_PREPASS = 1u << 0;
+constexpr uint32_t PASS_OCCLUSION = 1u << 1;
+constexpr uint32_t PASS_SHADOW_MASK = 1u << 2;
+constexpr uint32_t PASS_LIGHT_IMAGE = 1u << 3;
+/// The colours of the opaque and cut out batches.
+constexpr uint32_t PASS_COLOURS = 1u << 4;
+/// What comes later in the frame and is not written here: the fog over the screen, the soft edges of blended models, water.
+constexpr uint32_t PASS_LATER = 1u << 5;
+
+/**
+ * A picture the passes need. None is kept from the frame before: each is written whole in its frame before it is read.
+ */
+struct PictureDescription {
+    Picture picture = Picture::LinearDepth;
+    /// For a log.
+    std::string_view name;
+    PictureFormat format = PictureFormat::R32Float;
+    PictureScale scale = PictureScale::Screen;
+    uint32_t width = 0;
+    uint32_t height = 0;
+    /// Each level is half the one before, rounded down, 1 at least.
+    uint32_t levels = 1;
+    uint32_t layers = 1;
+    /// PASS_ bits.
+    uint32_t writer = 0;
+    uint32_t readers = 0;
+    /// What the picture holds where nothing was drawn, and what a flat picture of 1 by 1 holds to stand for it when its pass
+    /// is off. The prepass clears its targets to this. Not for the pictures that only the occlusion reads: without that pass
+    /// nothing reads them.
+    std::array<float, 4> neutral = {};
+    bool hasNeutral = false;
+    /// All its levels and layers.
+    uint64_t bytes = 0;
+};
+
+/// The neutral values: farther than anything, for the depth; toward the eye and in a room, for the normals; nothing in the
+/// way and outside, for the occlusion and the mask; no light.
+constexpr float NEUTRAL_DEPTH = 6000.0f;
+
+/// What describes a picture whatever the settings and the screen: its name, format, scale, writer, readers and neutral value.
+PictureDescription DescribePicture(Picture picture, const PassSettings& settings);
+
+/**
+ * The pictures to make for these settings and this size of the screen, in the order of Picture. The caller makes them
+ * when a setting or the size changes, and frees those that are no longer in the list. With everything off the list is
+ * empty: no picture, no pass.
+ *
+ * The size is that of the picture the colours are drawn in, after any scale the caller has for it.
+ *
+ * @param to  room for PICTURES of them
+ * @return how many were written; 0 as well when there is not enough room or the screen has no size
+ */
+uint32_t DescribePictures(const PassSettings& settings, uint32_t width, uint32_t height, std::span<PictureDescription> to);
+
+/// The bytes of all the pictures of DescribePictures.
+uint64_t PictureBytes(const PassSettings& settings, uint32_t width, uint32_t height);
+
+/// The size of a picture of a scale, for a screen.
+uint32_t ScaledSize(uint32_t screen, PictureScale scale);
+
+// ---------------------------------------------------------------------------------------------------------------
+// Depth and normals
+// ---------------------------------------------------------------------------------------------------------------
+//
+// The programs come from the choices of the three kinds, asked with their prepass:
+//
+//     ground                        GroundKind::prepass (Ground.h); the vertices at other locations than for the colours
+//     buildings, opaque, cut out    BuildingKind::prepass (Building.h)
+//     models, opaque, cut out       ModelKind::prepass (Model.h), still or with bones as for their colours
+//
+// They read nothing but what the colours of the same batch read: the two records of its colour draw serve as they are,
+// vertex and pixel, with the same blocks. A cut out batch takes the pixel container of its colours, chosen with the same
+// quality: only its kind with prepass set names the right one.
+//
+// Targets: the depth buffer, cleared to its far end and written; Picture::LinearDepth at 0 and Picture::Normals at 1, both
+// cleared to their neutral value; no blending. Faces are culled as for the colours. Nothing reads green, blue and alpha of
+// the linear depth.
+//
+// What is drawn: the opaque and the cut out batches that write depth, of the kinds PassSettings switches on. Never a blended
+// one. A cut out batch is cut once a pixel, where its alpha is under 128 / 255.
+//
+// The colours after it. A batch that was in the prepass may be drawn with the depth test "equal" and without writing
+// depth: the programs of both passes compute the place of a vertex with the same operations in the same order, and the
+// translation keeps them so. It may as well be drawn with "less or equal": the picture is the same, the equal test only
+// saves the pixels that are hidden. A batch that was not in the prepass (its kind is off, its choice refused the prepass,
+// or it is drawn by other programs without a depth draw) tests "less or equal" and writes its depth. With multisampling
+// the colours have a depth buffer of their own and all of them do so.
+//
+// A kind left out, and any opaque batch that writes no depth before the passes: the three pictures made from the prepass
+// do not know it. Where it is the nearest thing, the occlusion, the mask and the light image hold what is behind it, or
+// their neutral values in front of the sky. Its own colours then read the shadow and the lamps of what it hides, and it
+// throws no occlusion on its neighbours. For buildings and models this is right only if their colours are chosen with
+// LightSource::Cells, which read no mask and no light image. The ground has no such programs: leaving it out is right only
+// with occlusion, shadow and local lights all off, and then there is no prepass at all.
+//
+// What a batch of other programs must write to be known by the passes, in a depth draw of its own into the same three
+// targets, before the occlusion:
+//
+//     target 0, red     the distance of the pixel along the view, in the units of view space: the z of its place in view
+//                       space, not the value of the depth buffer
+//     target 1, rgb     its normal in view space, of length 1, times 0.5 plus 0.5; toward the eye, (0.5, 0.5, 0), for
+//                       vertices without one
+//     target 1, alpha   the share of the light of outside: 1 outside, 0 in a room
+//
+// With the linear depth alone and a flat normal, lamps light every face as if it looked at the eye and the occlusion
+// darkens flat ground: the real normal is needed wherever the batch reads the mask or the light image.
+
+/// The locations of the vertices of the ground in the prepass: the place and the normal as for the colours, then the two
+/// numbers the colours have at location 3. The colour of the vertices is not read.
+constexpr uint32_t GROUND_PREPASS_PLACE_LOCATION = 0;
+constexpr uint32_t GROUND_PREPASS_NORMAL_LOCATION = 1;
+constexpr uint32_t GROUND_PREPASS_FAR_HEIGHT_LOCATION = 2;
+
+/// Where the prepass writes.
+constexpr uint32_t PREPASS_DEPTH_TARGET = 0;
+constexpr uint32_t PREPASS_NORMALS_TARGET = 1;
+constexpr uint32_t PREPASS_MOTION_TARGET = 2;
+
+/**
+ * The programs that write motion as well, for a pair of the prepass: by name only. They read the view and the places of
+ * the frame before from blocks that nothing here fills yet.
+ *
+ * @return false for a pair that has none known: those of the cut out batches, which come from the containers of the colours
+ */
+bool NameMotionPrograms(const ProgramPair& prepass, ProgramPair& motion);
+
+} // namespace ModernPrograms

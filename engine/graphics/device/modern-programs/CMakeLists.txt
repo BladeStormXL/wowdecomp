@@ -14,6 +14,8 @@ add_library(ModernPrograms STATIC
     Layout.h
     Model.cpp
     Model.h
+    Passes.cpp
+    Passes.h
     Program.cpp
     Program.h
     Scene.cpp

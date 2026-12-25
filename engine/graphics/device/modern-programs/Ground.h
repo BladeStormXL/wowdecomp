@@ -97,7 +97,10 @@ struct GroundKind {
     bool reflects = false;
     /// A layer has a colour table.
     bool colourGrading = false;
-    /// The pass that writes depth and normals before the colours.
+    /// The pass that writes depth and normals before the colours (Passes.h). One pair of programs for every chunk, whatever
+    /// its layers; they read the two blocks of the vertex stage as the colours fill them, and no block of the pixel stage, so
+    /// the records of the colours serve. The vertices are at other locations: 0 the place, 1 the normal, 2 the two numbers
+    /// that the colours have at 3; their colour is not read.
     bool prepass = false;
 
     bool operator==(const GroundKind&) const = default;
@@ -113,13 +116,13 @@ enum class GroundChoice : uint8_t {
     /// What follows is not written yet: the chunk keeps the drawing it has today.
     Reflection,
     ColourGrading,
-    Prepass,
 };
 
 /**
  * The programs of a kind of chunk. Nothing is opened, printed or kept: the same kind gives the same programs.
  *
- * @return other than Chosen for a kind that cannot be drawn with these programs yet; @p programs is then empty
+ * @return other than Chosen for a kind that cannot be drawn with these programs yet; @p programs is then empty. A chunk
+ *         whose colours are refused is refused in the prepass too: it is drawn by other programs, which write its depth
  */
 GroundChoice ChooseGroundPrograms(const GroundKind& kind, GroundPrograms& programs);
 

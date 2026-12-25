@@ -397,6 +397,18 @@ constexpr uint32_t VERTEX_ONE_BONE = 8;
 constexpr uint32_t VERTEX_FOUR_BONES = 16;
 constexpr uint32_t VERTEX_IN_VIEW = 144;
 
+/// The entry of a pixel file that writes depth and normals in place of the colours, and cuts as they do.
+constexpr uint32_t PIXEL_PREPASS = 16;
+
+/// The file of the pass that writes depth and normals for what is not cut out, the same name for both stages, and its
+/// entries: the vertices reach their place as in the files of the colours, from the same block.
+constexpr std::string_view PREPASS_CONTAINER = "prepassmodel2";
+constexpr uint32_t PREPASS_PIXEL_PLAIN = 0;
+constexpr uint32_t PREPASS_VERTEX_COPIES = 4;
+constexpr uint32_t PREPASS_VERTEX_ONE_BONE = 8;
+constexpr uint32_t PREPASS_VERTEX_FOUR_BONES = 16;
+constexpr uint32_t PREPASS_VERTEX_IN_VIEW = 72;
+
 bool IsBlended(ModelBlend blend) {
     return blend >= ModelBlend::Blended;
 }
@@ -648,6 +660,21 @@ Row PlacementRow(const SceneFrame& frame, const ModelPlacement& copy, uint32_t i
     return copy.bonesToView ? BlockRow(Matrix(), i) : BlockRowThrough(copy.toGround, frame.frame.groundToView, i);
 }
 
+uint32_t PrepassVertexEntry(ModelVertices vertices) {
+    switch (vertices) {
+        case ModelVertices::Still:
+            return PREPASS_VERTEX_COPIES;
+        case ModelVertices::OneBone:
+            return PREPASS_VERTEX_COPIES + PREPASS_VERTEX_ONE_BONE;
+        case ModelVertices::FourBones:
+            return PREPASS_VERTEX_COPIES + PREPASS_VERTEX_FOUR_BONES;
+        case ModelVertices::InView:
+            break;
+    }
+
+    return PREPASS_VERTEX_COPIES + PREPASS_VERTEX_IN_VIEW;
+}
+
 } // namespace
 
 ModelKind MakeModelKind(const ModelMaterial& material, ModelVertices vertices, const ModelQuality& quality, const SceneWays& ways) {
@@ -681,7 +708,21 @@ ModelChoice ChooseModelPrograms(const ModelKind& kind, ProgramPair& programs) {
     }
 
     if (kind.prepass) {
-        return ModelChoice::Prepass;
+        if (!IsOnScreen(kind.blend, kind.writesDepth)) {
+            return ModelChoice::UnwrittenPrepass;
+        }
+
+        if (kind.blend == ModelBlend::CutOut) {
+            // The program that cuts is in the pixel file of the colours, and takes what their vertex program gives.
+            files = Lessen(files, kind.blend, kind.quality);
+            programs.vertex = { VERTEX_PROGRAMS[files.vertex].container, VertexEntry(kind.vertices), Stage::Vertex };
+            programs.pixel = { COMBINERS[files.number].container, PIXEL_ALWAYS + PIXEL_PREPASS, Stage::Pixel };
+        } else {
+            programs.vertex = { PREPASS_CONTAINER, PrepassVertexEntry(kind.vertices), Stage::Vertex };
+            programs.pixel = { PREPASS_CONTAINER, PREPASS_PIXEL_PLAIN, Stage::Pixel };
+        }
+
+        return ModelChoice::Chosen;
     }
 
     files = Lessen(files, kind.blend, kind.quality);
