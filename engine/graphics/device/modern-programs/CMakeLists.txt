@@ -40,6 +40,8 @@ add_library(ModernPrograms STATIC
     SunMaps.h
     Translate.cpp
     Translate.h
+    Water.cpp
+    Water.h
 )
 
 target_include_directories(ModernPrograms
