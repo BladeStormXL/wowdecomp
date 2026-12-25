@@ -317,7 +317,7 @@ struct Kept {
 };
 
 static KeptFade FadeKeptBy(const CGObject_C* object) {
-    return { object->m_alpha, object->m_fadeEndAlpha, object->m_alphaScale, object->m_fadeDuration != 0 };
+    return { object->m_fade->m_alpha, object->m_fade->m_fadeEndAlpha, object->m_fade->m_alphaScale, object->m_fade->m_fadeDuration != 0 };
 }
 
 static Kept KeptBy(const CGUnit_C* unit) {
@@ -345,8 +345,8 @@ static Kept KeptBy(const CGUnit_C* unit) {
     kept.mountAppears = unit->m_mountTransitionObject != nullptr;
     kept.mountSpell = unit->m_mountTransitionSpellId;
     kept.mountAnim = unit->m_mountAnimBehaviorId;
-    kept.fadesByItself = unit->m_proceduralFadeStart != 0;
-    kept.skipsMountAlpha = unit->m_skipMountAlpha;
+    kept.fadesByItself = unit->m_fade->m_proceduralFadeStart != 0;
+    kept.skipsMountAlpha = unit->m_fade->m_skipMountAlpha;
     const UnitTint* tint = unit->m_tint;
     kept.flash = tint != nullptr;
     kept.flashColor = tint ? (static_cast<uint32_t>(tint->m_flashColor.a) << 24 | static_cast<uint32_t>(tint->m_flashColor.r) << 16 | static_cast<uint32_t>(tint->m_flashColor.g) << 8 | tint->m_flashColor.b) : 0;
@@ -431,8 +431,22 @@ static int32_t FlashNeeded(CGUnit_C* unit, bool inRange) {
     return since > flashed->second.lastsMs + 500 && inRange ? 0 : -1;
 }
 
+// The box of the fade: every object has one, of whatever kind, and the world counts one for each object.
+static void CheckFades() {
+    uint32_t objects = 0;
+    EachObject([&](CGObject_C* object, bool inRange) {
+        objects++;
+        std::string who = NameOf(object->m_obj->m_guid.m_guid) + (inRange ? "" : " (out of range)");
+        Fault(object->m_entity != 0, "%s has an entity", who.c_str());
+        Fault(object->m_fade != nullptr, "%s has a box of fade", who.c_str());
+        Fault(Ecs::BoxOf(object->m_entity, Ecs::BOX_FADE) == object->m_fade, "%s: the box of fade of its entity is the one the object points at", who.c_str());
+    });
+    Fault(Ecs::BoxCount(Ecs::BOX_FADE) == objects, "%u boxes of fade in the world for %u objects", Ecs::BoxCount(Ecs::BOX_FADE), objects);
+}
+
 // What must hold of the boxes of every object, in range or not. Only a fault is written.
 static void CheckBoxes() {
+    CheckFades();
     CheckBoxesOf(Ecs::BOX_TINT, "tint", [](CGUnit_C* unit) -> void* { return unit->m_tint; }, FlashNeeded);
 }
 

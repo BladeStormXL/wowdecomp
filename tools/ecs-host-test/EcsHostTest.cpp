@@ -1255,6 +1255,8 @@ int main(int argc, char** argv) {
         Object* player = Create(0xB002, 4);
         Object* chest = Create(0xB003, 5);
         Object* item = Create(0xB004, 1);
+        uint32_t* chestFade = nullptr;
+        uint32_t* itemFade = nullptr;
         Frame();
 
         // Null from birth, and only units and players have the place for one.
@@ -1388,20 +1390,32 @@ int main(int argc, char** argv) {
         CHECK(freed.size() == 40);
 
         // Every kind of box, the three above and each one after them: its own place on a unit and on a player and none
-        // elsewhere; counted while it is held; kept through an absence; given back at once when it is released, another
+        // elsewhere, but for the fade, which every object has; counted while it is held; kept through an absence; given back at once when it is released, another
         // taken in its place; given back once when its unit dies, in range or not, whatever the other kinds do.
         {
             freed.clear();
             uint32_t before[Ecs::NUM_BOXES];
             uint32_t* held[3][Ecs::NUM_BOXES];
             Object* holders[3] = { Create(0xB200, 3), Create(0xB201, 4), Create(0xB202, 3) };
+            chestFade = new uint32_t[4];
+            itemFade = new uint32_t[4];
             Frame();
 
             for (uint32_t kind = 0; kind < Ecs::NUM_BOXES; kind++) {
                 Ecs::Box box = static_cast<Ecs::Box>(kind);
                 before[kind] = Ecs::BoxCount(box);
                 uint32_t* none = new uint32_t[4];
-                CHECK(!Ecs::BoxAttach(chest->entity, box, none) && !Ecs::BoxAttach(item->entity, box, none) && Ecs::BoxCount(box) == before[kind]);
+
+                if (box == Ecs::BOX_FADE) {
+                    // A chest and an item take one each, keep it to their end, and take no other kind.
+                    CHECK(Ecs::BoxOf(chest->entity, box) == nullptr && Ecs::BoxOf(item->entity, box) == nullptr);
+                    CHECK(Ecs::BoxAttach(chest->entity, box, chestFade) && Ecs::BoxAttach(item->entity, box, itemFade) && Ecs::BoxCount(box) == before[kind] + 2);
+                    CHECK(Ecs::BoxOf(chest->entity, box) == chestFade && Ecs::BoxOf(item->entity, box) == itemFade);
+                    before[kind] += 2;
+                } else {
+                    CHECK(!Ecs::BoxAttach(chest->entity, box, none) && !Ecs::BoxAttach(item->entity, box, none) && Ecs::BoxCount(box) == before[kind]);
+                }
+
                 delete[] none;
 
                 for (uint32_t who = 0; who < 3; who++) {
@@ -1488,9 +1502,12 @@ int main(int argc, char** argv) {
             CHECK(std::count(freed.begin() + 2, freed.end(), box) == 1);
         }
 
+        // The chest and the item die with their fade, the only box they have: each is given back once.
+        CHECK(Ecs::BoxOf(chest->entity, Ecs::BOX_FADE) == chestFade && Ecs::BoxOf(item->entity, Ecs::BOX_FADE) == itemFade && Ecs::BoxCount(Ecs::BOX_FADE) == 2);
         Destroy(chest);
+        CHECK(freed.size() == 6 && freed[5] == (std::pair<uint32_t, void*>{ Ecs::BOX_FADE, chestFade }) && Ecs::BoxCount(Ecs::BOX_FADE) == 1);
         Destroy(item);
-        CHECK(freed.size() == 5);
+        CHECK(freed.size() == 7 && freed[6] == (std::pair<uint32_t, void*>{ Ecs::BOX_FADE, itemFade }) && Ecs::BoxCount(Ecs::BOX_FADE) == 0);
         freed.resize(3);
 
         // The world of the game ends and the box stays with its entity; the end of all the entities frees it.

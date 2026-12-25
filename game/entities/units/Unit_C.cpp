@@ -1361,8 +1361,8 @@ void CGUnit_C::ModelLoaded(CM2Model* model) {
         AnimationDataRec* animRec = g_animationDataDB.GetRecord(this->GetCurrentTorsoAnimId());
 
         if (animRec && animRec->m_behaviorID == ANIM_BIRTH) {
-            this->m_fadeDuration = 0;
-            this->m_alpha = this->m_fadeEndAlpha;
+            this->m_fade->m_fadeDuration = 0;
+            this->m_fade->m_alpha = this->m_fade->m_fadeEndAlpha;
         }
 
         this->UpdateObjectEffectAnimationStates();
@@ -1460,9 +1460,9 @@ void CGUnit_C::PreAnimate(CGWorldFrame* worldFrame) {
     PlayerNameUpdateDrawCallback(this->m_nameDesc);
     this->UpdateModelTint(time);
 
-    if (this->m_proceduralFadeStart && static_cast<int32_t>(time - this->m_proceduralFadeDuration - this->m_proceduralFadeStart) >= 0) {
-        this->DoFade(this->GetBaseAlpha(), this->m_proceduralFadeEndAlpha);
-        this->m_proceduralFadeStart = 0;
+    if (this->m_fade->m_proceduralFadeStart && static_cast<int32_t>(time - this->m_fade->m_proceduralFadeDuration - this->m_fade->m_proceduralFadeStart) >= 0) {
+        this->DoFade(this->GetBaseAlpha(), this->m_fade->m_proceduralFadeEndAlpha);
+        this->m_fade->m_proceduralFadeStart = 0;
     }
 
     this->CGObject_C::PreAnimate(worldFrame);
@@ -6254,7 +6254,7 @@ int32_t CGUnit_C::GetSpellRank(const SpellRec* spell) const {
 void CGUnit_C::ApplyAlpha(uint32_t time) {
     CM2Model* model = this->GetObjectModel();
 
-    if (this->m_skipMountAlpha) {
+    if (this->m_fade->m_skipMountAlpha) {
         model = this->m_worldModel;
     }
 
@@ -6262,16 +6262,16 @@ void CGUnit_C::ApplyAlpha(uint32_t time) {
         return;
     }
 
-    if (this->m_fadeDuration) {
-        if (static_cast<int32_t>(time - this->m_fadeStartTime - this->m_fadeDuration) < 0) {
-            this->m_alpha = this->m_fadeStartAlpha + static_cast<int32_t>((time - this->m_fadeStartTime) * (this->m_fadeEndAlpha - this->m_fadeStartAlpha)) / static_cast<int32_t>(this->m_fadeDuration);
+    if (this->m_fade->m_fadeDuration) {
+        if (static_cast<int32_t>(time - this->m_fade->m_fadeStartTime - this->m_fade->m_fadeDuration) < 0) {
+            this->m_fade->m_alpha = this->m_fade->m_fadeStartAlpha + static_cast<int32_t>((time - this->m_fade->m_fadeStartTime) * (this->m_fade->m_fadeEndAlpha - this->m_fade->m_fadeStartAlpha)) / static_cast<int32_t>(this->m_fade->m_fadeDuration);
         } else {
-            this->m_alpha = this->m_fadeEndAlpha;
-            this->m_fadeDuration = 0;
+            this->m_fade->m_alpha = this->m_fade->m_fadeEndAlpha;
+            this->m_fade->m_fadeDuration = 0;
         }
     }
 
-    model->SetFadeAlpha(static_cast<float>(this->m_alphaScale) * this->m_alpha * (1.0f / 65025.0f));
+    model->SetFadeAlpha(static_cast<float>(this->m_fade->m_alphaScale) * this->m_fade->m_alpha * (1.0f / 65025.0f));
 }
 
 int32_t CGUnit_C::GetSpellCastingTime(const SpellRec* spell) const {
@@ -7362,12 +7362,12 @@ void CGUnit_C::SetMaxAlpha(float alpha) {
         CM2Model* model = this->GetObjectModel();
 
         if (model && model->m_attachParent == transport->GetObjectModel()) {
-            this->m_alphaScale = static_cast<uint8_t>(CMath::fint_(255.0f));
+            this->m_fade->m_alphaScale = static_cast<uint8_t>(CMath::fint_(255.0f));
         } else {
-            this->m_alphaScale = static_cast<uint8_t>(CMath::ftol_round_0_255_(alpha * 255.0f));
+            this->m_fade->m_alphaScale = static_cast<uint8_t>(CMath::ftol_round_0_255_(alpha * 255.0f));
         }
     } else {
-        this->m_alphaScale = static_cast<uint8_t>(CMath::ftol_round_0_255_(alpha * 255.0f));
+        this->m_fade->m_alphaScale = static_cast<uint8_t>(CMath::ftol_round_0_255_(alpha * 255.0f));
     }
 
     CVehicle_C* vehicle = this->m_vehicle;
@@ -7401,7 +7401,7 @@ BOOL CGUnit_C::ShouldFadeIn() const {
     }
 
     VehicleSeatRec* seat = transport->GetVehicleSeatRec(static_cast<uint8_t>(this->m_movementData.m_transportSeat));
-    return (seat && seat->m_attachmentID < 0) || transport->m_fadeDuration == 0;
+    return (seat && seat->m_attachmentID < 0) || transport->m_fade->m_fadeDuration == 0;
 }
 
 BOOL CGUnit_C::IsRunning() const {
@@ -7534,11 +7534,11 @@ C3Vector CGUnit_C::GetMissileFirePosition() const {
 
 void CGUnit_C::StartProceduralFade(uint8_t alpha, uint32_t type, uint32_t time, uint32_t hold, uint32_t endAlpha) {
     if (type < 12) {
-        this->m_proceduralFadeAlpha = alpha;
-        this->m_proceduralFadeType = type;
-        this->m_proceduralFadeStart = FrameTime::s_curTimeMs;
-        this->m_proceduralFadeDuration = time + hold;
-        this->m_proceduralFadeEndAlpha = endAlpha;
+        this->m_fade->m_proceduralFadeAlpha = alpha;
+        this->m_fade->m_proceduralFadeType = type;
+        this->m_fade->m_proceduralFadeStart = FrameTime::s_curTimeMs;
+        this->m_fade->m_proceduralFadeDuration = time + hold;
+        this->m_fade->m_proceduralFadeEndAlpha = endAlpha;
         this->DoFade(alpha, time);
     }
 }
@@ -8973,7 +8973,6 @@ CGUnit_C::CGUnit_C(uint32_t time, const CClientObjCreate& create)
       m_bloodRec(nullptr),
       m_mountModel(nullptr),
       m_mountScale(1.0f),
-      m_skipMountAlpha(0),
       m_mountTransitionObject(nullptr),
       m_mountTransitionSpellId(0),
       m_critterDisplayCreatureId(0),
@@ -9012,11 +9011,6 @@ CGUnit_C::CGUnit_C(uint32_t time, const CClientObjCreate& create)
       unknown_0B00(),
       m_selectionRadius(0.0f),
       m_tint(nullptr),
-      m_proceduralFadeAlpha(0xFF),
-      m_proceduralFadeType(0),
-      m_proceduralFadeStart(0),
-      m_proceduralFadeDuration(0),
-      m_proceduralFadeEndAlpha(0),
       m_pendingWeaponTrailColor(),
       m_pendingWeaponTrailDuration(),
       m_modelScale(1.0f),
@@ -9335,8 +9329,8 @@ void CGUnit_C::PostInit(uint32_t time, const CClientObjCreate& create, bool reen
     this->UpdateChannelEffects();
 
     if (!this->ShouldFadeIn()) {
-        this->m_fadeDuration = 0;
-        this->m_alpha = this->m_fadeEndAlpha;
+        this->m_fade->m_fadeDuration = 0;
+        this->m_fade->m_alpha = this->m_fade->m_fadeEndAlpha;
     }
 
     this->m_animTier = this->m_unit->animTier;
@@ -9363,8 +9357,8 @@ void CGUnit_C::PostInit(uint32_t time, const CClientObjCreate& create, bool reen
     AnimationDataRec* anim = g_animationDataDB.GetRecord(sequenceId);
 
     if (anim && anim->m_behaviorID == ANIM_BIRTH) {
-        this->m_fadeDuration = 0;
-        this->m_alpha = this->m_fadeEndAlpha;
+        this->m_fade->m_fadeDuration = 0;
+        this->m_fade->m_alpha = this->m_fade->m_fadeEndAlpha;
     }
 
     const WOWGUID& charmedBy = this->m_unit->unitFieldCharmedby;
@@ -9576,8 +9570,8 @@ void CGUnit_C::PostReenable() {
     this->UpdateChannelEffects();
 
     if (!this->ShouldFadeIn()) {
-        this->m_fadeDuration = 0;
-        this->m_alpha = this->m_fadeEndAlpha;
+        this->m_fade->m_fadeDuration = 0;
+        this->m_fade->m_alpha = this->m_fade->m_fadeEndAlpha;
     }
 
     this->UpdateBaseAnimation(ANIM_PLAY_FLAGS::PLAY_NONE, ANIM_SELECTION_FLAGS::ALL);
@@ -15589,7 +15583,7 @@ void CGUnit_C::ReleaseAurasBySpell(int32_t spellId) {
         CEffect* next = effect->m_next;
 
         if (effect->m_spellId == static_cast<uint32_t>(spellId)) {
-            this->m_skipMountAlpha = effect->m_kitRec && (effect->m_kitRec->m_flags & SpellVisualKitRec::KIT_FLAGS::SKIP_MOUNT_ALPHA);
+            this->m_fade->m_skipMountAlpha = effect->m_kitRec && (effect->m_kitRec->m_flags & SpellVisualKitRec::KIT_FLAGS::SKIP_MOUNT_ALPHA);
             effect->Release();
         }
 
@@ -20103,7 +20097,7 @@ void CGUnit_C::CreateProceduralEffect(const SpellRec* spell, const SpellVisualRe
                         effect->m_flags |= CEffect::EFFECT_FLAGS::EFFECT_IGNORE_PARENT_EFFECTIVE_ALPHA;
                     }
 
-                    this->m_skipMountAlpha = (kit->m_flags & SpellVisualKitRec::KIT_FLAGS::SKIP_MOUNT_ALPHA) != 0;
+                    this->m_fade->m_skipMountAlpha = (kit->m_flags & SpellVisualKitRec::KIT_FLAGS::SKIP_MOUNT_ALPHA) != 0;
                     effect->m_fadeTime = FloatToInt64(param2 * 1000.0f);
                     effect->LinkTo(&this->MakeEffects().m_auraEffects);
                 }

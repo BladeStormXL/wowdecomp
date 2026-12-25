@@ -8,6 +8,7 @@
 #include "engine/models/M2Model.h"
 #include "game/entities/movement/Movement.h"
 #include "game/entities/objects/Object_C.h"
+#include "game/entities/objects/ObjectFade.h"
 #include "game/entities/units/Types.h"
 #include "game/entities/units/UnitCombat_C.h"
 #include "game/entities/units/Unit.h"
@@ -298,7 +299,6 @@ class CGUnit_C : public CGObject_C, public CGUnit {
     UnitEffects* m_effects; // Port: the effects and the missiles it holds, null while it holds none
     CM2Model* m_mountModel;
     float m_mountScale;
-    uint8_t m_skipMountAlpha;
     uint32_t m_virtualItemDisplayId [NUM_VIRTUAL_MONSTER_SLOTS];
     CGUnitVirtualItem m_virtualItem [NUM_VIRTUAL_MONSTER_SLOTS];
     uint32_t m_nextBreathCheckTime;
@@ -350,12 +350,7 @@ class CGUnit_C : public CGObject_C, public CGUnit {
     uint32_t unknown_0B00 [3];
     float m_selectionRadius;
     UnitTint* m_tint; // Port: the colour it flashes with, null while it does not flash
-    uint8_t m_proceduralFadeAlpha;
     uint8_t unknown_0B21 [3];
-    uint32_t m_proceduralFadeType;
-    uint32_t m_proceduralFadeStart;
-    uint32_t m_proceduralFadeDuration;
-    uint32_t m_proceduralFadeEndAlpha;
     uint32_t m_pendingWeaponTrailColor;
     uint32_t m_pendingWeaponTrailDuration;
     float m_modelScale;

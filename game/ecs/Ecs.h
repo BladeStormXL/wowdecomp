@@ -50,7 +50,8 @@ namespace Ecs {
     };
 
     /**
-     * A box: memory of the client that hangs on the entity of a unit or of a player. The object keeps a plain pointer to
+     * A box: memory of the client that hangs on the entity of a unit or of a player, or of any object for the kind that
+     * every object has. The object keeps a plain pointer to
      * it and reads it without asking here; the entity owns it and gives it back through Client::freeBox when the box is
      * released or when the entity dies, after the destructors of the object.
      */
@@ -65,6 +66,7 @@ namespace Ecs {
         BOX_PASSENGER,  // what a unit is as a passenger, from its way in to the end of its way out
         BOX_EFFECTS,    // the effects and the missiles a unit holds
         BOX_TINT,       // the colour a unit flashes with, until the flash is over
+        BOX_FADE,       // how opaque an object is and where its fade goes: every object has one, from its birth
         NUM_BOXES
     };
 
@@ -99,8 +101,8 @@ namespace Ecs {
     // ---- Boxes.
 
     /**
-     * Gives a box to the entity. False, and nothing is kept, when there is no world, when the entity is 0 or is not a
-     * unit or a player, or when it holds a box of this kind already: the caller still owns the memory.
+     * Gives a box to the entity. False, and nothing is kept, when there is no world, when the entity is 0 or has no
+     * place for this kind of box, or when it holds a box of this kind already: the caller still owns the memory.
      */
     bool BoxAttach(uint64_t entity, Box box, void* data);
     /** Frees the box of the entity now, if it has one. */
