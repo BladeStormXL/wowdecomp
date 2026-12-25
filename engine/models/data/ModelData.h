@@ -769,6 +769,14 @@ struct ModelExtras {
         uint16_t material;
         uint8_t unknown10[8];
     };
+    /// How a blended material goes away near what is behind it: the share of it that is seen is
+    /// clamp((depth behind - depth of the surface) * rate, 0, 1) ^ power, both depths along the view, in yards of the world.
+    struct DepthFade {
+        float rate;
+        float power;
+        uint32_t material;
+        uint32_t unknownC;  ///< 0 in every file read so far
+    };
     struct LightDetail {
         /// In the one room compared with the newer client, the lights that have it, those of the chandeliers, light
         /// nothing around them, only their flames show. Taken to hold everywhere; what else it says is not known.
@@ -799,6 +807,8 @@ struct ModelExtras {
     };
 
     std::span<const EdgeFade> edgeFades;
+    /// Those that name a material of the model, with a rate and a power that are finite and above 0: the reader leaves the others out.
+    std::span<const DepthFade> depthFades;
     std::span<const LightDetail> lightDetails;
     std::span<const TexturedLight> texturedLights;
     /// The levels of detail the file announces, when it does.
@@ -807,9 +817,8 @@ struct ModelExtras {
     /// their own readers.
     std::span<const std::byte> physics;
     std::span<const std::byte> furnitureCollision;
-    /// Chunks kept as bytes for readers of their own: DBOC and DPIV, whose meaning is not known, the values of a
-    /// waterfall effect (WFV1 to WFV3) and the alpha by distance (NERF).
-    std::span<const std::byte> unknownDboc;
+    /// Chunks kept as bytes for readers of their own: DPIV, whose meaning is not known, the values of a waterfall
+    /// effect (WFV1 to WFV3) and the alpha by distance (NERF).
     std::span<const std::byte> unknownDpiv;
     std::span<const std::byte> waterfall;
     uint32_t waterfallVersion = 0;

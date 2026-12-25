@@ -4,9 +4,12 @@
 #include <cstdio>
 #include <cstring>
 #include <functional>
+#include <limits>
+#include <span>
 #include <string>
 #include <vector>
 #include "engine/formats/layouts/ModelChunks.h"
+#include "engine/models/ModelDrawnBatches.h"
 #include "tools/render-bench/ModelUse.h"
 
 // Small files written here to ask for much: lists that lie on one another, a long name every record has, sections
@@ -297,6 +300,29 @@ Crafted ModelOfEmitters(bool harm) {
     return file;
 }
 
+/// A newer model of two materials, with a chunk of records that say how they fade by depth. `harm`: half of a record more.
+Crafted ModelOfDepthFades(bool harm) {
+    constexpr float NONE = std::numeric_limits<float>::infinity();
+    constexpr ModelExtras::DepthFade RECORDS[] = {
+        { 0.0f, 1.5f, 0, 0 }, { 0.5f, -1.0f, 0, 0 }, { NONE, 1.5f, 0, 0 }, { 0.5f, std::numeric_limits<float>::quiet_NaN(), 0, 0 }, { 0.5f, 1.5f, 2, 0 }, { 0.5f, 1.5f, 0x10000, 0 }, { 0.1f, 2.5f, 1, 0 },
+    };
+    Crafted block = Model();
+    block.Put<uint32_t>(HEADER_VERSION, LAST_MODERN_VERSION);
+    block.Array(0x70, 2, block.More(8));
+    Crafted file;
+    const auto chunk = [&](const char (&tag)[5], size_t size) {
+        const size_t at = file.More(8 + size);
+        file.Put<uint32_t>(at, Formats::Tag(tag, Formats::TagOrder::AsRead));
+        file.Put<uint32_t>(at + 4, static_cast<uint32_t>(size));
+        return at + 8;
+    };
+    const size_t model = chunk("MD21", block.bytes.size());
+    std::ranges::copy(block.bytes, file.bytes.begin() + static_cast<ptrdiff_t>(model));
+    const size_t records = chunk("DBOC", sizeof(RECORDS) + (harm ? sizeof(RECORDS[0]) / 2 : 0));
+    std::ranges::copy(std::as_bytes(std::span(RECORDS)), file.bytes.begin() + static_cast<ptrdiff_t>(records));
+    return file;
+}
+
 PROCESS_MEMORY_COUNTERS Memory() {
     PROCESS_MEMORY_COUNTERS counters = {};
     counters.cb = sizeof(counters);
@@ -395,6 +421,23 @@ bool ModelCrafted() {
             const size_t expected = harm ? 1 : 2;
             return left && left->ribbons.size() == expected && left->ribbons.back().id == 1 && left->emitters.size() == expected && left->emitters.back().id == 1
                 && left->emitters.back().textures[0] == (harm ? ModelEmitter::NO_TEXTURE : 0);
+        });
+
+        file = ModelOfDepthFades(harm);
+        whole &= Outcome("records of a fade by depth, of which one is sound", file.bytes.size(), 0, harm ? "DBOC of 120 bytes" : nullptr, [&](ReadReport& report) {
+            const std::unique_ptr<ModelData> faded = ReadModel(file.bytes, ModelReadContext(), report);
+
+            if (!faded || !faded->extras || faded->extras->depthFades.size() != 1) {
+                return false;
+            }
+
+            // A batch of each material: the second one has the record.
+            constexpr ModelBatch BATCHES[] = { { .material = 0 }, { .material = 1 } };
+            ModelSkin skin;
+            skin.batches = BATCHES;
+            const ModelDrawnBatches batches = FindDrawnBatches(*faded, skin);
+            const ModelExtras::DepthFade* const found = batches.batches[1].depthFade;
+            return !batches.batches[0].depthFade && found && found->rate == 0.1f && found->power == 2.5f;
         });
 
         const auto drawn = [&](const char* what, uint16_t named, const Crafted& skinFile, const char* why) {

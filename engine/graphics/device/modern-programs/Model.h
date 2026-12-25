@@ -113,6 +113,18 @@ struct ModelEdgeFade {
     float power = 1.0f;
 };
 
+/// The fade of a material that no record names. Deduced, not read: no file says it, but nearly all records hold this pair,
+/// so it is taken for the one of a material nobody tuned.
+constexpr float MODEL_UNTUNED_DEPTH_RATE = 0.6666667f;
+constexpr float MODEL_UNTUNED_DEPTH_POWER = 1.5f;
+
+/// How a blended surface goes away near what is behind it: clamp((depth behind - depth of the surface) * rate, 0, 1) ^ power
+/// multiplies the alpha, both depths along the view. The rate is one over the yards after which the surface is whole.
+struct ModelDepthFade {
+    float rate = MODEL_UNTUNED_DEPTH_RATE;
+    float power = MODEL_UNTUNED_DEPTH_POWER;
+};
+
 /**
  * What the file of a model says of a batch.
  */
@@ -131,9 +143,11 @@ struct ModelMaterial {
     /// of lit fog stays: a pass puts it over all that writes a depth whatever its flags, so the batches that read it
     /// themselves do as well.
     bool unfogged = false;
-    /// 0x1000: the edge fades where it comes near what is behind it. Blended batches alone. That it comes from this flag and
-    /// from no shader is a guess.
+    /// 0x1000: the edge fades where it comes near what is behind it. Blended batches alone. The records of
+    /// the files that say how it fades name materials with this flag and no other.
     bool softEdge = false;
+    /// How, read with softEdge alone.
+    ModelDepthFade depthFade;
     /// False with 0x8 or 0x10, a batch that does not write its depth. The passes over the screen do not know where it is, so
     /// it reads the grid of lit fog itself, and finds its lights and its shadow as blended ones do. Drawn after the pass that
     /// puts the grid over the picture: before it, it would have the grid twice, the second time from what is behind it.

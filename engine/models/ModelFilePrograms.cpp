@@ -555,6 +555,10 @@ Modern::ModelMaterial ModelFilePrograms::MaterialOf(const ModelData& data, const
         material.edgeFade = { drawnBatch.edgeFade->wholeCosine, drawnBatch.edgeFade->goneCosine, drawnBatch.edgeFade->power };
     }
 
+    if (drawnBatch.depthFade) {
+        material.depthFade = { drawnBatch.depthFade->rate, drawnBatch.depthFade->power };
+    }
+
     return material;
 }
 

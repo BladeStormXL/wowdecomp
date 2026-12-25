@@ -128,7 +128,7 @@ std::unique_ptr<ModelData> ReadNewerModel(Bytes file, const Source& source, bool
             case T("TEXL"): chunks.texturedLights = chunk.data; break;
             case T("PFDC"): chunks.physics = chunk.data; break;
             case T("PCOL"): chunks.furnitureCollision = chunk.data; break;
-            case T("DBOC"): chunks.dboc = chunk.data; break;
+            case T("DBOC"): chunks.depthFades = chunk.data; break;
             case T("DPIV"): chunks.dpiv = chunk.data; break;
             case T("NERF"): chunks.alphaByDistance = chunk.data; break;
             case T("WFV1"):
