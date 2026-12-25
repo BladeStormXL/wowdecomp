@@ -322,7 +322,7 @@ struct WaterLight {
     float riverFarOpacity = 1.0f;
     float oceanCloseOpacity = 1.0f;
     float oceanFarOpacity = 1.0f;
-    /// The colour mirrored where the scene has nothing to mirror: one of the sky. Which one is a guess of the caller.
+    /// The colour mirrored where the scene has nothing to mirror. A guess: one of the sky, which the caller chooses.
     Vector3 reflected;
 };
 

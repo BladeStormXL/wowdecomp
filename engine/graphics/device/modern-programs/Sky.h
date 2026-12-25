@@ -163,8 +163,8 @@ struct SkyPlanet {
     /// colour: they are given as they are stored, not as pictures the card brings to linear itself.
     Vector3 colour = { 1.0f, 1.0f, 1.0f };
     float alpha = 1.0f;
-    /// The height over the horizon, at a distance of 1, from which it is whole; under it, it fades down to nothing on the
-    /// horizon. More than 0, to 1. The default is chosen: about three degrees.
+    /// The height over the horizon, at a distance of 1, from which a corner of the square is whole; under it, the corner fades
+    /// down to nothing on the horizon, and the square between its corners. More than 0, to 1. The default is chosen: about three degrees.
     float fadeHeight = 0.05f;
     bool layered = false;
     /// Slots in the shared image array: the first alone without layers.
