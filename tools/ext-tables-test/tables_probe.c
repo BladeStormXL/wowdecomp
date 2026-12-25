@@ -1482,7 +1482,7 @@ static void RegisterAll(void) {
 
 static unsigned s_parsedCount;
 static unsigned s_sourceCount;
-static unsigned s_moments[4];
+static unsigned s_moments[5];
 static unsigned s_ends[2];
 
 static void OnParsed(const char* file, ext_xml_node* root) {
@@ -1491,7 +1491,7 @@ static void OnParsed(const char* file, ext_xml_node* root) {
 
 static void OnElement(uint32_t moment, uint64_t widget, const ext_xml_node* node) {
     (void)node;
-    s_moments[widget && moment <= 3 ? moment : 0]++;
+    s_moments[widget && moment <= 4 ? moment : 0]++;
 }
 
 static int OnSource(const char* file, const char* text, size_t size, const char** other, size_t* other_size) {
@@ -1506,7 +1506,8 @@ static void OnDone(uint64_t widget, int complete) {
 }
 
 static void Xml(void) {
-    Check(s_xml->version == EXT_XML_VERSION && s_xml->struct_size == 176 && sizeof(ext_xml_api) == 176 && s_xml->struct_size >= EXT_TABLE_NEEDS(ext_xml_api, set_done) && !s_api->get("xml", 2), "xml size and version");
+    Check(s_xml->version == EXT_XML_VERSION && s_xml->struct_size == 184 && sizeof(ext_xml_api) == 184 && s_xml->struct_size >= EXT_TABLE_NEEDS(ext_xml_api, moments) && !s_api->get("xml", 2), "xml size and version");
+    Check(offsetof(ext_xml_api, moments) == 176 && EXT_TABLE_NEEDS(ext_xml_api, moments) == 180 && s_xml->moments == (1u << EXT_XML_BEFORE | 1u << EXT_XML_AFTER | 1u << EXT_XML_WHOLE | 1u << EXT_XML_BASE), "xml: the moments this client tells");
     Check(offsetof(ext_xml_api, level_taint) == 152 && offsetof(ext_xml_api, run_with) == 160 && offsetof(ext_xml_api, set_done) == 168, "xml: the taint of a level and the end of a load");
     Check(!s_xml->level_taint(1) && !s_xml->run_with(EXT_XML_CLEAN, RunNothing, NULL) && !s_xml->run_with(0, RunNothing, NULL), "xml: no taint and no run outside the functions");
     Check(offsetof(ext_xml_api, set_parsed) == 8 && offsetof(ext_xml_api, set_element) == 16 && offsetof(ext_xml_api, set_source) == 24 && offsetof(ext_xml_api, name) == 32 && offsetof(ext_xml_api, text) == 40 && offsetof(ext_xml_api, attribute) == 48 && offsetof(ext_xml_api, attribute_at) == 56 && offsetof(ext_xml_api, parent) == 64 && offsetof(ext_xml_api, first_child) == 72 && offsetof(ext_xml_api, next) == 80, "xml: the functions given and the reads");
@@ -1523,7 +1524,7 @@ static void Xml(void) {
 
 static void XmlCounts(void) {
     char line[200];
-    snprintf(line, sizeof(line), "%s xml told: files %u, scripts %u, before %u, after %u, whole %u, ends %u, not complete %u", s_moments[0] || s_moments[1] != s_moments[2] || s_ends[0] ? "FAIL" : "ok", s_parsedCount, s_sourceCount, s_moments[1], s_moments[2], s_moments[3], s_ends[1], s_ends[0]);
+    snprintf(line, sizeof(line), "%s xml told: files %u, scripts %u, before %u, base %u, after %u, whole %u, ends %u, not complete %u", s_moments[0] || s_moments[1] != s_moments[2] || s_moments[4] > s_moments[2] || s_ends[0] ? "FAIL" : "ok", s_parsedCount, s_sourceCount, s_moments[1], s_moments[4], s_moments[2], s_moments[3], s_ends[1], s_ends[0]);
     Say(line);
 }
 

@@ -211,8 +211,8 @@ static std::string Seen() {
 static void NoteElement(uint32_t moment, uint64_t widget, const ext_xml_node* node) {
     const char* name = s_widgets.name(widget);
     const char* element = node ? s_xml.attribute(node, "name") : nullptr;
-    static const char* const s_moments[] = { "?", "before", "after", "whole" };
-    s_seen.push_back(std::string(s_moments[moment <= 3 ? moment : 0]) + " " + s_widgets.type(widget) + " " + (name ? name : "-") + " : " + (node ? s_xml.name(node) : "null") + " " + (element ? element : "-"));
+    static const char* const s_moments[] = { "?", "before", "after", "whole", "base" };
+    s_seen.push_back(std::string(s_moments[moment <= 4 ? moment : 0]) + " " + s_widgets.type(widget) + " " + (name ? name : "-") + " : " + (node ? s_xml.name(node) : "null") + " " + (element ? element : "-"));
     // A tree is read there and never changed.
     CHECK(s_widgets.alive(widget) == 1);
 
@@ -456,14 +456,19 @@ static void MomentCases() {
         CHECK(Expect(Seen(),
             "before Frame XOne : Frame XOne\n"
             "before Frame XOne : Frame XFrameT\n"
+            "base Frame XOne : Frame XFrameT\n"
             "before Texture XOneTex : Texture $parentTex\n"
             "before Texture XOneTex : Texture XTexU\n"
             "before Texture XOneTex : Texture XTexT\n"
+            "base Texture XOneTex : Texture XTexT\n"
             "after Texture XOneTex : Texture XTexT\n"
+            "base Texture XOneTex : Texture XTexU\n"
             "after Texture XOneTex : Texture XTexU\n"
+            "base Texture XOneTex : Texture $parentTex\n"
             "after Texture XOneTex : Texture $parentTex\n"
             "whole Texture XOneTex : Texture $parentTex\n"
             "before FontString XOneText : FontString $parentText\n"
+            "base FontString XOneText : FontString $parentText\n"
             "after FontString XOneText : FontString $parentText\n"
             "whole FontString XOneText : FontString $parentText\n"
             "after Frame XOne : Frame XFrameT\n"
@@ -493,17 +498,23 @@ static void MomentCases() {
             "load XOneGroupFade\n"
             "whole Translation XOneGroupMove : null -\n"
             "whole AnimationGroup XOneGroup : AnimationGroup $parentGroup\n"
+            "base Frame XOne : Frame XOne\n"
             "before Region - : TitleRegion -\n"
+            "base Region - : TitleRegion -\n"
             "after Region - : TitleRegion -\n"
             "whole Region - : TitleRegion -\n"
             "after Frame XOne : Frame XOne\n"
             "before Button XOneButton : Button $parentButton\n"
+            "base Button XOneButton : Button $parentButton\n"
             "before Texture XOneButtonNormal : NormalTexture $parentNormal\n"
             "before Texture XOneButtonNormal : Texture XTexT\n"
+            "base Texture XOneButtonNormal : Texture XTexT\n"
             "after Texture XOneButtonNormal : Texture XTexT\n"
+            "base Texture XOneButtonNormal : NormalTexture $parentNormal\n"
             "after Texture XOneButtonNormal : NormalTexture $parentNormal\n"
             "whole Texture XOneButtonNormal : NormalTexture $parentNormal\n"
             "before FontString XOneButtonText : ButtonText $parentText\n"
+            "base FontString XOneButtonText : ButtonText $parentText\n"
             "after FontString XOneButtonText : ButtonText $parentText\n"
             "whole FontString XOneButtonText : ButtonText $parentText\n"
             "after Button XOneButton : Button $parentButton\n"
@@ -525,6 +536,8 @@ static void MomentCases() {
         LoadUi("<Slider name=\"XSlider\" minValue=\"3\" maxValue=\"9\"><Size><AbsDimension x=\"8\" y=\"4\"/></Size></Slider>");
         printf("%s", text.c_str());
         CHECK(text.rfind("1: 0 ", 0) == 0 && text.find("2: 8 3 9\n3: 8 3 9\n") != std::string::npos);
+        // At BASE the size is read, the part of the slider is not.
+        CHECK(text.find("\n4: 8 ") != std::string::npos && text.find("4: 8 3 9") == std::string::npos);
     }
 
     Case("xml: the moments of what a script makes from a template");
@@ -534,17 +547,23 @@ static void MomentCases() {
         CHECK(Expect(Seen(),
             "before Frame XTwo : Frame XTwo\n"
             "before Frame XTwo : Frame XFrameT\n"
+            "base Frame XTwo : Frame XFrameT\n"
             "before Texture XTwoTex : Texture $parentTex\n"
             "before Texture XTwoTex : Texture XTexU\n"
             "before Texture XTwoTex : Texture XTexT\n"
+            "base Texture XTwoTex : Texture XTexT\n"
             "after Texture XTwoTex : Texture XTexT\n"
+            "base Texture XTwoTex : Texture XTexU\n"
             "after Texture XTwoTex : Texture XTexU\n"
+            "base Texture XTwoTex : Texture $parentTex\n"
             "after Texture XTwoTex : Texture $parentTex\n"
             "whole Texture XTwoTex : Texture $parentTex\n"
             "before FontString XTwoText : FontString $parentText\n"
+            "base FontString XTwoText : FontString $parentText\n"
             "after FontString XTwoText : FontString $parentText\n"
             "whole FontString XTwoText : FontString $parentText\n"
             "after Frame XTwo : Frame XFrameT\n"
+            "base Frame XTwo : Frame XTwo\n"
             "after Frame XTwo : Frame XTwo\n"
             "whole Frame XTwo : Frame XTwo\n"
             "load XTwo\n"));
@@ -552,12 +571,14 @@ static void MomentCases() {
         CHECK(Expect(Seen(),
             "before Texture XTex2 : Texture XTexU\n"
             "before Texture XTex2 : Texture XTexT\n"
+            "base Texture XTex2 : Texture XTexT\n"
             "after Texture XTex2 : Texture XTexT\n"
+            "base Texture XTex2 : Texture XTexU\n"
             "after Texture XTex2 : Texture XTexU\n"
             "whole Texture XTex2 : Texture XTexU\n"));
         CHECK(Number("X_WIDTH") > 7.99 && Number("X_WIDTH") < 8.01);
         Run("X_TEXT = X_F:CreateFontString('XText2', 'ARTWORK', 'XTextT')");
-        CHECK(Expect(Seen(), "before FontString XText2 : FontString XTextT\nafter FontString XText2 : FontString XTextT\nwhole FontString XText2 : FontString XTextT\n"));
+        CHECK(Expect(Seen(), "before FontString XText2 : FontString XTextT\nbase FontString XText2 : FontString XTextT\nafter FontString XText2 : FontString XTextT\nwhole FontString XText2 : FontString XTextT\n"));
         Run("X_GROUP = X_F:CreateAnimationGroup('XGroup2', 'XGroupT')");
         CHECK(Expect(Seen(),
             "before AnimationGroup XGroup2 : AnimationGroup XGroupT\n"
@@ -574,7 +595,7 @@ static void MomentCases() {
         Run("X_F:CreateTexture('XTex3'); X_F:CreateFontString('XText3'); X_F:CreateAnimationGroup('XGroup3'):CreateAnimation('Alpha', 'XAnim3')");
         CHECK(Seen().empty());
         Run("CreateFrame('Frame', 'XThree')");
-        CHECK(Expect(Seen(), "before Frame XThree : Frame XThree\nafter Frame XThree : Frame XThree\nwhole Frame XThree : Frame XThree\n"));
+        CHECK(Expect(Seen(), "before Frame XThree : Frame XThree\nbase Frame XThree : Frame XThree\nafter Frame XThree : Frame XThree\nwhole Frame XThree : Frame XThree\n"));
         // Taken away: nobody is told, and the client makes the same.
         SetNothing();
         Run("CreateFrame('Frame', 'XFour', nil, 'XFrameT'); X_SAME = tostring(XFourTex:GetWidth() == XTwoTex:GetWidth())");
@@ -596,7 +617,7 @@ static void MomentCases() {
             second += static_cast<int>(moment);
         });
         Run("CreateFrame('Frame', 'XTwice')");
-        CHECK(first == 1 && second == 6);
+        CHECK(first == 1 && second == 10);
         SetNothing();
     }
 
@@ -606,7 +627,9 @@ static void MomentCases() {
         const char* source = "XDrop = CreateFrame('Button', 'XDrop')";
         Run(source);
 
-        for (uint32_t when = EXT_XML_BEFORE; when <= EXT_XML_WHOLE; when++) {
+        // At each moment, BASE included. No script can destroy a frame or a title region while it is loaded: a
+        // frame lives as long as the interface, and a title region goes with its frame.
+        for (uint32_t when = EXT_XML_BEFORE; when <= EXT_XML_BASE; when++) {
             uint64_t dead = 0;
             SetElement([&](uint32_t moment, uint64_t widget, const ext_xml_node* node) {
                 if (dead) {
@@ -654,17 +677,23 @@ static void MomentCases() {
         }
 
         CHECK(Number("ERRS") == -12345);
-        // A text destroyed the same way.
-        SetElement([&](uint32_t moment, uint64_t widget, const ext_xml_node*) {
-            if (moment == EXT_XML_AFTER && !strcmp(s_widgets.type(widget), "FontString") && s_widgets.name(widget) && !strcmp(s_widgets.name(widget), "XDeadText")) {
-                Run("XDrop:SetFontString(XDeadText); XDrop:SetFontString(XDrop:CreateFontString())");
-                CHECK(!s_widgets.alive(widget));
-            }
-        });
-        Run("X_MADE = type(XDrop:CreateFontString('XDeadText', 'ARTWORK', 'XTextT'))");
-        CHECK(String("X_MADE") == "nil");
-        LoadUi("<Button><ButtonText name=\"XDeadText\"/></Button><Frame><Layers><Layer><FontString name=\"XDeadText\"/></Layer></Layers></Frame>");
-        SetNothing();
+        // A text destroyed the same way, after its level and at its BASE.
+        for (uint32_t when : { EXT_XML_AFTER, EXT_XML_BASE }) {
+            int dead = 0;
+            SetElement([&](uint32_t moment, uint64_t widget, const ext_xml_node*) {
+                if (moment == when && !strcmp(s_widgets.type(widget), "FontString") && s_widgets.name(widget) && !strcmp(s_widgets.name(widget), "XDeadText")) {
+                    Run("XDrop:SetFontString(XDeadText); XDrop:SetFontString(XDrop:CreateFontString())");
+                    CHECK(!s_widgets.alive(widget));
+                    dead++;
+                }
+            });
+            Run("X_MADE = 'none'; X_MADE = type(XDrop:CreateFontString('XDeadText', 'ARTWORK', 'XTextT'))");
+            CHECK(String("X_MADE") == "nil" && dead == 1);
+            LoadUi("<Button><ButtonText name=\"XDeadText\"/></Button><Frame><Layers><Layer><FontString name=\"XDeadText\"/></Layer></Layers></Frame>");
+            CHECK(dead == 3);
+            SetNothing();
+        }
+
         CHECK(Number("ERRS") == -12345);
     }
 }
@@ -912,9 +941,12 @@ static void TemplateCases() {
         CHECK(Expect(Seen(),
             "before Texture XA : Texture XTexU\n"
             "before Texture XA : Texture XHidden\n"
+            "base Texture XA : Texture XHidden\n"
             "after Texture XA : Texture XHidden\n"
             "before Texture XA : Texture XTexT\n"
+            "base Texture XA : Texture XTexT\n"
             "after Texture XA : Texture XTexT\n"
+            "base Texture XA : Texture XTexU\n"
             "after Texture XA : Texture XTexU\n"
             "whole Texture XA : Texture XTexU\n"));
         CHECK(String("X_R") == "8nil");
@@ -928,8 +960,10 @@ static void TemplateCases() {
         CHECK(LoadAt(EXT_XML_AFTER, "XC", "XLoop", [] { Run("X_G = X_F:CreateAnimationGroup('XC', 'XGroupT'); X_R = X_G:GetLooping() .. X_G:GetDuration() .. type(XCTurn)"); }) == 1);
         CHECK(Expect(Seen(),
             "before FontString XB : FontString XTextT\n"
+            "base FontString XB : FontString XTextT\n"
             "after FontString XB : FontString XTextT\n"
             "before FontString XB : FontString XTall\n"
+            "base FontString XB : FontString XTall\n"
             "after FontString XB : FontString XTall\n"
             "whole FontString XB : FontString XTextT\n"
             "before AnimationGroup XC : AnimationGroup XGroupT\n"
@@ -1300,16 +1334,16 @@ static void CallCases() {
         int top = lua_gettop(FrameScript_GetContext());
         // LoadFile looks at the taint of the file after each load.
         LoadUi("<Script file=\"Plain.lua\"/><Frame name=\"XQ\"><Scripts><OnLoad>X_TAINT = ClientTaint()</OnLoad></Scripts></Frame>", "AddonX");
-        CHECK(calls == 5 && String("X_TAINT") == "AddonX" && lua_gettop(FrameScript_GetContext()) == top);
+        CHECK(calls == 6 && String("X_TAINT") == "AddonX" && lua_gettop(FrameScript_GetContext()) == top);
         Run("X_R = tostring(issecurevariable('X_WRITTEN')) .. tostring(issecurevariable('XQ'))");
         CHECK(String("X_R") == "1nil");
         // A script of an addon that makes one.
         calls = 0;
         Run("CreateFrame('Frame', 'XR'); X_TAINT = ClientTaint(); X_WRITTEN = 2", "AddonY");
-        CHECK(calls == 3 && String("X_TAINT") == "AddonY");
+        CHECK(calls == 4 && String("X_TAINT") == "AddonY");
         // The code of the client is not tainted by them.
         Run("CreateFrame('Frame', 'XS'); X_TAINT = ClientTaint(); X_R = tostring(issecurevariable('XS'))");
-        CHECK(calls == 6 && String("X_TAINT") == "none" && String("X_R") == "1");
+        CHECK(calls == 8 && String("X_TAINT") == "none" && String("X_R") == "1");
         SetNothing();
     }
 
@@ -1508,7 +1542,7 @@ static void ThreadCases() {
             }).join();
         });
         LoadUi("<Script file=\"Plain.lua\"/><Frame/>");
-        CHECK(elements == 113);
+        CHECK(elements == 114);
         SetNothing();
     }
 }
@@ -1530,7 +1564,7 @@ static std::string TaintName(uint64_t number) {
     return name;
 }
 
-// Notes the taint of each level as "widget : element = taint", at BEFORE; at AFTER it must be the same number.
+// Notes the taint of each level as "widget : element = taint", at BEFORE; at BASE and AFTER it must be the same number.
 static void NoteTaints() {
     static std::vector<uint64_t> s_levels;
     s_levels.clear();
@@ -1551,7 +1585,10 @@ static void NoteTaints() {
             s_levels.push_back(number);
         } else {
             CHECK(!s_levels.empty() && s_levels.back() == number);
-            s_levels.pop_back();
+
+            if (moment == EXT_XML_AFTER) {
+                s_levels.pop_back();
+            }
         }
     });
 }
@@ -1714,7 +1751,7 @@ static void TaintCases() {
             }
         });
         LoadUi("<Frame><Layers><Layer><Texture/></Layer></Layers></Frame>", "AddonA");
-        CHECK(inner == 2 && wholes == 2 && TaintName(number) == "refused");
+        CHECK(inner == 3 && wholes == 2 && TaintName(number) == "refused");
         SetNothing();
         // In the other functions, and in none.
         int asked = 0;
@@ -1850,7 +1887,7 @@ static void TaintCases() {
         LoadUi("<Frame name=\"XtErr\"><Scripts><OnLoad>X_TAINT = ClientTaint()</OnLoad></Scripts></Frame>", "AddonA");
         SetNothing();
         PrintLog("xml: ");
-        CHECK(moments == 3 && after == 1 && lua_gettop(L) == top && luaD_protected == calls && String("X_TAINT") == "AddonA" && Secure("XtErr") == "nil AddonA");
+        CHECK(moments == 4 && after == 2 && lua_gettop(L) == top && luaD_protected == calls && String("X_TAINT") == "AddonA" && Secure("XtErr") == "nil AddonA");
         CHECK(Logged("xml: a script error left the function of set_element: ") == 1 && Logged("out of the run") == 1 && !ExtensionTables::g_xmlCall && !ExtensionTables::AsideActive());
         CHECK(Number("ERRS") == -12345);
 
@@ -1936,7 +1973,7 @@ static void DoneCases() {
         });
         Run("CreateFrame('Frame', 'XdOuter')");
         s_xml.set_element(nullptr);
-        CHECK(made == 3 && Expect(Seen(), "done XdOuter 1\n"));
+        CHECK(made == 4 && Expect(Seen(), "done XdOuter 1\n"));
 
         // What the function makes is a load of its own, ended inside the call.
         s_onDone = [](uint64_t widget, int complete) {
@@ -2227,6 +2264,193 @@ static void DoneCases() {
     }
 }
 
+// ---- The moment between what every region reads of a level and the rest
+
+// The moments of a region with its templates, the outermost level first: "Texture $parentT" then "Texture XTexT".
+static std::string RegionLevels(const std::string& type, const std::string& widget, const std::vector<std::string>& levels) {
+    std::string text;
+
+    for (const std::string& level : levels) {
+        text += "before " + type + " " + widget + " : " + level + "\n";
+    }
+
+    for (size_t at = levels.size(); at > 0; at--) {
+        text += "base " + type + " " + widget + " : " + levels[at - 1] + "\nafter " + type + " " + widget + " : " + levels[at - 1] + "\n";
+    }
+
+    return text + "whole " + type + " " + widget + " : " + levels[0] + "\n";
+}
+
+static void BaseCases() {
+    Case("xml: BASE of each level, with no template, one and two, and never for an animation");
+    {
+        uint32_t told = 0;
+        SetElement([&](uint32_t moment, uint64_t widget, const ext_xml_node* node) {
+            told |= 1u << moment;
+            NoteElement(moment, widget, node);
+        });
+        LoadUi("<Frame name=\"XbA\" virtual=\"true\"/><Frame name=\"XbB\" virtual=\"true\"/><FontString name=\"XbTextU\" virtual=\"true\" inherits=\"XTextT\"/>");
+        LoadUi("<Frame name=\"XbZero\"/><Frame name=\"XbOne\" inherits=\"XbA\"/>");
+        CHECK(Expect(Seen(),
+            "before Frame XbZero : Frame XbZero\n"
+            "base Frame XbZero : Frame XbZero\n"
+            "after Frame XbZero : Frame XbZero\n"
+            "whole Frame XbZero : Frame XbZero\n"
+            "before Frame XbOne : Frame XbOne\n"
+            "before Frame XbOne : Frame XbA\n"
+            "base Frame XbOne : Frame XbA\n"
+            "after Frame XbOne : Frame XbA\n"
+            "base Frame XbOne : Frame XbOne\n"
+            "after Frame XbOne : Frame XbOne\n"
+            "whole Frame XbOne : Frame XbOne\n"));
+        // The animations of the level are whole at its BASE, and have none of their own; a title region reads no
+        // template.
+        LoadUi("<Frame name=\"XbTwo\" inherits=\"XbA, XbB\"><TitleRegion/>"
+               "<Animations><AnimationGroup name=\"$parentGroup\"><Alpha name=\"$parentFade\" inherits=\"XAlphaT\"/></AnimationGroup></Animations>"
+               "<Layers><Layer level=\"ARTWORK\"><Texture name=\"$parentT0\"/><Texture name=\"$parentT1\" inherits=\"XTexT\"/><Texture name=\"$parentT2\" inherits=\"XTexU\"/>"
+               "<FontString name=\"$parentS0\"/><FontString name=\"$parentS1\" inherits=\"XTextT\"/><FontString name=\"$parentS2\" inherits=\"XbTextU\"/></Layer></Layers></Frame>");
+        CHECK(Expect(Seen(),
+            "before Frame XbTwo : Frame XbTwo\n"
+            "before Frame XbTwo : Frame XbA\n"
+            "base Frame XbTwo : Frame XbA\n"
+            "after Frame XbTwo : Frame XbA\n"
+            "before Frame XbTwo : Frame XbB\n"
+            "base Frame XbTwo : Frame XbB\n"
+            "after Frame XbTwo : Frame XbB\n"
+            "before AnimationGroup XbTwoGroup : AnimationGroup $parentGroup\n"
+            "before Alpha XbTwoGroupFade : Alpha $parentFade\n"
+            "before Alpha XbTwoGroupFade : Alpha XAlphaT\n"
+            "after Alpha XbTwoGroupFade : Alpha XAlphaT\n"
+            "after Alpha XbTwoGroupFade : Alpha $parentFade\n"
+            "after AnimationGroup XbTwoGroup : AnimationGroup $parentGroup\n"
+            "whole Alpha XbTwoGroupFade : null -\n"
+            "load XbTwoGroupFade\n"
+            "whole AnimationGroup XbTwoGroup : AnimationGroup $parentGroup\n"
+            "base Frame XbTwo : Frame XbTwo\n"
+            "before Region - : TitleRegion -\n"
+            "base Region - : TitleRegion -\n"
+            "after Region - : TitleRegion -\n"
+            "whole Region - : TitleRegion -\n"
+            + RegionLevels("Texture", "XbTwoT0", { "Texture $parentT0" })
+            + RegionLevels("Texture", "XbTwoT1", { "Texture $parentT1", "Texture XTexT" })
+            + RegionLevels("Texture", "XbTwoT2", { "Texture $parentT2", "Texture XTexU", "Texture XTexT" })
+            + RegionLevels("FontString", "XbTwoS0", { "FontString $parentS0" })
+            + RegionLevels("FontString", "XbTwoS1", { "FontString $parentS1", "FontString XTextT" })
+            + RegionLevels("FontString", "XbTwoS2", { "FontString $parentS2", "FontString XbTextU", "FontString XTextT" }) +
+            "after Frame XbTwo : Frame XbTwo\n"
+            "whole Frame XbTwo : Frame XbTwo\n"));
+        // What a script makes: the levels are those of the template.
+        Run("XbTwo:CreateTexture('XbMadeT', 'ARTWORK', 'XTexU'); XbTwo:CreateFontString('XbMadeS', 'ARTWORK', 'XbTextU'); CreateFrame('Frame', 'XbMadeF', nil, 'XbA')");
+        CHECK(Expect(Seen(),
+            RegionLevels("Texture", "XbMadeT", { "Texture XTexU", "Texture XTexT" })
+            + RegionLevels("FontString", "XbMadeS", { "FontString XbTextU", "FontString XTextT" }) +
+            "before Frame XbMadeF : Frame XbMadeF\n"
+            "before Frame XbMadeF : Frame XbA\n"
+            "base Frame XbMadeF : Frame XbA\n"
+            "after Frame XbMadeF : Frame XbA\n"
+            "base Frame XbMadeF : Frame XbMadeF\n"
+            "after Frame XbMadeF : Frame XbMadeF\n"
+            "whole Frame XbMadeF : Frame XbMadeF\n"));
+        // A group and an animation a script makes have no BASE.
+        Run("XbTwo:CreateAnimationGroup('XbMadeG', 'XGroupT'):CreateAnimation('Alpha', 'XbMadeA', 'XAlphaT')");
+        std::string animations = Seen();
+        CHECK(animations.find("before AnimationGroup XbMadeG") != std::string::npos && animations.find("whole Alpha XbMadeA") != std::string::npos && animations.find("base") == std::string::npos);
+        // The moments that were told are the ones the table says.
+        CHECK(told == s_xml.moments && s_xml.moments == (1u << EXT_XML_BEFORE | 1u << EXT_XML_AFTER | 1u << EXT_XML_WHOLE | 1u << EXT_XML_BASE));
+        SetNothing();
+        CHECK(Number("ERRS") == -12345);
+    }
+
+    Case("xml: what is read at BASE, and what is not yet");
+    {
+        Run("function XbState(name) local o = _G[name]; local p = o:GetParent(); local s = o:GetWidth() .. ' ' .. o:GetNumPoints() .. ' ' .. tostring(p.key == o) "
+            "if name == 'XbRead' then return s .. ' ' .. tostring(XbReadGroup ~= nil) .. ' ' .. tostring(o:IsShown()) .. ' ' .. tostring(o:GetFrameStrata() == 'HIGH') .. ' ' .. type(XbReadTex) .. ' ' .. type(o:GetScript('OnLoad')) end "
+            "if name == 'XbReadTex' then return s .. ' ' .. tostring(XbReadTexGroup ~= nil) .. ' ' .. tostring(o:GetBlendMode() == 'ADD') end "
+            "return s .. ' ' .. tostring(o:GetJustifyH() == 'LEFT') end");
+        std::string states;
+        SetElement([&](uint32_t moment, uint64_t widget, const ext_xml_node*) {
+            const char* name = s_widgets.name(widget);
+
+            if (name && !strncmp(name, "XbRead", 6) && strcmp(s_widgets.type(widget), "AnimationGroup") && (moment == EXT_XML_BASE || moment == EXT_XML_AFTER)) {
+                Run(std::string("X_STATE = XbState('") + name + "')");
+                states += std::string(name) + (moment == EXT_XML_BASE ? " base: " : " after: ") + String("X_STATE") + "\n";
+            }
+        });
+        LoadUi("<Frame name=\"XbRead\" parent=\"XbZero\" parentKey=\"key\" hidden=\"true\" frameStrata=\"HIGH\"><Size><AbsDimension x=\"8\" y=\"4\"/></Size><Anchors><Anchor point=\"TOPLEFT\"/></Anchors>"
+               "<Animations><AnimationGroup name=\"XbReadGroup\"/></Animations>"
+               "<Layers><Layer level=\"ARTWORK\">"
+               "<Texture name=\"XbReadTex\" parentKey=\"key\" alphaMode=\"ADD\"><Size><AbsDimension x=\"2\" y=\"2\"/></Size><Anchors><Anchor point=\"TOPLEFT\"/></Anchors><Animations><AnimationGroup name=\"XbReadTexGroup\"/></Animations></Texture>"
+               "<FontString name=\"XbReadText\" parentKey=\"key\" justifyH=\"LEFT\"><Size><AbsDimension x=\"3\" y=\"3\"/></Size><Anchors><Anchor point=\"TOPLEFT\"/></Anchors></FontString>"
+               "</Layer></Layers><Scripts><OnLoad>XmlNote('load')</OnLoad></Scripts></Frame>");
+        SetNothing();
+        // The frame: size, anchors, parentKey and animations at BASE; hidden, the strata, the layers and the scripts
+        // after it. A texture and a text: what their own class reads comes after it.
+        CHECK(Expect(states,
+            "XbRead base: 8 1 true true 1 false nil nil\n"
+            "XbReadTex base: 2 1 true true false\n"
+            "XbReadTex after: 2 1 true true true\n"
+            "XbReadText base: 3 1 true false\n"
+            "XbReadText after: 3 1 true true\n"
+            "XbRead after: 8 1 true true nil true table function\n"));
+        CHECK(Expect(Seen(), "load\n") && Number("ERRS") == -12345);
+    }
+
+    Case("xml: what is written at BASE of a frame is there for the scripts of its layers");
+    {
+        // A texture has no script of its own in this client: the first script of a layer is the OnLoad of a group of
+        // animations of one of its regions, which runs while the layer is loaded.
+        SetElement([&](uint32_t moment, uint64_t widget, const ext_xml_node*) {
+            if (widget == WidgetOfGlobal("XbHost") && moment == EXT_XML_BASE) {
+                Run("XbHost.written = 'base'");
+            } else if (widget == WidgetOfGlobal("XbHost") && moment == EXT_XML_AFTER) {
+                Run("XbHost.late = 'after'");
+            }
+        });
+        LoadUi("<Frame name=\"XbHost\"><Layers><Layer><Texture name=\"XbHostTex\"><Animations><AnimationGroup name=\"XbHostGroup\">"
+               "<Scripts><OnLoad>XmlNote('group sees ' .. tostring(XbHost.written) .. ' ' .. tostring(XbHost.late))</OnLoad></Scripts></AnimationGroup></Animations></Texture></Layer></Layers>"
+               "<Scripts><OnLoad>XmlNote('frame sees ' .. tostring(self.written) .. ' ' .. tostring(self.late))</OnLoad></Scripts></Frame>");
+        SetNothing();
+        CHECK(Expect(Seen(), "group sees base nil\nframe sees base after\n") && Number("ERRS") == -12345);
+    }
+
+    Case("xml: the taint at BASE, a run with it, and no more template there");
+    {
+        std::string levels;
+        int refused = 0;
+        int loaded = 0;
+        SetElement([&](uint32_t moment, uint64_t widget, const ext_xml_node* node) {
+            if (moment == EXT_XML_WHOLE || !strcmp(s_xml.attribute(node, "name"), "XTexT")) {
+                return;
+            }
+
+            const char* element = s_xml.attribute(node, "name");
+            uint64_t number = s_xml.level_taint(widget);
+
+            if (moment == EXT_XML_AFTER) {
+                // As at BASE; and one more template is loaded here, not there.
+                levels += std::string(element) + "=" + TaintName(number) + " ";
+                loaded += !strcmp(s_widgets.type(widget), "Texture") && s_xml.load_template(widget, "XTexT") == 1;
+                return;
+            }
+
+            if (moment == EXT_XML_BASE) {
+                Taint found = TaintNow();
+                levels += std::string(element) + ":" + TaintName(number) + " ";
+                CHECK(number && !s_xml.level_taint(widget + 1) && !s_xml.level_taint(0));
+                CHECK(RunWith(number, [&] { WriteGlobal((std::string("X_B_") + element).c_str(), "w"); }) == 1 && SameTaint(found, TaintNow()));
+                refused += !s_xml.load_template(widget, "XTexT");
+            }
+        });
+        LoadUi("<Frame name=\"XbTaintF\" inherits=\"XtAddonF\"><Layers><Layer><Texture name=\"XbTaintT\" inherits=\"XtAddonT\"/></Layer></Layers></Frame>", "AddonA");
+        Run("X_F:CreateTexture('XbTaintS', 'ARTWORK', 'XtCleanT')", "AddonS");
+        SetNothing();
+        CHECK(Expect(levels, "XtAddonF:AddonT XtAddonF=AddonT XbTaintF:AddonA XtAddonT:AddonT XtAddonT=AddonT XbTaintT:AddonA XbTaintT=AddonA XbTaintF=AddonA XtCleanT:AddonS XtCleanT=AddonS "));
+        CHECK(refused == 5 && loaded == 3);
+        CHECK(Secure("X_B_XtAddonF") == "nil AddonT" && Secure("X_B_XbTaintF") == "nil AddonA" && Secure("X_B_XtAddonT") == "nil AddonT" && Secure("X_B_XbTaintT") == "nil AddonA" && Secure("X_B_XtCleanT") == "nil AddonS");
+        CHECK(Number("ERRS") == -12345);
+    }
+}
+
 // ---- What it costs
 
 static void Measure(const char* name, double& best) {
@@ -2269,7 +2493,7 @@ static void CostCases() {
 
         SetNothing();
         printf("    no function %.2f ms, functions that listen %.2f ms, %d moments a load, the ends alone %.2f ms, %d ends a load (best of 5)\n", none, listening, told / 5, ends, ended / 5);
-        CHECK(told == 5 * 2000 * (5 + 7 + 5 + 3) && ended == 5 * 2000);
+        CHECK(told == 5 * 2000 * (7 + 10 + 7 + 4) && ended == 5 * 2000);
     }
 }
 
@@ -2285,7 +2509,7 @@ void XmlCases() {
     FrameScript_RegisterFunction("ClientTaint", ClientTaint);
     FrameScript_RegisterFunction("GcCount", ClientGcCount);
     Run("ERRS, ERR = nil, nil");
-    CHECK(s_xml.struct_size == 176 && s_xml.version == 1 && !LoadListener::g_loads);
+    CHECK(s_xml.struct_size == 184 && s_xml.version == 1 && s_xml.moments == 30 && !LoadListener::g_loads);
 
     TreeCases();
     MomentCases();
@@ -2297,6 +2521,7 @@ void XmlCases() {
     ThreadCases();
     TaintCases();
     DoneCases();
+    BaseCases();
     CostCases();
 
     SetNothing();
