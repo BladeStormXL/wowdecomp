@@ -9,6 +9,7 @@
 #include "game/data/tables/GroundEffectRows.h"
 #include "game/data/tables/LightRows.h"
 #include "game/data/tables/LiquidRows.h"
+#include "game/data/tables/SpellVisualRows.h"
 #include "game/data/tables/TableRules.h"
 
 #include <atomic>
@@ -58,6 +59,17 @@ void EachTable(Each&& each) {
     each(TableRules::NewerWins<CreatureModelRow>());
     each(TableRules::NewerWins<CreatureDisplayRow>());
     each(TableRule<CreatureDisplayGeosetRow>{});
+    each(TableRule<SpellVisualRow>{});
+    each(TableRule<SpellVisualKitRow>{});
+    each(TableRule<SpellVisualKitModelAttachRow>{});
+    each(TableRule<SpellVisualEffectNameRow>{});
+    each(TableRule<SpellVisualEventRow>{});
+    each(TableRule<SpellVisualKitEffectRow>{});
+    each(TableRule<SpellVisualMissileRow>{});
+    each(TableRule<SpellVisualAnimRow>{});
+    each(TableRule<SpellProceduralEffectRow>{});
+    each(TableRule<SoundKitRow>{});
+    each(TableRule<SoundKitEntryRow>{});
 }
 
 /// The files of a table in a folder, in the order the client reads them: the 3.3.5 file, the newer file of the

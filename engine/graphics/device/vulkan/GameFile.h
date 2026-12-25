@@ -17,4 +17,13 @@ namespace GxVk {
  */
 bool ReadGameFile(const std::string& name, size_t most, std::vector<std::byte>& bytes);
 
+/**
+ * Reads the first bytes of a file of the game, found as ReadGameFile finds it. For any thread.
+ *
+ * @param most  how many bytes are read at most; a shorter file is read whole
+ * @param fileBytes  the size of the whole file
+ * @return false when there is none, with nothing in `bytes`
+ */
+bool ReadGameFileStart(const std::string& name, size_t most, std::vector<std::byte>& bytes, uint64_t& fileBytes);
+
 } // namespace GxVk

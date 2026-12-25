@@ -33,6 +33,8 @@ void ClockConfigure(bool real, bool paced);
  * when the clock is past that time or is the real one.
  */
 bool ClockAlign(uint32_t time);
+/** The real time since the program began, in ms: for what a scene must do at a time the launcher knows. */
+uint32_t ClockSinceStartMs();
 
 // ---- Driver.cpp
 

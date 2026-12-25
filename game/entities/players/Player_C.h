@@ -53,7 +53,7 @@ struct ITEMSWAP {
     uint32_t srcSlot;
     uint32_t dstSlot;
     int32_t itemId;
-    Item item;
+    WOWGUID item; // the item a slot is asked for, which may be gone when the answer comes
 
     ITEMSWAP();
 };

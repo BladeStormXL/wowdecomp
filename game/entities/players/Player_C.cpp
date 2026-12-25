@@ -2069,7 +2069,7 @@ ITEMSWAP::ITEMSWAP() {
     this->srcSlot = 0xFFFFFFFF;
     this->dstSlot = 0xFFFFFFFF;
     this->itemId = 0;
-    this->item = nullptr;
+    this->item = WOWGUID();
 }
 
 uint32_t FindEmptySwapIndex() {
@@ -9115,7 +9115,7 @@ static void AutoEquipItemCallback(int32_t id, const WOWGUID& guid, void* param, 
         }
 
         if (stats && player) {
-            player->AutoEquipItemToSlot(swap.item, swap.srcSlot, 0);
+            player->AutoEquipItemToSlot(Item::Find(swap.item), swap.srcSlot, 0);
         }
 
         ITEMSWAP& entry = s_itemSwaps.m_data[i];
@@ -9124,7 +9124,7 @@ static void AutoEquipItemCallback(int32_t id, const WOWGUID& guid, void* param, 
         entry.srcSlot = 0xFFFFFFFF;
         entry.dstSlot = 0xFFFFFFFF;
         entry.itemId = 0;
-        entry.item = nullptr;
+        entry.item = WOWGUID();
     }
 }
 
@@ -9200,7 +9200,7 @@ static void SwapItemsStatsCallback(int32_t id, const WOWGUID& guid, void* param,
         entry.srcSlot = 0xFFFFFFFF;
         entry.dstSlot = 0xFFFFFFFF;
         entry.itemId = 0;
-        entry.item = nullptr;
+        entry.item = WOWGUID();
     }
 }
 
@@ -10326,7 +10326,7 @@ void CGPlayer_C::AutoEquipItemToSlot(Item item, uint32_t slot, BOOL ignoreBind) 
 
         if (!stats) {
             uint32_t index = FindEmptySwapIndex();
-            s_itemSwaps.m_data[index].item = item;
+            s_itemSwaps.m_data[index].item = guid;
             s_itemSwaps.m_data[index].srcSlot = slot;
             s_itemSwaps.m_data[index].srcContainer = item.Fields().m_itemFieldContained;
             s_itemSwaps.m_data[index].itemId = item.Entry();
@@ -10337,7 +10337,7 @@ void CGPlayer_C::AutoEquipItemToSlot(Item item, uint32_t slot, BOOL ignoreBind) 
 
         if (stats->m_bonding == ITEM_BINDING::ITEM_BINDING_ON_EQUIP && this->CanUseItem(stats, error)) {
             uint32_t index = FindEmptySwapIndex();
-            s_itemSwaps.m_data[index].item = item;
+            s_itemSwaps.m_data[index].item = guid;
             s_itemSwaps.m_data[index].srcSlot = slot;
             s_itemSwaps.m_data[index].srcContainer = item.Fields().m_itemFieldContained;
             s_itemSwaps.m_data[index].itemId = item.Entry();
@@ -10363,7 +10363,7 @@ void CGPlayer_C::ClearPendingEquip(uint32_t index, int32_t equip) {
 
     if (equip) {
         if (swap->item) {
-            this->AutoEquipItemToSlot(swap->item, swap->srcSlot, 1);
+            this->AutoEquipItemToSlot(Item::Find(swap->item), swap->srcSlot, 1);
         } else if (swap->dstContainer) {
             this->SwapItems(WOWGUID(), swap->srcContainer, swap->srcSlot, swap->dstContainer, swap->dstSlot, 1);
         } else {
@@ -10391,7 +10391,7 @@ void CGPlayer_C::ClearPendingEquip(uint32_t index, int32_t equip) {
     swap->srcContainer = WOWGUID();
     swap->dstContainer = WOWGUID();
     swap->itemId = 0;
-    swap->item = nullptr;
+    swap->item = WOWGUID();
     swap->srcSlot = 0xFFFFFFFF;
     swap->dstSlot = 0xFFFFFFFF;
 }

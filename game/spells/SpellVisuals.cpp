@@ -1,4 +1,5 @@
 #include "game/spells/SpellVisuals.h"
+#include "game/spells/NewerVisuals.h"
 #include <new>
 #include <typeinfo>
 #include "engine/memory/CDataAllocator.h"
@@ -653,6 +654,7 @@ void SpellVisualsGetMountTransitionPosAndNormal(const MountTransitionObject* mou
 }
 
 void SpellVisualsTick() {
+    NewerVisuals::Tick();
     uint32_t time = OsGetAsyncTimeMs();
     LightningObject* lightning = s_lightningObjects.Head();
 

@@ -230,6 +230,10 @@ class SI2 {
     static bool IsLooping(SI2SoundHandle* object);
     static bool IsPlaying(SI2SoundHandle* object);
     static uint32_t IsSoundKitLooping(int32_t soundKitId);
+    /** True when the sounds of the data have this id, in the 3.3.5 file or in the newer one. */
+    static bool SoundKitExists(int32_t soundKitId);
+    /** How many sounds the newer table gave, and how many of its files were left out of a sound that had more than ten. */
+    static void NewerSoundKitCounts(uint32_t* kits, uint32_t* replaced, uint32_t* withoutFile, uint32_t* filesLeftOut);
     static BOOL IsTooCloseToExistingSoundKit(int32_t soundKitId, const C3Vector* position);
     static BOOL IsUnderwater();
     static int32_t LookupSoundKitId(const char* name);

@@ -100,6 +100,17 @@ bool Container::TablesEnd(std::span<const std::byte> head, uint64_t fileBytes, u
 
 static_assert(Container::HEAD_BYTES == HEADER_BYTES);
 
+size_t TablesBytes(std::span<const std::byte> firstBytes) {
+    uint64_t end = 0;
+
+    // A file that Open takes has no more than UINT32_MAX bytes.
+    if (!Container::TablesEnd(firstBytes, 0, end, nullptr) || end > UINT32_MAX) {
+        return 0;
+    }
+
+    return static_cast<size_t>(end);
+}
+
 bool Container::Open(std::span<const std::byte> file, std::string* reason) {
     *this = Container();
     this->m_file = file;

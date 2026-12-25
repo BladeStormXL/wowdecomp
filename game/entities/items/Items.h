@@ -103,7 +103,7 @@ class Item {
     }
 
     bool IsBag() const {
-        return (this->m_object->m_obj->m_type & TYPE_CONTAINER) != 0;
+        return this->m_object->m_itemState->m_bag != nullptr;
     }
 
     private:
