@@ -285,6 +285,19 @@ void CheckPlanting() {
             const size_t gone = static_cast<size_t>(std::ranges::count_if(lawn, [](const GrassPlant& plant) { return plant.row == 2 && plant.column == 3; }));
             Expect(gone != 0 && around.plants.size() == lawn.size() - gone && std::ranges::all_of(around.plants, [](const GrassInstance& plant) { return plant.place[2] == 0.0f; }),
                 "no plant on ground without a height");
+
+            // A corner of four cells is under two triangles of each.
+            MadeChunk torn;
+            torn.heights[2 * 17 + 3] = height;
+            const Planted beside = Plant(torn.chunk, lawn, counted);
+            const size_t lost = static_cast<size_t>(std::ranges::count_if(lawn, [](const GrassPlant& plant) {
+                const bool isNear = plant.across + plant.down <= GRASS_CELL_SIDE;
+                const bool isAcross = plant.across > plant.down;
+                return (plant.row == 2 && plant.column == 3 && isNear) || (plant.row == 2 && plant.column == 2 && isAcross) || (plant.row == 1 && plant.column == 3 && !isAcross)
+                    || (plant.row == 1 && plant.column == 2 && !isNear);
+            }));
+            Expect(lost != 0 && beside.plants.size() == lawn.size() - lost && std::ranges::all_of(beside.plants, [](const GrassInstance& plant) { return plant.place[2] == 0.0f; }),
+                "no plant on a triangle with a corner without a height");
         }
 
         astray = Lawn(1);

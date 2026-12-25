@@ -20,8 +20,8 @@
 //         the copy of the scene                 WaterStep::CopyScene, before the fog over the screen
 //     6   the fog over the screen
 //     7   blended things beyond the surface, the sheets (WaterStep::Draw, far ones first), then the blended things on
-//         the side of the eye. Seen from under, the two sides swap. An advice: nothing here depends on it, and a caller
-//         that wants an older look draws in the order it had. One that does not split its blended things draws the sheets first.
+//         the side of the eye. Seen from under, the two sides swap. An advice: nothing here depends on it. A caller that
+//         does not split its blended things draws the sheets first.
 //
 // Every pixel program of this water reads two pictures of the screen: the colours behind it and the depth along the
 // view. None goes without them. A choice that does without the copy, or without the depth, binds a flat picture in its
@@ -45,15 +45,13 @@ namespace ModernPrograms {
 // Settings
 // ---------------------------------------------------------------------------------------------------------------
 
-/// Every quality of the water, under the names of the newer client's settings. The defaults are the best; any other
-/// value only lowers. The levels follow what the menu of the newer client says of each; which number of a setting the menu
-/// sets for a level is a guess.
+/// Every quality of the water, under the names of settings of the game. The defaults are the best; any other value only
+/// lowers. The levels follow the words of the game's menu; which number stands for which of them is a guess.
 struct WaterSettings {
-    /// 0: the library draws no liquid, plans no step and names no program: the newer client plays frames of pictures there,
-    /// which is the older drawing. 1: the water mirrors one colour, that of the sky (WaterLight::reflected), and what is
-    /// seen through it is held to the lower refraction. 2: it mirrors what the copy of the scene shows, and that colour
-    /// where the copy has nothing; 3: it would mirror a second picture of the scene,
-    /// which no caller makes yet: served as 2 (WaterChoice::reflectionServed).
+    /// 0: the library draws no liquid, plans no step and names no program: how it is drawn is the caller's. 1: the water
+    /// mirrors one colour, that of the sky (WaterLight::reflected), and what is seen through it is held to the lower
+    /// refraction. 2: it mirrors what the copy of the scene shows, and that colour where the copy has nothing. 3: it would
+    /// mirror a second picture of the scene, which no caller makes yet: served as 2 (WaterChoice::reflectionServed).
     uint32_t waterDetail = 3;
     /// Lowers the mirror alone, on the same scale: the mirror is that of the lesser of the two. 0: nothing is mirrored,
     /// not even the one colour.
@@ -141,9 +139,9 @@ struct WaterValues {
     float secondSpeed = 0.001f;
     /// A guess: tiles a second for a flow speed of 1: both layers, and the foam with them, glide along the flow direction.
     float flowScale = 1.0f / 533.33333f;
-    /// Chosen: how sharp the glint of the sun is. Held at 1 or more. The older look has 50.
+    /// Chosen: how sharp the glint of the sun is. Held at 1 or more.
     float glintPower = 64.0f;
-    /// Chosen: the depth byte at which the far colour is whole, a quarter of the greatest. The older look has 42 for rivers.
+    /// Chosen: the depth byte at which the far colour is whole, a quarter of the greatest.
     float fullDepth = 64.0f;
     /// A guess: the depth share of the liquid of buildings, which has no depth bytes. 1 is the far colour.
     float buildingDepth = 1.0f;
@@ -324,8 +322,7 @@ struct WaterLight {
     float riverFarOpacity = 1.0f;
     float oceanCloseOpacity = 1.0f;
     float oceanFarOpacity = 1.0f;
-    /// The colour mirrored where the scene has nothing to mirror. Its source in the newer client is not proved: a colour
-    /// of the sky by the words of its menu.
+    /// The colour mirrored where the scene has nothing to mirror: one of the sky. Which one is a guess of the caller.
     Vector3 reflected;
 };
 

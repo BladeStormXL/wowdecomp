@@ -12,9 +12,6 @@ namespace {
 
 constexpr float HALF_TURN = 3.14159265358979f;
 
-/// A planet is whole from this height on, at a distance of 1.
-constexpr float PLANET_FADE_HEIGHT = 1.0f / 30.0f;
-
 /// A glow that starts nearer to the sun than this would divide by nothing.
 constexpr float GLOW_START_MAX = 0.9999f;
 /// A start no cosine reaches.
@@ -524,6 +521,10 @@ bool FillSkyPlanetVertices(const SkyPlanet& planet, float alpha, bool linear, st
 
     static_assert(sizeof(Vertex) == SKY_PLANET_VERTEX_BYTES);
 
+    if (!(planet.fadeHeight > 0.0f && planet.fadeHeight <= 1.0f)) {
+        return false;
+    }
+
     const Vector3 toward = Unit(planet.toward, { 0.0f, 0.0f, 1.0f });
     const Vector3 right = Unit(Cross({ 0.0f, 0.0f, 1.0f }, toward), { 1.0f, 0.0f, 0.0f });
     const Vector3 up = Cross(toward, right);
@@ -535,7 +536,7 @@ bool FillSkyPlanetVertices(const SkyPlanet& planet, float alpha, bool linear, st
         const float across = i & 1 ? half : -half;
         const float down = i & 2 ? -half : half;
         const Vector3 place = { toward.x + right.x * across + up.x * down, toward.y + right.y * across + up.y * down, toward.z + right.z * across + up.z * down };
-        const float seen = Share(place.z / PLANET_FADE_HEIGHT);
+        const float seen = Share(place.z / planet.fadeHeight);
         vertices[i] = { place, ColourOf(colour, Share(alpha) * seen), { i & 1 ? 1.0f : 0.0f, i & 2 ? 1.0f : 0.0f } };
     }
 

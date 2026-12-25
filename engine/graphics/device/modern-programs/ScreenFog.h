@@ -81,8 +81,8 @@ constexpr uint32_t LARGEST_FOG_GRID = 512;
 /**
  * What a player may do without. The defaults are the full picture, and every other value only lessens it.
  *
- * The names of volumeFog, volumeFogLevel and graphicsComputeEffects are those of the newer client's settings, from memory:
- * a guess, as is what each of them governs. The others are ours.
+ * volumeFog, volumeFogLevel and graphicsComputeEffects are names of settings of the game, from memory: the names are a guess,
+ * as is what each of them governs. The others are ours.
  */
 struct FogSettings {
     /// Off: no picture, no step, no draw, and the readers take the flat picture of zeros (GiveFogGrid).
@@ -92,14 +92,12 @@ struct FogSettings {
     uint32_t graphicsComputeEffects = 4;
     /// The bodies of a level above this are left out.
     uint32_t volumeFogLevel = 3;
-    /// The cells across and up. What the newer client takes is not known: these are chosen. Never more than the screen has
-    /// pixels.
+    /// The cells across and up. Chosen. Never more than the screen has pixels.
     uint32_t gridWidth = 240;
     uint32_t gridHeight = 135;
-    /// Which of the four the newer client draws is not known; the last is the smoothest.
+    /// Chosen: the last of the four is the smoothest.
     FogScreenFilter screenFilter = FogScreenFilter::CubicFifth;
-    /// Which of the three the newer client runs is not known. NearInDepth is chosen: less softening and flicker than Near,
-    /// a shorter trail than Plain.
+    /// Chosen: NearInDepth has less softening and flicker than Near, and a shorter trail than Plain.
     FogBlend blend = FogBlend::NearInDepth;
     /// A body is given to the cells its box can reach, and left out when it reaches none. Off, every body in reach runs
     /// over the whole grid: the same picture, only to see what the culling is worth.
@@ -165,8 +163,8 @@ uint64_t FogPictureBytes(const FogSettings& settings, uint32_t width, uint32_t h
  * A body of fog of a map, as its file of fogs gives it: a box, or a ball pressed into its box, with fog inside. The
  * defaults of the second half are those of a body whose file has no second part.
  *
- * Which number of the file feeds which number of the programs was found by measure against pictures of the newer client,
- * on one map. Those marked "a guess" below fitted no better than another reading, or were never seen to change a picture.
+ * Which number of the file feeds which number of the programs was measured on pictures of one map. Those marked "a guess"
+ * below fitted no better than another reading, or were never seen to change a picture.
  *
  * What is given to the programs is held in bounds (FillFogBody): a colour between 0 and 1024 (the files go up to 255), the
  * density times its scale under 10 by unit of length, the share in the shadow between 0 and 1, the lobe of the sun
@@ -263,9 +261,9 @@ struct GlobalFog {
 
 /// What is chosen or measured and is no setting.
 struct FogValues {
-    /// The distance of the last slice. Chosen: what the newer client takes is not known. It is also SceneFrame::fogGridFar.
+    /// The distance of the last slice. Chosen. It is also SceneFrame::fogGridFar.
     float farEnd = 1000.0f;
-    /// What brings FogBody::density to a unit of length. Measured on one map against the newer client, within a quarter.
+    /// What brings FogBody::density to a unit of length. Measured on pictures of one map, within a quarter.
     float densityScale = 0.1f;
     /// How the lamps light the fog: 0 the same on all sides, toward 1 only toward the eye; and how strongly. Chosen.
     float lampLobe = 0.0f;
@@ -291,8 +289,7 @@ struct FogInputs {
     uint32_t sunMaps = 0;
     /// The lists of the lamps by cell are made, and the lamps that light the fog are written by FillFogLamp.
     bool lamps = false;
-    /// A picture of noise is at FogSlots::noise. Which one the newer client reads is not known: without one the bodies
-    /// are even inside.
+    /// A picture of noise is at FogSlots::noise. Without one the bodies are even inside.
     bool noise = false;
     /// The view is not the one of the frame before moved a little: after a jump, a cut of the camera or a new map.
     bool startAgain = false;
@@ -467,8 +464,7 @@ struct FogSlots {
     uint32_t keptA = 0;
     uint32_t keptB = 0;
     /// What moves each column in depth by a part of a slice: a picture of 128 by 128 that repeats, red alone read, at whole
-    /// texels. The newer client's is not known: one flat value will do, the columns then all move alike. Its sampler takes
-    /// the nearest texel.
+    /// texels. One flat value will do, the columns then all move alike. Its sampler takes the nearest texel.
     uint32_t dither = 0;
     uint32_t ditherSampler = 0;
     /// With FogInputs::noise: a picture of three dimensions that repeats on its three axes, red alone read, and a sampler

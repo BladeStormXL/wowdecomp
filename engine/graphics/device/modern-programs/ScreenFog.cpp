@@ -382,14 +382,13 @@ constexpr size_t FILE_FLAGS = 88;
 constexpr size_t FILE_LEVEL = 96;
 constexpr size_t FILE_NUMBER = 100;
 constexpr size_t MORE_SIZE = 4;
-/// The three of the noise: a guess, no picture of noise was seen to tell.
+/// The three of the noise: a guess.
 constexpr size_t MORE_NOISE_SCALE = 16;
 constexpr size_t MORE_NOISE_DRIFT = 20;
 constexpr size_t MORE_NOISE_SECOND_DRIFT = 32;
 constexpr size_t MORE_NUMBER = 68;
-/// The second part is floats alone, but the number that joins it: by their place among them. Measured or deduced:
-/// the colour in the shadow, the power of the edge, the fades near and far. A guess: the three of the sun, the cut of
-/// the noise, the fade toward the top, the share of the edge; and, weakly held, the density in the shadow.
+/// The second part is floats alone, but the number that joins it: by their place among them. Measured or deduced: the
+/// colour in the shadow, the power of the edge, the fades near and far. A guess: the others.
 constexpr size_t SECOND_SUN_COLOUR = 0;
 constexpr size_t SECOND_SUN_LOBE = 3;
 constexpr size_t SECOND_SUN_STRENGTH = 4;

@@ -72,7 +72,7 @@ float AsFloat(uint32_t word) {
 // level; the registers of FillOcclusionRecord; and in Passes.h the defaults of OcclusionValues.
 //
 // The levels of the picture are not all as there. ASSAO makes the smaller half depths for its two highest qualities alone,
-// and at its lowest one, PassSettings::ssao at 1 here, it widens the near limit of the radius by 1.5, smooths once at most
+// and at its low one, PassSettings::ssao at 1 here, it widens the near limit of the radius by 1.5, smooths once at most
 // with a plain blur and puts the quarters together without looking at the edges. Here every level has the half depths,
 // the limit, the blur that keeps the edges and the last draw of the others, and is smoothed as often as asked.
 //

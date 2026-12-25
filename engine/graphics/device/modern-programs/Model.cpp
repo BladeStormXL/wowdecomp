@@ -115,9 +115,31 @@ constexpr uint32_t NUMBER_DEPTH = 33;
 constexpr uint32_t NUMBER_CONSTANT = 35;
 constexpr uint32_t NUMBER_TWO_DEPTH = 36;
 
+// The numbers of the shaders of the files, here and in Building.cpp, follow two files of wow.export
+// (https://github.com/Kruithne/wow.export), ShaderMapper.js and WMOShaderMapper.js. What follows them is under its licence:
+//
+// MIT License
+//
+// Copyright (c) Kruithne <kruithne@gmail.com>
+// Copyright (c) Marlamin <marlamin@marlamin.com>
+//
+// Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated
+// documentation files (the "Software"), to deal in the Software without restriction, including without limitation the
+// rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit
+// persons to whom the Software is furnished to do so, subject to the following conditions:
+//
+// The above copyright notice and this permission notice shall be included in all copies or substantial portions of the
+// Software.
+//
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE
+// WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR
+// COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR
+// OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
 /// By pixel number. The three tables of numbers, this one, EFFECTS and AFTER_OPAQUE with AFTER_MOD, follow the shader
-/// table of the wowdev.wiki page "M2/.skin" and ShaderMapper.js of wow.export (https://github.com/Kruithne/wow.export, MIT).
-/// What each texture does, and what stands for one that is missing or off, is of this library.
+/// table of the wowdev.wiki page "M2/.skin" and ShaderMapper.js of wow.export, whose licence is above. Number 36 is by its
+/// name alone there, and that number 11 is Combiners_Mod_Opaque is from the wiki alone. What each texture does, and what
+/// stands for one that is missing or off, is of this library.
 constexpr Combiner COMBINERS[] = {
     { OPAQUE_CONTAINER, 1, {}, AlphaOf::One },
     { MOD_CONTAINER, 1, {}, AlphaOf::First },

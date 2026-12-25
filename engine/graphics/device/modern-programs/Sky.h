@@ -35,9 +35,8 @@ namespace ModernPrograms {
  * What a player may do without. The defaults are the full picture, and every other value only lowers it. What is off is
  * neither planned nor filled: it costs nothing.
  *
- * skyCloudLOD is a name of the clients; that the newer one still reads it, and what it governs there, is a guess: the
- * program of the clouds has no level, so 1 to 3 draw the same today. The other names are of this library: no setting of the
- * newer client is known for them.
+ * skyCloudLOD is the name of a setting of the game, and what it should govern here is a guess: the program of the clouds has
+ * no level, so 1 to 3 draw the same today. The other names are of this library.
  */
 struct SkySettings {
     /// Off: nothing is drawn, and the picture is cleared to SkyPlan::plain.
@@ -164,6 +163,9 @@ struct SkyPlanet {
     /// colour: they are given as they are stored, not as pictures the card brings to linear itself.
     Vector3 colour = { 1.0f, 1.0f, 1.0f };
     float alpha = 1.0f;
+    /// The height over the horizon, at a distance of 1, from which it is whole; under it, it fades down to nothing on the
+    /// horizon. More than 0, to 1. The default is chosen: about three degrees.
+    float fadeHeight = 0.05f;
     bool layered = false;
     /// Slots in the shared image array: the first alone without layers.
     std::array<uint32_t, SKY_PLANET_PICTURES> pictures = {};
@@ -182,7 +184,7 @@ struct SkyInputs {
     /// There is a model of stars to draw.
     bool starModel = false;
     SkyOrder order = SkyOrder::BeforeWorld;
-    /// The weight from which a sky box hides what is behind it. Chosen: a whole one alone. The older look has 0.99.
+    /// The weight from which a sky box hides what is behind it. Chosen: a whole one alone.
     float wholeBox = 1.0f;
 };
 
@@ -279,8 +281,7 @@ constexpr float SKY_HIGHEST_EYE = 0.9f;
 
 /**
  * The sphere, and how fine the meshes are: the same for all that is made and filled for a sky. The defaults are plain numbers
- * chosen here. The older look has 24 and 16 segments, an eye at 0.70710678, so a horizon at 0.25, and the picture of the
- * clouds as here.
+ * chosen here: rings that look round, and a horizon at a third of the way from the top to the bottom.
  */
 struct SkyShape {
     /// Vertices around the dome and the band, and around the clouds: 3 to SKY_MOST_SEGMENTS.
@@ -362,7 +363,8 @@ bool FillSkyBandColours(const SkyShape& shape, const SkyLight& light, float alph
  *
  * @param heights  2 to SKY_MOST_CLOUD_ROWS of them, each greater than the one before and all under 1: 0, then the rings. The
  *                 last belongs on the horizon, at SkyHorizon, or past it
- * @return false, with nothing written, for other heights, for a shape out of its bounds and for memory under SkyCloudVertices and SkyCloudIndices of them
+ * @return false, with nothing written, for other heights, for a shape out of its bounds and for memory under
+ *         SkyCloudVertices and SkyCloudIndices of them
  */
 bool MakeSkyClouds(const SkyShape& shape, std::span<const float> heights, std::span<Vector3> places, std::span<uint16_t> indices);
 
@@ -374,17 +376,18 @@ bool MakeSkyClouds(const SkyShape& shape, std::span<const float> heights, std::s
  * @param alphas  one for each height given to MakeSkyClouds, 0 to 1: how much of the clouds is seen there
  * @param drift  how far the picture has moved, in repeats of it, along its two axes: speed times time, which the caller keeps
  *               in doubles and brings back to one repeat
- * @return false, with nothing written, for alphas that are too few, too many or not from 0 to 1, and for memory under
- *         SkyCloudVertices of them
+ * @return false, with nothing written, for alphas that are too few, too many or not from 0 to 1, for a shape out of its
+ *         bounds and for memory under SkyCloudVertices of them
  */
 bool FillSkyCloudVertices(const SkyShape& shape, const SkyLight& light, std::span<const float> alphas, Vector2 drift, std::span<std::byte> to);
 
 /**
  * The four vertices of a sun or a moon, SKY_PLANET_VERTEX_BYTES each: place, colour, coordinates, at locations 0, 1 and 2.
- * It fades out from 1 / 30 of its distance over the horizon down to it.
+ * It fades out from SkyPlanet::fadeHeight down to the horizon.
  *
  * @param alpha   that of its step, which holds SkyPlanet::alpha already
  * @param linear  SkyLight::linear
+ * @return false, with nothing written, for a SkyPlanet::fadeHeight out of its bounds and for memory that is too small
  */
 bool FillSkyPlanetVertices(const SkyPlanet& planet, float alpha, bool linear, std::span<std::byte> to);
 

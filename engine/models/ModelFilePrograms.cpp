@@ -526,15 +526,16 @@ void SayRefused(const CM2Model& model, ModelFileSurfaces& file, bool isOfFile, c
 }
 
 /// Has the log say, once for each of the two reasons, that a stock model stays with the programs of the game for a batch that has no
-/// number among the newer files.
+/// number among the newer files. A batch of a newer file is not told here.
 void SayStockRefused(const CM2Model& model, const Modern::ModelMaterial& material, uint32_t number) {
     static std::array<bool, 2> s_said = {};
+    const ModelBatch& batch = model.m_shared->GetDraws().drawn.batches[number].batch;
     const bool isMerged = material.shader == SHADER_OF_MERGED;
 
-    if (!s_said[isMerged]) {
+    if (batch.flags & ModelBatch::F_STOCK_EFFECT && !s_said[isMerged]) {
         s_said[isMerged] = true;
         CGxDevice::Log("Model: %s is drawn by the programs of the game, the first of its kind: its batch %u, of effect 0x%04X with %u textures and blend %u, %s", model.m_shared->m_fileName, number,
-            model.m_shared->GetDraws().drawn.batches[number].batch.effect, material.textureCount, static_cast<uint32_t>(material.blend), isMerged ? "is drawn by the one before it" : "has no program among those of the player's files");
+            batch.effect, material.textureCount, static_cast<uint32_t>(material.blend), isMerged ? "is drawn by the one before it" : "has no program among those of the player's files");
     }
 }
 

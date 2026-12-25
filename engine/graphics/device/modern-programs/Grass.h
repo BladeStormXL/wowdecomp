@@ -61,7 +61,7 @@ constexpr uint32_t LARGEST_GRASS_LAMP_PICTURE = 2048;
  *                                  here: the caller holds it to what its map keeps loaded.
  *     lampPictureSize above 1024   a finer light of the lamps: 20 bytes a texel, 80 MB at 2048, the most taken.
  *
- * groundEffectDensity, groundEffectDist and groundEffectFade are settings of the newer client; what the third one counts is
+ * groundEffectDensity, groundEffectDist and groundEffectFade are names of settings of the game; what the third one counts is
  * a guess. The others are ours.
  */
 struct GrassSettings {
@@ -73,7 +73,7 @@ struct GrassSettings {
     float groundEffectDist = 320.0f;
     /// Where the plants start to fade, by a dither, up to groundEffectDist; 0 or less: from the eye on. At
     /// groundEffectDist or past it they end at once, on a line that shows: how long the fade is at least is the caller's
-    /// to hold. The default is chosen, an eighth of the way. The older look fades from 0.85 of groundEffectDist on.
+    /// to hold. The default is chosen: the last eighth of the way.
     float groundEffectFade = 280.0f;
     /// The density of the chunks at groundEffectDist: from thinFrom on, a chunk takes fewer plants the farther it is.
     /// The same as groundEffectDensity or more: no thinning. Counted by GRASS_DENSITY_STEP as well; under one step the
@@ -125,7 +125,7 @@ struct GrassWays {
 /// What is chosen and is no setting.
 struct GrassValues {
     /// The side of the square the picture of the lamps covers, in the units of ground space. 0: twice groundEffectDist,
-    /// so that every plant drawn is inside it. What the newer client takes is not known.
+    /// so that every plant drawn is inside it.
     float lampSpan = 0.0f;
     /// The picture is seen from this far above the eye, and holds what lies down to lampDeep under that.
     float lampAbove = 1500.0f;
@@ -356,8 +356,7 @@ struct GrassMoment {
     /// The time of the wind, in seconds from any start: it is brought back to one turn of the sway here, in doubles, so
     /// nothing jumps however long it runs. A plant sways once in 6.3 seconds.
     double time = 0.0;
-    /// How strong the wind is: 1 at rest, where a plant still moves by 0.06 of a unit. What the newer client gives is not
-    /// known.
+    /// How strong the wind is: 1 at rest, where a plant still moves by 0.06 of a unit. What a weather should give is not known.
     float wind = 1.0f;
     /// Who pushes the plants aside: the place of its feet, in ground space, how strongly and from how far. Without a reach
     /// and a strength above 0: nobody.
