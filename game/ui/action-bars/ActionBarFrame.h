@@ -7,7 +7,7 @@
 struct lua_State;
 class SpellRec;
 
-class CGItem_C;
+class Item;
 class PetAction;
 
 PetAction* GetPetAction(uint32_t index);
@@ -79,7 +79,7 @@ class CGActionBar {
     static int32_t GetMacroSpell(uint32_t slot, int32_t& petSpell);
     static int32_t GetItemSpell(uint32_t slot);
     static int32_t GetPetActionSpell(uint32_t slot);
-    static CGItem_C* FindUseEnchantItemPtr(int32_t itemId);
+    static Item FindUseEnchantItemPtr(int32_t itemId);
     static BOOL IsEquippedAction(uint32_t slot);
     static BOOL IsConsumableAction(uint32_t slot);
     static int32_t GetSpell(uint32_t slot, int32_t& petSpell);

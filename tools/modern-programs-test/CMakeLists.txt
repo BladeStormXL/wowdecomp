@@ -35,6 +35,6 @@ target_compile_features(ModernProgramsTest PRIVATE cxx_std_20)
 target_compile_options(ModernProgramsTest PRIVATE -Wall -Wextra)
 
 # The validator is the SDK's SPIRV-Tools DLL, loaded when the test runs: its static libraries are for another compiler.
-# The small programs of the test are compiled when it runs, by the compiler the client is built with.
+# The small programs of the test are compiled when it runs, by the compiler of DXC_EXECUTABLE.
 get_filename_component(SDK_BIN "${DXC_EXECUTABLE}" DIRECTORY)
 target_compile_definitions(ModernProgramsTest PRIVATE SPIRV_TOOLS_DLL="${SDK_BIN}/SPIRV-Tools-shared.dll" DXC_EXECUTABLE="${DXC_EXECUTABLE}")

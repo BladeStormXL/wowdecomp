@@ -42,7 +42,7 @@ enum TRADE_STATUS : int32_t {
     // TRADE_STATUS_PETITION = 14,
 };
 
-class CGItem_C;
+class Item;
 
 struct lua_State;
 
@@ -74,7 +74,7 @@ struct TRADE_ITEM {
 class CGTradeInfo {
     public:
     static void SetTradePartner(WOWGUID partner, int32_t suppressMoneyEvent);
-    static void SetEnchantingItem(CGItem_C* item);
+    static void SetEnchantingItem(Item item);
     static bool IsItemBeingTraded(WOWGUID item);
     static bool AddPlayerItem(WOWGUID item, WOWGUID container, uint8_t slot);
     static WOWGUID m_enchantingItem;

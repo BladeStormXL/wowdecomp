@@ -1,4 +1,4 @@
-#include "game/entities/items/Item_C.h"
+#include "game/entities/items/Items.h"
 #include "game/data/records/ItemVisualsRec.h"
 #include "game/ui/inventory/ItemSocketInfo.h"
 #include "game/ui/loot/LootFrame.h"
@@ -44,11 +44,12 @@
 #include "game/world/time/FrameTime.h"
 #include "game/network/connection/WDataStore.h"
 #include "game/network/client-services/ClientServices.h"
-#include <cstring>
 #include <ctime>
+#include <utility>
 #include "game/ui/inventory/ItemTextFrame.h"
 #include "game/data/records/ItemGroupSoundsRec.h"
-#include "game/entities/items/Item.h"
+#include "engine/storm/stpl.h"
+#include "game/ecs/Ecs.h"
 
 // Equipment slots each inventory type can go into, as a mask of 1 << INVENTORY_SLOTS.
 const uint32_t s_inventoryTypeSlots[INVTYPE_COUNT] = {
@@ -83,48 +84,77 @@ const uint32_t s_inventoryTypeSlots[INVTYPE_COUNT] = {
     (1u << INVSLOT_RANGED), // INVTYPE_RELIC
 };
 
-static TSHashTable<INVENTORYART, HASHKEY_NONE> s_inventoryArt;
+// The icon of a display, once it was looked for.
+struct InventoryArt : public TSHashObject<InventoryArt, HASHKEY_NONE> {
+    char* m_texture;
 
-static TSHashTable<ITEMBYNAME, HASHKEY_UTF8I> s_itemByName;
-
-INVENTORYART::~INVENTORYART() {
-    if (this->texture) {
-        SMemFree(this->texture, __FILE__, __LINE__, 0);
-        this->texture = nullptr;
+    ~InventoryArt() {
+        if (this->m_texture) {
+            SMemFree(this->m_texture, __FILE__, __LINE__, 0);
+            this->m_texture = nullptr;
+        }
     }
+};
+
+// The number of an item the client met, by its full name.
+struct ItemByName : public TSHashObject<ItemByName, HASHKEY_UTF8I> {
+    int32_t m_itemId;
+};
+
+static TSHashTable<InventoryArt, HASHKEY_NONE> s_inventoryArt;
+
+static TSHashTable<ItemByName, HASHKEY_UTF8I> s_itemByName;
+
+// The use that waits for the player to agree that the item becomes theirs.
+static WOWGUID s_bindOnUseTarget;
+
+static WOWGUID s_bindOnUseItem;
+
+Item Item::Find(WOWGUID guid) {
+    return Item::From(ClntObjMgrObjectPtr(guid, TYPE_ITEM, __FILE__, __LINE__));
+}
+
+Item Item::From(CGObject_C* object) {
+    return object && object->m_behaviour == &Items::g_behaviour ? Item(object) : Item();
+}
+
+Item Item::FindBag(WOWGUID guid) {
+    Item item = Item::Find(guid);
+
+    return item && item.IsBag() ? item : Item();
 }
 
 static int32_t OnUpdateStackCount(WOWGUID guid, uint32_t fieldOffset, uint32_t fieldSize, const void* oldValue, void* param) {
-    CGItem_C* item = static_cast<CGItem_C*>(ClntObjMgrObjectPtr(guid, TYPE_ITEM, __FILE__, __LINE__));
+    Item item = Item::Find(guid);
 
     STORM_ASSERT(item);
 
-    if (item->m_item->m_itemFieldOwner == ClntObjMgrGetActivePlayer()) {
+    if (item.Fields().m_itemFieldOwner == ClntObjMgrGetActivePlayer()) {
         WOWGUID requester = WOWGUID();
-        ItemStats_C* stats = g_itemDBCache.GetRecord(item->m_obj->m_entryID, requester, nullptr, nullptr, false);
+        ItemStats_C* stats = g_itemDBCache.GetRecord(item.Entry(), requester, nullptr, nullptr, false);
 
         if (stats && static_cast<int32_t>(stats->m_stackable) > 1) {
             CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
 
             if (player) {
-                player->m_bag.UnlockItemsOfType(item->m_obj->m_entryID, 8);
+                player->m_bag.UnlockItemsOfType(item.Entry(), 8);
             }
         } else {
-            CGGameUI::UnlockItem(item->m_obj->m_guid);
+            CGGameUI::UnlockItem(item.Guid());
         }
 
         CGTradeSkillInfo::RefreshList(0);
-        CGActionBar::UpdateItem(item->m_obj->m_entryID);
-        CGTradeInfo::UpdatePlayerItem(item->m_obj->m_guid);
-        CGContainerInfo::UpdateItem(item->m_obj->m_guid);
-        CGCharacterInfo::UpdateItem(item->m_obj->m_guid);
-        CGQuestLog::UpdateQuestItem(item->m_obj->m_entryID);
+        CGActionBar::UpdateItem(item.Entry());
+        CGTradeInfo::UpdatePlayerItem(item.Guid());
+        CGContainerInfo::UpdateItem(item.Guid());
+        CGCharacterInfo::UpdateItem(item.Guid());
+        CGQuestLog::UpdateQuestItem(item.Entry());
 
         if (stats && stats->m_class == ITEM_CLASS::ITEM_CLASS_MONEY) {
             CGCurrencyTypes::EnterWorld();
         }
 
-        ItemRec* rec = g_itemDB.GetRecord(item->m_obj->m_entryID);
+        ItemRec* rec = g_itemDB.GetRecord(item.Entry());
 
         if (rec && rec->m_inventoryType == INVTYPE_AMMO) {
             CGCharacterInfo::UpdateInventoryAlerts();
@@ -135,12 +165,12 @@ static int32_t OnUpdateStackCount(WOWGUID guid, uint32_t fieldOffset, uint32_t f
 }
 
 static int32_t OnUpdateSpellCharges(WOWGUID guid, uint32_t fieldOffset, uint32_t fieldSize, const void* oldValue, void* param) {
-    CGItem_C* item = static_cast<CGItem_C*>(ClntObjMgrObjectPtr(guid, TYPE_ITEM, __FILE__, __LINE__));
+    Item item = Item::Find(guid);
 
     STORM_ASSERT(item);
 
-    if (item->m_item->m_itemFieldOwner == ClntObjMgrGetActivePlayer()) {
-        CGActionBar::UpdateItem(item->m_obj->m_entryID);
+    if (item.Fields().m_itemFieldOwner == ClntObjMgrGetActivePlayer()) {
+        CGActionBar::UpdateItem(item.Entry());
         CGContainerInfo::UpdateCooldowns();
     }
 
@@ -168,18 +198,18 @@ static void ItemIDChangedCacheCallback(int32_t id, const WOWGUID& guid, void* pa
 }
 
 static int32_t OnUpdateItemID(WOWGUID guid, uint32_t fieldOffset, uint32_t fieldSize, const void* oldValue, void* param) {
-    CGItem_C* item = static_cast<CGItem_C*>(ClntObjMgrObjectPtr(guid, TYPE_ITEM, __FILE__, __LINE__));
+    Item item = Item::Find(guid);
 
-    if (item && item->m_item->m_itemFieldOwner == ClntObjMgrGetActivePlayer()) {
+    if (item && item.Fields().m_itemFieldOwner == ClntObjMgrGetActivePlayer()) {
         int32_t oldItemId = *static_cast<const int32_t*>(oldValue);
         CGActionBar::UpdateItem(oldItemId);
         g_itemDBCache.Invalidate(oldItemId);
 
-        WOWGUID itemGuid = item->m_obj->m_guid;
+        WOWGUID itemGuid = item.Guid();
 
-        if (g_itemDBCache.GetRecord(item->m_obj->m_entryID, itemGuid, ItemIDChangedCacheCallback, nullptr, false)) {
-            itemGuid = item->m_obj->m_guid;
-            ItemIDChangedCacheCallback(item->m_obj->m_entryID, itemGuid, nullptr, true);
+        if (g_itemDBCache.GetRecord(item.Entry(), itemGuid, ItemIDChangedCacheCallback, nullptr, false)) {
+            itemGuid = item.Guid();
+            ItemIDChangedCacheCallback(item.Entry(), itemGuid, nullptr, true);
         }
 
         Script_SendUniqueSignal(SCRIPT_EVENT_QUEST_LOG_UPDATE);
@@ -189,12 +219,12 @@ static int32_t OnUpdateItemID(WOWGUID guid, uint32_t fieldOffset, uint32_t field
 }
 
 static int32_t OnUpdateDynamicFlags(WOWGUID guid, uint32_t fieldOffset, uint32_t fieldSize, const void* oldValue, void* param) {
-    CGItem_C* item = static_cast<CGItem_C*>(ClntObjMgrObjectPtr(guid, TYPE_ITEM, __FILE__, __LINE__));
+    Item item = Item::Find(guid);
 
-    if (item && ((*static_cast<const uint8_t*>(oldValue) ^ item->m_item->m_itemFieldFlags) & ITEM_DYNAMIC_FLAGS::ITEM_DFLAG_UNUSABLE)) {
-        CGPlayer_C* owner = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(item->m_item->m_itemFieldOwner, TYPE_PLAYER, __FILE__, __LINE__));
+    if (item && ((*static_cast<const uint8_t*>(oldValue) ^ item.Fields().m_itemFieldFlags) & ITEM_DYNAMIC_FLAGS::ITEM_DFLAG_UNUSABLE)) {
+        CGPlayer_C* owner = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(item.Fields().m_itemFieldOwner, TYPE_PLAYER, __FILE__, __LINE__));
 
-        if (owner && owner->IsActivePlayer() && static_cast<uint32_t>(owner->GetBag()->FindItemSlot(item->m_obj->m_guid)) <= 18) {
+        if (owner && owner->IsActivePlayer() && static_cast<uint32_t>(owner->GetBag()->FindItemSlot(item.Guid())) <= 18) {
             CGCharacterInfo::UpdateInventoryAlerts();
         }
     }
@@ -203,33 +233,33 @@ static int32_t OnUpdateDynamicFlags(WOWGUID guid, uint32_t fieldOffset, uint32_t
 }
 
 static int32_t OnUpdateDurability(WOWGUID guid, uint32_t fieldOffset, uint32_t fieldSize, const void* oldValue, void* param) {
-    CGItem_C* item = static_cast<CGItem_C*>(ClntObjMgrObjectPtr(guid, TYPE_ITEM, __FILE__, __LINE__));
+    Item item = Item::Find(guid);
 
     if (item) {
-        CGPlayer_C* owner = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(item->m_item->m_itemFieldOwner, TYPE_PLAYER, __FILE__, __LINE__));
+        CGPlayer_C* owner = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(item.Fields().m_itemFieldOwner, TYPE_PLAYER, __FILE__, __LINE__));
 
         if (owner) {
             int32_t oldDurability = *static_cast<const int32_t*>(oldValue);
 
-            if ((item->m_item->m_itemFieldFlags & ITEM_DYNAMIC_FLAGS::ITEM_DFLAG_WRAPPED) || !item->m_item->m_itemFieldDurability) {
+            if ((item.Fields().m_itemFieldFlags & ITEM_DYNAMIC_FLAGS::ITEM_DFLAG_WRAPPED) || !item.Fields().m_itemFieldDurability) {
                 int32_t invSlot = -1;
-                int32_t slot = owner->GetBag()->FindItemSlot(item->m_obj->m_guid);
+                int32_t slot = owner->GetBag()->FindItemSlot(item.Guid());
 
                 if (slot == INVSLOT_MAINHAND) {
                     invSlot = INVSLOT_MAINHAND;
                 } else if (slot == INVSLOT_OFFHAND) {
                     invSlot = INVSLOT_OFFHAND;
                 } else if (slot == INVSLOT_RANGED) {
-                    invSlot = (item->m_virtualItem.m_inventoryType != INVTYPE_RANGEDRIGHT) + 15;
+                    invSlot = (item.State().m_look.m_inventoryType != INVTYPE_RANGEDRIGHT) + 15;
                 }
 
                 if (oldDurability > 0) {
-                    CCharacterComponent::RemoveHandItem(owner->m_worldModel, static_cast<INVENTORY_SLOTS>(invSlot), static_cast<SHEATHE_TYPE>(item->m_virtualItem.m_sheatheType), item->m_virtualItem.m_inventoryType == INVTYPE_SHIELD);
+                    CCharacterComponent::RemoveHandItem(owner->m_worldModel, static_cast<INVENTORY_SLOTS>(invSlot), static_cast<SHEATHE_TYPE>(item.State().m_look.m_sheatheType), item.State().m_look.m_inventoryType == INVTYPE_SHIELD);
 
                     WOWGUID ownerGuid = owner->m_obj->m_guid;
                     CGGameUI::UnitModelUpdate(ownerGuid, UI_MODEL_UPDATE_ALL);
                 }
-            } else if (!(item->m_item->m_itemFieldFlags & ITEM_DYNAMIC_FLAGS::ITEM_DFLAG_WRAPPED) && item->m_item->m_itemFieldDurability && !oldDurability) {
+            } else if (!(item.Fields().m_itemFieldFlags & ITEM_DYNAMIC_FLAGS::ITEM_DFLAG_WRAPPED) && item.Fields().m_itemFieldDurability && !oldDurability) {
                 owner->EquipItem(item);
 
                 WOWGUID ownerGuid = owner->m_obj->m_guid;
@@ -244,26 +274,26 @@ static int32_t OnUpdateDurability(WOWGUID guid, uint32_t fieldOffset, uint32_t f
 }
 
 static int32_t OnUpdateEnchantments(WOWGUID guid, uint32_t fieldOffset, uint32_t fieldSize, const void* oldValue, void* param) {
-    CGItem_C* item = static_cast<CGItem_C*>(ClntObjMgrObjectPtr(guid, TYPE_ITEM, __FILE__, __LINE__));
+    Item item = Item::Find(guid);
 
     if (item) {
-        item->UpdateEnchantments();
+        Items::UpdateEnchantments(item);
     }
 
     return 1;
 }
 
-void CGItem_C::ConfirmBindOnUse() {
-    CGItem_C* item = static_cast<CGItem_C*>(ClntObjMgrObjectPtr(CGItem_C::s_bindOnUseItem, TYPE_ITEM, __FILE__, __LINE__));
+void Items::ConfirmBindOnUse() {
+    Item item = Item::Find(s_bindOnUseItem);
 
     if (item) {
-        item->UseItem(&CGItem_C::s_bindOnUseTarget, 1);
+        Items::UseItem(item, s_bindOnUseTarget, true);
     }
 
-    CGItem_C::s_bindOnUseItem = WOWGUID();
+    s_bindOnUseItem = WOWGUID();
 }
 
-void CGItem_C::Initialize() {
+void Items::Initialize() {
     ClntObjMgrSetTypeMirrorHandler(ID_ITEM, offsetof(CGItemData, m_itemFieldStackCount), sizeof(uint32_t), OnUpdateStackCount, nullptr, HANDLER_PRIORITY_NORMAL, 0);
     ClntObjMgrSetTypeMirrorHandler(ID_ITEM, offsetof(CGItemData, m_itemFieldSpellCharges), sizeof(CGItemData::m_itemFieldSpellCharges), OnUpdateSpellCharges, nullptr, HANDLER_PRIORITY_NORMAL, 0);
     ClntObjMgrSetTypeMirrorHandler(ID_ITEM, offsetof(CGItemData, m_itemFieldEnchantment), sizeof(CGItemData::m_itemFieldEnchantment), OnUpdateEnchantments, nullptr, HANDLER_PRIORITY_NORMAL, 0);
@@ -272,7 +302,7 @@ void CGItem_C::Initialize() {
     ClntObjMgrSetTypeMirrorHandler(ID_ITEM, offsetof(CGItemData, m_itemFieldDurability), sizeof(uint32_t), OnUpdateDurability, nullptr, HANDLER_PRIORITY_NORMAL, 0);
 }
 
-void CGItem_C::Shutdown() {
+void Items::Shutdown() {
     ClntObjMgrUnsetTypeMirrorHandler(ID_ITEM, offsetof(CGItemData, m_itemFieldStackCount), OnUpdateStackCount, nullptr);
     ClntObjMgrUnsetTypeMirrorHandler(ID_ITEM, offsetof(CGItemData, m_itemFieldSpellCharges), OnUpdateSpellCharges, nullptr);
     ClntObjMgrUnsetTypeMirrorHandler(ID_ITEM, offsetof(CGItemData, m_itemFieldEnchantment), OnUpdateEnchantments, nullptr);
@@ -284,102 +314,126 @@ void CGItem_C::Shutdown() {
 }
 
 static void LoadItemCacheCallback(int32_t id, const WOWGUID& guid, void* param, bool success) {
-    CGItem_C* item = static_cast<CGItem_C*>(ClntObjMgrObjectPtr(guid, TYPE_ITEM, __FILE__, __LINE__));
+    Item item = Item::Find(guid);
 
     if (!item || !success) {
         return;
     }
 
-    item->PostInitWithStats();
+    Items::PostInitWithStats(item);
 
-    CGPlayer_C* owner = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(item->m_item->m_itemFieldOwner, TYPE_PLAYER, __FILE__, __LINE__));
+    CGPlayer_C* owner = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(item.Fields().m_itemFieldOwner, TYPE_PLAYER, __FILE__, __LINE__));
 
     if (owner) {
         owner->m_pendingItemCacheCount--;
     }
 }
 
-CGItem_C::CGItem_C(uint32_t time, const CClientObjCreate& create) : CGObject_C(time, create) {
-    this->m_itemFlags = ITEM_CLIENT_FLAGS::ITEM_CLIENT_NONE;
-    this->m_expirationTime = 0;
-    this->m_groupSounds = nullptr;
+// The look of an item, as its record says it.
+static void ReadLook(Item item, const ItemRec* rec) {
+    CGUnitVirtualItem& look = item.State().m_look;
 
-    ClntObjMgrHideObject(this->m_obj->m_guid);
-
-    ItemRec* rec = g_itemDB.GetRecord(this->m_obj->m_entryID);
-    this->m_virtualItem.m_classID = rec ? rec->m_classID : 0;
-
-    rec = g_itemDB.GetRecord(this->m_obj->m_entryID);
-    this->m_virtualItem.m_subclassID = rec ? rec->m_subclassID : 0;
-
-    rec = g_itemDB.GetRecord(this->m_obj->m_entryID);
-    this->m_virtualItem.m_material = rec ? rec->m_material : 0;
-
-    rec = g_itemDB.GetRecord(this->m_obj->m_entryID);
-    this->m_virtualItem.m_inventoryType = rec ? rec->m_inventoryType : INVTYPE_NON_EQUIP;
-
-    rec = g_itemDB.GetRecord(this->m_obj->m_entryID);
-    this->m_virtualItem.m_sheatheType = rec ? rec->m_sheatheType : 0;
-
-    rec = g_itemDB.GetRecord(this->m_obj->m_entryID);
-    this->m_virtualItem.m_soundOverrideSubclassID = rec ? rec->m_soundOverrideSubclassID : -1;
-
-    STORM_ASSERT(g_itemDBCache.GetRecord(GetEntryID(), WOWGUID(), nullptr, nullptr, false));
-
-    memset(this->m_enchantmentExpiration, 0, sizeof(this->m_enchantmentExpiration));
-    this->m_itemPurchaseData = nullptr;
+    look.m_classID = rec ? rec->m_classID : 0;
+    look.m_subclassID = rec ? rec->m_subclassID : 0;
+    look.m_material = rec ? rec->m_material : 0;
+    look.m_inventoryType = rec ? rec->m_inventoryType : INVTYPE_NON_EQUIP;
+    look.m_sheatheType = rec ? rec->m_sheatheType : 0;
+    look.m_soundOverrideSubclassID = rec ? rec->m_soundOverrideSubclassID : -1;
 }
 
-CGItem_C::~CGItem_C() {
-    if (!(this->m_itemFlags & ITEM_CLIENT_FLAGS::ITEM_CLIENT_STATS_INITIALIZED)) {
-        g_itemDBCache.CancelCallback(this->m_obj->m_entryID, &LoadItemCacheCallback, this);
-    }
+void Items::Born(CGObject_C* object) {
+    ItemState* state = new ItemState();
+    AttachObjectBox(*object, Ecs::BOX_ITEM, state);
+    object->m_state = state;
+    object->m_behaviour = &g_behaviour;
+    Item item = Item::From(object);
 
-    if (this->m_itemPurchaseData) {
-        delete this->m_itemPurchaseData;
-        this->m_itemPurchaseData = nullptr;
+    ClntObjMgrHideObject(item.Guid());
+    ReadLook(item, g_itemDB.GetRecord(item.Entry()));
+
+    STORM_ASSERT(g_itemDBCache.GetRecord(item.Entry(), WOWGUID(), nullptr, nullptr, false));
+
+    if (object->m_typeId == ID_CONTAINER) {
+        CGContainerData& container = static_cast<ContainerFields*>(object->m_obj)->m_container;
+        CGBag_C* bag = new CGBag_C();
+        bag->m_numSlots = container.m_numSlots;
+        bag->m_slots = container.m_slots;
+        bag->m_guid = item.Guid();
+        bag->m_hasBank = 0;
+        state->m_bag = bag;
+        AttachObjectBox(*object, Ecs::BOX_BAG, bag);
     }
 }
 
-void CGItem_C::RequestItemCacheInfo() {
-    WOWGUID guid = this->m_obj->m_guid;
+void Items::Dying(Item item) {
+    CGObject_C* object = item.Object();
 
-    if (g_itemDBCache.GetRecord(this->m_obj->m_entryID, guid, &LoadItemCacheCallback, this, false)) {
-        this->PostInitWithStats();
+    if (!item.State().m_statsInitialized) {
+        g_itemDBCache.CancelCallback(item.Entry(), &LoadItemCacheCallback, object);
+    }
+
+    // The entity frees the boxes once the destructor of the object is done. An object without entity has none: they go now.
+    if (!object->m_entity) {
+        delete item.Bag();
+        delete &item.State();
+    }
+
+    // From here on the object is an item for nobody.
+    object->m_behaviour = &g_commonBehaviour;
+    object->m_state = nullptr;
+}
+
+void Items::RequestItemCacheInfo(Item item) {
+    WOWGUID guid = item.Guid();
+
+    if (g_itemDBCache.GetRecord(item.Entry(), guid, &LoadItemCacheCallback, item.Object(), false)) {
+        PostInitWithStats(item);
         return;
     }
 
-    CGPlayer_C* owner = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(this->m_item->m_itemFieldOwner, TYPE_PLAYER, __FILE__, __LINE__));
+    CGPlayer_C* owner = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(item.Fields().m_itemFieldOwner, TYPE_PLAYER, __FILE__, __LINE__));
 
     if (owner) {
         owner->m_pendingItemCacheCount++;
     }
 }
 
-void CGItem_C::PostReenable() {
-    this->RequestItemCacheInfo();
-}
+static void Reenable(CGObject_C& object) {
+    ObjectBase::Reenable(object);
+    Item item = Item::From(&object);
 
-void CGItem_C::PostInit(uint32_t time, const CClientObjCreate& create, bool reenable) {
-    this->CGObject_C::PostInit(time, create, reenable);
-    this->RequestItemCacheInfo();
-}
-
-void CGItem_C::SetItemPurchaseData(ItemPurchaseData* data) {
-    if (this->m_itemPurchaseData) {
-        delete this->m_itemPurchaseData;
-    }
-
-    this->m_itemPurchaseData = data;
-
-    if (data) {
-        this->m_itemFlags &= ~ITEM_CLIENT_FLAGS::ITEM_CLIENT_PURCHASE_DATA_PENDING;
+    // What a bag holds comes back with it.
+    if (const CGBag_C* bag = item.Bag()) {
+        for (int32_t i = 0; i < bag->m_numSlots; i++) {
+            if (bag->m_slots[i]) {
+                ClntObjMgrReenableObject(bag->m_slots[i]);
+            }
+        }
     }
 }
 
-uint32_t CGItem_C::GetSpellItemEnchantmentId() const {
+static void PostReenable(CGObject_C& object) {
+    // The common one does not run: the flag of a pending PostReenable stays on an item that came back.
+    Items::RequestItemCacheInfo(Item::From(&object));
+}
+
+void Items::PostInit(Item item, uint32_t time, const CClientObjCreate& create, bool reenable) {
+    item.Object()->PostInit(time, create, reenable);
+    RequestItemCacheInfo(item);
+}
+
+void Items::SetItemPurchaseData(Item item, std::unique_ptr<ItemPurchaseData> data) {
+    ItemState& state = item.State();
+    state.m_purchaseData = std::move(data);
+
+    if (state.m_purchaseData) {
+        state.m_purchaseDataPending = false;
+    }
+}
+
+uint32_t Items::GetSpellItemEnchantmentId(Item item) {
     for (uint32_t i = 0; i < CGItemData::NUM_ENCHANTMENTS; i++) {
-        uint32_t id = this->m_item->m_itemFieldEnchantment[i].id;
+        uint32_t id = item.Fields().m_itemFieldEnchantment[i].id;
 
         if (!id) {
             continue;
@@ -393,7 +447,7 @@ uint32_t CGItem_C::GetSpellItemEnchantmentId() const {
 
         for (uint32_t j = 0; j < NUM_SPELL_ITEM_ENCHANTMENT_EFFECTS; j++) {
             if (rec->m_effectArg[j] && rec->m_effect[j] == ITEM_ENCHANTMENT_EFFECT::ENCHANTMENT_EFFECT_USE_SPELL) {
-                return this->m_item->m_itemFieldEnchantment[i].id;
+                return item.Fields().m_itemFieldEnchantment[i].id;
             }
         }
     }
@@ -401,57 +455,57 @@ uint32_t CGItem_C::GetSpellItemEnchantmentId() const {
     return 0;
 }
 
-BOOL CGItem_C::IsMetal(int32_t materialId) {
+bool Items::IsMetal(int32_t materialId) {
     MaterialRec* rec = g_materialDB.GetRecord(materialId);
 
     if (rec && (rec->m_flags & MATERIAL_FLAG_METAL)) {
-        return 1;
+        return true;
     }
 
-    return 0;
+    return false;
 }
 
-void CGItem_C::SetTranslated() {
-    this->m_item->m_itemFieldFlags |= ITEM_DYNAMIC_FLAGS::ITEM_DFLAG_TRANSLATED;
+void Items::SetTranslated(Item item) {
+    item.Fields().m_itemFieldFlags |= ITEM_DYNAMIC_FLAGS::ITEM_DFLAG_TRANSLATED;
 }
 
-void CGItem_C::UpdateExpirationTime(int32_t timeLeft) {
+void Items::UpdateExpirationTime(Item item, int32_t timeLeft) {
     if (timeLeft > 0) {
-        this->m_expirationTime = timeLeft + static_cast<uint32_t>(time(nullptr));
+        item.State().m_expirationTime = timeLeft + static_cast<uint32_t>(time(nullptr));
     } else {
-        this->m_expirationTime = 0;
+        item.State().m_expirationTime = 0;
     }
 }
 
-uint32_t CGItem_C::GetExpirationTimeLeft() const {
-    if (!this->m_expirationTime) {
+uint32_t Items::GetExpirationTimeLeft(Item item) {
+    if (!item.State().m_expirationTime) {
         return 0;
     }
 
-    int32_t left = this->m_expirationTime - static_cast<uint32_t>(time(nullptr));
+    int32_t left = item.State().m_expirationTime - static_cast<uint32_t>(time(nullptr));
 
     return left > 0 ? left : 0;
 }
 
-void CGItem_C::UpdateEnchantmentTime(int32_t slot, int32_t timeLeft) {
-    STORM_ASSERT((slot >= 0) && (slot < NUM_ITEM_ENCHANTMENTS));
+void Items::UpdateEnchantmentTime(Item item, int32_t slot, int32_t timeLeft) {
+    STORM_ASSERT((slot >= 0) && (slot < CGItemData::NUM_ENCHANTMENTS));
 
     // The slot comes from a packet.
-    if (static_cast<uint32_t>(slot) >= NUM_ITEM_ENCHANTMENTS) {
+    if (static_cast<uint32_t>(slot) >= CGItemData::NUM_ENCHANTMENTS) {
         return;
     }
 
     if (timeLeft > 0) {
-        this->m_enchantmentExpiration[slot] = FrameTime::s_curTimeMs + 1000 * timeLeft;
+        item.State().m_enchantmentExpiration[slot] = FrameTime::s_curTimeMs + 1000 * timeLeft;
     } else {
-        this->m_enchantmentExpiration[slot] = 0;
+        item.State().m_enchantmentExpiration[slot] = 0;
     }
 }
 
-uint32_t CGItem_C::GetEnchantmentTimeLeft(int32_t slot) const {
-    STORM_ASSERT((slot >= 0) && (slot < NUM_ITEM_ENCHANTMENTS));
+uint32_t Items::GetEnchantmentTimeLeft(Item item, int32_t slot) {
+    STORM_ASSERT((slot >= 0) && (slot < CGItemData::NUM_ENCHANTMENTS));
 
-    uint32_t expiration = this->m_enchantmentExpiration[slot];
+    uint32_t expiration = item.State().m_enchantmentExpiration[slot];
 
     if (expiration && static_cast<int32_t>(FrameTime::s_curTimeMs - expiration) < 0) {
         return expiration - FrameTime::s_curTimeMs;
@@ -460,60 +514,47 @@ uint32_t CGItem_C::GetEnchantmentTimeLeft(int32_t slot) const {
     return 0;
 }
 
-int32_t CGItem_C::GetSelectionHighlightColor(CImVector* outPtr) const {
-    STORM_ASSERT(outPtr);
-
-    CImVector white;
-    white.b = 0xFF;
-    white.g = 0xFF;
-    white.r = 0xFF;
-    white.a = 0xFF;
-    *outPtr = white;
-
-    return 1;
-}
-
-uint32_t CGItem_C::GetClassID() const {
-    ItemRec* rec = g_itemDB.GetRecord(this->m_obj->m_entryID);
+uint32_t Items::GetClassID(Item item) {
+    ItemRec* rec = g_itemDB.GetRecord(item.Entry());
 
     return rec ? rec->m_classID : 0;
 }
 
-uint32_t CGItem_C::GetSubtypeID() const {
-    ItemRec* rec = g_itemDB.GetRecord(this->m_obj->m_entryID);
+uint32_t Items::GetSubtypeID(Item item) {
+    ItemRec* rec = g_itemDB.GetRecord(item.Entry());
 
     return rec ? rec->m_subclassID : 0;
 }
 
-INVENTORY_TYPES CGItem_C::GetInventoryType() const {
-    ItemRec* rec = g_itemDB.GetRecord(this->m_obj->m_entryID);
+INVENTORY_TYPES Items::GetInventoryType(Item item) {
+    ItemRec* rec = g_itemDB.GetRecord(item.Entry());
 
     return rec ? rec->m_inventoryType : INVTYPE_NON_EQUIP;
 }
 
-uint32_t CGItem_C::GetDisplayID() const {
-    ItemRec* rec = g_itemDB.GetRecord(this->m_obj->m_entryID);
+uint32_t Items::GetDisplayID(Item item) {
+    ItemRec* rec = g_itemDB.GetRecord(item.Entry());
 
     return rec ? rec->m_displayInfoID : 0;
 }
 
-SHEATHE_TYPE CGItem_C::GetSheatheType() const {
-    ItemRec* rec = g_itemDB.GetRecord(this->m_obj->m_entryID);
+SHEATHE_TYPE Items::GetSheatheType(Item item) {
+    ItemRec* rec = g_itemDB.GetRecord(item.Entry());
 
     return rec ? static_cast<SHEATHE_TYPE>(rec->m_sheatheType) : SHEATHE_NONE;
 }
 
-bool CGItem_C::IsPetition() {
-    return this->GetItemStaticFlags(0) & ITEM_STATIC_FLAGS::ITEM_FLAG_PETITION;
+bool Items::IsPetition(Item item) {
+    return GetItemStaticFlags(item, 0) & ITEM_STATIC_FLAGS::ITEM_FLAG_PETITION;
 }
 
-bool CGItem_C::HasSoulboundEnchant() {
-    if (this->IsPetition()) {
+bool Items::HasSoulboundEnchant(Item item) {
+    if (IsPetition(item)) {
         return false;
     }
 
     for (uint32_t i = 0; i < CGItemData::NUM_ENCHANTMENTS; i++) {
-        uint32_t id = this->m_item->m_itemFieldEnchantment[i].id;
+        uint32_t id = item.Fields().m_itemFieldEnchantment[i].id;
 
         if (!id) {
             continue;
@@ -529,8 +570,8 @@ bool CGItem_C::HasSoulboundEnchant() {
     return false;
 }
 
-int32_t CGItem_C::GetRandomItemSlot() const {
-    ItemRec* rec = g_itemDB.GetRecord(this->m_obj->m_entryID);
+int32_t Items::GetRandomItemSlot(Item item) {
+    ItemRec* rec = g_itemDB.GetRecord(item.Entry());
     uint32_t inventoryType = rec ? rec->m_inventoryType : INVTYPE_NON_EQUIP;
 
     switch (inventoryType) {
@@ -580,12 +621,12 @@ int32_t CGItem_C::GetRandomItemSlot() const {
     }
 }
 
-int32_t CGItem_C::GetPrismaticSocketCount() {
-    if (this->IsPetition()) {
+int32_t Items::GetPrismaticSocketCount(Item item) {
+    if (IsPetition(item)) {
         return 0;
     }
 
-    uint32_t id = this->m_item->m_itemFieldEnchantment[CGItemData::ENCHANTMENT_SLOT::PRISMATIC].id;
+    uint32_t id = item.Fields().m_itemFieldEnchantment[CGItemData::ENCHANTMENT_SLOT::PRISMATIC].id;
 
     if (!id) {
         return 0;
@@ -606,47 +647,47 @@ int32_t CGItem_C::GetPrismaticSocketCount() {
     return 0;
 }
 
-void CGItem_C::OnRightClick() {
+void Items::OnRightClick(Item item) {
     CGUnit_C* player = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
 
     if (player && !player->IsDeadOrGhost()) {
         CDataStore msg;
         msg.Put(static_cast<uint32_t>(CMSG_AUTOSTORE_GROUND_ITEM));
-        msg.Put(this->m_obj->m_guid.m_guid);
+        msg.Put(item.Guid().m_guid);
         msg.Finalize();
         ClientServices::Send2(&msg);
     }
 }
 
-void CGItem_C::RequestItemPurchaseData() {
-    if (this->m_itemFlags & ITEM_CLIENT_FLAGS::ITEM_CLIENT_PURCHASE_DATA_PENDING) {
+void Items::RequestItemPurchaseData(Item item) {
+    if (item.State().m_purchaseDataPending) {
         return;
     }
 
-    this->m_itemFlags |= ITEM_CLIENT_FLAGS::ITEM_CLIENT_PURCHASE_DATA_PENDING;
+    item.State().m_purchaseDataPending = true;
 
     WDataStore msg;
     msg.Put(static_cast<uint32_t>(CMSG_GET_ITEM_PURCHASE_DATA));
-    msg.Put(this->m_obj->m_guid.m_guid);
+    msg.Put(item.Guid().m_guid);
     msg.Finalize();
     ClientServices::Send2(&msg);
 }
 
-bool CGItem_C::HasEnchantments() {
-    if (!this->IsPetition() && this->m_item->m_itemFieldEnchantment[CGItemData::ENCHANTMENT_SLOT::PERMANENT].id) {
+bool Items::HasEnchantments(Item item) {
+    if (!IsPetition(item) && item.Fields().m_itemFieldEnchantment[CGItemData::ENCHANTMENT_SLOT::PERMANENT].id) {
         return true;
     }
 
     for (uint32_t i = CGItemData::ENCHANTMENT_SLOT::SOCKET_1; i < CGItemData::ENCHANTMENT_SLOT::SOCKET_3; i++) {
-        if (!this->IsPetition() && this->m_item->m_itemFieldEnchantment[i].id) {
+        if (!IsPetition(item) && item.Fields().m_itemFieldEnchantment[i].id) {
             return true;
         }
     }
 
-    return !this->IsPetition() && this->m_item->m_itemFieldEnchantment[CGItemData::ENCHANTMENT_SLOT::PRISMATIC].id;
+    return !IsPetition(item) && item.Fields().m_itemFieldEnchantment[CGItemData::ENCHANTMENT_SLOT::PRISMATIC].id;
 }
 
-int32_t CGItem_C::NumBaseCharges(int32_t itemId) {
+int32_t Items::NumBaseCharges(int32_t itemId) {
     WOWGUID guid = WOWGUID();
     ItemStats_C* stats = g_itemDBCache.GetRecord(itemId, guid, nullptr, nullptr, false);
 
@@ -663,7 +704,7 @@ int32_t CGItem_C::NumBaseCharges(int32_t itemId) {
     return 0;
 }
 
-void CGItem_C::GetCooldowns(int32_t itemId, uint32_t& cooldown, uint32_t& categoryCooldown, uint32_t& category) {
+void Items::GetCooldowns(int32_t itemId, uint32_t& cooldown, uint32_t& categoryCooldown, uint32_t& category) {
     cooldown = 0;
     categoryCooldown = 0;
     category = 0;
@@ -685,7 +726,7 @@ void CGItem_C::GetCooldowns(int32_t itemId, uint32_t& cooldown, uint32_t& catego
     }
 }
 
-char* CGItem_C::BuildItemName(char* buffer, uint32_t size, int32_t itemId, int32_t randomPropertiesId) {
+char* Items::BuildItemName(char* buffer, uint32_t size, int32_t itemId, int32_t randomPropertiesId) {
     *buffer = '\0';
 
     WOWGUID guid = WOWGUID();
@@ -724,9 +765,9 @@ char* CGItem_C::BuildItemName(char* buffer, uint32_t size, int32_t itemId, int32
     return buffer;
 }
 
-int32_t CGItem_C::GetOnUseSlot() const {
+int32_t Items::GetOnUseSlot(Item item) {
     WOWGUID guid = ClntObjMgrGetActivePlayer();
-    ItemStats_C* stats = g_itemDBCache.GetRecord(this->m_obj->m_entryID, guid, nullptr, nullptr, false);
+    ItemStats_C* stats = g_itemDBCache.GetRecord(item.Entry(), guid, nullptr, nullptr, false);
 
     if (!stats) {
         return -1;
@@ -741,8 +782,8 @@ int32_t CGItem_C::GetOnUseSlot() const {
     return -1;
 }
 
-int32_t CGItem_C::GetUsableSpellCharges() const {
-    uint32_t id = this->GetSpellItemEnchantmentId();
+int32_t Items::GetUsableSpellCharges(Item item) {
+    uint32_t id = GetSpellItemEnchantmentId(item);
 
     if (id) {
         SpellItemEnchantmentRec* rec = g_spellItemEnchantmentDB.GetRecord(id);
@@ -756,74 +797,67 @@ int32_t CGItem_C::GetUsableSpellCharges() const {
         }
     }
 
-    return CGItem_C::NumBaseCharges(this->m_obj->m_entryID);
+    return NumBaseCharges(item.Entry());
 }
 
-int32_t CGItem_C::GetPageTextID(void (*callback)(int32_t, const WOWGUID&, void*, bool)) const {
-    WOWGUID guid = this->m_obj->m_guid;
-    ItemStats_C* stats = g_itemDBCache.GetRecord(this->m_obj->m_entryID, guid, callback, nullptr, false);
+int32_t Items::GetPageTextID(int32_t itemId, const WOWGUID& guid, void (*callback)(int32_t, const WOWGUID&, void*, bool)) {
+    ItemStats_C* stats = g_itemDBCache.GetRecord(itemId, guid, callback, nullptr, false);
 
     return stats ? stats->m_pageText : 0;
 }
 
-const char* CGItem_C::GetObjectName() const {
+const char* Items::GetObjectName(int32_t itemId) {
     WOWGUID guid = WOWGUID();
-    ItemStats_C* stats = g_itemDBCache.GetRecord(this->m_obj->m_entryID, guid, nullptr, nullptr, false);
+    ItemStats_C* stats = g_itemDBCache.GetRecord(itemId, guid, nullptr, nullptr, false);
 
     return stats ? stats->m_name[0] : nullptr;
 }
 
-uint32_t CGItem_C::GetBagFamily() const {
+uint32_t Items::GetBagFamily(Item item) {
     WOWGUID guid = WOWGUID();
-    ItemStats_C* stats = g_itemDBCache.GetRecord(this->m_obj->m_entryID, guid, nullptr, nullptr, false);
+    ItemStats_C* stats = g_itemDBCache.GetRecord(item.Entry(), guid, nullptr, nullptr, false);
 
     return stats ? stats->m_bagFamily : 0;
 }
 
-ItemStats_C* CGItem_C::GetStats() const {
+ItemStats_C* Items::GetStats(Item item) {
     WOWGUID guid = WOWGUID();
 
-    return g_itemDBCache.GetRecord(this->m_obj->m_entryID, guid, nullptr, nullptr, false);
+    return g_itemDBCache.GetRecord(item.Entry(), guid, nullptr, nullptr, false);
 }
 
-uint32_t CGItem_C::GetItemStaticFlags(int32_t index) const {
+uint32_t Items::GetItemStaticFlags(Item item, int32_t index) {
     STORM_ASSERT(index >= 0 && index < NUM_ITEM_FLAG_FIELDS);
 
     WOWGUID guid = WOWGUID();
-    ItemStats_C* stats = g_itemDBCache.GetRecord(GetEntryID(), guid, nullptr, nullptr, false);
+    ItemStats_C* stats = g_itemDBCache.GetRecord(item.Entry(), guid, nullptr, nullptr, false);
 
     return stats ? stats->m_flags[index] : 0;
 }
 
-bool CGItem_C::IsZoneBound() const {
+bool Items::IsZoneBound(Item item) {
     WOWGUID guid = WOWGUID();
-    ItemStats_C* stats = g_itemDBCache.GetRecord(this->m_obj->m_entryID, guid, nullptr, nullptr, false);
+    ItemStats_C* stats = g_itemDBCache.GetRecord(item.Entry(), guid, nullptr, nullptr, false);
 
     return stats && stats->m_area;
 }
 
-bool CGItem_C::IsInstanceBound() const {
+bool Items::IsInstanceBound(Item item) {
     WOWGUID guid = WOWGUID();
-    ItemStats_C* stats = g_itemDBCache.GetRecord(this->m_obj->m_entryID, guid, nullptr, nullptr, false);
+    ItemStats_C* stats = g_itemDBCache.GetRecord(item.Entry(), guid, nullptr, nullptr, false);
 
     return stats && stats->m_map;
 }
 
-char* CGItem_C::GetFullItemName(char* buffer, uint32_t size) const {
-    int32_t randomPropertiesId = ((this->m_item->m_itemFieldFlags & ITEM_DYNAMIC_FLAGS::ITEM_DFLAG_WRAPPED) != 0) ? 0 : this->m_item->m_itemFieldRandomPropertiesId;
+char* Items::GetFullItemName(Item item, char* buffer, uint32_t size) {
+    int32_t randomPropertiesId = ((item.Fields().m_itemFieldFlags & ITEM_DYNAMIC_FLAGS::ITEM_DFLAG_WRAPPED) != 0) ? 0 : item.Fields().m_itemFieldRandomPropertiesId;
 
-    return CGItem_C::BuildItemName(buffer, size, this->m_obj->m_entryID, randomPropertiesId);
+    return BuildItemName(buffer, size, item.Entry(), randomPropertiesId);
 }
 
-void CGItem_C::SetStorage(uint32_t* storage, uint32_t* saved) {
-    this->CGObject_C::SetStorage(storage, saved);
-    this->m_item = reinterpret_cast<CGItemData*>(reinterpret_cast<uint8_t*>(storage) + sizeof(CGObjectData));
-    this->m_itemMirror = saved + CGObject::TotalFieldsSaved();
-}
-
-int32_t CGItem_C::GetRandomPropertyPoints() const {
+int32_t Items::GetRandomPropertyPoints(Item item) {
     WOWGUID guid = WOWGUID();
-    ItemStats_C* stats = g_itemDBCache.GetRecord(this->m_obj->m_entryID, guid, nullptr, nullptr, false);
+    ItemStats_C* stats = g_itemDBCache.GetRecord(item.Entry(), guid, nullptr, nullptr, false);
 
     if (!stats) {
         return 0;
@@ -831,7 +865,7 @@ int32_t CGItem_C::GetRandomPropertyPoints() const {
 
     uint32_t itemLevel = stats->m_itemLevel;
     uint32_t quality = stats->m_quality;
-    uint32_t slot = this->GetRandomItemSlot();
+    uint32_t slot = GetRandomItemSlot(item);
 
     if (slot >= NUM_RAND_PROP_POINTS) {
         return 0;
@@ -858,19 +892,19 @@ int32_t CGItem_C::GetRandomPropertyPoints() const {
     }
 }
 
-BOOL CGItem_C::HasOnUseEnchant() const {
-    return this->GetSpellItemEnchantmentId() != 0;
+bool Items::HasOnUseEnchant(Item item) {
+    return GetSpellItemEnchantmentId(item) != 0;
 }
 
-int32_t CGItem_C::GetCurrentSpellCharges() {
-    if (this->GetSpellItemEnchantmentId()) {
-        SpellItemEnchantmentRec* rec = g_spellItemEnchantmentDB.GetRecord(this->GetSpellItemEnchantmentId());
+int32_t Items::GetCurrentSpellCharges(Item item) {
+    if (GetSpellItemEnchantmentId(item)) {
+        SpellItemEnchantmentRec* rec = g_spellItemEnchantmentDB.GetRecord(GetSpellItemEnchantmentId(item));
 
         if (rec) {
             for (uint32_t i = 0; i < NUM_SPELL_ITEM_ENCHANTMENT_EFFECTS; i++) {
                 if (rec->m_effect[i] == ITEM_ENCHANTMENT_EFFECT::ENCHANTMENT_EFFECT_USE_SPELL && rec->m_effectArg[i]) {
-                    if (!this->IsPetition()) {
-                        return this->m_item->m_itemFieldEnchantment[i].charges;
+                    if (!IsPetition(item)) {
+                        return item.Fields().m_itemFieldEnchantment[i].charges;
                     }
 
                     return 0;
@@ -879,54 +913,54 @@ int32_t CGItem_C::GetCurrentSpellCharges() {
         }
     }
 
-    int32_t slot = this->GetOnUseSlot();
+    int32_t slot = GetOnUseSlot(item);
 
     if (slot >= 0) {
-        return this->GetSpellCharges(slot);
+        return GetSpellCharges(item, slot);
     }
 
     return 0;
 }
 
-BOOL CGItem_C::HasUseEffect() {
-    if (this->GetItemStaticFlags(0) & ITEM_STATIC_FLAGS::ITEM_FLAG_PLAYERCAST) {
-        return 1;
-    }
-
-    return this->GetSpellItemEnchantmentId() ? 1 : 0;
-}
-
-bool CGItem_C::IsBound() {
-    if (this->m_item->m_itemFieldFlags & ITEM_DYNAMIC_FLAGS::ITEM_DFLAG_BOUND) {
+bool Items::HasUseEffect(Item item) {
+    if (GetItemStaticFlags(item, 0) & ITEM_STATIC_FLAGS::ITEM_FLAG_PLAYERCAST) {
         return true;
     }
 
-    return this->HasSoulboundEnchant();
+    return GetSpellItemEnchantmentId(item) ? 1 : 0;
 }
 
-bool CGItem_C::IsPermanentlyBoundForTrade() {
-    if (!(this->m_item->m_itemFieldFlags & ITEM_DYNAMIC_FLAGS::ITEM_DFLAG_BOUND) && !this->HasSoulboundEnchant()) {
+bool Items::IsBound(Item item) {
+    if (item.Fields().m_itemFieldFlags & ITEM_DYNAMIC_FLAGS::ITEM_DFLAG_BOUND) {
+        return true;
+    }
+
+    return HasSoulboundEnchant(item);
+}
+
+bool Items::IsPermanentlyBoundForTrade(Item item) {
+    if (!(item.Fields().m_itemFieldFlags & ITEM_DYNAMIC_FLAGS::ITEM_DFLAG_BOUND) && !HasSoulboundEnchant(item)) {
         return false;
     }
 
-    if ((this->m_item->m_itemFieldFlags & ITEM_DYNAMIC_FLAGS::ITEM_DFLAG_TIMED_BOUND_TRADE) != 0) {
+    if ((item.Fields().m_itemFieldFlags & ITEM_DYNAMIC_FLAGS::ITEM_DFLAG_TIMED_BOUND_TRADE) != 0) {
         CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
 
-        if (player && (this->m_item->m_itemFieldOwner) == player->m_obj->m_guid) {
-            int32_t createPlayedTime = this->m_item->m_itemFieldCreatePlayedTime;
+        if (player && (item.Fields().m_itemFieldOwner) == player->m_obj->m_guid) {
+            int32_t createPlayedTime = item.Fields().m_itemFieldCreatePlayedTime;
 
-            return createPlayedTime - player->GetPlayedTime() + CGItem_C::BIND_TRADE_PERIOD_SECONDS <= 0;
+            return createPlayedTime - player->GetPlayedTime() + BIND_TRADE_PERIOD_SECONDS <= 0;
         }
     }
 
     return true;
 }
 
-int32_t CGItem_C::GetNumSockets() {
+int32_t Items::GetNumSockets(Item item) {
     int32_t sockets = 0;
 
     WOWGUID guid = WOWGUID();
-    ItemStats_C* stats = g_itemDBCache.GetRecord(this->m_obj->m_entryID, guid, nullptr, nullptr, false);
+    ItemStats_C* stats = g_itemDBCache.GetRecord(item.Entry(), guid, nullptr, nullptr, false);
 
     if (stats) {
         if (stats->m_socketColor[0]) {
@@ -942,14 +976,14 @@ int32_t CGItem_C::GetNumSockets() {
         }
     }
 
-    return sockets + this->GetPrismaticSocketCount();
+    return sockets + GetPrismaticSocketCount(item);
 }
 
-bool CGItem_C::IsBoundForTrade() {
-    return this->IsPermanentlyBoundForTrade() || this->HasSoulboundEnchant();
+bool Items::IsBoundForTrade(Item item) {
+    return IsPermanentlyBoundForTrade(item) || HasSoulboundEnchant(item);
 }
 
-int32_t CGItem_C::GetUseSpell(int32_t itemId) {
+int32_t Items::GetUseSpell(int32_t itemId) {
     WOWGUID none = { 0 };
     ItemStats_C* stats = g_itemDBCache.GetRecord(itemId, none, nullptr, nullptr, false);
 
@@ -966,23 +1000,23 @@ int32_t CGItem_C::GetUseSpell(int32_t itemId) {
     return 0;
 }
 
-void CGItem_C::RemoveNameFromCache(const char* name) {
-    ITEMBYNAME* entry = s_itemByName.Ptr(name);
+void Items::RemoveNameFromCache(const char* name) {
+    ItemByName* entry = s_itemByName.Ptr(name);
 
     if (entry) {
         s_itemByName.Delete(entry);
     }
 }
 
-void CGItem_C::GetSpellCooldownInfo(uint32_t& cooldown, uint32_t& categoryCooldown, uint32_t& category) {
+void Items::GetSpellCooldownInfo(Item item, uint32_t& cooldown, uint32_t& categoryCooldown, uint32_t& category) {
     cooldown = 0;
     categoryCooldown = 0;
     category = 0;
 
-    if (this->GetSpellItemEnchantmentId()) {
+    if (GetSpellItemEnchantmentId(item)) {
         SpellRec spell;
 
-        if (g_spellDB.GetRecord(this->GetEnchantmentSpell(SPELL_EFFECT_NONE), &spell)) {
+        if (g_spellDB.GetRecord(GetEnchantmentSpell(item, SPELL_EFFECT_NONE), &spell)) {
             cooldown = spell.m_recoveryTime;
             categoryCooldown = spell.m_categoryRecoveryTime;
             category = spell.m_category;
@@ -990,7 +1024,7 @@ void CGItem_C::GetSpellCooldownInfo(uint32_t& cooldown, uint32_t& categoryCooldo
         }
     }
 
-    CGItem_C::GetCooldowns(this->m_obj->m_entryID, cooldown, categoryCooldown, category);
+    GetCooldowns(item.Entry(), cooldown, categoryCooldown, category);
 }
 
 static void AddInventoryArtHash(int32_t displayId, const char* texture) {
@@ -998,23 +1032,23 @@ static void AddInventoryArtHash(int32_t displayId, const char* texture) {
         return;
     }
 
-    INVENTORYART* art = s_inventoryArt.New(displayId, HASHKEY_NONE(), 0, 0);
+    InventoryArt* art = s_inventoryArt.New(displayId, HASHKEY_NONE(), 0, 0);
 
-    if (art->texture) {
-        SMemFree(art->texture, __FILE__, __LINE__, 0);
-        art->texture = nullptr;
+    if (art->m_texture) {
+        SMemFree(art->m_texture, __FILE__, __LINE__, 0);
+        art->m_texture = nullptr;
     }
 
     if (texture && *texture) {
-        art->texture = SStrDupA(texture, __FILE__, __LINE__);
+        art->m_texture = SStrDupA(texture, __FILE__, __LINE__);
     }
 }
 
-const char* CGItem_C::GetInventoryArt(int32_t displayId) {
-    INVENTORYART* art = s_inventoryArt.Ptr(displayId, HASHKEY_NONE());
+const char* Items::GetInventoryArt(int32_t displayId) {
+    InventoryArt* art = s_inventoryArt.Ptr(displayId, HASHKEY_NONE());
 
-    if (art && art->texture) {
-        return art->texture;
+    if (art && art->m_texture) {
+        return art->m_texture;
     }
 
     ItemDisplayInfoRec display;
@@ -1033,7 +1067,7 @@ const char* CGItem_C::GetInventoryArt(int32_t displayId) {
 
                 AddInventoryArtHash(displayId, icon);
                 art = s_inventoryArt.Ptr(displayId, HASHKEY_NONE());
-                icon = art ? art->texture : nullptr;
+                icon = art ? art->m_texture : nullptr;
             }
 
             if (icon && *icon) {
@@ -1046,53 +1080,77 @@ const char* CGItem_C::GetInventoryArt(int32_t displayId) {
     return "INV_Misc_QuestionMark";
 }
 
-const char* CGItem_C::GetInventoryArt() const {
-    ItemRec* rec = g_itemDB.GetRecord(this->m_obj->m_entryID);
+const char* Items::GetInventoryArt(Item item) {
+    ItemRec* rec = g_itemDB.GetRecord(item.Entry());
 
     if (rec) {
-        return CGItem_C::GetInventoryArt(rec->m_displayInfoID);
+        return GetInventoryArt(rec->m_displayInfoID);
     }
 
-    return CGItem_C::GetInventoryArt(0);
+    return GetInventoryArt(0);
 }
 
-// INLINED: formats "<inventory icon path>\<icon name>" for an item display, as used by the item texture getters.
-void CGItem_C::GetInventoryArtPath(char* buffer, uint32_t size, int32_t displayId) {
+void Items::GetInventoryArtPath(char* buffer, uint32_t size, int32_t displayId) {
     const char* path = ClientDBStringLookup(SLOOKUP_INVENTORYICONPATH);
-    SStrPrintf(buffer, size, "%s%s%s", path, *path ? "\\" : "", CGItem_C::GetInventoryArt(displayId));
+    SStrPrintf(buffer, size, "%s%s%s", path, *path ? "\\" : "", GetInventoryArt(displayId));
 }
 
-// INLINED: same as GetInventoryArtPath(buffer, size, displayId) for this item's display.
-void CGItem_C::GetInventoryArtPath(char* buffer, uint32_t size) const {
+void Items::GetInventoryArtPath(Item item, char* buffer, uint32_t size) {
     const char* path = ClientDBStringLookup(SLOOKUP_INVENTORYICONPATH);
-    SStrPrintf(buffer, size, "%s%s%s", path, *path ? "\\" : "", this->GetInventoryArt());
+    SStrPrintf(buffer, size, "%s%s%s", path, *path ? "\\" : "", GetInventoryArt(item));
 }
 
-uint32_t CGItem::GetDurability() const {
-    if (this->m_item->m_itemFieldFlags & ITEM_DYNAMIC_FLAGS::ITEM_DFLAG_WRAPPED) {
+bool Items::IsUsable(Item item) {
+    const CGItemData& fields = item.Fields();
+    bool wrapped = fields.m_itemFieldFlags & ITEM_DYNAMIC_FLAGS::ITEM_DFLAG_WRAPPED;
+
+    return (wrapped || !fields.m_itemFieldMaxdurability || fields.m_itemFieldDurability) && !(fields.m_itemFieldFlags & ITEM_DYNAMIC_FLAGS::ITEM_DFLAG_UNUSABLE);
+}
+
+// A petition keeps its number and its signatures where the other items keep their first enchantment.
+uint32_t Items::GetEnchantmentId(Item item, int32_t slot) {
+    return IsPetition(item) ? 0 : item.Fields().m_itemFieldEnchantment[slot].id;
+}
+
+uint32_t Items::GetEnchantmentDuration(Item item, int32_t slot) {
+    return IsPetition(item) ? 0 : item.Fields().m_itemFieldEnchantment[slot].duration;
+}
+
+int32_t Items::GetEnchantmentCharges(Item item, int32_t slot) {
+    return IsPetition(item) ? 0 : item.Fields().m_itemFieldEnchantment[slot].charges;
+}
+
+int32_t Items::GetSpellCharges(Item item, int32_t slot) {
+    STORM_ASSERT(slot < NUM_ITEM_SPELLS);
+
+    return item.Fields().m_itemFieldSpellCharges[slot];
+}
+
+uint32_t Items::GetDurability(Item item) {
+    if (item.Fields().m_itemFieldFlags & ITEM_DYNAMIC_FLAGS::ITEM_DFLAG_WRAPPED) {
         return 0;
     }
 
-    return this->m_item->m_itemFieldDurability;
+    return item.Fields().m_itemFieldDurability;
 }
 
-uint32_t CGItem::GetMaxDurability() const {
-    if (this->m_item->m_itemFieldFlags & ITEM_DYNAMIC_FLAGS::ITEM_DFLAG_WRAPPED) {
+uint32_t Items::GetMaxDurability(Item item) {
+    if (item.Fields().m_itemFieldFlags & ITEM_DYNAMIC_FLAGS::ITEM_DFLAG_WRAPPED) {
         return 0;
     }
 
-    return this->m_item->m_itemFieldMaxdurability;
+    return item.Fields().m_itemFieldMaxdurability;
 }
 
-int32_t CGItem::GetPetitionSignatures() {
-    if (this->GetItemStaticFlags(0) & ITEM_STATIC_FLAGS::ITEM_FLAG_PETITION) {
-        return this->m_item->m_itemFieldEnchantment[CGItemData::ENCHANTMENT_SLOT::PETITION].duration;
+int32_t Items::GetPetitionSignatures(Item item) {
+    if (GetItemStaticFlags(item, 0) & ITEM_STATIC_FLAGS::ITEM_FLAG_PETITION) {
+        return item.Fields().m_itemFieldEnchantment[CGItemData::ENCHANTMENT_SLOT::PETITION].duration;
     }
 
     return 0;
 }
 
-int32_t CGItem_C::GetRandomPropertyValue(int32_t slot, int32_t randomPropertiesId, int32_t points) {
+int32_t Items::GetRandomPropertyValue(int32_t slot, int32_t randomPropertiesId, int32_t points) {
     float value = 0.0f;
 
     if (randomPropertiesId < 0) {
@@ -1107,10 +1165,10 @@ int32_t CGItem_C::GetRandomPropertyValue(int32_t slot, int32_t randomPropertiesI
     return CMath::ftrunc(value);
 }
 
-int32_t CGItem_C::GetEnchantmentSpell(SPELL_EFFECT effect) {
+int32_t Items::GetEnchantmentSpell(Item item, SPELL_EFFECT effect) {
     SpellRec spell;
     int32_t spellId = 0;
-    ItemStats_C* stats = g_itemDBCache.GetRecord(this->m_obj->m_entryID, WOWGUID{ 0 }, nullptr, nullptr, false);
+    ItemStats_C* stats = g_itemDBCache.GetRecord(item.Entry(), WOWGUID{ 0 }, nullptr, nullptr, false);
 
     if (!stats) {
         return 0;
@@ -1144,7 +1202,7 @@ int32_t CGItem_C::GetEnchantmentSpell(SPELL_EFFECT effect) {
     }
 
     for (uint32_t slot = 0; slot < CGItemData::NUM_ENCHANTMENTS; slot++) {
-        SpellItemEnchantmentRec* enchant = g_spellItemEnchantmentDB.GetRecord(this->m_item->m_itemFieldEnchantment[slot].id);
+        SpellItemEnchantmentRec* enchant = g_spellItemEnchantmentDB.GetRecord(item.Fields().m_itemFieldEnchantment[slot].id);
 
         if (enchant) {
             for (uint32_t i = 0; i < NUM_SPELL_ITEM_ENCHANTMENT_EFFECTS; i++) {
@@ -1163,22 +1221,15 @@ int32_t CGItem_C::GetEnchantmentSpell(SPELL_EFFECT effect) {
     return spellId;
 }
 
-int32_t CGItem_C::GetRepairCost() {
-    ItemStats_C* stats = g_itemDBCache.GetRecord(this->m_obj->m_entryID, WOWGUID{ 0 }, nullptr, nullptr, false);
+int32_t Items::GetRepairCost(Item item) {
+    ItemStats_C* stats = g_itemDBCache.GetRecord(item.Entry(), WOWGUID{ 0 }, nullptr, nullptr, false);
 
     if (!stats) {
         return 0;
     }
 
-    CGItemData* item = this->m_item;
-
-    if ((item->m_itemFieldFlags & ITEM_DYNAMIC_FLAGS::ITEM_DFLAG_WRAPPED) || !item->m_itemFieldMaxdurability) {
-        return 0;
-    }
-
-    uint32_t durability = (item->m_itemFieldFlags & ITEM_DYNAMIC_FLAGS::ITEM_DFLAG_WRAPPED) ? 0 : item->m_itemFieldDurability;
-
-    if ((item->m_itemFieldFlags & ITEM_DYNAMIC_FLAGS::ITEM_DFLAG_WRAPPED) || durability >= item->m_itemFieldMaxdurability) {
+    // Nothing to repair: a wrapped item and one that does not wear are at 0 of 0.
+    if (GetDurability(item) >= GetMaxDurability(item)) {
         return 0;
     }
 
@@ -1188,13 +1239,13 @@ int32_t CGItem_C::GetRepairCost() {
         return 0;
     }
 
-    uint32_t itemClass = this->GetClassID();
+    uint32_t itemClass = GetClassID(item);
 
     if (itemClass != ITEM_CLASS::ITEM_CLASS_WEAPON && itemClass != ITEM_CLASS::ITEM_CLASS_ARMOR) {
         return 0;
     }
 
-    uint32_t subClass = this->GetSubtypeID();
+    uint32_t subClass = GetSubtypeID(item);
     int32_t cost;
 
     if (itemClass == ITEM_CLASS::ITEM_CLASS_WEAPON) {
@@ -1217,13 +1268,13 @@ int32_t CGItem_C::GetRepairCost() {
         return 0;
     }
 
-    int32_t lost = this->GetMaxDurability() - this->GetDurability();
+    int32_t lost = GetMaxDurability(item) - GetDurability(item);
     int32_t result = CMath::fint_n(lost * quality->m_data * cost);
     return result ? result : 1;
 }
 
-BOOL CGItem_C::IsLocked(const LockRec* lock, int32_t itemLevel, int32_t* spellId, int32_t* skillValue, int32_t* requiredSkill, int32_t* lockIndex, CGItem_C** key, int32_t* entry) {
-    BOOL locked = 0;
+bool Items::IsLocked(const LockRec* lock, int32_t itemLevel, int32_t* spellId, int32_t* skillValue, int32_t* requiredSkill, int32_t* lockIndex, Item* key, int32_t* entry) {
+    bool locked = false;
     SpellRec spell;
 
     for (int32_t i = 0; i < NUM_LOCK_KEYS; i++) {
@@ -1234,7 +1285,7 @@ BOOL CGItem_C::IsLocked(const LockRec* lock, int32_t itemLevel, int32_t* spellId
         }
 
         if (type == LOCK_KEY_SKILL) {
-            locked = 1;
+            locked = true;
 
             for (uint32_t j = 0; j < s_openLockSpells.m_count; j++) {
                 g_spellDB.GetRecord(s_openLockSpells.m_data[j], &spell);
@@ -1270,12 +1321,12 @@ BOOL CGItem_C::IsLocked(const LockRec* lock, int32_t itemLevel, int32_t* spellId
                             *entry = i;
                         }
 
-                        return 0;
+                        return false;
                     }
                 }
             }
         } else if (type == LOCK_KEY_SPELL) {
-            locked = 1;
+            locked = true;
 
             g_spellDB.GetRecord(lock->m_Index[i], &spell);
 
@@ -1289,19 +1340,19 @@ BOOL CGItem_C::IsLocked(const LockRec* lock, int32_t itemLevel, int32_t* spellId
                         *entry = i;
                     }
 
-                    return 0;
+                    return false;
                 }
             }
         } else if (type == LOCK_KEY_ITEM) {
             CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
 
             if (player) {
-                locked = 1;
-                CGItem_C* item = player->m_bag.FindItemOfType(lock->m_Index[i], BAG_SEARCH_NONE);
+                locked = true;
+                Item item = player->m_bag.FindItemOfType(lock->m_Index[i], BAG_SEARCH_NONE);
 
                 if (item) {
                     if (spellId) {
-                        *spellId = item->GetEnchantmentSpell(SPELL_EFFECT_NONE);
+                        *spellId = Items::GetEnchantmentSpell(item, SPELL_EFFECT_NONE);
                     }
 
                     if (key) {
@@ -1312,7 +1363,7 @@ BOOL CGItem_C::IsLocked(const LockRec* lock, int32_t itemLevel, int32_t* spellId
                         *entry = i;
                     }
 
-                    return 0;
+                    return false;
                 }
             }
         }
@@ -1321,19 +1372,20 @@ BOOL CGItem_C::IsLocked(const LockRec* lock, int32_t itemLevel, int32_t* spellId
     return locked;
 }
 
-int32_t CGItem_C::GetRandomPropertyValue(int32_t slot) {
-    return CGItem_C::GetRandomPropertyValue(slot, this->m_item->m_itemFieldRandomPropertiesId, this->GetRandomPropertyPoints());
+int32_t Items::GetRandomPropertyValue(Item item, int32_t slot) {
+    return GetRandomPropertyValue(slot, item.Fields().m_itemFieldRandomPropertiesId, GetRandomPropertyPoints(item));
 }
 
-BOOL CGItem_C::CanBeUsed() {
-    return this->GetEnchantmentSpell(SPELL_EFFECT_NONE) != 0;
+bool Items::CanBeUsed(Item item) {
+    return GetEnchantmentSpell(item, SPELL_EFFECT_NONE) != 0;
 }
 
-static int32_t FindItemCallback(const CGItem_C* item, void* param) {
-    return item == param;
+// Finds one item among those of a bag: `param` is the item itself.
+static int32_t FindItemCallback(Item item, void* param) {
+    return item == *static_cast<const Item*>(param);
 }
 
-void CGItem_C::SignalEvent(CGItem_C* item, uint32_t event) {
+static void SignalEvent(Item item, uint32_t event) {
     CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
 
     if (!player) {
@@ -1349,7 +1401,7 @@ void CGItem_C::SignalEvent(CGItem_C* item, uint32_t event) {
     WOWGUID container;
     uint32_t slot;
 
-    if (!bag->FindItem(FindItemCallback, item, container, slot, BAG_SEARCH_IGNORE_ITEM_STATE | BAG_SEARCH_BANK)) {
+    if (!bag->FindItem(FindItemCallback, &item, container, slot, BAG_SEARCH_IGNORE_ITEM_STATE | BAG_SEARCH_BANK)) {
         return;
     }
 
@@ -1388,33 +1440,29 @@ void CGItem_C::SignalEvent(CGItem_C* item, uint32_t event) {
     }
 }
 
-void CGItem_C::Lock() {
-    if (!(this->m_itemFlags & ITEM_CLIENT_FLAGS::ITEM_CLIENT_LOCKED)) {
-        this->m_itemFlags |= ITEM_CLIENT_FLAGS::ITEM_CLIENT_LOCKED;
-        CGItem_C::SignalEvent(this, SCRIPT_EVENT_ITEM_LOCK_CHANGED);
-        CGItem_C::SignalEvent(this, SCRIPT_EVENT_ITEM_LOCKED);
+void Items::Lock(Item item) {
+    if (!item.State().m_locked) {
+        item.State().m_locked = true;
+        SignalEvent(item, SCRIPT_EVENT_ITEM_LOCK_CHANGED);
+        SignalEvent(item, SCRIPT_EVENT_ITEM_LOCKED);
     }
 }
 
-void CGItem_C::Unlock() {
-    if (this->m_itemFlags & ITEM_CLIENT_FLAGS::ITEM_CLIENT_LOCKED) {
-        this->m_itemFlags &= ~ITEM_CLIENT_FLAGS::ITEM_CLIENT_LOCKED;
-        CGItem_C::SignalEvent(this, SCRIPT_EVENT_ITEM_LOCK_CHANGED);
-        CGItem_C::SignalEvent(this, SCRIPT_EVENT_ITEM_UNLOCKED);
+void Items::Unlock(Item item) {
+    if (item.State().m_locked) {
+        item.State().m_locked = false;
+        SignalEvent(item, SCRIPT_EVENT_ITEM_LOCK_CHANGED);
+        SignalEvent(item, SCRIPT_EVENT_ITEM_UNLOCKED);
     }
 }
 
-WOWGUID CGItem_C::s_bindOnUseTarget;
-
-WOWGUID CGItem_C::s_bindOnUseItem;
-
-int32_t CGItem_C::UseItem(WOWGUID* target, int32_t confirmed) {
-    if ((this->m_obj->m_type & TYPE_CONTAINER) || (this->m_itemFlags & ITEM_CLIENT_FLAGS::ITEM_CLIENT_LOCKED)) {
+int32_t Items::UseItem(Item item, const WOWGUID& target, bool confirmed) {
+    if (item.IsBag() || item.State().m_locked) {
         return 0;
     }
 
     WOWGUID none = WOWGUID();
-    ItemStats_C* stats = g_itemDBCache.GetRecord(this->m_obj->m_entryID, none, nullptr, nullptr, false);
+    ItemStats_C* stats = g_itemDBCache.GetRecord(item.Entry(), none, nullptr, nullptr, false);
 
     if (!stats) {
         return 0;
@@ -1426,7 +1474,7 @@ int32_t CGItem_C::UseItem(WOWGUID* target, int32_t confirmed) {
         return 0;
     }
 
-    int32_t spellId = this->GetEnchantmentSpell(SPELL_EFFECT_NONE);
+    int32_t spellId = GetEnchantmentSpell(item, SPELL_EFFECT_NONE);
     SpellRec spell;
     int32_t hasSpell = g_spellDB.GetRecord(spellId, &spell);
     int16_t overrideId = static_cast<int16_t>(player->m_player->m_overrideSpellsID);
@@ -1456,22 +1504,22 @@ int32_t CGItem_C::UseItem(WOWGUID* target, int32_t confirmed) {
     }
 
     if (Spell_C_IsTargeting() && Spell_C_CanTargetItems()) {
-        CGGameUI::CastItemSpell(this->m_obj->m_guid, 0);
+        CGGameUI::CastItemSpell(item.Guid(), 0);
         return 0;
     }
 
     if (stats->m_flags[0] & ITEM_STATIC_FLAGS::ITEM_FLAG_IS_WRAPPER) {
-        if (this->m_item->m_itemFieldFlags & ITEM_DYNAMIC_FLAGS::ITEM_DFLAG_WRAPPED) {
-            player->OpenWrappedItem(this);
+        if (item.Fields().m_itemFieldFlags & ITEM_DYNAMIC_FLAGS::ITEM_DFLAG_WRAPPED) {
+            player->OpenWrappedItem(item);
         } else {
-            CGPlayer_C::StartGiftWrap(this);
+            CGPlayer_C::StartGiftWrap(item);
         }
 
         return 0;
     }
 
     if (stats->m_startQuest) {
-        CGPlayer_C::QueryQuest(this->m_obj->m_guid, stats->m_startQuest);
+        CGPlayer_C::QueryQuest(item.Guid(), stats->m_startQuest);
         return 0;
     }
 
@@ -1482,7 +1530,7 @@ int32_t CGItem_C::UseItem(WOWGUID* target, int32_t confirmed) {
         uint32_t categoryCooldown;
         uint32_t category;
 
-        if (stats->m_bonding == ITEM_BINDING::ITEM_BINDING_QUEST || (stats->m_flags[0] & ITEM_STATIC_FLAGS::ITEM_FLAG_NOT_USEABLE_IN_ARENA) || (this->GetSpellCooldownInfo(cooldown, categoryCooldown, category), this->GetUsableSpellCharges() < 0) || cooldown > 900000 || categoryCooldown > 900000) {
+        if (stats->m_bonding == ITEM_BINDING::ITEM_BINDING_QUEST || (stats->m_flags[0] & ITEM_STATIC_FLAGS::ITEM_FLAG_NOT_USEABLE_IN_ARENA) || (GetSpellCooldownInfo(item, cooldown, categoryCooldown, category), GetUsableSpellCharges(item) < 0) || cooldown > 900000 || categoryCooldown > 900000) {
             CGGameUI::DisplayError(ERR_CANT_USE_ITEM_IN_ARENA);
             return 0;
         }
@@ -1500,7 +1548,7 @@ int32_t CGItem_C::UseItem(WOWGUID* target, int32_t confirmed) {
         return 0;
     }
 
-    uint32_t enchantId = this->GetSpellItemEnchantmentId();
+    uint32_t enchantId = GetSpellItemEnchantmentId(item);
 
     if (enchantId) {
         SpellItemEnchantmentRec* enchant = g_spellItemEnchantmentDB.GetRecord(enchantId);
@@ -1511,8 +1559,8 @@ int32_t CGItem_C::UseItem(WOWGUID* target, int32_t confirmed) {
         }
     }
 
-    if (stats->m_pageText || (this->m_item->m_itemFieldFlags & ITEM_DYNAMIC_FLAGS::ITEM_DFLAG_HAS_ITEM_TEXT)) {
-        CGItemText::SetItem(this->m_obj->m_guid, 0);
+    if (stats->m_pageText || (item.Fields().m_itemFieldFlags & ITEM_DYNAMIC_FLAGS::ITEM_DFLAG_HAS_ITEM_TEXT)) {
+        CGItemText::SetItem(item.Guid(), 0);
         return 0;
     }
 
@@ -1541,31 +1589,31 @@ int32_t CGItem_C::UseItem(WOWGUID* target, int32_t confirmed) {
     }
 
     if (stats->m_flags[0] & ITEM_STATIC_FLAGS::ITEM_FLAG_HAS_LOOT) {
-        player->OpenLootItem(this);
+        player->OpenLootItem(item);
         return 0;
     }
 
     if (stats->m_flags[0] & ITEM_STATIC_FLAGS::ITEM_FLAG_PETITION) {
-        CGPlayer_C::RequestPetitionSignatures(this->m_obj->m_guid);
+        CGPlayer_C::RequestPetitionSignatures(item.Guid());
         return 0;
     }
 
-    if (!this->GetEnchantmentSpell(SPELL_EFFECT_NONE)) {
+    if (!GetEnchantmentSpell(item, SPELL_EFFECT_NONE)) {
         return 0;
     }
 
-    if (this->GetInventoryType()) {
-        if (this->m_item->m_itemFieldContained != ClntObjMgrGetActivePlayer()) {
+    if (GetInventoryType(item)) {
+        if (item.Fields().m_itemFieldContained != ClntObjMgrGetActivePlayer()) {
             CGGameUI::DisplayError(ERR_MUST_EQUIP_ITEM);
             return 0;
         }
 
-        if (this->GetMaxDurability() && !this->GetDurability()) {
+        if (GetMaxDurability(item) && !GetDurability(item)) {
             CGGameUI::DisplayError(ERR_MUST_REPAIR_DURABILITY);
             return 0;
         }
 
-        int32_t slot = player->GetBag()->FindItemSlot(this->m_obj->m_guid);
+        int32_t slot = player->GetBag()->FindItemSlot(item.Guid());
 
         if (slot == INVSLOT_MAINHAND) {
             if (player->IsDisarmed(0)) {
@@ -1585,14 +1633,14 @@ int32_t CGItem_C::UseItem(WOWGUID* target, int32_t confirmed) {
 
     if (hasSpell) {
         if (Spell_C_IsActiveSpell(&spell, player)) {
-            if (!Spell_C_WasItemRecentlyUsed(this->m_obj->m_entryID)) {
+            if (!Spell_C_WasItemRecentlyUsed(item.Entry())) {
                 Spell_C_CancelAura(&spell, player, -1);
             }
 
             return 0;
         }
 
-        if (this->GetUsableSpellCharges() > 0 && !this->GetCurrentSpellCharges()) {
+        if (GetUsableSpellCharges(item) > 0 && !GetCurrentSpellCharges(item)) {
             CGGameUI::DisplayError(ERR_SPELL_FAILED_S, FrameScript_GetText("SPELL_FAILED_NO_CHARGES_REMAIN", -1, GENDER_NOT_APPLICABLE));
             return 0;
         }
@@ -1605,7 +1653,7 @@ int32_t CGItem_C::UseItem(WOWGUID* target, int32_t confirmed) {
     if (player->IsShapeShifted()) {
         SpellShapeshiftFormRec* form = g_spellShapeshiftFormDB.GetRecord(player->GetShapeshiftForm());
 
-        if (form && !(form->m_flags & SPELL_SHAPESHIFT_FORM_FLAG_CAN_USE_ITEMS) && (!(form->m_flags & SPELL_SHAPESHIFT_FORM_FLAG_CAN_USE_EQUIPPED_ITEMS) || !this->GetInventoryType()) && !(stats->m_flags[0] & ITEM_STATIC_FLAGS::ITEM_FLAG_USE_WHEN_SHAPESHIFTED)) {
+        if (form && !(form->m_flags & SPELL_SHAPESHIFT_FORM_FLAG_CAN_USE_ITEMS) && (!(form->m_flags & SPELL_SHAPESHIFT_FORM_FLAG_CAN_USE_EQUIPPED_ITEMS) || !GetInventoryType(item)) && !(stats->m_flags[0] & ITEM_STATIC_FLAGS::ITEM_FLAG_USE_WHEN_SHAPESHIFTED)) {
             if (!player->CanAutoUnshift()) {
                 CGGameUI::DisplayError(ERR_NO_ITEMS_WHILE_SHAPESHIFTED);
                 return 0;
@@ -1615,59 +1663,54 @@ int32_t CGItem_C::UseItem(WOWGUID* target, int32_t confirmed) {
         }
     }
 
-    if (stats->m_bonding != ITEM_BINDING::ITEM_BINDING_ON_USE || this->IsBound() || confirmed) {
-        return Spell_C::CastSpell(spellId, this, *target, false);
+    if (stats->m_bonding != ITEM_BINDING::ITEM_BINDING_ON_USE || IsBound(item) || confirmed) {
+        return Spell_C::CastSpell(spellId, item, target, false);
     }
 
-    CGItem_C::s_bindOnUseItem = this->m_obj->m_guid;
-    CGItem_C::s_bindOnUseTarget = *target;
+    s_bindOnUseItem = item.Guid();
+    s_bindOnUseTarget = target;
     FrameScript_SignalEvent(SCRIPT_EVENT_USE_BIND_CONFIRM, nullptr);
     return 0;
 }
 
-void CGItem_C::PostInitWithStats() {
-    this->m_itemFlags |= ITEM_CLIENT_FLAGS::ITEM_CLIENT_STATS_INITIALIZED;
-    ItemRec* rec = g_itemDB.GetRecord(this->m_obj->m_entryID);
-    this->m_virtualItem.m_classID = rec ? rec->m_classID : 0;
-    this->m_virtualItem.m_subclassID = rec ? rec->m_subclassID : 0;
-    this->m_virtualItem.m_material = rec ? rec->m_material : 0;
-    this->m_virtualItem.m_inventoryType = rec ? rec->m_inventoryType : INVTYPE_NON_EQUIP;
-    this->m_virtualItem.m_sheatheType = rec ? rec->m_sheatheType : 0;
-    this->m_virtualItem.m_soundOverrideSubclassID = rec ? rec->m_soundOverrideSubclassID : 0xFF;
+void Items::PostInitWithStats(Item item) {
+    item.State().m_statsInitialized = true;
+    ItemRec* rec = g_itemDB.GetRecord(item.Entry());
+    ReadLook(item, rec);
     ItemDisplayInfoRec display;
 
     if (g_itemDisplayInfoDB.GetRecord(rec ? rec->m_displayInfoID : 0, &display)) {
-        this->m_groupSounds = g_itemGroupSoundsDB.GetRecord(display.m_groupSoundIndex);
+        item.State().m_groupSounds = g_itemGroupSoundsDB.GetRecord(display.m_groupSoundIndex);
     } else {
-        this->m_groupSounds = nullptr;
+        item.State().m_groupSounds = nullptr;
     }
 
     char name[1024];
-    CGItem_C::BuildItemName(name, sizeof(name), this->m_obj->m_entryID, (this->m_item->m_itemFieldFlags & ITEM_DYNAMIC_FLAGS::ITEM_DFLAG_WRAPPED) ? 0 : this->m_item->m_itemFieldRandomPropertiesId);
+    BuildItemName(name, sizeof(name), item.Entry(), (item.Fields().m_itemFieldFlags & ITEM_DYNAMIC_FLAGS::ITEM_DFLAG_WRAPPED) ? 0 : item.Fields().m_itemFieldRandomPropertiesId);
 
     if (!s_itemByName.Ptr(name)) {
-        ITEMBYNAME* entry = s_itemByName.New(name, 0, 0);
-        entry->m_itemId = this->m_obj->m_entryID;
+        ItemByName* entry = s_itemByName.New(name, 0, 0);
+        entry->m_itemId = item.Entry();
     }
 
     if (!CGGameUI::s_inWorld) {
         return;
     }
 
-    if (this->m_item->m_itemFieldOwner == ClntObjMgrGetActivePlayer()) {
+    if (item.Fields().m_itemFieldOwner == ClntObjMgrGetActivePlayer()) {
         WOWGUID none = WOWGUID();
-        ItemStats_C* stats = g_itemDBCache.GetRecord(this->m_obj->m_entryID, none, nullptr, nullptr, false);
+        ItemStats_C* stats = g_itemDBCache.GetRecord(item.Entry(), none, nullptr, nullptr, false);
         CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
 
         if (stats->m_stackable <= 1) {
-            CGGameUI::UnlockItem(this->m_obj->m_guid);
+            CGGameUI::UnlockItem(item.Guid());
         } else if (player) {
-            player->m_bag.UnlockItemsOfType(this->m_obj->m_entryID, 0);
+            player->m_bag.UnlockItemsOfType(item.Entry(), 0);
         }
 
         if (player) {
-            player->GetPendingEnchantTime(this);
-            int32_t slot = player->m_bag.FindItemSlot(this->m_obj->m_guid);
+            player->GetPendingEnchantTime(item);
+            int32_t slot = player->m_bag.FindItemSlot(item.Guid());
 
             if (slot == INVSLOT_MAINHAND || slot == INVSLOT_OFFHAND) {
                 CGActionBar::UpdateAttackAction();
@@ -1677,12 +1720,12 @@ void CGItem_C::PostInitWithStats() {
         }
 
         CGTradeSkillInfo::RefreshList(0);
-        CGActionBar::UpdateItem(this->m_obj->m_entryID);
-        CGQuestLog::UpdateQuestItem(this->m_obj->m_entryID);
-        CGContainerInfo::UpdateItem(this->m_obj->m_guid);
+        CGActionBar::UpdateItem(item.Entry());
+        CGQuestLog::UpdateQuestItem(item.Entry());
+        CGContainerInfo::UpdateItem(item.Guid());
 
-        if ((stats->m_flags[0] & ITEM_STATIC_FLAGS::ITEM_FLAG_ITEM_PURCHASE_RECORD) && !this->m_itemPurchaseData && !(this->m_itemFlags & ITEM_CLIENT_FLAGS::ITEM_CLIENT_PURCHASE_DATA_PENDING)) {
-            this->RequestItemPurchaseData();
+        if ((stats->m_flags[0] & ITEM_STATIC_FLAGS::ITEM_FLAG_ITEM_PURCHASE_RECORD) && !item.State().m_purchaseData && !item.State().m_purchaseDataPending) {
+            RequestItemPurchaseData(item);
         }
 
         if (CGActionBar::GetMultiCastSlotMaskForTotemCategory(stats->m_totemCategory)) {
@@ -1690,21 +1733,21 @@ void CGItem_C::PostInitWithStats() {
         }
     }
 
-    Script_SendUnitSignal(this->m_item->m_itemFieldOwner, SCRIPT_EVENT_UNIT_INVENTORY_CHANGED);
+    Script_SendUnitSignal(item.Fields().m_itemFieldOwner, SCRIPT_EVENT_UNIT_INVENTORY_CHANGED);
 }
 
-BOOL CGItem_C::CanGoInSlot(int32_t itemId, uint32_t slot, int32_t bypass) {
+bool Items::CanGoInSlot(int32_t itemId, uint32_t slot, int32_t bypass) {
     WOWGUID none = WOWGUID();
     ItemStats_C* stats = g_itemDBCache.GetRecord(itemId, none, nullptr, nullptr, false);
 
     if (!stats) {
-        return 0;
+        return false;
     }
 
     ItemRec* rec = g_itemDB.GetRecord(itemId);
 
     if (!rec) {
-        return 0;
+        return false;
     }
 
     if (slot == 0xFFFFFFFF) {
@@ -1712,12 +1755,12 @@ BOOL CGItem_C::CanGoInSlot(int32_t itemId, uint32_t slot, int32_t bypass) {
     }
 
     if (static_cast<uint32_t>(rec->m_inventoryType) >= INVTYPE_COUNT) {
-        return 0;
+        return false;
     }
 
     if (slot == INVSLOT_RANGED) {
         if (bypass != (rec->m_inventoryType == INVTYPE_RELIC)) {
-            return 0;
+            return false;
         }
 
         return (s_inventoryTypeSlots[rec->m_inventoryType] & (1 << slot)) != 0;
@@ -1725,7 +1768,7 @@ BOOL CGItem_C::CanGoInSlot(int32_t itemId, uint32_t slot, int32_t bypass) {
 
     if ((slot != INVSLOT_MAINHAND && slot != INVSLOT_OFFHAND) || rec->m_classID != ITEM_CLASS::ITEM_CLASS_WEAPON) {
         if (slot >= BACKPACK_FIRST) {
-            return 1;
+            return true;
         }
 
         return (s_inventoryTypeSlots[rec->m_inventoryType] & (1 << slot)) != 0;
@@ -1740,7 +1783,7 @@ BOOL CGItem_C::CanGoInSlot(int32_t itemId, uint32_t slot, int32_t bypass) {
     }
 
     if ((stats->m_flags[0] & ITEM_STATIC_FLAGS::ITEM_FLAG_REPORT_TO_GUILD_CHAT) || rec->m_subclassID == ITEM_SUBCLASS_WEAPON::ITEM_SUBCLASS_WEAPON_FIST_WEAPON) {
-        return 0;
+        return false;
     }
 
     CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
@@ -1761,15 +1804,15 @@ BOOL CGItem_C::CanGoInSlot(int32_t itemId, uint32_t slot, int32_t bypass) {
         }
 
         if (found) {
-            return 1;
+            return true;
         }
     }
 
-    return 0;
+    return false;
 }
 
-BOOL CGItem_C::CanGoInSlot(uint32_t slot, int32_t bypass) {
-    return CGItem_C::CanGoInSlot(this->m_obj->m_entryID, slot, bypass);
+bool Items::CanGoInSlot(Item item, uint32_t slot, int32_t bypass) {
+    return CanGoInSlot(item.Entry(), slot, bypass);
 }
 
 int32_t GetItemIDByName(const char* name) {
@@ -1779,7 +1822,7 @@ int32_t GetItemIDByName(const char* name) {
         return SStrToInt(link + 5);
     }
 
-    ITEMBYNAME* entry = s_itemByName.Ptr(name);
+    ItemByName* entry = s_itemByName.Ptr(name);
 
     if (entry) {
         return entry->m_itemId;
@@ -1788,36 +1831,36 @@ int32_t GetItemIDByName(const char* name) {
     return 0;
 }
 
-void CGItem_C::UpdateEnchantments() {
-    if (this->IsPetition()) {
+void Items::UpdateEnchantments(Item item) {
+    if (IsPetition(item)) {
         return;
     }
 
-    CGPlayer_C* owner = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(this->m_item->m_itemFieldOwner, TYPE_PLAYER, __FILE__, __LINE__));
+    CGPlayer_C* owner = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(item.Fields().m_itemFieldOwner, TYPE_PLAYER, __FILE__, __LINE__));
 
     if (!owner) {
         return;
     }
 
     if (owner->IsActivePlayer()) {
-        CGActionBar::UpdateItem(this->m_obj->m_entryID);
-        CGTradeInfo::UpdatePlayerItem(this->m_obj->m_guid);
-        CGContainerInfo::UpdateItem(this->m_obj->m_guid);
-        CGCharacterInfo::UpdateItem(this->m_obj->m_guid);
+        CGActionBar::UpdateItem(item.Entry());
+        CGTradeInfo::UpdatePlayerItem(item.Guid());
+        CGContainerInfo::UpdateItem(item.Guid());
+        CGCharacterInfo::UpdateItem(item.Guid());
         CGCharacterInfo::UpdateInventoryAlerts();
-        CGItemSocketInfo::UpdateItem(this->m_obj->m_guid);
+        CGItemSocketInfo::UpdateItem(item.Guid());
     }
 
-    uint8_t slot = owner->FindSlotIndex(this->m_obj->m_guid);
+    uint8_t slot = owner->FindSlotIndex(item.Guid());
 
     if (slot <= EQUIPPED_LAST) {
         owner->UpdateObjComponentVisualsSlot(owner->GetVisibleItem(slot), slot);
     }
 }
 
-int32_t CGItem_C::GetItemEnchantmentVisualID() const {
+int32_t Items::GetItemEnchantmentVisualID(Item item) {
     ItemDisplayInfoRec displayRec;
-    ItemRec* rec = g_itemDB.GetRecord(this->m_obj->m_entryID);
+    ItemRec* rec = g_itemDB.GetRecord(item.Entry());
     int32_t displayId = rec ? rec->m_displayInfoID : 0;
 
     if (!g_itemDisplayInfoDB.GetRecord(displayId, &displayRec)) {
@@ -1829,7 +1872,7 @@ int32_t CGItem_C::GetItemEnchantmentVisualID() const {
     }
 
     for (uint32_t i = 0; i < CGItemData::NUM_ENCHANTMENTS; i++) {
-        SpellItemEnchantmentRec* enchantment = g_spellItemEnchantmentDB.GetRecord(this->m_item->m_itemFieldEnchantment[i].id);
+        SpellItemEnchantmentRec* enchantment = g_spellItemEnchantmentDB.GetRecord(item.Fields().m_itemFieldEnchantment[i].id);
 
         if (enchantment && enchantment->m_itemVisual) {
             return enchantment->m_itemVisual;
@@ -1839,59 +1882,86 @@ int32_t CGItem_C::GetItemEnchantmentVisualID() const {
     return 0;
 }
 
-void CGItem_C::UpdateSockets(uint32_t gem1, uint32_t gem2, uint32_t gem3, uint32_t socketBonus) {
+void Items::UpdateSockets(Item item, uint32_t gem1, uint32_t gem2, uint32_t gem3, uint32_t socketBonus) {
     if (gem1) {
-        this->m_item->m_itemFieldEnchantment[CGItemData::ENCHANTMENT_SLOT::SOCKET_1].id = gem1;
+        item.Fields().m_itemFieldEnchantment[CGItemData::ENCHANTMENT_SLOT::SOCKET_1].id = gem1;
     }
 
     if (gem2) {
-        this->m_item->m_itemFieldEnchantment[CGItemData::ENCHANTMENT_SLOT::SOCKET_2].id = gem2;
+        item.Fields().m_itemFieldEnchantment[CGItemData::ENCHANTMENT_SLOT::SOCKET_2].id = gem2;
     }
 
     if (gem3) {
-        this->m_item->m_itemFieldEnchantment[CGItemData::ENCHANTMENT_SLOT::SOCKET_3].id = gem3;
+        item.Fields().m_itemFieldEnchantment[CGItemData::ENCHANTMENT_SLOT::SOCKET_3].id = gem3;
     }
 
     if (socketBonus) {
-        this->m_item->m_itemFieldEnchantment[CGItemData::ENCHANTMENT_SLOT::SOCKET_BONUS].id = socketBonus;
+        item.Fields().m_itemFieldEnchantment[CGItemData::ENCHANTMENT_SLOT::SOCKET_BONUS].id = socketBonus;
     }
 
-    this->UpdateEnchantments();
+    UpdateEnchantments(item);
 }
 
-void CGItem_C::Disable() {
-    CGObject_C::Disable();
+// The item goes out of range or is about to be destroyed: whatever shows it or waits for it lets go.
+static void Disable(CGObject_C& object) {
+    ObjectBase::Disable(object);
+    Item item = Item::From(&object);
 
-    if (CGLootInfo::m_lootObj == this->m_obj->m_guid) {
+    if (CGLootInfo::m_lootObj == item.Guid()) {
         CGGameUI::CloseLoot(true, false, false);
     }
 
-    WOWGUID guid = this->m_obj->m_guid;
+    WOWGUID guid = item.Guid();
     Spell_C_CancelSpellByCaster(guid);
 
-    if (this->m_obj->m_guid == CGGameUI::GetCursorItem()) {
+    if (item.Guid() == CGGameUI::GetCursorItem()) {
         CGGameUI::ClearCursor(1, 1);
     }
 
-    if (this->m_obj->m_guid == CGItemText::m_itemGUID) {
+    if (item.Guid() == CGItemText::m_itemGUID) {
         CGItemText::SetItem(WOWGUID(), 0);
     }
 
-    if (!(this->m_itemFlags & ITEM_CLIENT_FLAGS::ITEM_CLIENT_STATS_INITIALIZED)) {
-        g_itemDBCache.CancelCallback(this->m_obj->m_entryID, &LoadItemCacheCallback, this);
-        CGPlayer_C* owner = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(this->m_item->m_itemFieldOwner, TYPE_PLAYER, __FILE__, __LINE__));
+    if (!item.State().m_statsInitialized) {
+        g_itemDBCache.CancelCallback(item.Entry(), &LoadItemCacheCallback, item.Object());
+        CGPlayer_C* owner = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(item.Fields().m_itemFieldOwner, TYPE_PLAYER, __FILE__, __LINE__));
 
         if (owner) {
             owner->m_pendingItemCacheCount--;
         }
     }
 
-    if (this->m_item->m_itemFieldOwner == ClntObjMgrGetActivePlayer()) {
+    if (item.Fields().m_itemFieldOwner == ClntObjMgrGetActivePlayer()) {
         CGTradeSkillInfo::RefreshList(0);
-        CGActionBar::UpdateItem(this->m_obj->m_entryID);
-        CGTradeInfo::RemovePlayerItem(this->m_obj->m_guid);
-        CGQuestLog::UpdateQuestItem(this->m_obj->m_entryID);
-        CGCharacterInfo::UpdateItem(this->m_obj->m_guid);
-        CGItemSocketInfo::RemoveItem(this->m_obj->m_guid);
+        CGActionBar::UpdateItem(item.Entry());
+        CGTradeInfo::RemovePlayerItem(item.Guid());
+        CGQuestLog::UpdateQuestItem(item.Entry());
+        CGCharacterInfo::UpdateItem(item.Guid());
+        CGItemSocketInfo::RemoveItem(item.Guid());
     }
 }
+
+static void OnRightClick(CGObject_C& object) {
+    Items::OnRightClick(Item::From(&object));
+}
+
+static const char* GetObjectName(const CGObject_C& object) {
+    return Items::GetObjectName(object.GetEntryID());
+}
+
+static int32_t GetPageTextID(const CGObject_C& object, void (*callback)(int32_t, const WOWGUID&, void*, bool)) {
+    return Items::GetPageTextID(object.GetEntryID(), object.m_obj->m_guid, callback);
+}
+
+CGBag_C* Items::BagOf(const CGObject_C& object) {
+    return object.m_behaviour == &g_behaviour ? static_cast<const ItemState*>(object.m_state)->m_bag : nullptr;
+}
+
+constinit const ObjectBehaviour Items::g_behaviour = {
+    .m_disable = &Disable,
+    .m_reenable = &Reenable,
+    .m_postReenable = &PostReenable,
+    .m_onRightClick = &::OnRightClick,
+    .m_getObjectName = &::GetObjectName,
+    .m_getPageTextID = &::GetPageTextID,
+};

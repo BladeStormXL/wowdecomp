@@ -1,23 +1,11 @@
 #include "game/entities/objects/DynamicObject.h"
 #include "game/entities/objects/MirrorCheck.h"
-#include "game/entities/objects/Object.h"
 
-uint32_t CGDynamicObject::DescriptorToMirrorOffset(uint32_t offset, uint32_t size, int32_t local, uint32_t base) {
-    int32_t total = CGObject::TotalFieldsSaved();
-
-    return (offset & 3) + 4 * (total + CGDynamicObject::GetSavedIndexFromDataIndex((offset - base) >> 2, (size + 3) >> 2, local));
-}
-
-uint32_t CGDynamicObject::GetSavedIndexFromDataIndex(uint32_t index, uint32_t unused_count, int32_t unused_local) {
+uint32_t DynamicObjectFields::DescriptorToMirrorOffset(uint32_t offset, [[maybe_unused]] uint32_t size, [[maybe_unused]] uint32_t base) {
 #if defined(WOWDECOMP_ASSERTIONS)
-    // Assertion builds only: dynamic objects mirror nothing, so 12213 always reports the field (see MirrorCheck.h).
-    const uint32_t base = sizeof(CGObjectData) / sizeof(uint32_t);
-    MirrorReportUnmarked("dynamicobjectmirror.h", &s_dynamicObjectDescriptors[base], ARRSIZE(s_dynamicObjectDescriptors) - base, index, __FILE__, __LINE__);
+    // Assertion builds only: nobody can watch a field of a dynamic object, so this always reports it (see MirrorCheck.h).
+    const uint32_t first = sizeof(CGObjectData) / sizeof(uint32_t);
+    MirrorReportUnmarked("dynamicobjectmirror.h", &s_dynamicObjectDescriptors[first], ARRSIZE(s_dynamicObjectDescriptors) - first, (offset - base) >> 2, __FILE__, __LINE__);
 #endif
-    (void)index;
-    return CGDynamicObjectData::NUM_FIELDS;
-}
-
-int32_t CGDynamicObject::TotalFieldsSaved() {
-    return CGObject::TotalFieldsSaved();
+    return (offset & 3) + 4 * (DynamicObjectFields::TotalFieldsSaved() + CGDynamicObjectData::NUM_FIELDS);
 }

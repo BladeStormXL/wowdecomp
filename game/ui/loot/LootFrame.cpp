@@ -6,7 +6,7 @@
 #include "game/data/cache/ItemStats.h"
 #include "game/entities/items/Bag_C.h"
 #include "game/entities/game-objects/GameObject_C.h"
-#include "game/entities/items/Item_C.h"
+#include "game/entities/items/Items.h"
 #include "game/entities/players/Player_C.h"
 #include "game/entities/units/Unit_C.h"
 #include "game/entities/manager/ObjectMgrClient.h"
@@ -202,7 +202,7 @@ const char* CGLootInfo::GetLootSlotTexture(uint32_t slot) {
     }
 
     const char* path = ClientDBStringLookup(SLOOKUP_INVENTORYICONPATH);
-    SStrPrintf(s_lootSlotTexture, sizeof(s_lootSlotTexture), "%s%s%s", path, *path ? "\\" : "", CGItem_C::GetInventoryArt(CGLootInfo::m_slots[slot].m_displayId));
+    SStrPrintf(s_lootSlotTexture, sizeof(s_lootSlotTexture), "%s%s%s", path, *path ? "\\" : "", Items::GetInventoryArt(CGLootInfo::m_slots[slot].m_displayId));
     return s_lootSlotTexture;
 }
 
@@ -226,7 +226,7 @@ void CGLootInfo::GetLootSlotText(char* buffer, uint32_t size, uint32_t slot) {
     }
 
     if (slot < NUM_LOOT_SLOTS && CGLootInfo::m_slots[slot].m_itemID) {
-        CGItem_C::BuildItemName(buffer, size, CGLootInfo::m_slots[slot].m_itemID, CGLootInfo::m_slots[slot].m_randomPropertyId);
+        Items::BuildItemName(buffer, size, CGLootInfo::m_slots[slot].m_itemID, CGLootInfo::m_slots[slot].m_randomPropertyId);
     }
 }
 
@@ -743,9 +743,9 @@ static int32_t Script_GetLootRollItemInfo(lua_State* L) {
         return 0;
     }
 
-    CGItem_C::GetInventoryArtPath(buffer, sizeof(buffer), stats->m_displayId);
+    Items::GetInventoryArtPath(buffer, sizeof(buffer), stats->m_displayId);
     lua_pushstring(L, buffer);
-    CGItem_C::BuildItemName(buffer, sizeof(buffer), roll->m_itemId, roll->m_randomPropertyId);
+    Items::BuildItemName(buffer, sizeof(buffer), roll->m_itemId, roll->m_randomPropertyId);
     lua_pushstring(L, buffer);
     lua_pushnumber(L, roll->m_count);
     lua_pushnumber(L, static_cast<int32_t>(stats->m_quality));

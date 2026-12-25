@@ -55,7 +55,7 @@ std::span<const ContainerUse> ListContainers(const ListChoices& choices);
 
 /**
  * Every set of options the programs of a file are translated with, for a caller that goes over the files by itself. All of
- * them are here, the plain set of the client's choices among them when it is one: the caller translates each program of the
+ * them are here, the plain set of the caller's choices among them when it is one: the caller translates each program of the
  * file with each set given and adds none of its own. For a file of the list they are the options of its lines, in the order
  * of the list, so the plain set is missing where every listed program of the file reads bones apart. A file the library does
  * not name has the plain set alone.
@@ -82,7 +82,7 @@ uint32_t ListOptions(const ListChoices& choices, std::string_view container, Sta
  * The options a program is translated with: those of the use of the list it belongs to. A draw asks this for each program
  * of its pair, so that what it binds is what was translated from the list.
  *
- * @return false, with the client's choices alone in @p options, for a name that no function of the library gives
+ * @return false, with the caller's choices alone in @p options, for a name that no function of the library gives
  */
 bool OptionsOf(const ListChoices& choices, const ProgramName& program, TranslateOptions& options);
 

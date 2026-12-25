@@ -51,8 +51,8 @@
 #include "game/spells/SpellVisuals.h"
 #include "game/spells/Spell_C.h"
 #include "game/entities/units/AuraData.h"
-#include "game/entities/corpses/Corpse_C.h"
-#include "game/entities/objects/DynamicObject_C.h"
+#include "game/entities/corpses/Corpses.h"
+#include "game/entities/objects/DynamicObjects.h"
 #include "game/entities/effects/Effect_C.h"
 #include "game/entities/game-objects/GameObject_C.h"
 #include "game/entities/effects/Missile_C.h"
@@ -179,7 +179,7 @@ void CGWorldFrame::SetNamePlateUpdate() {
     this->m_namePlateFlags |= CGWorldFrame::NAME_PLATE_FLAGS::NAME_PLATE_REPOSITION_PENDING;
 }
 
-BOOL CGWorldFrame::CanTargetCorpseSelection(const CGCorpse_C* corpse, uint32_t flags) {
+BOOL CGWorldFrame::CanTargetCorpseSelection(Corpse corpse, uint32_t flags) {
     if (Spell_C_IsTargeting()) {
         return Spell_C_CanTargetCorpse(corpse);
     }
@@ -217,7 +217,7 @@ static int32_t GetObjectHitTestType(CGObject_C* object) {
             return static_cast<CGGameObject_C*>(object)->CanUse() ? HIT_PRIORITY_USABLE : HIT_PRIORITY_NONE;
 
         case HEIR_TYPE_CORPSE:
-            return static_cast<CGCorpse_C*>(object)->CanBeLooted() ? HIT_PRIORITY_LOOTABLE : HIT_PRIORITY_NONE;
+            return Corpse::From(object).Fields().IsLootable() ? HIT_PRIORITY_LOOTABLE : HIT_PRIORITY_NONE;
 
         default:
             return HIT_PRIORITY_NONE;
@@ -514,7 +514,7 @@ BOOL CGWorldFrame::IsLegalSelection(CGObject_C* object, uint32_t flags) {
                 return 0;
             }
 
-            return this->CanTargetCorpseSelection(static_cast<CGCorpse_C*>(object), flags);
+            return this->CanTargetCorpseSelection(Corpse::From(object), flags);
 
         default:
             return 0;
@@ -740,22 +740,23 @@ void __stdcall CGWorldFrame::CursorTrackUnit(CGUnit_C* unit) {
     }
 }
 
-void __stdcall CGWorldFrame::CursorTrackCorpse(CGCorpse_C* corpse) {
+void __stdcall CGWorldFrame::CursorTrackCorpse(Corpse corpse) {
     CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
 
     if (!player) {
         return;
     }
 
-    C3Vector corpsePosition = corpse->GetPosition();
+    CGObject_C* object = corpse.Object();
+    C3Vector corpsePosition = object->GetPosition();
     C3Vector position = player->GetPosition();
     float dx = position.x - corpsePosition.x;
     float dy = position.y - corpsePosition.y;
     float dz = position.z - corpsePosition.z;
     float distance = dx * dx + dz * dz + dy * dy;
 
-    if (corpse->CanBeLooted()) {
-        if (player->CanLoot(corpse) || player->m_lootTarget == corpse->m_obj->m_guid) {
+    if (corpse.Fields().IsLootable()) {
+        if (player->CanLoot(object) || player->m_lootTarget == corpse.Guid()) {
             CursorSetMode(CGGameUI::IsAutoLooting() ? LOOT_ALL_CURSOR : PICKUP_CURSOR);
         } else {
             CursorSetMode(CGGameUI::IsAutoLooting() ? LOOT_ALL_ERROR_CURSOR : PICKUP_ERROR_CURSOR);
@@ -764,12 +765,10 @@ void __stdcall CGWorldFrame::CursorTrackCorpse(CGCorpse_C* corpse) {
         return;
     }
 
-    const CGUnit_C* asUnit = reinterpret_cast<const CGUnit_C*>(corpse);
-
-    if ((corpse->m_corpse->m_corpseFieldFlags & CORPSE_FIELD_FLAGS::CORPSE_FIELD_FLAG_SKINNABLE) && CGSpellBook::GetSkinningSpell(asUnit) && !player->CanAssist(corpse)) {
+    if (corpse.Fields().IsSkinnable() && CGSpellBook::GetSkinningSpell(object) && !player->CanAssist(corpse)) {
         float minRange;
         float maxRange;
-        Spell_C::GetSpellRange(player, CGSpellBook::GetSkinningSpell(asUnit), &minRange, &maxRange, nullptr);
+        Spell_C::GetSpellRange(player, CGSpellBook::GetSkinningSpell(object), &minRange, &maxRange, nullptr);
 
         if (maxRange * maxRange < distance) {
             CursorSetMode(s_skinCursorModesUnable[player->GetPVPFactionIndex()]);
@@ -826,7 +825,7 @@ void CGWorldFrame::OnLayerTrackObject(const HITTESTRESULT& result) {
             break;
 
         case HEIR_TYPE_CORPSE:
-            CGWorldFrame::CursorTrackCorpse(static_cast<CGCorpse_C*>(object));
+            CGWorldFrame::CursorTrackCorpse(Corpse::From(object));
             break;
 
         default:
@@ -1405,7 +1404,7 @@ static int32_t UnitUpdateProc(CGObject_C* object) {
             break;
 
         case HEIR_TYPE_DYNAMICOBJECT:
-            static_cast<CGDynamicObject_C*>(object)->UpdateDisplay(FrameTime::s_curTimeMs);
+            DynamicObjects::UpdateDisplay(DynamicObject::From(object));
             break;
 
         default:

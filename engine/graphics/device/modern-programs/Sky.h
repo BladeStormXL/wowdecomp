@@ -266,11 +266,17 @@ ProgramPair SkyPrograms(SkyPart part, bool layered);
 // it, four floats of colour, then for the clouds two of coordinates. The programs read the place at location 0, the colour
 // at 1 and the coordinates at 2. All are lists of triangles, drawn from both sides.
 //
-// The places are those of a sphere of radius 1 whose centre is under the eye, so that the eye, at 0, stands on the plane of
-// its horizon: the rings of the dome are at 0, 0.17, 0.2, 0.23, 0.24 and 0.25 of a half turn from the top, then the bottom.
+// The places are those of a sphere of radius 1 whose centre is so far under the eye, 0.7071, that the ring at 0.25 is the
+// horizon: a height on the sphere is told in half turns from its top, 0, to its bottom, 1. The heights of the dome and of
+// the clouds are the caller's. Each is one ring of vertices, evenly around from the world's y toward its x, and the top
+// and the bottom one vertex. The vertices are in the order of the heights, and the triangles too: from each height to the
+// next, around as the vertices are.
 
 constexpr uint32_t SKY_DOME_SEGMENTS = 24;
+/// The rings of the dome: as many as SkyColours has colours between the top and the bottom.
 constexpr uint32_t SKY_DOME_RINGS = 5;
+/// Its heights: the top, the rings and the bottom.
+constexpr uint32_t SKY_DOME_HEIGHTS = SKY_DOME_RINGS + 2;
 constexpr uint32_t SKY_DOME_VERTICES = 2 + SKY_DOME_RINGS * SKY_DOME_SEGMENTS;
 constexpr uint32_t SKY_DOME_INDICES = 3 * (2 * SKY_DOME_SEGMENTS + 2 * (SKY_DOME_RINGS - 1) * SKY_DOME_SEGMENTS);
 
@@ -280,9 +286,17 @@ constexpr uint32_t SKY_BAND_INDICES = 3 * 3 * SKY_DOME_SEGMENTS;
 constexpr float SKY_BAND_TOP = 0.1f;
 
 constexpr uint32_t SKY_CLOUD_SEGMENTS = 16;
-constexpr uint32_t SKY_CLOUD_ROWS = 12;
-constexpr uint32_t SKY_CLOUD_VERTICES = 1 + (SKY_CLOUD_ROWS - 1) * SKY_CLOUD_SEGMENTS;
-constexpr uint32_t SKY_CLOUD_INDICES = 3 * (SKY_CLOUD_SEGMENTS + 2 * (SKY_CLOUD_ROWS - 2) * SKY_CLOUD_SEGMENTS);
+/// The most heights the clouds have.
+constexpr uint32_t SKY_MOST_CLOUD_ROWS = 32;
+
+/// The vertices and the indices of clouds of so many heights, 2 to SKY_MOST_CLOUD_ROWS.
+constexpr uint32_t SkyCloudVertices(uint32_t rows) {
+    return 1 + (rows - 1) * SKY_CLOUD_SEGMENTS;
+}
+
+constexpr uint32_t SkyCloudIndices(uint32_t rows) {
+    return 3 * (SKY_CLOUD_SEGMENTS + 2 * (rows - 2) * SKY_CLOUD_SEGMENTS);
+}
 
 constexpr uint32_t SKY_PLANET_VERTICES = 4;
 constexpr std::array<uint16_t, 6> SKY_PLANET_INDICES = { 0, 1, 2, 1, 3, 2 };
@@ -291,8 +305,14 @@ constexpr size_t SKY_COLOUR_BYTES = 16;
 constexpr size_t SKY_CLOUD_VERTEX_BYTES = 24;
 constexpr size_t SKY_PLANET_VERTEX_BYTES = 36;
 
-/// The places and the indices of the dome. False, with nothing written, for memory that is too small.
-bool MakeSkyDome(std::span<Vector3> places, std::span<uint16_t> indices);
+/**
+ * The places and the indices of the dome.
+ *
+ * @param heights  SKY_DOME_HEIGHTS of them, each greater than the one before: 0, the rings, 1. FillSkyDomeColours gives the ring
+ *                 before the bottom the colour of the fog, so it belongs on the horizon, at 0.25
+ * @return false, with nothing written, for other heights and for memory that is too small
+ */
+bool MakeSkyDome(std::span<const float> heights, std::span<Vector3> places, std::span<uint16_t> indices);
 
 /// The colours of the dome for a frame, SKY_COLOUR_BYTES a vertex.
 bool FillSkyDomeColours(const SkyLight& light, std::span<std::byte> to);
@@ -303,17 +323,27 @@ bool MakeSkyBand(std::span<Vector3> places, std::span<uint16_t> indices);
 /// Its colours: whole on the horizon and under it, nothing at its top. @p alpha is that of its step.
 bool FillSkyBandColours(const SkyLight& light, float alpha, std::span<std::byte> to);
 
-/// The cap of the clouds, from the top down to the horizon.
-bool MakeSkyClouds(std::span<Vector3> places, std::span<uint16_t> indices);
+/**
+ * The cap of the clouds, from the top down.
+ *
+ * @param heights  2 to SKY_MOST_CLOUD_ROWS of them, each greater than the one before and all under 1: 0, then the rings. The
+ *                 last belongs on the horizon, at 0.25, or past it
+ * @return false, with nothing written, for other heights and for memory under SkyCloudVertices and SkyCloudIndices of them
+ */
+bool MakeSkyClouds(std::span<const float> heights, std::span<Vector3> places, std::span<uint16_t> indices);
 
 /**
  * What a frame gives the vertices of the clouds, SKY_CLOUD_VERTEX_BYTES each: the colour, and where the picture is read. The
- * programs move no picture, so the drift is in the coordinates.
+ * programs move no picture, so the drift is in the coordinates. The picture lies flat over the eye: its middle at the
+ * top, its edge at the last height, and each height as far from the middle as its number says.
  *
+ * @param alphas  one for each height given to MakeSkyClouds, 0 to 1: how much of the clouds is seen there
  * @param drift  how far the picture has moved, in repeats of it, along its two axes: speed times time, which the caller keeps
  *               in doubles and brings back to one repeat
+ * @return false, with nothing written, for alphas that are too few, too many or not from 0 to 1, and for memory under
+ *         SkyCloudVertices of them
  */
-bool FillSkyCloudVertices(const SkyLight& light, Vector2 drift, std::span<std::byte> to);
+bool FillSkyCloudVertices(const SkyLight& light, std::span<const float> alphas, Vector2 drift, std::span<std::byte> to);
 
 /**
  * The four vertices of a sun or a moon, SKY_PLANET_VERTEX_BYTES each: place, colour, coordinates, at locations 0, 1 and 2.
