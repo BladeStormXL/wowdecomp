@@ -4545,6 +4545,34 @@ C44Matrix CM2Model::GetEventWorldTransform(uint32_t id) {
     return transform;
 }
 
+bool CM2Model::HasStillBones() const {
+    if (this->m_shared->m_billboardBoneCount) {
+        return false;
+    }
+
+    const ModelBones& bones = this->m_shared->Model().skeleton->bones;
+
+    for (uint32_t i = 0; i < bones.Count(); i++) {
+        if ((bones.flags[i] | this->m_bones[i].flags) & (ModelBones::F_MOVES | ModelBones::F_BILLBOARDS | ModelBones::F_IGNORE_PARENT_PARTS)) {
+            return false;
+        }
+    }
+
+    return true;
+}
+
+void CM2Model::PlaceStillBones() {
+    const C44Matrix matrix = this->m_worldTransform * this->m_scene->m_view;
+
+    // Often called again for the same frame: the bones already copied stay good when nothing moved.
+    for (uint32_t i = 0; i < this->GetBoneCount(); i++) {
+        if (memcmp(&this->m_boneMatrices[i], &matrix, sizeof(matrix)) != 0) {
+            this->m_boneMatrices[i] = matrix;
+            this->BonesChanged();
+        }
+    }
+}
+
 void CM2Model::AnimateSM() {
     CM2Scene* scene = this->m_scene;
 
@@ -4552,18 +4580,14 @@ void CM2Model::AnimateSM() {
         return;
     }
 
-    if (this->m_attachParent || this->m_shared->m_billboardBoneCount) {
+    // Nothing has animated a model out of sight in this frame. Its bones are still where they were for the camera that saw it last:
+    // left so, its shadow would go with the camera.
+    if (this->m_attachParent || !this->HasStillBones()) {
         this->Animate();
         return;
     }
 
-    // Often called again for the same frame: the bones already copied stay good when nothing moved.
-    const C44Matrix matrix = this->m_worldTransform * scene->m_view;
-
-    if (memcmp(this->m_boneMatrices, &matrix, sizeof(matrix)) != 0) {
-        *this->m_boneMatrices = matrix;
-        this->BonesChanged();
-    }
+    this->PlaceStillBones();
 
     this->m_alpha = this->m_baseAlpha * this->m_fadeAlpha;
 
@@ -6074,20 +6098,13 @@ CM2Model::SHADOW_CASTER CM2Model::PrepareShadowCaster() {
         this->InitializeLoaded();
     }
 
-    if (this->m_attachParent || this->m_attachList || this->m_shared->m_billboardBoneCount) {
+    if (this->m_attachParent || this->m_attachList || !this->HasStillBones()) {
         return SHADOW_CASTER_ANIMATED;
     }
 
     const ModelData& data = this->m_shared->Model();
-    const ModelBones& bones = data.skeleton->bones;
     // Of a track that changes, one key alone is not enough.
     const TrackReader tracks(this->m_shared->m_sequenceKeys, this->m_loops, data.skeleton->globalLoops.size(), true);
-
-    for (uint32_t i = 0; i < bones.Count(); i++) {
-        if ((bones.flags[i] | this->m_bones[i].flags) & (ModelBones::F_MOVES | ModelBones::F_BILLBOARDS | ModelBones::F_IGNORE_PARENT_PARTS)) {
-            return SHADOW_CASTER_ANIMATED;
-        }
-    }
 
     for (const ModelColor& color : data.colors) {
         if (tracks.Moves(color.alpha)) {
@@ -6102,14 +6119,7 @@ CM2Model::SHADOW_CASTER CM2Model::PrepareShadowCaster() {
     }
 
     if (this->m_frameStamp != this->m_scene->m_frameStamp) {
-        const C44Matrix matrix = this->m_worldTransform * this->m_scene->m_view;
-
-        for (uint32_t i = 0; i < this->GetBoneCount(); i++) {
-            if (memcmp(&this->m_boneMatrices[i], &matrix, sizeof(matrix)) != 0) {
-                this->m_boneMatrices[i] = matrix;
-                this->BonesChanged();
-            }
-        }
+        this->PlaceStillBones();
     }
 
     return SHADOW_CASTER_STILL;
