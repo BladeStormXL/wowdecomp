@@ -212,6 +212,8 @@ class Check {
     uint32_t m_skinsWithoutName = 0;
     uint64_t m_newerBatches = 0;
     uint64_t m_newerWithFormula = 0;
+    /// Those the programs of the game draw too.
+    uint64_t m_newerWithProgram = 0;
     uint32_t m_newerWholeModels = 0;
     bool m_modelWhole = true;
     /// The textures and the effects of one model, with their batches.
@@ -479,6 +481,7 @@ void Check::CountNewer(const std::string& name, const ModelData& model, const Mo
         const bool formula = SetModelMaterial(record, surfaces[i].surface).has_value();
         use.withFormula += formula;
         m_newerWithFormula += formula;
+        m_newerWithProgram += FindStockEffect(surfaces[i].surface).has_value();
         m_newerBatches++;
         m_modelWhole = m_modelWhole && formula;
         char text[64];
@@ -601,8 +604,9 @@ bool Check::Run(uint32_t kinds) {
     }
 
     if (kinds & 2) {
-        printf("newer: %u models, %u skins (%u without a name), %llu batches, %llu with a formula; every batch has one in %u models\n", m_newerModels, m_newerSkins, m_skinsWithoutName,
-            static_cast<unsigned long long>(m_newerBatches), static_cast<unsigned long long>(m_newerWithFormula), m_newerWholeModels);
+        printf("newer: %u models, %u skins (%u without a name), %llu batches, %llu with a formula, %llu also with a program of the game; every batch has a formula in %u models\n", m_newerModels, m_newerSkins, m_skinsWithoutName,
+            static_cast<unsigned long long>(m_newerBatches), static_cast<unsigned long long>(m_newerWithFormula), static_cast<unsigned long long>(m_newerWithProgram),
+            m_newerWholeModels);
         puts("textures|effect|models|batches|with a formula|blends|later weights (- none, 1 always one, c constant, v changes)|transforms (a letter each, the same for the same one)|flags|first");
 
         for (const auto& [key, use] : m_effects) {

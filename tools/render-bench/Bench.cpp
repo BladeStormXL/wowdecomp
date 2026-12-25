@@ -571,6 +571,10 @@ static void WriteResults(const Scene& scene) {
         printf("; %u batches of models in %u groups, %u of one, %u of these of joined parts; %u batches left to the game's programs", groups.elements, groups.groups, groups.alone, groups.joined, groups.left);
     }
 
+    if (s_unready.withoutProgram) {
+        printf("; %u batches of models that no program draws", s_unready.withoutProgram);
+    }
+
     // Of the last frame too.
     if (const GroundDraw::Counts& ground = GroundDraw::LastView(); ground.visible) {
         printf("; ground: %u chunks in view, %u drawn from the card, %u given back, %u for the older drawing", ground.visible, ground.drawn, ground.left, ground.others);
