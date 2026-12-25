@@ -16,7 +16,7 @@ class PlayerLamp {
      * Where it is now.
      *
      * @param[out] place  in the world
-     * @return false when there is none: no character in the world, or the setting turned it off
+     * @return false when there is none: no character in the world, a map of the older files, or the setting turned it off
      */
     static bool Find(C3Vector& place);
 

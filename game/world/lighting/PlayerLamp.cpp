@@ -4,6 +4,7 @@
 #include "game/entities/manager/ObjectMgrClient.h"
 #include "game/entities/players/Player_C.h"
 #include "game/world/WorldParam.h"
+#include "game/world/map/CMap.h"
 
 namespace {
 
@@ -17,12 +18,13 @@ float s_facing = 0.0f;
 
 /// The feet of the character and the way the lamp is held.
 bool FindBearer(C3Vector& feet, float& facing) {
-    const CGPlayer_C* const player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
+    const CGPlayer_C* const player = ClntObjMgrGetActivePlayerObj();
 
     if (player) {
         feet = player->GetPosition();
-        // Whether the newer client holds it before the character or before the camera is not known.
-        facing = player->GetRenderFacing();
+        // Whether the newer client holds it before the character or before the camera is not known. Not the way the body is drawn, which
+        // turns when the character steps aside.
+        facing = player->GetFacing();
         return true;
     }
 
@@ -36,7 +38,7 @@ bool FindBearer(C3Vector& feet, float& facing) {
 bool PlayerLamp::Find(C3Vector& place) {
     float facing = 0.0f;
 
-    if (!CWorldParam::cvar_modernPlayerLamp->m_intValue || !FindBearer(place, facing)) {
+    if (!CMap::s_map.filesByNumber || !CWorldParam::cvar_modernPlayerLamp->m_intValue || !FindBearer(place, facing)) {
         return false;
     }
 
