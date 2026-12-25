@@ -43,6 +43,11 @@ class CGCharacterModelBase : public CSimpleModel {
     BOOL IsDrawable() override;
     void UpdateModel() override;
     void OnModelLoaded(CM2Model* model) override;
+    /**
+     * As for any model, but that the newer model of a character has its cameras in the order of the 3.3.5 one, which is what the
+     * interface counts on: the face, then the body. The newer files have them either way round.
+     */
+    void SetCameraByIndex(uint32_t index) override;
     virtual CM2Model* GetDuplicateUnitCharacterModel(CGUnit_C* unit);
 
     CGCharacterModelBase(CSimpleFrame* parent);
