@@ -47,8 +47,8 @@ int32_t AsyncFileReadPollHandler(const void* data, void* param);
 void AsyncFileReadSetProgressCallback(void (*callback)(float, void*), void* param);
 void AsyncFileReadWait(CAsyncObject* object);
 /**
- * Whether the main thread is in AsyncFileReadWait: a job that can do with less then ends soon, as the file waited for may
- * need its thread. From any thread.
+ * Whether the main thread waits for a file, in AsyncFileReadWait or to destroy one that is being read or parsed: a job
+ * that can do with less then ends soon, as the file may need its thread. From any thread.
  */
 bool AsyncFileReadIsWaiting();
 /**
