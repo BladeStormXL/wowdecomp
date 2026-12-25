@@ -175,6 +175,23 @@ uint32_t RunPassChecks();
 uint32_t RunPassFolderChecks(const std::filesystem::path& folder, const Validator& validator);
 
 /**
+ * The checks of the list of programs: every name that a function of the library gives, over all its inputs, is in the list
+ * with the options of its kind, a draw is told the same options, and the list has no line that no input gives.
+ *
+ * @return the number of failed checks, each printed
+ */
+uint32_t RunListChecks();
+
+/**
+ * With a player's files, after RunListChecks: every file of the list is there, every name a function gives is a program that
+ * translates with the options a draw is told and is valid. Then every program of the folder is translated as a client does
+ * at its first start, without validation, and the time is printed.
+ *
+ * @return the number of failed checks, each printed
+ */
+uint32_t RunListFolderChecks(const std::filesystem::path& folder, const std::string& validatorDll, unsigned threads);
+
+/**
  * The checks of the fog grid and of the fog over the screen: the pictures by setting, the steps of a frame, the blend with the
  * frame before and when it starts again, the places of what the blocks hold, the records, and the bodies of a file.
  *

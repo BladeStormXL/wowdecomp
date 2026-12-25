@@ -63,7 +63,7 @@ enum class ModelKeysState : uint8_t {
     Loading,
     /// There: in the tracks themselves, or in GetSequenceKeys and GetSkeletonKeys.
     Here,
-    /// They will never come: their file is damaged, which the log says once, or a newer model names none and has no key for the sequence.
+    /// They will never come: their file is damaged, which the log says once, or a newer model names none for the sequence.
     Refused,
 };
 
@@ -90,9 +90,12 @@ class CM2Shared {
     CM2Shared* m_freeNext;
     uint32_t m_freeTime;
     char m_fileName [260];
-    char* m_fileNameWithoutPath;
+    const char* m_fileNameWithoutPath;
     CM2Shared** m_previous;
     CM2Shared* m_next;
+    /// Of the whole path: the key of the file in CM2Cache.
+    uint32_t m_pathHash;
+    /// Of the name without its folder, for GetSortKey.
     uint32_t m_fileNameHash;
     CAaBox m_boundingBox;
     HTEXTURE* m_textures;

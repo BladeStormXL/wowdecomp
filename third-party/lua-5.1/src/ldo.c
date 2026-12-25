@@ -117,10 +117,18 @@ void luaD_throw (lua_State *L, int errcode) {
 }
 
 
+lua_Protected *luaD_protected;
+
+
 // VERIFY: c2bb6fc5 auto
 // OFFSET: 0x00855AF0
 int luaD_rawrunprotected (lua_State *L, Pfunc f, void *ud) {
   struct lua_longjmp lj;
+  lua_Protected call;
+  int hostdepth = lua_hostdepth;
+  call.L = L;
+  call.outer = luaD_protected;
+  luaD_protected = &call;
   lj.status = 0;
   lj.previous = L->errorJmp;  /* chain new error handler */
   L->errorJmp = &lj;
@@ -129,6 +137,9 @@ int luaD_rawrunprotected (lua_State *L, Pfunc f, void *ud) {
     (*f)(L, ud);
   );
   L->errorJmp = lj.previous;  /* restore old error handler */
+  luaD_protected = call.outer;
+  if (lj.status != 0 && lua_hostdepth > hostdepth)
+    lua_hostunwind(hostdepth);
   return lj.status;
 }
 

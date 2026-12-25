@@ -7,7 +7,12 @@
 #include "game/entities/objects/Object_C.h"
 #include "game/entities/units/UnitAuras.h"
 #include "game/entities/units/UnitCast.h"
+#include "game/entities/units/UnitCombatRound.h"
+#include "game/entities/units/UnitSound.h"
 #include "game/entities/units/UnitNamePlate.h"
+#include "game/entities/units/UnitThreats.h"
+#include "game/entities/vehicles/VehiclePassenger_C.h"
+#include "game/entities/vehicles/Vehicle_C.h"
 #include "game/entities/units/Unit_C.h"
 #include "engine/platform/TimeManager.h"
 
@@ -132,6 +137,33 @@ static void FreeBox(uint32_t box, void* data) {
         }
         case Ecs::BOX_NAME_PLATE: {
             delete static_cast<UnitNamePlate*>(data);
+            break;
+        }
+        case Ecs::BOX_SOUND: {
+            // The handles stop the loop and the advanced sound they hold; a plain sound at play ends by itself.
+            delete static_cast<UnitSound*>(data);
+            break;
+        }
+        case Ecs::BOX_VEHICLE: {
+            static_cast<CVehicle_C*>(data)->ReturnToPool();
+            break;
+        }
+        case Ecs::BOX_PASSENGER: {
+            static_cast<CVehiclePassenger_C*>(data)->ReturnToPool();
+            break;
+        }
+        case Ecs::BOX_EFFECTS: {
+            // The unit released its effects and deleted its missiles before: only the heads of the lists go.
+            delete static_cast<UnitEffects*>(data);
+            break;
+        }
+        case Ecs::BOX_COMBAT_ROUND: {
+            delete static_cast<UnitCombatRound*>(data);
+            break;
+        }
+        case Ecs::BOX_THREAT: {
+            // The entries of a list still full stay in their pool, as they did when the list was a member of the unit.
+            delete static_cast<UnitThreats*>(data);
             break;
         }
     }

@@ -1,0 +1,4 @@
+## Interface: 30300
+## Title: ScriptedWorld Rare
+## Notes: An addon for the scenes "rare" of ScriptedWorld: it writes down what the script functions answer about threat, fights and vehicles, inside each event.
+ScriptedWorldRare.lua

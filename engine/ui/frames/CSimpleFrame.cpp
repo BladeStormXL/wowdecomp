@@ -25,6 +25,7 @@
 #include "engine/ui/script/FrameScript.h"
 #include "engine/ui/xml/FrameXML.h"
 #include "engine/ui/xml/LoadXML.h"
+#include "engine/ui/xml/LoadListener.h"
 #include "engine/ui/xml/XMLTree.h"
 #include "engine/graphics/device/CGxDevice.h"
 #include "engine/storm/storm.h"
@@ -595,10 +596,16 @@ void CSimpleFrame::LoadXML_Layers(XMLNode* node, CStatus* status) {
         for (XMLNode* child = layerNode->m_child; child; child = child->m_next) {
             if (!SStrCmpI(child->m_name.m_str, "Texture", STORM_MAX_STR)) {
                 CSimpleTexture* texture = LoadXML_Texture(child, this, status);
-                texture->SetFrame(this, drawLayer, texture->m_shown);
+
+                if (texture) {
+                    texture->SetFrame(this, drawLayer, texture->m_shown);
+                }
             } else if (!SStrCmpI(child->m_name.m_str, "FontString", STORM_MAX_STR)) {
                 CSimpleFontString* string = LoadXML_String(child, this, status);
-                string->SetFrame(this, drawLayer, string->m_shown);
+
+                if (string) {
+                    string->SetFrame(this, drawLayer, string->m_shown);
+                }
             } else {
                 const char* frameName = this->GetName();
                 status->Add(STATUS_WARNING, "Frame %s: Unknown child node in %s element: %s", frameName ? frameName : "<unnamed>", layerNode->m_name.m_str, child->m_name.m_str);
@@ -1212,6 +1219,10 @@ void CSimpleFrame::PostLoadXML(XMLNode* node, CStatus* status) {
         for (CSimpleRegion* region = this->m_regions.Head(); region; region = this->m_regions.Next(region)) {
             region->AnimActivated(nullptr, 1, activeAlpha);
         }
+    }
+
+    if (!LoadListener::Whole(this, node, status)) {
+        return;
     }
 
     STORM_ASSERT(!m_loading);
@@ -1994,7 +2005,7 @@ void CSimpleFrame::LoadXML(XMLNode* node, CStatus* status) {
                 const char* savedTag = lua_gctag;
                 lua_gctag = taint;
 
-                this->LoadXML(inheritNode, status);
+                LoadListener::Level(this, inheritNode, status);
 
                 lua_gctag = savedTag;
 
@@ -2126,9 +2137,10 @@ void CSimpleFrame::LoadXML(XMLNode* node, CStatus* status) {
             CSimpleTitleRegion* titleRegion = mem ? new (mem) CSimpleTitleRegion : nullptr;
 
             titleRegion->SetParent(this);
-            titleRegion->LoadXML(child, status);
+            LoadListener::Level(titleRegion, child, status);
             this->m_titleRegion = titleRegion;
             titleRegion->SetDeferredResize((this->m_layoutFlags >> 8) & (CLayoutFrame::LayoutFlags::LAYOUT_DEFERRED_RESIZE >> 8));
+            LoadListener::Whole(titleRegion, child, status);
         } else if (!SStrCmpI(child->m_name.m_str, "ResizeBounds", STORM_MAX_STR)) {
             float minWidth = 0.0f;
             float minHeight = 0.0f;

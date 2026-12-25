@@ -523,6 +523,43 @@ void CheckContainers() {
 
     Expect(refused > 100, "wrong tables are refused");
 
+    // Where the tables end, from the head alone.
+    uint64_t end = 0;
+    reason.clear();
+    Expect(Container::TablesEnd(std::span(file).first(Container::HEAD_BYTES), 0, end, &reason) && end == tablesEnd && reason.empty(), "the head alone says where the tables end");
+    Expect(Container::TablesEnd(file, file.size(), end, nullptr) && end == tablesEnd, "the whole file says the same");
+    Expect(Container::TablesEnd(file, tablesEnd, end, nullptr) && end == tablesEnd, "a file that ends with its tables has them");
+    Expect(!Container::TablesEnd(file, tablesEnd - 1, end, &reason) && end == 0 && !reason.empty(), "tables that pass the end of the file are refused");
+    Expect(!Container::TablesEnd(file, uint64_t(UINT32_MAX) + 1, end, nullptr), "a file too long for a container is refused");
+
+    for (size_t bytes = 0; bytes < Container::HEAD_BYTES; bytes++) {
+        reason.clear();
+        end = 1;
+        Expect(!Container::TablesEnd(std::span(file).first(bytes), 0, end, &reason) && end == 0 && !reason.empty(), "a head cut short says nothing");
+    }
+
+    // A damaged head: what names the file is refused, and no table is said to end before it starts or past the file.
+    for (size_t at = 0; at + 4 <= Container::HEAD_BYTES; at += 4) {
+        const uint32_t was = WordAt(file, at);
+
+        for (const uint32_t value : { 0u, 1u, 0x7FFFFFFFu, 0xFFFFFFF0u, 0xFFFFFFFFu, was + 1, was - 1, was ^ 0x100u }) {
+            Bytes changed(file.begin(), file.begin() + Container::HEAD_BYTES);
+            PutWord(changed, at, value);
+            const bool given = Container::TablesEnd(changed, file.size(), end, nullptr);
+            uint64_t unknown = 0;
+            const bool givenUnknown = Container::TablesEnd(changed, 0, unknown, nullptr);
+
+            Expect(at >= 12 || (!given && !givenUnknown), "a head that names another kind of file is refused");
+            Expect(given ? end >= Container::HEAD_BYTES && end <= file.size() : end == 0, "a damaged head gives no end outside the file");
+            Expect(!given || (givenUnknown && unknown == end), "the size of the file only refuses");
+            Expect(!givenUnknown || unknown >= uint64_t(WordAt(changed, 12)) + uint64_t(WordAt(changed, 16)) * 24, "the end is past the table of the entries");
+            // A file that opens has its tables where the head says.
+            Bytes whole = file;
+            PutWord(whole, at, value);
+            Expect(!container.Open(whole, nullptr) || given, "a file that opens has an end of tables");
+        }
+    }
+
     // A bit turned anywhere in the blocks: the entry is refused, or its bytes are not a right program.
     for (size_t at = tablesEnd; at < file.size(); at += 13) {
         Bytes changed = file;
