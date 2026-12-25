@@ -303,7 +303,7 @@ static bool LinksFast(VkPhysicalDevice device) {
 /**
  * Checks a GPU against the requirements and prepares its device. @p missing gets the first thing it lacks.
  */
-static bool Select(const Candidate& candidate, Selection& selection, const char*& missing) {
+static bool Select(const Candidate& candidate, bool surfaceQueries, Selection& selection, const char*& missing) {
     if (candidate.properties.apiVersion < API_VERSION) {
         missing = "Vulkan 1.3";
         return false;
@@ -483,8 +483,8 @@ static bool Select(const Candidate& candidate, Selection& selection, const char*
         selection.extensions.push_back(VK_EXT_MEMORY_BUDGET_EXTENSION_NAME);
     }
 
-    // It builds on an extension of the instance, whose functions are there when the loader has it.
-    features.sharedScreen = vkGetPhysicalDeviceSurfaceCapabilities2KHR && Has(extensions, VK_EXT_FULL_SCREEN_EXCLUSIVE_EXTENSION_NAME);
+    // It builds on an extension of the instance.
+    features.sharedScreen = surfaceQueries && Has(extensions, VK_EXT_FULL_SCREEN_EXCLUSIVE_EXTENSION_NAME);
 
     if (features.sharedScreen) {
         selection.extensions.push_back(VK_EXT_FULL_SCREEN_EXCLUSIVE_EXTENSION_NAME);
@@ -518,7 +518,9 @@ bool Context::CreateInstance() {
     std::vector<VkExtensionProperties> instanceExtensions(known);
     vkEnumerateInstanceExtensionProperties(nullptr, &known, instanceExtensions.data());
 
-    if (Has(instanceExtensions, VK_KHR_GET_SURFACE_CAPABILITIES_2_EXTENSION_NAME)) {
+    this->m_surfaceQueries = Has(instanceExtensions, VK_KHR_GET_SURFACE_CAPABILITIES_2_EXTENSION_NAME);
+
+    if (this->m_surfaceQueries) {
         extensions.push_back(VK_KHR_GET_SURFACE_CAPABILITIES_2_EXTENSION_NAME);
     }
 
@@ -567,7 +569,7 @@ bool Context::ChooseGpu(Selection& selection) {
             continue;
         }
 
-        if (Select(candidate, selection, missing)) {
+        if (Select(candidate, this->m_surfaceQueries, selection, missing)) {
             this->m_physicalDevice = candidate.handle;
             this->m_properties = candidate.properties;
 

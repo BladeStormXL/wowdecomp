@@ -117,7 +117,7 @@ void Swapchain::Destroy() {
     *this = Swapchain();
 }
 
-bool Swapchain::Recreate(bool vsync) {
+bool Swapchain::Recreate(bool vsync, bool shared) {
     // It could not be made again when it was lost.
     if (!this->m_surface && !this->CreateSurface()) {
         return false;
@@ -178,7 +178,9 @@ bool Swapchain::Recreate(bool vsync) {
     VkSurfaceFullScreenExclusiveInfoEXT screen = { VK_STRUCTURE_TYPE_SURFACE_FULL_SCREEN_EXCLUSIVE_INFO_EXT };
     screen.fullScreenExclusive = VK_FULL_SCREEN_EXCLUSIVE_DISALLOWED_EXT;
 
-    if (context.m_features.sharedScreen) {
+    const bool asked = shared && context.m_features.sharedScreen;
+
+    if (asked) {
         info.pNext = &screen;
     }
 
@@ -220,10 +222,11 @@ bool Swapchain::Recreate(bool vsync) {
     this->m_extent = extent;
     this->m_client = client;
     this->m_vsync = vsync;
+    this->m_shared = shared;
     this->m_stale = false;
     this->m_optimal = false;
-    CGxDevice::Log("Vulkan: %u window images of %ux%u, present mode %d, screen %s", count, extent.width, extent.height, static_cast<int32_t>(mode),
-        context.m_features.sharedScreen ? "shared with the desktop" : "left to the driver");
+    CGxDevice::Log("Vulkan: %u window images of %ux%u, present mode %d, whole screen for the driver %s", count, extent.width, extent.height, static_cast<int32_t>(mode),
+        asked ? "refused" : "allowed");
     return true;
 }
 
@@ -246,7 +249,7 @@ static void WindowBarrier(VkCommandBuffer commands, VkImage image, VkImageLayout
     vkCmdPipelineBarrier2(commands, &dependency);
 }
 
-bool Swapchain::Present(Image& source, bool vsync) {
+bool Swapchain::Present(Image& source, bool vsync, bool shared) {
     const SIZE client = ClientSize(this->m_window);
     uint32_t index = 0;
     VkResult acquired = VK_NOT_READY;
@@ -255,7 +258,7 @@ bool Swapchain::Present(Image& source, bool vsync) {
     for (uint32_t attempt = 0; attempt < 2 && acquired != VK_SUCCESS && acquired != VK_SUBOPTIMAL_KHR && client.cx && client.cy; attempt++) {
         const bool resized = client.cx != this->m_client.cx || client.cy != this->m_client.cy;
 
-        if ((this->m_stale || !this->m_swapchain || resized || vsync != this->m_vsync) && !this->Recreate(vsync)) {
+        if ((this->m_stale || !this->m_swapchain || resized || vsync != this->m_vsync || shared != this->m_shared) && !this->Recreate(vsync, shared)) {
             this->m_stale = true;
             break;
         }

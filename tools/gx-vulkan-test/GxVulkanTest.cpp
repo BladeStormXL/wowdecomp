@@ -327,7 +327,7 @@ static void CheckWindow(Test& test, HWND window) {
 
         Pump();
         test.Draw(VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST, 4);
-        const bool presented = test.swapchain.Present(test.color, frame >= 60 && frame < 75);
+        const bool presented = test.swapchain.Present(test.color, frame >= 60 && frame < 75, frame < 30 || frame >= 45);
 
         if (frame >= 45 && frame < 50) {
             minimized |= !presented;
@@ -600,7 +600,7 @@ int main(int count, char** arguments) {
         }
 
         test.Draw(VK_PRIMITIVE_TOPOLOGY_TRIANGLE_STRIP, 2);
-        test.swapchain.Present(test.color, false);
+        test.swapchain.Present(test.color, false, true);
         test.ReadBack();
         Expect(TrianglePixels(test), "a device made again draws the triangle");
 

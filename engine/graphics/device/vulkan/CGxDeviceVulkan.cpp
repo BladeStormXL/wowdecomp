@@ -734,7 +734,7 @@ void CGxDeviceVulkan::ScenePresent() {
         }
 
         this->WaitForFPSCap();
-        this->m_swapchain.Present(this->IBackBufferSource(), this->m_format.vsync != 0);
+        this->m_swapchain.Present(this->IBackBufferSource(), this->m_format.vsync != 0, this->m_format.window != 0);
     }
 
     if (this->m_createStage == CreateStage_Done) {

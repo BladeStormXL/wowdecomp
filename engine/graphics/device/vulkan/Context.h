@@ -180,6 +180,8 @@ class Context {
     VkResult Allocate(VmaAllocationCreateInfo& allocation, bool onCard, Function&& create);
 
     VkDebugUtilsMessengerEXT m_messenger = VK_NULL_HANDLE;
+    /// The instance has VK_KHR_get_surface_capabilities2.
+    bool m_surfaceQueries = false;
     uint32_t m_budgetNumber = 0;
 };
 
