@@ -34,6 +34,14 @@
 #define PCRYIELD	2	/* C funtion yielded */
 
 
+/* the protected calls that run, on every state, the innermost first */
+typedef struct lua_Protected {
+  lua_State *L;
+  struct lua_Protected *outer;
+} lua_Protected;
+
+LUAI_DATA lua_Protected *luaD_protected;
+
 /* type of protected functions, to be ran by `runprotected' */
 typedef void (*Pfunc) (lua_State *L, void *ud);
 

@@ -2427,12 +2427,22 @@ bool CM2Model::PlaceBones(const ModelSection& section, uint32_t& firstBone) {
         return false;
     }
 
-    // The program of a section whose vertices name no bone reads the first of its palette.
+    // The program of a section that needs no bone reads the first one, whatever its vertices name.
     firstBone = this->m_bonePlace.first + (section.boneInfluences ? 0 : section.bone);
     return true;
 }
 
 void CM2Model::RenderBatchShadowMap(int32_t untextured, const ModelBatch& batch, const CModelBatchList& list, uint32_t index, const ModelSection& section, const ModelSection* prevSection) {
+    // The program without bones is the one of the buildings, whose matrices already lead to the light. Those of a model lead to the
+    // camera: drawn with it, a shadow would be where the camera was. A section that needs no bone is drawn by the one its vertices have.
+    ModelSection named = section;
+    named.boneInfluences = std::max<uint16_t>(section.boneInfluences, 1);
+
+    // Chosen before the batch may be left out: the next one counts on it.
+    if (!prevSection || named.boneInfluences != std::max<uint16_t>(prevSection->boneInfluences, 1)) {
+        CShaderEffect::SetDefaultShaders(named.boneInfluences);
+    }
+
     if (!untextured) {
         const uint16_t textureIndex = this->m_shared->GetDraws().FirstTexture(batch);
 
@@ -2461,10 +2471,6 @@ void CM2Model::RenderBatchShadowMap(int32_t untextured, const ModelBatch& batch,
         return;
     }
 
-    if (!prevSection || section.boneInfluences != prevSection->boneInfluences) {
-        CShaderEffect::SetDefaultShaders(section.boneInfluences);
-    }
-
     CGxBatch gxBatch;
     gxBatch.m_primType = GxPrim_Triangles;
     gxBatch.m_start = section.firstIndex;
@@ -2472,7 +2478,8 @@ void CM2Model::RenderBatchShadowMap(int32_t untextured, const ModelBatch& batch,
     gxBatch.m_minIndex = 0;
     gxBatch.m_maxIndex = static_cast<uint16_t>(this->m_shared->GetSkin()->vertexCount - 1);
 
-    DrawModelGroup(gxBatch, section, total, [&](uint32_t i) { return list.m_batches[index + i].m_model; });
+    // A bone the vertices cannot name is the first of the draw, and they name the bone 0.
+    DrawModelGroup(gxBatch, section.bone < MODEL_NAMED_BONES ? named : section, total, [&](uint32_t i) { return list.m_batches[index + i].m_model; });
 }
 
 void CM2Model::RenderModelBatchListShadowMap(int32_t untextured, const CModelBatchList& list) {
@@ -4545,6 +4552,34 @@ C44Matrix CM2Model::GetEventWorldTransform(uint32_t id) {
     return transform;
 }
 
+bool CM2Model::HasStillBones() const {
+    if (this->m_shared->m_billboardBoneCount) {
+        return false;
+    }
+
+    const ModelBones& bones = this->m_shared->Model().skeleton->bones;
+
+    for (uint32_t i = 0; i < bones.Count(); i++) {
+        if ((bones.flags[i] | this->m_bones[i].flags) & (ModelBones::F_MOVES | ModelBones::F_BILLBOARDS | ModelBones::F_IGNORE_PARENT_PARTS)) {
+            return false;
+        }
+    }
+
+    return true;
+}
+
+void CM2Model::PlaceStillBones() {
+    const C44Matrix matrix = this->m_worldTransform * this->m_scene->m_view;
+
+    // Often called again for the same frame: the bones already copied stay good when nothing moved.
+    for (uint32_t i = 0; i < this->GetBoneCount(); i++) {
+        if (memcmp(&this->m_boneMatrices[i], &matrix, sizeof(matrix)) != 0) {
+            this->m_boneMatrices[i] = matrix;
+            this->BonesChanged();
+        }
+    }
+}
+
 void CM2Model::AnimateSM() {
     CM2Scene* scene = this->m_scene;
 
@@ -4552,18 +4587,14 @@ void CM2Model::AnimateSM() {
         return;
     }
 
-    if (this->m_attachParent || this->m_shared->m_billboardBoneCount) {
+    // Nothing has animated a model out of sight in this frame. Its bones are still where they were for the camera that saw it last:
+    // left so, its shadow would go with the camera.
+    if (this->m_attachParent || !this->HasStillBones()) {
         this->Animate();
         return;
     }
 
-    // Often called again for the same frame: the bones already copied stay good when nothing moved.
-    const C44Matrix matrix = this->m_worldTransform * scene->m_view;
-
-    if (memcmp(this->m_boneMatrices, &matrix, sizeof(matrix)) != 0) {
-        *this->m_boneMatrices = matrix;
-        this->BonesChanged();
-    }
+    this->PlaceStillBones();
 
     this->m_alpha = this->m_baseAlpha * this->m_fadeAlpha;
 
@@ -6074,20 +6105,13 @@ CM2Model::SHADOW_CASTER CM2Model::PrepareShadowCaster() {
         this->InitializeLoaded();
     }
 
-    if (this->m_attachParent || this->m_attachList || this->m_shared->m_billboardBoneCount) {
+    if (this->m_attachParent || this->m_attachList || !this->HasStillBones()) {
         return SHADOW_CASTER_ANIMATED;
     }
 
     const ModelData& data = this->m_shared->Model();
-    const ModelBones& bones = data.skeleton->bones;
     // Of a track that changes, one key alone is not enough.
     const TrackReader tracks(this->m_shared->m_sequenceKeys, this->m_loops, data.skeleton->globalLoops.size(), true);
-
-    for (uint32_t i = 0; i < bones.Count(); i++) {
-        if ((bones.flags[i] | this->m_bones[i].flags) & (ModelBones::F_MOVES | ModelBones::F_BILLBOARDS | ModelBones::F_IGNORE_PARENT_PARTS)) {
-            return SHADOW_CASTER_ANIMATED;
-        }
-    }
 
     for (const ModelColor& color : data.colors) {
         if (tracks.Moves(color.alpha)) {
@@ -6102,14 +6126,7 @@ CM2Model::SHADOW_CASTER CM2Model::PrepareShadowCaster() {
     }
 
     if (this->m_frameStamp != this->m_scene->m_frameStamp) {
-        const C44Matrix matrix = this->m_worldTransform * this->m_scene->m_view;
-
-        for (uint32_t i = 0; i < this->GetBoneCount(); i++) {
-            if (memcmp(&this->m_boneMatrices[i], &matrix, sizeof(matrix)) != 0) {
-                this->m_boneMatrices[i] = matrix;
-                this->BonesChanged();
-            }
-        }
+        this->PlaceStillBones();
     }
 
     return SHADOW_CASTER_STILL;

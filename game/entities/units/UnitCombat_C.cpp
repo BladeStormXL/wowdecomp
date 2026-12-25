@@ -8,6 +8,7 @@
 #include "game/entities/appearance/Types.h"
 #include "game/data/cache/CreatureStats_C.h"
 #include "game/data/db/DBClient.h"
+#include "game/ecs/Ecs.h"
 #include "game/data/records/SpellVisualKitRec.h"
 #include "game/spells/SpellVisuals.h"
 #include "game/spells/Spell_C.h"
@@ -548,30 +549,97 @@ void CGUnit_C::PlayVictimWorldFeedback(const ATTACKROUNDINFO& info) {
     CGGameUI::ShowCombatFeedbackAttackRoundInfo(&info);
 }
 
-void CGUnit_C::ClearAttackRound() {
-    if (!this->m_lastAttackRound.attacker.m_guid || !this->m_lastAttackRound.victim.m_guid) {
+// Port: the last round of a unit that attacks is in a box that exists only while the round names an attacker or a
+// victim. Whatever reads the other values of a round asks first for one of the two, so a unit without box answers as
+// one whose round was ended. The entity of the unit owns the box when there is one; a unit without entity frees it
+// itself.
+const ATTACKROUNDINFO CGUnit_C::s_noAttackRound;
+
+ATTACKROUNDINFO& CGUnit_C::MakeAttackRound() {
+    if (!this->m_attackRound) {
+        this->m_attackRound = new UnitCombatRound();
+
+        if (this->m_entity) {
+            bool attached = Ecs::BoxAttach(this->m_entity, Ecs::BOX_COMBAT_ROUND, this->m_attackRound);
+            STORM_ASSERT(attached);
+            static_cast<void>(attached);
+        }
+    }
+
+    return this->m_attackRound->m_round;
+}
+
+void CGUnit_C::ReleaseAttackRoundIfOver() {
+    UnitCombatRound* round = this->m_attackRound;
+
+    if (!round || round->m_held || round->m_round.attacker.m_guid || round->m_round.victim.m_guid) {
         return;
     }
 
-    CGUnit_C* target = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(this->m_lastAttackRound.victim, TYPE_UNIT, __FILE__, __LINE__));
-
-    if (target) {
-        target->PlayVictimWorldFeedback(this->m_lastAttackRound);
+    if (this->m_entity) {
+        Ecs::BoxRelease(this->m_entity, Ecs::BOX_COMBAT_ROUND);
+    } else {
+        delete round;
     }
 
-    memset(&this->m_lastAttackRound, 0, sizeof(ATTACKROUNDINFO));
+    this->m_attackRound = nullptr;
+}
+
+// Keeps the round of a unit where it is while a function reads it in place: what the function calls plays sounds,
+// animations and scripts of the interface, and may end the round. The box goes at the end, when the round is over.
+struct AttackRoundHold {
+    CGUnit_C* m_unit;
+    UnitCombatRound* m_round;
+
+    explicit AttackRoundHold(CGUnit_C* unit) : m_unit(unit), m_round(unit->m_attackRound) {
+        if (this->m_round) {
+            this->m_round->m_held++;
+        }
+    }
+
+    ~AttackRoundHold() {
+        if (this->m_round) {
+            this->m_round->m_held--;
+            this->m_unit->ReleaseAttackRoundIfOver();
+        }
+    }
+
+    AttackRoundHold(const AttackRoundHold&) = delete;
+    AttackRoundHold& operator=(const AttackRoundHold&) = delete;
+};
+
+void CGUnit_C::ClearAttackRound() {
+    AttackRoundHold hold(this);
+    UnitCombatRound* round = hold.m_round;
+
+    if (!round || !round->m_round.attacker.m_guid || !round->m_round.victim.m_guid) {
+        return;
+    }
+
+    CGUnit_C* target = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(round->m_round.victim, TYPE_UNIT, __FILE__, __LINE__));
+
+    if (target) {
+        target->PlayVictimWorldFeedback(round->m_round);
+    }
+
+    memset(&round->m_round, 0, sizeof(ATTACKROUNDINFO));
 }
 
 void CGUnit_C::HandleCombatAnimEvent(uint32_t eventId, uint32_t data, const C3Vector* position, uint32_t time) {
     CGUnit_C* attacker = nullptr;
     CGUnit_C* target = nullptr;
+    // Port: the round of the unit, read and written in place. A unit that has none reads one that names nobody, and what
+    // it would write there is seen by nothing.
+    AttackRoundHold hold(this);
+    ATTACKROUNDINFO none;
+    ATTACKROUNDINFO& round = hold.m_round ? hold.m_round->m_round : none;
 
-    if (this->m_lastAttackRound.attacker) {
-        attacker = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(this->m_lastAttackRound.attacker, TYPE_UNIT, __FILE__, __LINE__));
+    if (round.attacker) {
+        attacker = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(round.attacker, TYPE_UNIT, __FILE__, __LINE__));
     }
 
-    if (this->m_lastAttackRound.victim) {
-        target = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(this->m_lastAttackRound.victim, TYPE_UNIT, __FILE__, __LINE__));
+    if (round.victim) {
+        target = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(round.victim, TYPE_UNIT, __FILE__, __LINE__));
     }
 
     switch (eventId) {
@@ -579,7 +647,7 @@ void CGUnit_C::HandleCombatAnimEvent(uint32_t eventId, uint32_t data, const C3Ve
         case M2_EVENT_ID::PlayCustomAttackSound_AH1:
         case M2_EVENT_ID::PlayCustomAttackSound_AH2:
         case M2_EVENT_ID::PlayCustomAttackSound_AH3:
-            if (this->m_lastAttackRound.damage && attacker && attacker->m_soundData) {
+            if (round.damage && attacker && attacker->m_soundData) {
                 SE2SoundKitProperties properties;
                 properties.ResetToDefaults();
                 properties.m_group = SI2_SOUND_GROUP_IMPACT;
@@ -602,12 +670,12 @@ void CGUnit_C::HandleCombatAnimEvent(uint32_t eventId, uint32_t data, const C3Ve
                         break;
                 }
 
-                this->m_lastAttackRound.hitInfo |= HIT_INFO_FLAGS::HIT_INFO_FLAG_UNKNOWN_21;
+                round.hitInfo |= HIT_INFO_FLAGS::HIT_INFO_FLAG_UNKNOWN_21;
             }
 
         case M2_EVENT_ID::ResolveAttackRound_CAH:
             if (attacker) {
-                VICTIMSTATES victimState = attacker->m_lastAttackRound.victimState;
+                VICTIMSTATES victimState = attacker->AttackRound().victimState;
 
                 if (!victimState || victimState == VS_DODGE || victimState == VS_EVADE) {
                     attacker->SetKeyBoneSequenceSpeed(attacker->m_worldModel, M2_KEY_BONE_NONE, 0.5f, 0);
@@ -625,11 +693,11 @@ void CGUnit_C::HandleCombatAnimEvent(uint32_t eventId, uint32_t data, const C3Ve
             }
 
             if (target) {
-                target->PlayVictimRound(this->m_lastAttackRound);
+                target->PlayVictimRound(round);
             }
 
-            this->m_lastAttackRound.attacker = WOWGUID();
-            this->m_lastAttackRound.victim = WOWGUID();
+            round.attacker = WOWGUID();
+            round.victim = WOWGUID();
             return;
 
         case M2_EVENT_ID::PlayWeaponSwooshSound_CSS: {
@@ -637,7 +705,7 @@ void CGUnit_C::HandleCombatAnimEvent(uint32_t eventId, uint32_t data, const C3Ve
                 return;
             }
 
-            VICTIMSTATES victimState = this->m_lastAttackRound.victimState;
+            VICTIMSTATES victimState = round.victimState;
 
             if (!victimState || victimState == VS_DODGE || victimState == VS_EVADE) {
                 return;
@@ -645,10 +713,10 @@ void CGUnit_C::HandleCombatAnimEvent(uint32_t eventId, uint32_t data, const C3Ve
 
             WEAPONSWING_SOUNDTYPES swingType = WEAPONSWING_LIGHT;
 
-            if (this->GetWeaponSwingType(!(this->m_lastAttackRound.hitInfo & HIT_INFO_FLAGS::HIT_INFO_FLAG_OFFHAND), &swingType) && this->m_lastAttackRound.victimState) {
-                int32_t self = CGUnit_C::s_activeMover == this->m_lastAttackRound.attacker || CGUnit_C::s_activeMover == this->m_lastAttackRound.victim;
-                SI2::PlayWeaponSwooshSound(swingType, this->m_lastAttackRound.hitInfo & HIT_INFO_FLAGS::HIT_INFO_FLAG_CRITICAL,
-                    position, this->m_lastAttackRound.hitInfo & HIT_INFO_FLAGS::HIT_INFO_FLAG_MISS, self);
+            if (this->GetWeaponSwingType(!(round.hitInfo & HIT_INFO_FLAGS::HIT_INFO_FLAG_OFFHAND), &swingType) && round.victimState) {
+                int32_t self = CGUnit_C::s_activeMover == round.attacker || CGUnit_C::s_activeMover == round.victim;
+                SI2::PlayWeaponSwooshSound(swingType, round.hitInfo & HIT_INFO_FLAGS::HIT_INFO_FLAG_CRITICAL,
+                    position, round.hitInfo & HIT_INFO_FLAGS::HIT_INFO_FLAG_MISS, self);
             }
 
             return;
@@ -693,26 +761,26 @@ void CGUnit_C::HandleCombatAnimEvent(uint32_t eventId, uint32_t data, const C3Ve
                 return;
             }
 
-            VICTIMSTATES victimState = this->m_lastAttackRound.victimState;
+            VICTIMSTATES victimState = round.victimState;
 
             if (victimState == VS_PARRY) {
                 if (!target->m_stats || !(target->m_stats->m_typeFlags & CREATURE_TYPE_FLAGS::CREATURE_TYPE_FLAG_NO_DODGE_PARRY_BLOCK_ANIMS)) {
                     target->PlayParryAnimation();
                 }
 
-                this->m_lastAttackRound.hitInfo &= ~HIT_INFO_FLAGS::HIT_INFO_FLAG_AFFECTS_VICTIM;
+                round.hitInfo &= ~HIT_INFO_FLAGS::HIT_INFO_FLAG_AFFECTS_VICTIM;
             } else if (victimState == VS_DODGE || victimState == VS_DEFLECT) {
                 if (!target->m_stats || !(target->m_stats->m_typeFlags & CREATURE_TYPE_FLAGS::CREATURE_TYPE_FLAG_NO_DODGE_PARRY_BLOCK_ANIMS)) {
                     target->PlayBaseAnimation(ANIM_DODGE, ANIM_PLAY_FLAGS::PLAY_NONE);
                 }
 
-                this->m_lastAttackRound.hitInfo &= ~HIT_INFO_FLAGS::HIT_INFO_FLAG_AFFECTS_VICTIM;
-            } else if (this->m_lastAttackRound.blocked) {
+                round.hitInfo &= ~HIT_INFO_FLAGS::HIT_INFO_FLAG_AFFECTS_VICTIM;
+            } else if (round.blocked) {
                 if (!target->m_stats || !(target->m_stats->m_typeFlags & CREATURE_TYPE_FLAGS::CREATURE_TYPE_FLAG_NO_DODGE_PARRY_BLOCK_ANIMS)) {
                     target->PlayBaseAnimation(ANIM_SHIELD_BLOCK, ANIM_PLAY_FLAGS::PLAY_NONE);
                 }
 
-                this->m_lastAttackRound.hitInfo &= ~HIT_INFO_FLAGS::HIT_INFO_FLAG_AFFECTS_VICTIM;
+                round.hitInfo &= ~HIT_INFO_FLAGS::HIT_INFO_FLAG_AFFECTS_VICTIM;
             }
 
             return;
@@ -819,7 +887,7 @@ int32_t Packet_Group_29(void* param, NETMESSAGE msgId, uint32_t time, CDataStore
 
                 attacker->m_combat.m_attackSent = 0;
                 attacker->ClearAttackRound();
-                attacker->m_lastAttackRound = info;
+                attacker->MakeAttackRound() = info;
                 CGUnit_C* victim = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(info.victim, TYPE_UNIT, __FILE__, __LINE__));
 
                 if (attacker->IsActivePlayer() && victim) {
@@ -828,7 +896,7 @@ int32_t Packet_Group_29(void* param, NETMESSAGE msgId, uint32_t time, CDataStore
 
                 attacker->PlayAttackerRound(info);
 
-                if (attacker->m_lastAttackRound.victim == ClntObjMgrGetActivePlayer()) {
+                if (attacker->AttackRound().victim == ClntObjMgrGetActivePlayer()) {
                     WOWGUID guid = attacker->m_obj->m_guid;
                     TargetAttacker(guid);
                 }

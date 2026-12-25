@@ -437,13 +437,21 @@ void CSimpleColorSelect::LoadXML(XMLNode* node, CStatus* status) {
 
     for (XMLNode* child = node->m_child; child; child = child->m_next) {
         if (!SStrCmpI(child->m_name.m_str, "ColorWheelTexture", STORM_MAX_STR)) {
-            this->SetColorWheelTexture(LoadXML_Texture(child, this, status));
+            if (CSimpleTexture* texture = LoadXML_Texture(child, this, status)) {
+                this->SetColorWheelTexture(texture);
+            }
         } else if (!SStrCmpI(child->m_name.m_str, "ColorWheelThumbTexture", STORM_MAX_STR)) {
-            this->SetColorWheelThumbTexture(LoadXML_Texture(child, this, status));
+            if (CSimpleTexture* texture = LoadXML_Texture(child, this, status)) {
+                this->SetColorWheelThumbTexture(texture);
+            }
         } else if (!SStrCmpI(child->m_name.m_str, "ColorValueTexture", STORM_MAX_STR)) {
-            this->SetColorValueTexture(LoadXML_Texture(child, this, status));
+            if (CSimpleTexture* texture = LoadXML_Texture(child, this, status)) {
+                this->SetColorValueTexture(texture);
+            }
         } else if (!SStrCmpI(child->m_name.m_str, "ColorValueThumbTexture", STORM_MAX_STR)) {
-            this->SetColorValueThumbTexture(LoadXML_Texture(child, this, status));
+            if (CSimpleTexture* texture = LoadXML_Texture(child, this, status)) {
+                this->SetColorValueThumbTexture(texture);
+            }
         }
     }
 }

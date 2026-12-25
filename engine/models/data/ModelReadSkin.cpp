@@ -19,8 +19,6 @@ constexpr size_t MODEL_VERTEX_SIZE = 0x30;
 constexpr size_t VERTEX_WEIGHTS = 0x0C;
 // A stock batch has 1 to 4 textures; the effects of the newer models read up to 6 in the files met.
 constexpr uint32_t MAX_STAGES = 8;
-/// A vertex names a bone in a byte.
-constexpr uint32_t NAMED_BONES = 256;
 /// The effects the stock client has by number, from 1; 0 is a batch that is not drawn.
 constexpr uint32_t STOCK_EFFECTS = 3;
 
@@ -208,7 +206,7 @@ std::unique_ptr<ModelSkin> ReadSkinFile(Bytes file, const SkinNeeds& needs, cons
         }
 
         if (!section.boneInfluences) {
-            // Its vertices name no bone: all follow the first of its list.
+            // All its vertices follow the first bone of its list.
             if (section.boneListPlace >= needs.boneCombos.count) {
                 source.Refuse("sections", "section " + std::to_string(i) + " has its list of bones at " + std::to_string(section.boneListPlace) + " of " + std::to_string(needs.boneCombos.count), at + 0xE);
                 return nullptr;
@@ -471,7 +469,12 @@ std::unique_ptr<ModelSkin> ReadSkinFile(Bytes file, const SkinNeeds& needs, cons
 
                 const bool moves = weight && section.boneInfluences;
 
-                if (bone >= boneCount || bone >= NAMED_BONES) {
+                // The bone they all follow, for who draws them by the bones they name.
+                if (!section.boneInfluences) {
+                    bone = section.bone;
+                }
+
+                if (bone >= boneCount || bone >= MODEL_NAMED_BONES) {
                     if (moves) {
                         source.Refuse("bones of the vertices", "vertex " + std::to_string(j) + " has a weight on bone " + std::to_string(bone) + " of " + std::to_string(boneCount)
                                                                    + ": no bone of the model, or one past the first 256", bones.offset + static_cast<size_t>(j) * 4 + k);

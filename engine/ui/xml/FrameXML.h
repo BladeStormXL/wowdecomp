@@ -25,6 +25,8 @@ struct HashedNode : public TSHashObject<HashedNode, HASHKEY_STRI> {
     XMLNode* node;
     const char* taint;
     bool busy;
+    /** The definition of the client that takes the place of `node`, one of an addon, once that one is not busy. */
+    XMLNode* replacement;
 
     ~HashedNode();
 };

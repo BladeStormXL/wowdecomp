@@ -32,7 +32,73 @@ unsigned char* ZlibBytes(std::byte* bytes) {
     return static_cast<unsigned char*>(static_cast<void*>(bytes));
 }
 
+/// What a file says of itself in its first HEADER_BYTES.
+struct Header {
+    uint32_t entriesOffset = 0;
+    uint32_t entryCount = 0;
+    uint32_t blocksOffset = 0;
+    uint32_t blockCount = 0;
+    uint32_t dataOffset = 0;
+};
+
+/// Reads the header and checks what it is a header of; nothing here knows the size of the file.
+bool ReadHeader(std::span<const std::byte> head, Header& header, std::string* reason) {
+    uint32_t magic = 0;
+    uint32_t version = 0;
+    uint32_t api = 0;
+
+    if (head.size() < HEADER_BYTES) {
+        return Refuse(reason, "not a container: too short or too long");
+    }
+
+    ReadWord(head, 0, magic);
+    ReadWord(head, 4, version);
+    ReadWord(head, 8, api);
+    ReadWord(head, 12, header.entriesOffset);
+    ReadWord(head, 16, header.entryCount);
+    ReadWord(head, 20, header.blocksOffset);
+    ReadWord(head, 24, header.blockCount);
+    ReadWord(head, 28, header.dataOffset);
+
+    if (magic != CONTAINER_MAGIC) {
+        return Refuse(reason, "not a container");
+    }
+
+    if (version != CONTAINER_VERSION) {
+        return Refuse(reason, "a container of another version");
+    }
+
+    if (api != CONTAINER_API) {
+        return Refuse(reason, "a container of programs for another interface");
+    }
+
+    return true;
+}
+
 } // namespace
+
+bool Container::TablesEnd(std::span<const std::byte> head, uint64_t fileBytes, uint64_t& end, std::string* reason) {
+    Header header;
+    end = 0;
+
+    if (!ReadHeader(head, header, reason)) {
+        return false;
+    }
+
+    // One offset more than there are blocks: the end of the last one.
+    const uint64_t entriesEnd = uint64_t(header.entriesOffset) + uint64_t(header.entryCount) * ENTRY_BYTES;
+    const uint64_t blocksEnd = uint64_t(header.blocksOffset) + (uint64_t(header.blockCount) + 1) * 4;
+    const uint64_t tablesEnd = std::max({ uint64_t(HEADER_BYTES), entriesEnd, blocksEnd, uint64_t(header.dataOffset) });
+
+    if (fileBytes != 0 && (fileBytes > UINT32_MAX || tablesEnd > fileBytes)) {
+        return Refuse(reason, fileBytes > UINT32_MAX ? "not a container: too short or too long" : "the tables pass the end of the file");
+    }
+
+    end = tablesEnd;
+    return true;
+}
+
+static_assert(Container::HEAD_BYTES == HEADER_BYTES);
 
 bool Container::Open(std::span<const std::byte> file, std::string* reason) {
     *this = Container();
@@ -48,38 +114,22 @@ bool Container::Open(std::span<const std::byte> file, std::string* reason) {
 
 bool Container::Check(std::string* reason) {
     const std::span<const std::byte> file = this->m_file;
-    uint32_t magic = 0;
-    uint32_t version = 0;
-    uint32_t api = 0;
+    Header header;
 
-    if (file.size() < HEADER_BYTES || file.size() > UINT32_MAX) {
+    if (file.size() > UINT32_MAX) {
         Refuse(reason, "not a container: too short or too long");
         return false;
     }
 
-    ReadWord(file, 0, magic);
-    ReadWord(file, 4, version);
-    ReadWord(file, 8, api);
-    ReadWord(file, 12, this->m_entriesOffset);
-    ReadWord(file, 16, this->m_entryCount);
-    ReadWord(file, 20, this->m_blocksOffset);
-    ReadWord(file, 24, this->m_blockCount);
-    ReadWord(file, 28, this->m_dataOffset);
-
-    if (magic != CONTAINER_MAGIC) {
-        Refuse(reason, "not a container");
+    if (!ReadHeader(file, header, reason)) {
         return false;
     }
 
-    if (version != CONTAINER_VERSION) {
-        Refuse(reason, "a container of another version");
-        return false;
-    }
-
-    if (api != CONTAINER_API) {
-        Refuse(reason, "a container of programs for another interface");
-        return false;
-    }
+    this->m_entriesOffset = header.entriesOffset;
+    this->m_entryCount = header.entryCount;
+    this->m_blocksOffset = header.blocksOffset;
+    this->m_blockCount = header.blockCount;
+    this->m_dataOffset = header.dataOffset;
 
     const uint64_t size = file.size();
 

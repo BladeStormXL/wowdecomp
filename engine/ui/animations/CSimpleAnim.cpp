@@ -12,6 +12,7 @@
 #include "engine/ui/script/FrameScript.h"
 #include "engine/ui/xml/FrameXML.h"
 #include "engine/ui/xml/LoadXML.h"
+#include "engine/ui/xml/LoadListener.h"
 #include "engine/ui/xml/XMLTree.h"
 #include "engine/storm/storm.h"
 #include "third-party/lua-5.1/src/lauxlib.h"
@@ -203,7 +204,9 @@ void CSimpleAnim::LoadXML_Scripts(XMLNode* node, CStatus* status) {
 void CSimpleAnim::PostLoadXML(XMLNode* node, CStatus* status) {
     this->m_flags ^= ANIM_FLAGS::SIMPLEANIM_FLAG_IS_LOADING;
 
-    this->RunOnLoadScript();
+    if (LoadListener::Whole(this, node, status)) {
+        this->RunOnLoadScript();
+    }
 }
 
 void CSimpleAnim::Pause() {
@@ -484,6 +487,7 @@ void CSimpleAnim::SetOrder(int32_t order, bool notify, bool wrap) {
 }
 
 void CSimpleAnim::LoadXML(XMLNode* node, CStatus* status) {
+    LoadListener::Life life(this);
     this->m_flags |= ANIM_FLAGS::SIMPLEANIM_FLAG_IS_LOADING;
 
     const char* inherits = node->GetAttributeByName("inherits");
@@ -497,8 +501,12 @@ void CSimpleAnim::LoadXML(XMLNode* node, CStatus* status) {
             if (locked) {
                 status->Add(STATUS_WARNING, "Recursively inherited node: %s", inherits);
             } else {
-                this->LoadXML(inheritNode, status);
+                LoadListener::Level(this, inheritNode, status);
                 FrameXML_ReleaseHashNode(inherits);
+
+                if (life.Gone()) {
+                    return;
+                }
             }
         } else {
             status->Add(STATUS_WARNING, "Couldn't find inherited node: %s", inherits);
@@ -670,7 +678,12 @@ CSimpleAlphaAnim::CSimpleAlphaAnim(CSimpleAnimGroup* group) : CSimpleAnim(group)
 }
 
 void CSimpleAlphaAnim::LoadXML(XMLNode* node, CStatus* status) {
+    LoadListener::Life life(this);
     CSimpleAnim::LoadXML(node, status);
+
+    if (life.Gone()) {
+        return;
+    }
 
     float value;
     const char* change = node->GetAttributeByName("change");
@@ -734,7 +747,7 @@ void CSimpleAnimGroup::LoadXML_Anim(XMLNode* node, CStatus* status, CSimpleAnim*
         anim->SetName(name);
     }
 
-    anim->LoadXML(node, status);
+    LoadListener::Level(anim, node, status);
 }
 
 FrameScript_Object::ScriptIx* CSimpleAnimGroup::GetScriptByName(const char* name, FrameScript_Object::ScriptData& data) {
@@ -1016,6 +1029,7 @@ int32_t CSimpleAnimGroup::GetScriptMetaTable() {
 }
 
 void CSimpleAnimGroup::LoadXML(XMLNode* node, CStatus* status) {
+    LoadListener::Life life(this);
     this->m_flags |= GROUP_FLAGS::SIMPLEANIMGROUP_FLAG_IS_LOADING;
 
     const char* inherits = node->GetAttributeByName("inherits");
@@ -1029,8 +1043,12 @@ void CSimpleAnimGroup::LoadXML(XMLNode* node, CStatus* status) {
             if (locked) {
                 status->Add(STATUS_WARNING, "Recursively inherited node: %s", inherits);
             } else {
-                this->LoadXML(inheritNode, status);
+                LoadListener::Level(this, inheritNode, status);
                 FrameXML_ReleaseHashNode(inherits);
+
+                if (life.Gone()) {
+                    return;
+                }
             }
         } else {
             status->Add(STATUS_WARNING, "Couldn't find inherited node: %s", inherits);
@@ -1088,7 +1106,7 @@ void CSimpleAnimGroup::LoadXML(XMLNode* node, CStatus* status) {
     offset.y = offsetY;
     this->SetInitialOffset(offset);
 
-    for (XMLNode* child = node->m_child; child; child = child->m_next) {
+    for (XMLNode* child = node->m_child; child && !life.Gone(); child = child->m_next) {
         if (!SStrCmpI(child->m_name.m_str, "Animation", STORM_MAX_STR)) {
             void* mem = SMemAlloc(sizeof(CSimpleAnim), __FILE__, __LINE__, 0);
 
@@ -1543,14 +1561,24 @@ bool CSimpleAnimGroup::RemoveAnimListNode(TSList<SIMPLEANIMNODE, TSGetLink<SIMPL
 }
 
 void CSimpleAnimGroup::PostLoadXML(XMLNode* node, CStatus* status) {
+    LoadListener::Life life(this);
     this->m_flags ^= GROUP_FLAGS::SIMPLEANIMGROUP_FLAG_IS_LOADING;
 
+    // The element here is the one of the group: an animation is given none.
     for (CSimpleAnim* anim = this->m_animations.Head(); anim; anim = this->m_animations.Next(anim)) {
-        anim->PostLoadXML(node, status);
+        anim->PostLoadXML(nullptr, status);
+
+        if (life.Gone()) {
+            return;
+        }
     }
 
     this->SortAnimations();
     this->ComputeDuration();
+
+    if (!LoadListener::Whole(this, node, status)) {
+        return;
+    }
 
     STORM_ASSERT(!(m_flags & SIMPLEANIMGROUP_FLAG_IS_LOADING));
     if (this->m_onLoad.m_luaRef) {
@@ -2167,7 +2195,12 @@ void CSimplePathAnim::BuildSpline() {
 }
 
 void CSimplePathAnim::LoadXML(XMLNode* node, CStatus* status) {
+    LoadListener::Life life(this);
     CSimpleAnim::LoadXML(node, status);
+
+    if (life.Gone()) {
+        return;
+    }
 
     const char* curve = node->GetAttributeByName("curve");
 
@@ -2203,7 +2236,9 @@ void CSimplePathAnim::PostLoadXML(XMLNode* node, CStatus* status) {
     this->BuildSpline();
     this->UpdateControlPointPositions();
 
-    this->RunOnLoadScript();
+    if (LoadListener::Whole(this, node, status)) {
+        this->RunOnLoadScript();
+    }
 }
 
 void CSimplePathAnim::NotifyControlPointAdded(CSimpleControlPoint* point) {
@@ -2281,7 +2316,12 @@ CSimpleRotationAnim::CSimpleRotationAnim(CSimpleAnimGroup* group) : CSimpleAnim(
 }
 
 void CSimpleRotationAnim::LoadXML(XMLNode* node, CStatus* status) {
+    LoadListener::Life life(this);
     CSimpleAnim::LoadXML(node, status);
+
+    if (life.Gone()) {
+        return;
+    }
 
     const char* degrees = node->GetAttributeByName("degrees");
 
@@ -2379,7 +2419,12 @@ CSimpleScaleAnim::CSimpleScaleAnim(CSimpleAnimGroup* group) : CSimpleAnim(group)
 }
 
 void CSimpleScaleAnim::LoadXML(XMLNode* node, CStatus* status) {
+    LoadListener::Life life(this);
     CSimpleAnim::LoadXML(node, status);
+
+    if (life.Gone()) {
+        return;
+    }
 
     C2Vector scale;
 
@@ -2477,7 +2522,12 @@ CSimpleTranslationAnim::CSimpleTranslationAnim(CSimpleAnimGroup* group) : CSimpl
 }
 
 void CSimpleTranslationAnim::LoadXML(XMLNode* node, CStatus* status) {
+    LoadListener::Life life(this);
     CSimpleAnim::LoadXML(node, status);
+
+    if (life.Gone()) {
+        return;
+    }
 
     C2Vector offset;
 

@@ -396,7 +396,7 @@ void LoadAll(const std::vector<std::string>& names, bool weigh) {
         initialized += (model->m_runtimeFlags & M2_FLAGS::M2_INITIALIZED) != 0;
         stock += IsStock(shared);
         apart += !IsWhole(model);
-        // Files are told apart by their name without its folder.
+        // A name that is in no archive is given an opened file of the same name.
         otherFile += _stricmp(shared.m_fileName, names[i].c_str()) != 0;
     }
 

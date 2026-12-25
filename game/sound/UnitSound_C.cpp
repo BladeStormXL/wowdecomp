@@ -1,5 +1,6 @@
 #include "game/sound/UnitSound_C.h"
 #include "game/data/Types.h"
+#include "game/ecs/Ecs.h"
 #include "engine/console/ConsoleVar.h"
 #include "engine/models/M2Model.h"
 #include "engine/services/SysMessage.h"
@@ -292,8 +293,39 @@ void CGUnit_C::PlayUnitSound(UNITSOUNDTYPE soundType, BOOL force) {
     }
 }
 
+UnitSound& CGUnit_C::MakeSound() {
+    if (!this->m_sound) {
+        this->m_sound = new UnitSound();
+
+        if (this->m_entity) {
+            bool attached = Ecs::BoxAttach(this->m_entity, Ecs::BOX_SOUND, this->m_sound);
+            STORM_ASSERT(attached);
+            static_cast<void>(attached);
+        }
+    }
+
+    return *this->m_sound;
+}
+
+void CGUnit_C::ReleaseSoundIfSilent() {
+    if (!this->m_sound || !this->m_sound->IsSilent()) {
+        return;
+    }
+
+    if (this->m_entity) {
+        Ecs::BoxRelease(this->m_entity, Ecs::BOX_SOUND);
+    } else {
+        delete this->m_sound;
+    }
+
+    this->m_sound = nullptr;
+}
+
 void CGUnit_C::KillCreatureLoopSound() {
-    SI2::StopSound(&this->m_loopSound, 0, 0.5f, 1);
+    if (this->m_sound) {
+        SI2::StopSound(&this->m_sound->m_loop, 0, 0.5f, 1);
+        this->ReleaseSoundIfSilent();
+    }
 }
 
 bool CGUnit_C::GetWeaponSwingType(bool offhand, WEAPONSWING_SOUNDTYPES* swingType) const {
@@ -381,7 +413,8 @@ int32_t CGUnit_C::GetNewNPCSoundCount(int32_t count, int32_t* soundKitId, int32_
 }
 
 void CGUnit_C::PlayAISound(int32_t soundKitId) {
-    SI2::StopSound(&this->m_npcSound, 1, -1.0f, 1);
+    UnitSound& sound = this->MakeSound();
+    SI2::StopSound(&sound.m_npc, 1, -1.0f, 1);
 
     static CVar* s_listenerAtCharacter = CVar::Lookup("Sound_ListenerAtCharacter");
 
@@ -390,12 +423,14 @@ void CGUnit_C::PlayAISound(int32_t soundKitId) {
         properties.ResetToDefaults();
         properties.m_volumeScale = 0.65f;
         properties.m_priority = SI2_PRIORITY_OBJECT;
-        SI2::PlaySoundKit(soundKitId, nullptr, &this->m_aiSound, &properties, 0, nullptr, 1, 0);
+        SI2::PlaySoundKit(soundKitId, nullptr, &sound.m_ai, &properties, 0, nullptr, 1, 0);
     } else {
         C3Vector position = this->GetPosition();
-        SI2::PlaySoundKit(soundKitId, &position, &this->m_aiSound, nullptr, 0, nullptr, 1, 0);
-        SI2::AttachToObject(&this->m_aiSound, this->m_obj->m_guid);
+        SI2::PlaySoundKit(soundKitId, &position, &sound.m_ai, nullptr, 0, nullptr, 1, 0);
+        SI2::AttachToObject(&sound.m_ai, this->m_obj->m_guid);
     }
+
+    this->ReleaseSoundIfSilent();
 }
 
 void CGUnit_C::PlayEmoteStateSound(const C3Vector* position) {
@@ -513,10 +548,10 @@ void CGUnit_C::PlayFoleySound() {
 void CGUnit_C::CheckLoopSound() {
     const CreatureSoundDataRec* soundData = this->GetSoundData();
 
-    if (this->m_unit->unitFieldHealth > 0 && !(this->m_unit->unitFieldFlags2 & UNIT_FLAGS2::UNIT_FLAG2_FEIGN_DEATH) && soundData && soundData->m_loopSoundID && !SI2::IsPlaying(&this->m_loopSound)) {
+    if (this->m_unit->unitFieldHealth > 0 && !(this->m_unit->unitFieldFlags2 & UNIT_FLAGS2::UNIT_FLAG2_FEIGN_DEATH) && soundData && soundData->m_loopSoundID && !(this->m_sound && SI2::IsPlaying(&this->m_sound->m_loop))) {
         C3Vector position = this->GetPosition();
 
-        if (SI2::IsPlaying(&this->m_loopSound) || SI2::IsTooCloseToExistingSoundKit(soundData->m_loopSoundID, &position)) {
+        if (SI2::IsTooCloseToExistingSoundKit(soundData->m_loopSoundID, &position)) {
             return;
         }
 
@@ -525,12 +560,14 @@ void CGUnit_C::CheckLoopSound() {
         properties.m_loopMode = SE2_LOOP_MODE_LOOPING;
         properties.m_maxAudibleBehavior = SE2_MAX_AUDIBLE_MUTE;
         properties.m_streaming = true;
-        SI2::PlaySoundKit(soundData->m_loopSoundID, &position, &this->m_loopSound, &properties, 0, nullptr, 1, 0);
-        SI2::AttachToObject(&this->m_loopSound, this->m_obj->m_guid);
+        UnitSound& sound = this->MakeSound();
+        SI2::PlaySoundKit(soundData->m_loopSoundID, &position, &sound.m_loop, &properties, 0, nullptr, 1, 0);
+        SI2::AttachToObject(&sound.m_loop, this->m_obj->m_guid);
+        this->ReleaseSoundIfSilent();
         return;
     }
 
-    SI2::StopSound(&this->m_loopSound, 0, 0.5f, 1);
+    this->KillCreatureLoopSound();
 }
 
 SI2_SOUND_GROUP CGUnit_C::GetUnitSoundKitIndex(UNITSOUNDTYPE soundType) const {
@@ -614,11 +651,14 @@ void CGUnit_C::PlayEmoteSound(int32_t soundKitId, bool checkCVars, int32_t fileI
         SI2::DK_GetPlayerFilterName(this, properties.m_dspChainName, sizeof(properties.m_dspChainName));
     }
 
-    SI2::PlaySoundKit(soundKitId, atCharacter ? nullptr : &position, &this->m_reactionSound, &properties, 0, nullptr, 1, 0);
+    UnitSound& sound = this->MakeSound();
+    SI2::PlaySoundKit(soundKitId, atCharacter ? nullptr : &position, &sound.m_reaction, &properties, 0, nullptr, 1, 0);
 
     if (!atCharacter) {
-        SI2::AttachToObject(&this->m_reactionSound, this->m_obj->m_guid);
+        SI2::AttachToObject(&sound.m_reaction, this->m_obj->m_guid);
     }
+
+    this->ReleaseSoundIfSilent();
 }
 
 void CGUnit_C::PlayDismountSound() {
@@ -656,21 +696,23 @@ void CGUnit_C::OnAiReaction(int32_t reaction) {
         return;
     }
 
-    if (!this->m_soundData || SI2::IsPlaying(&this->m_aiSound)) {
+    if (!this->m_soundData || (this->m_sound && SI2::IsPlaying(&this->m_sound->m_ai))) {
         return;
     }
 
-    SI2SoundHandle* object = &this->m_npcSound;
-
-    if (SI2::IsPlaying(object) && reaction <= static_cast<int32_t>(this->m_reactionSoundPriority)) {
+    if (this->m_sound && SI2::IsPlaying(&this->m_sound->m_npc) && reaction <= static_cast<int32_t>(this->m_sound->m_reactionPriority)) {
         return;
     }
 
-    this->m_reactionSoundPriority = reaction;
+    // The priority is read only while the sound plays, so it has no use without the box.
+    if (this->m_sound) {
+        this->m_sound->m_reactionPriority = reaction;
+    }
+
     static CVar* s_enablePetSounds = CVar::Lookup("Sound_EnablePetSounds");
     int32_t soundKitId;
 
-    switch (this->m_reactionSoundPriority) {
+    switch (reaction) {
     case AI_REACTION_SOUND_AGGRO:
         if (s_enablePetSounds && !s_enablePetSounds->m_intValue && this->m_unit->unitFieldPetnumber) {
             return;
@@ -733,5 +775,8 @@ void CGUnit_C::OnAiReaction(int32_t reaction) {
         }
     }
 
-    SI2::PlaySoundKit(soundKitId, listenerAtCharacter ? nullptr : &position, object, &properties, 0, nullptr, 1, 0);
+    UnitSound& sound = this->MakeSound();
+    sound.m_reactionPriority = reaction;
+    SI2::PlaySoundKit(soundKitId, listenerAtCharacter ? nullptr : &position, &sound.m_npc, &properties, 0, nullptr, 1, 0);
+    this->ReleaseSoundIfSilent();
 }

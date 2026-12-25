@@ -21,7 +21,7 @@ struct ModelSurface {
     M2BLEND blend = M2BLEND_OPAQUE;
     /// ModelFileMaterial::flags.
     uint16_t materialFlags = 0;
-    /// ModelSection::boneInfluences. For 0 the vertices name no bone: ObjectGpu::firstBone is then the one CM2Model::PlaceBones gives
+    /// ModelSection::boneInfluences. For 0 the bones the vertices name are not read: ObjectGpu::firstBone is then the one CM2Model::PlaceBones gives
     /// for the section, and the model needs an object of its own for it.
     uint32_t boneInfluences = 4;
     /// Texture words (WorldRenderer::TextureWord), with the wrap of the ModelTexture and not that of the image, which models share. 0 for
