@@ -180,16 +180,16 @@ bool HasGround(const GrassChunk& chunk) {
 Under GroundUnder(const GrassChunk& chunk, uint32_t row, uint32_t column, float down, float across) {
     constexpr float CELL = GRASS_CELL_SIDE;
     constexpr float HALF = CELL / 2.0f;
-    // The corners of a cell, round it, and the two ends of each of its four triangles.
+    // The corners of a cell, round it from the one the cell is named by. The triangle of a side has the corner of its number
+    // and the next one: side 0 is on the row of the cell, 1 on the next column, 2 on the next row, 3 on its column.
     constexpr float ACROSS[4] = { 0.0f, CELL, CELL, 0.0f };
     constexpr float DOWN[4] = { 0.0f, 0.0f, CELL, CELL };
-    constexpr uint32_t ENDS[4][2] = { { 3, 0 }, { 0, 1 }, { 2, 3 }, { 1, 2 } };
     const uint32_t corners[4] = { Corner(row, column), Corner(row, column + 1), Corner(row + 1, column + 1), Corner(row + 1, column) };
 
     // The two diagonals of the cell part the four.
-    const uint32_t triangle = (down - across < 0.0f ? 1 : 0) + (across + down - CELL > 0.0f ? 2 : 0);
-    const uint32_t a = ENDS[triangle][0];
-    const uint32_t b = ENDS[triangle][1];
+    const bool isNear = across + down <= CELL;
+    const uint32_t a = across > down ? (isNear ? 0 : 1) : (isNear ? 3 : 2);
+    const uint32_t b = (a + 1) % 4;
 
     Under under;
     under.middle = Middle(row, column);
@@ -396,7 +396,14 @@ bool PlantGrass(const GrassChunk& chunk, std::span<const GrassPlant> list, const
     const auto runOfPlant = [&](const GrassPlant& plant) {
         const bool inCell = plant.row < GRASS_CELLS && plant.column < GRASS_CELLS && plant.down >= 0.0f && plant.down <= GRASS_CELL_SIDE && plant.across >= 0.0f
             && plant.across <= GRASS_CELL_SIDE;
-        return inCell && plant.doodad < doodads.size() ? runOf[plant.doodad] : NO_RUN;
+
+        if (!inCell || plant.doodad >= doodads.size()) {
+            return NO_RUN;
+        }
+
+        const Under under = GroundUnder(chunk, plant.row, plant.column, plant.down, plant.across);
+        const bool stands = std::isfinite(chunk.heights[under.middle]) && std::isfinite(chunk.heights[under.first]) && std::isfinite(chunk.heights[under.second]);
+        return stands ? runOf[plant.doodad] : NO_RUN;
     };
 
     // First the counts of each run, by part of the density.

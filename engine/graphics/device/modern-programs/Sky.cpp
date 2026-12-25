@@ -12,13 +12,6 @@ namespace {
 
 constexpr float HALF_TURN = 3.14159265358979f;
 
-/// How far under the eye the centre of the sphere is: the cosine of an eighth of a turn, so that the ring at a quarter of
-/// a half turn from the top is the horizon.
-constexpr float CENTRE_DEPTH = 0.70710678f;
-
-/// A planet is whole from this height on, at a distance of 1.
-constexpr float PLANET_FADE_HEIGHT = 1.0f / 30.0f;
-
 /// A glow that starts nearer to the sun than this would divide by nothing.
 constexpr float GLOW_START_MAX = 0.9999f;
 /// A start no cosine reaches.
@@ -132,12 +125,18 @@ Vector3 Unit(const Vector3& v, const Vector3& otherwise) {
     return { v.x / length, v.y / length, v.z / length };
 }
 
-/// A point of the sphere, @p turn half turns from the top and @p around half turns around.
-Vector3 OnSphere(float turn, float around) {
+/// A point of the sphere, @p turn half turns from the top and @p around half turns around, from an eye that is @p eye over
+/// the centre.
+Vector3 OnSphere(float eye, float turn, float around) {
     const float theta = turn * HALF_TURN;
     const float phi = around * HALF_TURN;
     const float ring = std::sin(theta);
-    return { std::sin(phi) * ring, std::cos(phi) * ring, std::cos(theta) - CENTRE_DEPTH };
+    return { std::sin(phi) * ring, std::cos(phi) * ring, std::cos(theta) - eye };
+}
+
+bool IsSound(const SkyShape& shape) {
+    const auto segments = [](uint32_t count) { return count >= 3 && count <= SKY_MOST_SEGMENTS; };
+    return segments(shape.domeSegments) && segments(shape.cloudSegments) && shape.eye >= 0.0f && shape.eye <= SKY_HIGHEST_EYE && std::isfinite(shape.cloudReach);
 }
 
 /// Whether heights go down the sphere: from its top on, each a number and greater than the one before, none past the bottom.
@@ -304,8 +303,8 @@ void PlanSky(const SkySettings& settings, const SkyInputs& inputs, SkyPlan& plan
             continue;
         }
 
-        // A box that weighs everything hides what is behind it, unless its row says to keep it.
-        if (box.weight > 0.99f && !(box.flags & SKY_BOX_WITH_DOME)) {
+        // A whole box hides what is behind it, unless its row says to keep it.
+        if (box.weight >= inputs.wholeBox && !(box.flags & SKY_BOX_WITH_DOME)) {
             behind = false;
         }
 
@@ -359,111 +358,128 @@ void PlanSky(const SkySettings& settings, const SkyInputs& inputs, SkyPlan& plan
 // The meshes
 // ---------------------------------------------------------------------------------------------------------------
 
-bool MakeSkyDome(std::span<const float> heights, std::span<Vector3> places, std::span<uint16_t> indices) {
-    if (heights.size() != SKY_DOME_HEIGHTS || !GoDown(heights) || heights.back() != 1.0f || places.size() < SKY_DOME_VERTICES || indices.size() < SKY_DOME_INDICES) {
+float SkyHorizon(const SkyShape& shape) {
+    return std::acos(shape.eye) / HALF_TURN;
+}
+
+bool MakeSkyDome(const SkyShape& shape, std::span<const float> heights, std::span<Vector3> places, std::span<uint16_t> indices) {
+    if (!IsSound(shape) || heights.size() != SKY_DOME_HEIGHTS || !GoDown(heights) || heights.back() != 1.0f || places.size() < SkyDomeVertices(shape) || indices.size() < SkyDomeIndices(shape)) {
         return false;
     }
 
-    const uint32_t bottom = SKY_DOME_VERTICES - 1;
-    places[0] = OnSphere(0.0f, 0.0f);
-    places[bottom] = OnSphere(1.0f, 0.0f);
+    const uint32_t segments = shape.domeSegments;
+    const uint32_t bottom = SkyDomeVertices(shape) - 1;
+    places[0] = OnSphere(shape.eye, 0.0f, 0.0f);
+    places[bottom] = OnSphere(shape.eye, 1.0f, 0.0f);
 
     for (uint32_t ring = 0; ring < SKY_DOME_RINGS; ring++) {
-        for (uint32_t i = 0; i < SKY_DOME_SEGMENTS; i++) {
-            places[1 + ring * SKY_DOME_SEGMENTS + i] = OnSphere(heights[1 + ring], 2.0f * static_cast<float>(i) / SKY_DOME_SEGMENTS);
+        for (uint32_t i = 0; i < segments; i++) {
+            places[1 + ring * segments + i] = OnSphere(shape.eye, heights[1 + ring], 2.0f * static_cast<float>(i) / static_cast<float>(segments));
         }
     }
 
-    uint16_t* next = Fan(indices.data(), 0, 1, SKY_DOME_SEGMENTS);
+    uint16_t* next = Fan(indices.data(), 0, 1, segments);
 
     for (uint32_t ring = 0; ring + 1 < SKY_DOME_RINGS; ring++) {
-        next = Strip(next, 1 + ring * SKY_DOME_SEGMENTS, 1 + (ring + 1) * SKY_DOME_SEGMENTS, SKY_DOME_SEGMENTS);
+        next = Strip(next, 1 + ring * segments, 1 + (ring + 1) * segments, segments);
     }
 
-    Fan(next, bottom, 1 + (SKY_DOME_RINGS - 1) * SKY_DOME_SEGMENTS, SKY_DOME_SEGMENTS);
+    Fan(next, bottom, 1 + (SKY_DOME_RINGS - 1) * segments, segments);
     return true;
 }
 
-bool FillSkyDomeColours(const SkyLight& light, std::span<std::byte> to) {
+bool FillSkyDomeColours(const SkyShape& shape, const SkyLight& light, std::span<std::byte> to) {
+    if (!IsSound(shape)) {
+        return false;
+    }
+
     const SkyColours& colours = light.colours;
     const Vector3 rings[SKY_DOME_RINGS] = { colours.middle, colours.upperBand, colours.lowerBand, colours.smog, colours.fog };
-    std::array<Colour, SKY_DOME_VERTICES> vertices;
+    const uint32_t count = SkyDomeVertices(shape);
+    std::array<Colour, SkyDomeVertices({ .domeSegments = SKY_MOST_SEGMENTS })> vertices;
     vertices[0] = ColourOf(colours.top, 1.0f);
-    vertices[SKY_DOME_VERTICES - 1] = ColourOf(colours.fog, 1.0f);
+    vertices[count - 1] = ColourOf(colours.fog, 1.0f);
 
     for (uint32_t ring = 0; ring < SKY_DOME_RINGS; ring++) {
-        for (uint32_t i = 0; i < SKY_DOME_SEGMENTS; i++) {
-            vertices[1 + ring * SKY_DOME_SEGMENTS + i] = ColourOf(rings[ring], 1.0f);
+        for (uint32_t i = 0; i < shape.domeSegments; i++) {
+            vertices[1 + ring * shape.domeSegments + i] = ColourOf(rings[ring], 1.0f);
         }
     }
 
-    return GiveAll(vertices, to);
+    return GiveAll(std::span<const Colour>(vertices).first(count), to);
 }
 
-bool MakeSkyBand(std::span<Vector3> places, std::span<uint16_t> indices) {
-    if (places.size() < SKY_BAND_VERTICES || indices.size() < SKY_BAND_INDICES) {
+bool MakeSkyBand(const SkyShape& shape, std::span<Vector3> places, std::span<uint16_t> indices) {
+    if (!IsSound(shape) || places.size() < SkyBandVertices(shape) || indices.size() < SkyBandIndices(shape)) {
         return false;
     }
 
     // The top ring is on the sphere too, at the height the band ends.
-    const float horizon = std::sin(0.25f * HALF_TURN);
-    const float top = std::acos(SKY_BAND_TOP * horizon + CENTRE_DEPTH) / HALF_TURN;
-    places[0] = OnSphere(1.0f, 0.0f);
+    const uint32_t segments = shape.domeSegments;
+    const float horizon = SkyHorizon(shape);
+    const float top = std::acos(SKY_BAND_TOP * std::sin(horizon * HALF_TURN) + shape.eye) / HALF_TURN;
+    places[0] = OnSphere(shape.eye, 1.0f, 0.0f);
 
-    for (uint32_t i = 0; i < SKY_DOME_SEGMENTS; i++) {
-        const float around = 2.0f * static_cast<float>(i) / SKY_DOME_SEGMENTS;
-        places[1 + i] = OnSphere(0.25f, around);
-        places[1 + SKY_DOME_SEGMENTS + i] = OnSphere(top, around);
+    for (uint32_t i = 0; i < segments; i++) {
+        const float around = 2.0f * static_cast<float>(i) / static_cast<float>(segments);
+        places[1 + i] = OnSphere(shape.eye, horizon, around);
+        places[1 + segments + i] = OnSphere(shape.eye, top, around);
     }
 
-    uint16_t* next = Fan(indices.data(), 0, 1, SKY_DOME_SEGMENTS);
-    Strip(next, 1 + SKY_DOME_SEGMENTS, 1, SKY_DOME_SEGMENTS);
+    uint16_t* next = Fan(indices.data(), 0, 1, segments);
+    Strip(next, 1 + segments, 1, segments);
     return true;
 }
 
-bool FillSkyBandColours(const SkyLight& light, float alpha, std::span<std::byte> to) {
-    std::array<Colour, SKY_BAND_VERTICES> vertices;
-    const float whole = Share(alpha);
-
-    for (uint32_t i = 0; i < SKY_BAND_VERTICES; i++) {
-        vertices[i] = ColourOf(light.bandColour, i <= SKY_DOME_SEGMENTS ? whole : 0.0f);
+bool FillSkyBandColours(const SkyShape& shape, const SkyLight& light, float alpha, std::span<std::byte> to) {
+    if (!IsSound(shape)) {
+        return false;
     }
 
-    return GiveAll(vertices, to);
+    const uint32_t count = SkyBandVertices(shape);
+    std::array<Colour, SkyBandVertices({ .domeSegments = SKY_MOST_SEGMENTS })> vertices;
+    const float whole = Share(alpha);
+
+    for (uint32_t i = 0; i < count; i++) {
+        vertices[i] = ColourOf(light.bandColour, i <= shape.domeSegments ? whole : 0.0f);
+    }
+
+    return GiveAll(std::span<const Colour>(vertices).first(count), to);
 }
 
-bool MakeSkyClouds(std::span<const float> heights, std::span<Vector3> places, std::span<uint16_t> indices) {
-    if (heights.size() < 2 || heights.size() > SKY_MOST_CLOUD_ROWS || !GoDown(heights) || heights.back() == 1.0f) {
+bool MakeSkyClouds(const SkyShape& shape, std::span<const float> heights, std::span<Vector3> places, std::span<uint16_t> indices) {
+    if (!IsSound(shape) || heights.size() < 2 || heights.size() > SKY_MOST_CLOUD_ROWS || !GoDown(heights) || heights.back() == 1.0f) {
         return false;
     }
 
     const uint32_t rows = static_cast<uint32_t>(heights.size());
 
-    if (places.size() < SkyCloudVertices(rows) || indices.size() < SkyCloudIndices(rows)) {
+    if (places.size() < SkyCloudVertices(shape, rows) || indices.size() < SkyCloudIndices(shape, rows)) {
         return false;
     }
 
-    places[0] = OnSphere(0.0f, 0.0f);
+    const uint32_t segments = shape.cloudSegments;
+    places[0] = OnSphere(shape.eye, 0.0f, 0.0f);
 
     for (uint32_t row = 1; row < rows; row++) {
-        for (uint32_t i = 0; i < SKY_CLOUD_SEGMENTS; i++) {
-            places[1 + (row - 1) * SKY_CLOUD_SEGMENTS + i] = OnSphere(heights[row], 2.0f * static_cast<float>(i) / SKY_CLOUD_SEGMENTS);
+        for (uint32_t i = 0; i < segments; i++) {
+            places[1 + (row - 1) * segments + i] = OnSphere(shape.eye, heights[row], 2.0f * static_cast<float>(i) / static_cast<float>(segments));
         }
     }
 
-    uint16_t* next = Fan(indices.data(), 0, 1, SKY_CLOUD_SEGMENTS);
+    uint16_t* next = Fan(indices.data(), 0, 1, segments);
 
     for (uint32_t row = 1; row + 1 < rows; row++) {
-        next = Strip(next, 1 + (row - 1) * SKY_CLOUD_SEGMENTS, 1 + row * SKY_CLOUD_SEGMENTS, SKY_CLOUD_SEGMENTS);
+        next = Strip(next, 1 + (row - 1) * segments, 1 + row * segments, segments);
     }
 
     return true;
 }
 
-bool FillSkyCloudVertices(const SkyLight& light, std::span<const float> alphas, Vector2 drift, std::span<std::byte> to) {
+bool FillSkyCloudVertices(const SkyShape& shape, const SkyLight& light, std::span<const float> alphas, Vector2 drift, std::span<std::byte> to) {
     const bool shares = std::all_of(alphas.begin(), alphas.end(), [](float alpha) { return alpha >= 0.0f && alpha <= 1.0f; });
 
-    if (alphas.size() < 2 || alphas.size() > SKY_MOST_CLOUD_ROWS || !shares) {
+    if (!IsSound(shape) || alphas.size() < 2 || alphas.size() > SKY_MOST_CLOUD_ROWS || !shares) {
         return false;
     }
 
@@ -475,12 +491,12 @@ bool FillSkyCloudVertices(const SkyLight& light, std::span<const float> alphas, 
     static_assert(sizeof(Vertex) == SKY_CLOUD_VERTEX_BYTES);
 
     const uint32_t rows = static_cast<uint32_t>(alphas.size());
-    std::array<Vertex, SkyCloudVertices(SKY_MOST_CLOUD_ROWS)> vertices;
+    std::array<Vertex, SkyCloudVertices({ .cloudSegments = SKY_MOST_SEGMENTS }, SKY_MOST_CLOUD_ROWS)> vertices;
     const float density = Share(light.cloudDensity);
     const Vector3 colour = BeforeRaised(light.cloudColour, light.linear);
 
     const auto vertex = [&](uint32_t row, float around) {
-        const float reach = 0.5f * static_cast<float>(row) / static_cast<float>(rows - 1);
+        const float reach = shape.cloudReach * static_cast<float>(row) / static_cast<float>(rows - 1);
         const float phi = around * HALF_TURN;
         return Vertex{ ColourOf(colour, alphas[row] * density), { std::sin(phi) * reach + 0.5f + drift.x, std::cos(phi) * reach + 0.5f + drift.y } };
     };
@@ -488,12 +504,12 @@ bool FillSkyCloudVertices(const SkyLight& light, std::span<const float> alphas, 
     vertices[0] = vertex(0, 0.0f);
 
     for (uint32_t row = 1; row < rows; row++) {
-        for (uint32_t i = 0; i < SKY_CLOUD_SEGMENTS; i++) {
-            vertices[1 + (row - 1) * SKY_CLOUD_SEGMENTS + i] = vertex(row, 2.0f * static_cast<float>(i) / SKY_CLOUD_SEGMENTS);
+        for (uint32_t i = 0; i < shape.cloudSegments; i++) {
+            vertices[1 + (row - 1) * shape.cloudSegments + i] = vertex(row, 2.0f * static_cast<float>(i) / static_cast<float>(shape.cloudSegments));
         }
     }
 
-    return GiveAll(std::span<const Vertex>(vertices).first(SkyCloudVertices(rows)), to);
+    return GiveAll(std::span<const Vertex>(vertices).first(SkyCloudVertices(shape, rows)), to);
 }
 
 bool FillSkyPlanetVertices(const SkyPlanet& planet, float alpha, bool linear, std::span<std::byte> to) {
@@ -504,6 +520,10 @@ bool FillSkyPlanetVertices(const SkyPlanet& planet, float alpha, bool linear, st
     };
 
     static_assert(sizeof(Vertex) == SKY_PLANET_VERTEX_BYTES);
+
+    if (!(planet.fadeHeight > 0.0f && planet.fadeHeight <= 1.0f)) {
+        return false;
+    }
 
     const Vector3 toward = Unit(planet.toward, { 0.0f, 0.0f, 1.0f });
     const Vector3 right = Unit(Cross({ 0.0f, 0.0f, 1.0f }, toward), { 1.0f, 0.0f, 0.0f });
@@ -516,7 +536,7 @@ bool FillSkyPlanetVertices(const SkyPlanet& planet, float alpha, bool linear, st
         const float across = i & 1 ? half : -half;
         const float down = i & 2 ? -half : half;
         const Vector3 place = { toward.x + right.x * across + up.x * down, toward.y + right.y * across + up.y * down, toward.z + right.z * across + up.z * down };
-        const float seen = Share(place.z / PLANET_FADE_HEIGHT);
+        const float seen = Share(place.z / planet.fadeHeight);
         vertices[i] = { place, ColourOf(colour, Share(alpha) * seen), { i & 1 ? 1.0f : 0.0f, i & 2 ? 1.0f : 0.0f } };
     }
 

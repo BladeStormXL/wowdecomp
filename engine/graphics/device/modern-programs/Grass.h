@@ -61,7 +61,7 @@ constexpr uint32_t LARGEST_GRASS_LAMP_PICTURE = 2048;
  *                                  here: the caller holds it to what its map keeps loaded.
  *     lampPictureSize above 1024   a finer light of the lamps: 20 bytes a texel, 80 MB at 2048, the most taken.
  *
- * groundEffectDensity, groundEffectDist and groundEffectFade are settings of the newer client; what the third one counts is
+ * groundEffectDensity, groundEffectDist and groundEffectFade are names of settings of the game; what the third one counts is
  * a guess. The others are ours.
  */
 struct GrassSettings {
@@ -73,8 +73,8 @@ struct GrassSettings {
     float groundEffectDist = 320.0f;
     /// Where the plants start to fade, by a dither, up to groundEffectDist; 0 or less: from the eye on. At
     /// groundEffectDist or past it they end at once, on a line that shows: how long the fade is at least is the caller's
-    /// to hold.
-    float groundEffectFade = 272.0f;
+    /// to hold. The default is chosen: the last eighth of the way.
+    float groundEffectFade = 280.0f;
     /// The density of the chunks at groundEffectDist: from thinFrom on, a chunk takes fewer plants the farther it is.
     /// The same as groundEffectDensity or more: no thinning. Counted by GRASS_DENSITY_STEP as well; under one step the
     /// farthest chunks draw nothing.
@@ -125,7 +125,7 @@ struct GrassWays {
 /// What is chosen and is no setting.
 struct GrassValues {
     /// The side of the square the picture of the lamps covers, in the units of ground space. 0: twice groundEffectDist,
-    /// so that every plant drawn is inside it. What the newer client takes is not known.
+    /// so that every plant drawn is inside it.
     float lampSpan = 0.0f;
     /// The picture is seen from this far above the eye, and holds what lies down to lampDeep under that.
     float lampAbove = 1500.0f;
@@ -205,9 +205,10 @@ struct GrassPlant {
     uint8_t column = 0;
     /// Its number in GrassChunk::doodads.
     uint8_t doodad = 0;
-    /// Every density above this one draws the plant, of GrassPlanting::density: 0 is the last to go. It never falls along
-    /// the list, and is under that density: a plant with a lower one than the plant before it is taken to have the same, one
-    /// that is too high the highest.
+    /// When the plant comes as the density grows, under GrassPlanting::density: 0 is the last to go. GrassCount brings a
+    /// density down to a whole part of the planted one, of GRASS_DENSITY_STEPS, so the plant is drawn from the first of these
+    /// above this number on. It never falls along the list, and is under GrassPlanting::density: a plant with a lower one
+    /// than the plant before it is taken to have the same, one that is too high the highest.
     uint8_t density = 0;
     /// Its place in the cell, along the rows and along the columns, 0 to GRASS_CELL_SIDE.
     float down = 0.0f;
@@ -327,8 +328,8 @@ struct GrassPlanted {
  * The same list gives the same bytes in every run and on every thread; nothing is kept and no memory is taken beyond what
  * is given and a few kilobytes of the stack.
  *
- * A plant that is in no cell of the chunk, or whose doodad is not there or has no model, is left out, and keeps its rank in
- * the count of the phases.
+ * A plant that is in no cell of the chunk, whose doodad is not there or has no model, or whose ground has a height that is no
+ * number or without end, is left out, and keeps its rank in the count of the phases.
  *
  * @param list    a plant of a low GrassPlant::density first; a good list spreads those of each density over the whole chunk
  * @param plants  room for the plants, as many as @p list has at most; ordered by run
@@ -355,8 +356,7 @@ struct GrassMoment {
     /// The time of the wind, in seconds from any start: it is brought back to one turn of the sway here, in doubles, so
     /// nothing jumps however long it runs. A plant sways once in 6.3 seconds.
     double time = 0.0;
-    /// How strong the wind is: 1 at rest, where a plant still moves by 0.06 of a unit. What the newer client gives is not
-    /// known.
+    /// How strong the wind is: 1 at rest, where a plant still moves by 0.06 of a unit. What a weather should give is not known.
     float wind = 1.0f;
     /// Who pushes the plants aside: the place of its feet, in ground space, how strongly and from how far. Without a reach
     /// and a strength above 0: nobody.

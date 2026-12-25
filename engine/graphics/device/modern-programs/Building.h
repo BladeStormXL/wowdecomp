@@ -95,7 +95,7 @@ struct BuildingLight {
     /// The sun in the rooms: none.
     Vector3 sunColour;
     /// Not the light of the frame where the light of outside falls: these two in place of the colours of Frame::light, the
-    /// ambient on all sides. For what the game lights otherwise, such as the windows. Off: the light of the frame.
+    /// ambient on all sides. For what the caller lights otherwise, such as the windows. Off: the light of the frame.
     bool ownOutside = false;
     Vector3 outsideAmbient;
     Vector3 outsideSunColour;

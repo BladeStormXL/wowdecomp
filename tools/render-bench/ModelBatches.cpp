@@ -17,6 +17,7 @@
 #include "engine/models/M2Shared.h"
 #include "engine/models/ModelBatchSurfaces.h"
 #include "engine/models/ModelFilePrograms.h"
+#include "engine/models/ModelStockShaders.h"
 #include "engine/models/data/ModelRead.h"
 #include "tools/render-bench/ModelUse.h"
 #include "tools/render-bench/Startup.h"
@@ -375,7 +376,8 @@ void Check::CountStockRefusals(const ModelData& model, const ModelDrawnBatches& 
     for (const ModelDrawnBatch& one : drawn.batches) {
         const ModelBatch& batch = one.batch;
         ModernPrograms::ProgramPair programs;
-        const ModernPrograms::ModelChoice choice = ModernPrograms::ChooseModelPrograms(ModernPrograms::MakeModelKind(ModelFilePrograms::MaterialOf(model, drawn, one), ModernPrograms::ModelVertices::OneBone, {}, {}), programs);
+        const ModernPrograms::ModelMaterial newer = ModelFilePrograms::MaterialOf(model, drawn, one);
+        const ModernPrograms::ModelChoice choice = ModernPrograms::ChooseModelPrograms(ModernPrograms::MakeModelKind(newer, ModernPrograms::ModelVertices::OneBone, {}, {}), programs);
 
         if (choice == ModernPrograms::ModelChoice::Chosen) {
             continue;
@@ -384,7 +386,7 @@ void Check::CountStockRefusals(const ModelData& model, const ModelDrawnBatches& 
         const uint32_t blend = model.materials[batch.material].blend;
         char text[128];
 
-        if (choice == ModernPrograms::ModelChoice::StockCombiner) {
+        if (newer.shader == SHADER_OF_NO_PROGRAM) {
             const char* const second = batch.stageCount > 1 ? OPERATIONS[batch.effect & 7] : "";
             snprintf(text, sizeof(text), "%u textures, %s%s%s, blend %u", batch.stageCount, OPERATIONS[batch.effect >> 4 & 7], *second ? " then " : "", second, blend);
         } else {

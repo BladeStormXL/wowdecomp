@@ -261,7 +261,7 @@ bool IOMopaqSectorReadUnit::DecompressBlocks(IOMopaqSectorReadUnit* unit, uint32
             buffer.m_input = source;
             buffer.m_inputSize = compressedSize;
 
-            if (blast(System_SComp::PkwareBufferRead, &buffer, System_SComp::PkwareBufferWrite, &buffer)) {
+            if (blast(System_SComp::PkwareBufferRead, &buffer, System_SComp::PkwareBufferWrite, &buffer, nullptr, nullptr)) {
                 return false;
             }
 

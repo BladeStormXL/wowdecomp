@@ -1,6 +1,6 @@
 // Checks MakeGroundFogs on states made here: which fogs a place has, their order and weights, the units and the
 // neutral values of their numbers, the colours of the first one, that nothing jumps while the time goes from one row to
-// the next, and that no number is ever not finite.
+// the next, and that no number is ever not finite. And that the plants of a chunk stay where they are.
 //
 //   GroundFogsTest
 //
@@ -8,6 +8,7 @@
 
 #include <algorithm>
 #include <array>
+#include <bit>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
@@ -17,8 +18,10 @@
 #include <random>
 #include <source_location>
 #include <span>
+#include <vector>
 #include "game/world/lighting/LightState.h"
 #include "game/world/terrain/GroundFogs.h"
+#include "game/world/terrain/GroundPlants.h"
 
 namespace {
 
@@ -237,7 +240,7 @@ void CheckOneCover() {
     Expect(Near(fog.density, 0.003f, 1.0e-9f) && Near(fog.heightDensity, 0.0015f, 1.0e-9f), "the densities are for a yard");
     Expect(fog.height == 50.0f && fog.heightRange == 1.0f / 300.0f, "the plane and the band");
     Expect(fog.colourDistance == 2000.0f && fog.colourStart == 0.0f, "the distance of the far colour");
-    Expect(fog.heightCurve == std::array<float, 4>{ 0.00255f, 0.50607f, 0.36676f, 0.11429f }, "the curve of the height");
+    Expect(fog.heightCurve == std::array<float, 4>{ 0.11429f, 0.36676f, 0.50607f, 0.00255f }, "the curve of the height, the third power first");
     Expect(fog.sunStrength == 0.0f && fog.sunCone == 0.0f, "a sun without a colour is no sun, whatever its strength and its cone");
     Expect(fog.start == 0.0f && fog.end == neutral.end && fog.offset == 0.0f && fog.heightSlack == 0.0f && fog.endShare == 1.0f && fog.endFar == 1.0f && fog.endNear == 0.0f, "the rest is neutral");
     Expect(IsSound(list) && BlockIsFinite(list), "one cover: sound");
@@ -551,7 +554,7 @@ void CheckTimes() {
     AddCover(state, full, sunny, 0.0f, 1.0f);
     GroundFog fog = FogsOf(state).fogs[0];
     Expect(fog.weight == 1.0f && fog.density == 3.0f / 1000.0f && fog.heightDensity == 1.5f / 1000.0f && fog.height == 50.0f && fog.heightRange == 1.0f / 300.0f && fog.colourDistance == 2000.0f && fog.sunStrength == 0.0f &&
-            fog.heightCurve == std::array<float, 4>{ 0.00255f, 0.50607f, 0.36676f, 0.11429f } && Same(fog.nearColour, Rgb(0x5F, 0x4C, 0x5A)) && Same(fog.lowFarColour, Rgb(0x85, 0x68, 0x5C)),
+            fog.heightCurve == std::array<float, 4>{ 0.11429f, 0.36676f, 0.50607f, 0.00255f } && Same(fog.nearColour, Rgb(0x5F, 0x4C, 0x5A)) && Same(fog.lowFarColour, Rgb(0x85, 0x68, 0x5C)),
         "at the row before the fog is that row");
     state.covers[0].t = 1.0f;
     fog = FogsOf(state).fogs[0];
@@ -798,8 +801,8 @@ LightDataRow OtherFullRow() {
     row.sunFogAngle = 0.5f;
     row.sunFogStrength = 1.0f;
     row.fogHeightCoefficients[0] = 0.0f;
-    row.fogHeightCoefficients[1] = 1.0f;
-    row.fogHeightCoefficients[2] = 0.0f;
+    row.fogHeightCoefficients[1] = 0.0f;
+    row.fogHeightCoefficients[2] = 1.0f;
     row.fogHeightCoefficients[3] = 0.0f;
     return row;
 }
@@ -955,9 +958,9 @@ void CheckRandomSweeps() {
             row.sunFogStrength = number(0.1f, 1.0f);
 
             if (below(3)) {
-                const float square = number(0.0f, 1.0f);
-                row.fogHeightCoefficients[1] = square;
-                row.fogHeightCoefficients[2] = 1.0f - square;
+                const float straight = number(0.0f, 1.0f);
+                row.fogHeightCoefficients[1] = straight;
+                row.fogHeightCoefficients[2] = 1.0f - straight;
             }
         }
 
@@ -1018,6 +1021,43 @@ void CheckAnyState() {
     Expect(covered > 50000 && mixed > 50000, "the random states reach the mixes");
 }
 
+/// The plants of a chunk that has all of it: two layers, a hole, an empty cell, a doodad that is not known and a steep part. The number
+/// is that of the list as it is: another one means that plants moved on the maps.
+void CheckPlants() {
+    std::vector<float> heights(ModernPrograms::GRASS_CHUNK_VERTICES);
+
+    for (size_t i = 0; i < heights.size(); i++) {
+        heights[i] = i % 17 == 4 ? 9.0f : static_cast<float>(i % 7) * 0.125f;
+    }
+
+    GroundCover::Effect meadow = { .density = 12, .doodads = { { { true, 0.5f, 1.5f }, { true, 0.75f, 1.0f }, { false }, { true } } }, .weights = { 50.0f, 25.0f, 15.0f, 10.0f } };
+    GroundCover::Effect moss = { .density = 0, .doodads = { { { true, 0.25f, 0.5f } } }, .weights = { 1.0f } };
+    GroundCover cover;
+    cover.effects = { &meadow, &moss };
+    cover.layers[3].fill(1);
+    cover.holes[1] = 0x20;
+    cover.empty[6] = 0x03;
+
+    ModernPrograms::GrassChunk chunk;
+    chunk.column = 517;
+    chunk.row = 498;
+    chunk.heights = heights;
+    std::vector<ModernPrograms::GrassPlant> plants;
+    SetGroundPlants(chunk, cover, 256, plants);
+    uint64_t hash = 0xCBF29CE484222325;
+
+    for (const ModernPrograms::GrassPlant& plant : plants) {
+        const std::array<uint32_t, 8> numbers = { plant.row, plant.column, plant.doodad, plant.density, std::bit_cast<uint32_t>(plant.down), std::bit_cast<uint32_t>(plant.across), std::bit_cast<uint32_t>(plant.turn),
+            std::bit_cast<uint32_t>(plant.size) };
+
+        for (const uint32_t number : numbers) {
+            hash = (hash ^ number) * 0x100000001B3;
+        }
+    }
+
+    Expect(plants.size() == 1972 && hash == 0x974C6DEC09AB1D32, "the plants of a chunk are where they were");
+}
+
 } // namespace
 
 int main() {
@@ -1035,6 +1075,7 @@ int main() {
     CheckRoom();
     CheckRandomSweeps();
     CheckAnyState();
+    CheckPlants();
     printf("%u checks, %u failed\n", s_checks, s_failed);
     return s_failed ? 1 : 0;
 }

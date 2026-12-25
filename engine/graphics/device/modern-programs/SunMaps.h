@@ -100,9 +100,7 @@ struct SunMapValues {
     /// than asked, and wider in the far maps and in small ones (SunMap::edge says how wide). 0: every map as the program and
     /// the splits make it, its edge narrower the larger PassSettings::shadowTextureSize is. Held under LARGEST_SOFT_EDGE.
     ///
-    /// The default is measured in the newer client, with three maps of 2048 and its soft shadows on: 0.19 to 0.25 at 30 from
-    /// the eye, 0.16 to 0.28 at 20 to 24, the same whether what casts is 1 or 270 away. Nothing was measured nearer than 20
-    /// or farther than 35: that the near ground takes the same width is a choice made here.
+    /// The default is a chosen width, the same at every distance and whatever is far or near of what casts.
     float softEdge = 0.22f;
 };
 
