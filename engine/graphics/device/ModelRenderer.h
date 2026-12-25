@@ -115,6 +115,11 @@ class ModelRenderer {
      */
     virtual Kind FindKind(const ModernPrograms::ModelMaterial& material, ModernPrograms::ModelVertices vertices, bool namesBones, ModelCover cover) = 0;
     /**
+     * Asks ahead for what a part of this kind that is not blended needs to fade, ModelCover::DepthOnly and Faded, for the targets of
+     * now: it is made once nothing is left to make of what is drawn already.
+     */
+    virtual void AskFaded(const ModernPrograms::ModelMaterial& material, ModernPrograms::ModelVertices vertices, bool namesBones) = 0;
+    /**
      * The same for the targets the models of the world were last drawn into, whatever is drawn now: Later as long as none was. It
      * asks for what is missing, and nothing else: no memory is kept in use by it.
      */

@@ -26,10 +26,11 @@ class GroundPipelines {
      * On the main thread. It never waits.
      *
      * @param refused  set when the driver refused it, for who has another one to draw with: the log says nothing of it then
+     * @param ahead    nothing is drawn with it yet: it is made once nothing else is left to make, or as soon as it is asked for without
      * @return null while the pipeline is not ready: it is asked for, again now and then when the driver had no memory for it; and
      *         always when the driver refused it
      */
-    VkPipeline Get(const PipelineDesc& desc, bool* refused = nullptr);
+    VkPipeline Get(const PipelineDesc& desc, bool* refused = nullptr, bool ahead = false);
     VkPipeline GetCompute(const Program* program);
     /**
      * The program of a SPIR-V module of others, entry point "main", made by the same thread: these are large, and the driver takes
@@ -57,6 +58,8 @@ class GroundPipelines {
         bool refused = false;
         /// Of the main thread alone.
         bool ready = false;
+        /// Of the main thread alone: it was asked for ahead, and not without since.
+        bool ahead = false;
         VkPipeline pipeline = VK_NULL_HANDLE;
         /// With m_mutex held, until it is made.
         bool made = false;
@@ -70,6 +73,8 @@ class GroundPipelines {
 
     VkPipeline Take(Entry& entry);
     void Ask(Entry& entry);
+    /// Puts one that was asked for ahead before the others of its kind.
+    void Hurry(Entry& entry);
     void Run();
 
     Pipelines* m_pipelines = nullptr;
@@ -78,6 +83,8 @@ class GroundPipelines {
     mutable std::mutex m_mutex;
     std::condition_variable m_work;
     std::deque<Entry*> m_queue;
+    /// Those asked for ahead: they are made once m_queue is empty.
+    std::deque<Entry*> m_later;
     bool m_stop = false;
     std::thread m_thread;
 };

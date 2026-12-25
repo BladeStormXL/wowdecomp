@@ -43,6 +43,14 @@ ModelRenderer::Kind ModelRendererVulkan::FindKind(const ModernPrograms::ModelMat
     return kind;
 }
 
+void ModelRendererVulkan::AskFaded(const ModernPrograms::ModelMaterial& material, ModernPrograms::ModelVertices vertices, bool namesBones) {
+    JOBS_ASSERT_SERIAL();
+
+    if (this->m_device.m_context) {
+        this->m_models.AskFaded(material, vertices, namesBones, this->m_device.m_world->CurrentFormats());
+    }
+}
+
 ModelRenderer::Kind ModelRendererVulkan::FindWorldKind(const ModernPrograms::ModelMaterial& material, ModernPrograms::ModelVertices vertices, bool namesBones) {
     JOBS_ASSERT_SERIAL();
 

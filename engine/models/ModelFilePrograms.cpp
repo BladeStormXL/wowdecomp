@@ -607,14 +607,17 @@ ModelRenderer::Kind WorldKindOf(ModelRenderer& renderer, const CM2Model& model, 
 void AskFaded(ModelRenderer& renderer, const CM2Model& model, const ModelFileSurfaces& file) {
     for (const ModelFileBatch& batch : file.batches) {
         if (batch.material.blend <= Modern::ModelBlend::CutOut) {
-            CanFade(renderer, batch.material, { batch.vertices, batch.namesBones });
+            renderer.AskFaded(batch.material, batch.vertices, batch.namesBones);
         }
     }
 
     if (model.m_optGeo) {
         for (const M2BatchRange& range : model.m_optGeo->m_batchRanges) {
-            if (file.batches[range.m_first].material.blend <= Modern::ModelBlend::CutOut) {
-                CanFade(renderer, file.batches[range.m_first].material, SkinningOf(file, range.m_first, range.m_last));
+            const Modern::ModelMaterial& material = file.batches[range.m_first].material;
+
+            if (material.blend <= Modern::ModelBlend::CutOut) {
+                const Skinning skinning = SkinningOf(file, range.m_first, range.m_last);
+                renderer.AskFaded(material, skinning.vertices, skinning.namesBones);
             }
         }
     }

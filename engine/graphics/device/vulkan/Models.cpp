@@ -395,7 +395,7 @@ PipelineDesc Models::Describe(const FoundPrograms& programs, const Modern::Model
     return desc;
 }
 
-Models::Choice Models::FindChoice(const Modern::ModelMaterial& material, Modern::ModelVertices vertices, bool namesBones, ModelCover cover, const TargetFormats& targets) {
+Models::Choice Models::FindChoice(const Modern::ModelMaterial& material, Modern::ModelVertices vertices, bool namesBones, ModelCover cover, const TargetFormats& targets, bool ahead) {
     auto seen = std::ranges::find(this->m_targetsSeen, targets);
 
     if (seen == this->m_targetsSeen.end()) {
@@ -446,7 +446,7 @@ Models::Choice Models::FindChoice(const Modern::ModelMaterial& material, Modern:
     bool isRefused = pair->found.state == FoundPrograms::State::Never;
 
     if (pair->found.state == FoundPrograms::State::Ready) {
-        choice.pipeline = this->m_maker.Get(this->Describe(pair->found, kind, namesBones, cover, targets), &isRefused);
+        choice.pipeline = this->m_maker.Get(this->Describe(pair->found, kind, namesBones, cover, targets), &isRefused, ahead);
     }
 
     choice.lightIsOfDraw = Modern::ModelLightIsOfDraw(kind);
@@ -482,6 +482,13 @@ ModelRenderer::Kind Models::FindKind(const Modern::ModelMaterial& material, Mode
 
         default:
             return ModelRenderer::Kind::Never;
+    }
+}
+
+void Models::AskFaded(const Modern::ModelMaterial& material, Modern::ModelVertices vertices, bool namesBones, const TargetFormats& targets) {
+    if (this->m_context && this->m_programs) {
+        this->FindChoice(material, vertices, namesBones, ModelCover::DepthOnly, targets, true);
+        this->FindChoice(material, vertices, namesBones, ModelCover::Faded, targets, true);
     }
 }
 

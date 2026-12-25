@@ -116,6 +116,9 @@ class Models {
      */
     ModelRenderer::Kind FindKind(const ModernPrograms::ModelMaterial& material, ModernPrograms::ModelVertices vertices, bool namesBones, ModelCover cover, const TargetFormats& targets);
 
+    /// Asks ahead for what an item of this kind needs to fade (ModelRenderer::AskFaded).
+    void AskFaded(const ModernPrograms::ModelMaterial& material, ModernPrograms::ModelVertices vertices, bool namesBones, const TargetFormats& targets);
+
     /**
      * Makes a pass ready, in the uploads of the submission: it never ends the pass under way.
      *
@@ -213,7 +216,8 @@ class Models {
     bool MakeCommon();
     bool MakeFlatPictures();
     void ReleaseMemory();
-    Choice FindChoice(const ModernPrograms::ModelMaterial& material, ModernPrograms::ModelVertices vertices, bool namesBones, ModelCover cover, const TargetFormats& targets);
+    /// @param ahead  as for GroundPipelines::Get
+    Choice FindChoice(const ModernPrograms::ModelMaterial& material, ModernPrograms::ModelVertices vertices, bool namesBones, ModelCover cover, const TargetFormats& targets, bool ahead = false);
     /// One line in the log, for the first kind that these programs do not draw.
     void Say(const ModernPrograms::ModelMaterial& material, const char* why);
     PipelineDesc Describe(const FoundPrograms& programs, const ModernPrograms::ModelKind& kind, bool namesBones, ModelCover cover, const TargetFormats& targets) const;
