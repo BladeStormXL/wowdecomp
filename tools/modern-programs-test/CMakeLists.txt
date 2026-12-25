@@ -3,6 +3,7 @@
 # every program of a player's files as well. ModernProgramsTest.cpp lists the other arguments.
 add_executable(ModernProgramsTest EXCLUDE_FROM_ALL
     Blocks.cpp
+    Bones.cpp
     Building.cpp
     Compiled.cpp
     Compiler.cpp
@@ -11,6 +12,7 @@ add_executable(ModernProgramsTest EXCLUDE_FROM_ALL
     Made.cpp
     Model.cpp
     ModernProgramsTest.cpp
+    Passes.cpp
     Validator.cpp
 )
 

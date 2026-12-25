@@ -221,7 +221,7 @@ void CheckChoice() {
     Expect(ChooseGroundPrograms(kind, programs) == GroundChoice::ColourGrading, "a colour table is not chosen");
     kind = {};
     kind.prepass = true;
-    Expect(ChooseGroundPrograms(kind, programs) == GroundChoice::Prepass, "the prepass is not chosen");
+    Expect(ChooseGroundPrograms(kind, programs) == GroundChoice::Chosen && programs.vertex.container == "prepassterrain", "the prepass has its own file");
 }
 
 void CheckSizes() {

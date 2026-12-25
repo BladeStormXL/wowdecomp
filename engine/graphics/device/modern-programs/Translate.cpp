@@ -5,6 +5,7 @@
 #include "engine/graphics/device/modern-programs/Bytes.h"
 #include "engine/graphics/device/modern-programs/Layout.h"
 #include "engine/graphics/device/modern-programs/SpirvBarycentrics.h"
+#include "engine/graphics/device/modern-programs/SpirvBones.h"
 #include "engine/graphics/device/modern-programs/SpirvModule.h"
 
 namespace ModernPrograms {
@@ -340,6 +341,30 @@ bool Translate(std::span<const std::byte> program, const TranslateOptions& optio
 
     if (!RemoveBarycentrics(translation.spirv, reason)) {
         return refuse(nullptr);
+    }
+
+    if (options.bonesApart && parts.stage == Stage::Vertex) {
+        // The translator writes the record as a block at the place the records take; the bones are found through it.
+        const BonesSource sources[] = {
+            { MODEL_PLACES_REGISTER, MODEL_PLACES_HEADER_ROWS, RECORD_BONES_BYTE, RECORD_FIRST_BONES_BYTE, MODEL_ALONE_BONES_ROW },
+            { MODEL_PREVIOUS_PLACES_REGISTER, 0, RECORD_PREVIOUS_BONES_BYTE, RECORD_PREVIOUS_FIRST_BONES_BYTE, MODEL_PREVIOUS_ALONE_BONES_ROW },
+        };
+        BonesPlace bones;
+        bones.set = RECORDS_SET;
+        bones.binding = RecordsBinding(parts.stage);
+        bones.location = MODEL_BONES_LOCATION;
+        bones.matricesRegister = MODEL_PLACES_REGISTER;
+        bones.matricesRow = MODEL_MATRICES_ROW;
+        bones.sources = sources;
+
+        BonesResult apart;
+
+        if (!ReadBonesApart(translation.spirv, bones, apart, reason)) {
+            return refuse(nullptr);
+        }
+
+        translation.readsBonesApart = (apart.sources & 1) != 0;
+        translation.readsPreviousBonesApart = (apart.sources & 2) != 0;
     }
 
     RecordsPlace place;
