@@ -1354,7 +1354,7 @@ static void CallCases() {
         FrameScript_RegisterFunction("XmlOuter", [](lua_State* L) { s_outer = L; return 0; });
         FrameScript_RegisterFunction("XmlRaise", [](lua_State*) { luaL_error(s_raise, "out of the function"); return 0; });
         FrameScript_RegisterFunction("XmlInner", [](lua_State* L) {
-            static XMLTree* tree = XMLTree_Load("<Ui><One/></Ui>", 15);
+            XMLTree* tree = XMLTree_Load("<Ui><One/></Ui>", 15);
             XMLNode* root = XMLTree_GetRoot(tree);
             uint64_t frame = WidgetOfGlobal("X_F");
             lua_State* states[] = { FrameScript_GetContext(), s_outer, L };
@@ -1408,6 +1408,7 @@ static void CallCases() {
                 }
             }
 
+            XMLTree_Free(tree);
             return 0;
         });
         Run("function X_RAISE() local kept = {}; local function deep(n) if n == 0 then XmlRaise() else deep(n - 1); kept[n] = n end end; deep(20) end");
