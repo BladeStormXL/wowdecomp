@@ -31,7 +31,8 @@ constexpr uint32_t WRITTEN_REGISTERS = COUNTERS_FIRST_BINDING;
  * A record: what one draw gives a stage. 576 bytes, the same under every layout rule.
  *
  *     byte   0  the address of the constant block of register b0 to b15, 8 bytes each
- *     byte 128  unused
+ *     byte 128  unused, but by the vertex programs translated with the bones apart: four addresses, 8 bytes each (below)
+ *     byte 160  unused
  *     byte 256  the slot in the image array of register t0 to t63, 4 bytes each
  *     byte 512  the slot in the sampler array of register s0 to s15, 4 bytes each
  *
@@ -47,6 +48,26 @@ constexpr uint32_t RECORD_FIRST_IMAGE_WORD = 32;
 constexpr uint32_t RECORD_FIRST_SAMPLER_WORD = 96;
 constexpr uint32_t RECORD_IMAGES = 64;
 constexpr uint32_t RECORD_SAMPLERS = 16;
+
+/// What a vertex program of a model translated with TranslateOptions::bonesApart reads in the unused part of its record: the
+/// address of the bones of the frame, three rows of four floats a bone, and of the first bones of the draw, one 32-bit number
+/// a copy; then the same two of the frame before, which the programs that write motion read alone.
+constexpr uint32_t RECORD_BONES_BYTE = 128;
+constexpr uint32_t RECORD_FIRST_BONES_BYTE = 136;
+constexpr uint32_t RECORD_PREVIOUS_BONES_BYTE = 144;
+constexpr uint32_t RECORD_PREVIOUS_FIRST_BONES_BYTE = 152;
+
+/// What that option expects of the vertex program of a model: the input that names the bones of a vertex, the block of the
+/// places with the rows before its first copy and the row that says how many matrices a copy has, and the block of the places of
+/// the frame before, which starts with its first copy.
+constexpr uint32_t MODEL_BONES_LOCATION = 2;
+constexpr uint32_t MODEL_PLACES_REGISTER = 0;
+constexpr uint32_t MODEL_PLACES_HEADER_ROWS = 15;
+constexpr uint32_t MODEL_MATRICES_ROW = 12;
+constexpr uint32_t MODEL_PREVIOUS_PLACES_REGISTER = 2;
+/// The programs that draw one copy alone count none: the row their bones start at, in each of the two blocks.
+constexpr uint32_t MODEL_ALONE_BONES_ROW = 15;
+constexpr uint32_t MODEL_PREVIOUS_ALONE_BONES_ROW = 3;
 
 /// The byte of the push constants that holds the number of a draw's first record, 4 bytes.
 constexpr uint32_t RECORD_NUMBER_PUSH_OFFSET = 0;

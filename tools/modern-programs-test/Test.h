@@ -135,6 +135,30 @@ uint32_t RunModelChecks();
 uint32_t RunModelFolderChecks(const std::filesystem::path& folder, const Validator& validator);
 
 /**
+ * The checks of the bones read apart, on vertex programs made here: the rows of the bones are read from the bones of the frame
+ * and nothing else changes, programs that do something else with their bones are refused, damaged ones change nothing
+ * silently; and the fills that go with it.
+ *
+ * @return the number of failed checks, each printed
+ */
+uint32_t RunBoneChecks(const Validator& validator);
+
+/**
+ * The same on small vertex programs written in the test and compiled when it runs, so on what the translator itself gives.
+ *
+ * @return the number of failed checks, each printed
+ */
+uint32_t RunBoneCompiledChecks(const Validator& validator, const Compiler& compiler);
+
+/**
+ * With a player's files: every vertex program of the models is translated with the bones apart, is valid, and differs from
+ * its translation without by the reads of the rows of its bones alone, each read back.
+ *
+ * @return the number of failed checks, each printed
+ */
+uint32_t RunBoneFolderChecks(const std::filesystem::path& folder, const Validator& validator);
+
+/**
  * The checks on small programs written in the test and compiled when it runs: what the layout has no place for is
  * refused, and a translated program reads the record of its draw, at the bytes of the layout, from the binding of
  * its stage.
