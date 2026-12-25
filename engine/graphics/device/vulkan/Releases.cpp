@@ -28,6 +28,12 @@ void Releases::Add(const Image& image) {
     }
 }
 
+void Releases::Add(VkBufferView view) {
+    if (view) {
+        this->Add([this, view] { vkDestroyBufferView(this->m_context.m_device, view, nullptr); });
+    }
+}
+
 void Releases::Add(VkImageView view) {
     if (view) {
         this->Add([this, view] { vkDestroyImageView(this->m_context.m_device, view, nullptr); });

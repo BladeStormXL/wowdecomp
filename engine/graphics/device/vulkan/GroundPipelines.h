@@ -40,7 +40,7 @@ class GroundPipelines {
      */
     std::optional<const Program*> GetProgram(std::span<const uint32_t> spirv);
 
-    /// Pipelines asked for that are not there yet.
+    /// Programs and pipelines asked for that are not there yet.
     uint32_t Waiting() const;
 
     private:

@@ -1,5 +1,6 @@
 #pragma once
 
+#include <chrono>
 #include <cstdint>
 #include <span>
 #include <vector>
@@ -16,6 +17,8 @@ class BuildingRendererVulkan final : public BuildingRenderer {
 
     void Create();
     void Destroy() { this->m_buildings.Destroy(); }
+    /// Once a frame, after its draws.
+    void Update() { this->m_buildings.Update(std::chrono::steady_clock::now()); }
 
     const GxVk::Buildings& Buildings() const { return this->m_buildings; }
 
