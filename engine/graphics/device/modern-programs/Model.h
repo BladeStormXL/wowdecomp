@@ -169,7 +169,9 @@ struct ModelState {
     /// How much of the pixels is drawn, in a fine noise: a way to fade a batch that is not blended.
     /// 1: all of them. A pass that writes the depth of the batch before its colours does not leave the same holes.
     float drawnShare = 1.0f;
-    /// The batch stands in a room: with SceneWays::shadowMaps its sun has no shadow. The mask, for those that read it, stays.
+    /// The batch stands in a room: with SceneWays::shadowMaps its sun has no shadow. The programs that read the mask take what it
+    /// holds, but the files' own programs that write depth and normals read this from the same block, and leave 1 less it in the alpha
+    /// of the normals.
     bool inRoom = false;
     /// As in BuildingLight: which fogs, the strongest first, their number, 0 for the first ones of the frame, and how much of them.
     std::array<uint32_t, MIXED_FOGS> fogs = {};
