@@ -199,6 +199,7 @@ CVar* CWorldParam::cvar_environmentDetail;
 
 CVar* CWorldParam::cvar_modernGround;
 CVar* CWorldParam::cvar_modernModels;
+CVar* CWorldParam::cvar_modernStockModels;
 
 CVar* CWorldParam::cvar_modernGroundLightScale;
 
@@ -698,6 +699,7 @@ void CWorldParam::Initialize() {
     CWorldParam::cvar_modernGround = CVar::Register("modernGround", "Draws the ground of the newer maps from the card (0-1), from the next map loaded on", CVAR_FLAGS::CVAR_ARCHIVE, "1", nullptr, CATEGORY_GRAPHICS, false, nullptr, false);
     CWorldParam::cvar_modernGroundLightScale = CVar::Register("modernGroundLightScale", "The size of the pictures that give the programs of the newer client the shadows and the lamps, to that of the screen (0.25-1)", CVAR_FLAGS::CVAR_ARCHIVE, "1", nullptr, CATEGORY_GRAPHICS, false, nullptr, false);
     CWorldParam::cvar_modernModels = CVar::Register("modernModels", "Shows the models that the newer maps and buildings name by number, from the next map loaded on", CVAR_FLAGS::CVAR_ARCHIVE, "1", nullptr, CATEGORY_GRAPHICS, false, nullptr, false);
+    CWorldParam::cvar_modernStockModels = CVar::Register("modernStockModels", "On the newer maps, draws the models of the stock files with the programs that draw the newer ones (0-1)", CVAR_FLAGS::CVAR_ARCHIVE, "0", nullptr, CATEGORY_GRAPHICS, false, nullptr, false);
     CVar::Register("spellEffectLevel", "Video Option: Spell Effects", CVAR_FLAGS::CVAR_ARCHIVE, "9", nullptr, CATEGORY_GRAPHICS, false, nullptr, false);
 
     AddConsoleDeviceDefaultCallback(CWorldParam::SetDefaults);

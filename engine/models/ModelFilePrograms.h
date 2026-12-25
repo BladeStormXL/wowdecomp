@@ -37,6 +37,8 @@ namespace ModelFilePrograms {
          * @return false when nothing can be drawn this way now
          */
         bool (*frame)(const C44Matrix& toView, ModernPrograms::SceneFrame& frame) = nullptr;
+        /// Whether the models of the stock files go this way as well, where the scene applies. Null: never.
+        bool (*stockToo)() = nullptr;
     };
 
     /// Of a pass.

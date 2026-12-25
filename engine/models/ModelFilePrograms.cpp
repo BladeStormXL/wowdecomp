@@ -44,8 +44,10 @@ struct ModelFileBatch {
 /** The same for all batches that are drawn of a file: ModelDraws::drawn. */
 struct ModelFileSurfaces {
     std::vector<ModelFileBatch> batches;
-    /// Every batch is one of a newer file.
-    bool isNewer = false;
+    /// It has batches to draw, and the bones they follow.
+    bool isDrawn = false;
+    /// A file of the stock client: a batch has the number of an effect the client made for it.
+    bool isStock = false;
     /// A texture is given by the game, so two models may have two.
     bool hasGivenTextures = false;
     /// The frame `kind` and `words` were asked in.
@@ -180,9 +182,10 @@ ModelFileSurfaces& FindFile(CM2Shared& shared) {
         const ModelDrawnBatches& drawn = shared.GetDraws().drawn;
         const std::span<const ModelVertex> vertices = shared.GetGeometry()->Vertices();
         auto surfaces = std::make_shared<ModelFileSurfaces>();
-        surfaces->isNewer = !drawn.batches.empty() && data.skeleton && std::ranges::none_of(drawn.batches, [](const ModelDrawnBatch& batch) { return (batch.batch.flags & ModelBatch::F_STOCK_EFFECT) != 0; });
+        surfaces->isDrawn = !drawn.batches.empty() && data.skeleton;
+        surfaces->isStock = std::ranges::any_of(drawn.batches, [](const ModelDrawnBatch& batch) { return (batch.batch.flags & ModelBatch::F_STOCK_EFFECT) != 0; });
 
-        if (surfaces->isNewer) {
+        if (surfaces->isDrawn) {
             for (const ModelDrawnBatch& batch : drawn.batches) {
                 surfaces->batches.push_back(MakeBatch(data, *shared.GetSkin(), drawn, batch, vertices));
             }
@@ -423,7 +426,7 @@ Modern::ModelMaterial ModelFilePrograms::MaterialOf(const ModelData& data, const
     constexpr uint16_t SOFT_EDGE = 0x1000;
     Modern::ModelMaterial material;
     material.shader = batch.effect;
-    material.numbering = Modern::ModelNumbering::Newer;
+    material.numbering = batch.flags & ModelBatch::F_STOCK_EFFECT ? Modern::ModelNumbering::Stock : Modern::ModelNumbering::Newer;
     material.textureCount = static_cast<uint8_t>(std::min<size_t>(stages.size(), UINT8_MAX));
     material.blend = static_cast<Modern::ModelBlend>(std::min<uint16_t>(settings.blend, UINT8_MAX));
     material.unlit = settings.flags & ModelFileMaterial::F_UNLIT;
@@ -464,7 +467,7 @@ bool ModelFilePrograms::Decide(const CM2Scene& scene, CM2Model& model) {
 
     ModelFileSurfaces& file = FindFile(*model.m_shared);
 
-    if (!file.isNewer) {
+    if (!file.isDrawn || (file.isStock && !(s_source.stockToo && s_source.stockToo()))) {
         return false;
     }
 

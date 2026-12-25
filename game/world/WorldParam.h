@@ -41,6 +41,7 @@ class CWorldParam {
     static CVar* cvar_modernGround;
     /// Read when a tile or a building sets its models: CMap::FindModelByNumber.
     static CVar* cvar_modernModels;
+    static CVar* cvar_modernStockModels;
     static CVar* cvar_modernGroundLightScale;
     static CVar* cvar_modernBuildingReflections;
     static CVar* cvar_modernBuildingLayers;

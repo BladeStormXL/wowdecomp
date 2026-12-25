@@ -1,9 +1,11 @@
 #include "game/world/doodads/ModelScene.h"
 #include <algorithm>
+#include "engine/console/ConsoleVar.h"
 #include "engine/graphics/device/CGxDevice.h"
 #include "engine/math/C44Matrix.h"
 #include "engine/models/ModelFilePrograms.h"
 #include "game/world/World.h"
+#include "game/world/WorldParam.h"
 #include "game/world/buildings/BuildingDraw.h"
 #include "game/world/buildings/BuildingScene.h"
 #include "game/world/map/CMap.h"
@@ -51,5 +53,5 @@ bool FindFrame(const C44Matrix& toView, ModernPrograms::SceneFrame& frame) {
 } // namespace
 
 void ModelScene::Register() {
-    ModelFilePrograms::SetSource({ Applies, FindFrame });
+    ModelFilePrograms::SetSource({ Applies, FindFrame, [] { return CWorldParam::cvar_modernStockModels->m_intValue != 0; } });
 }
