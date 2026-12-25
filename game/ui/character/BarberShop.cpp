@@ -99,7 +99,7 @@ void CGBarberShop::Reset() {
 
     CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
 
-    if (!player || !player->m_characterComponent) {
+    if (!player || !player->m_appearance->m_characterComponent) {
         return;
     }
 
@@ -139,7 +139,7 @@ int32_t CGBarberShop::Packet_SMSG_ENABLE_BARBER_SHOP(void* param, NETMESSAGE msg
         return 1;
     }
 
-    CCharacterComponent* component = player->m_characterComponent;
+    CCharacterComponent* component = player->m_appearance->m_characterComponent;
 
     if (!component) {
         return 1;
@@ -233,7 +233,7 @@ void CGBarberShop::SetNextBarberShopStyle(BARBER_SHOP_STYLE_TYPE type, bool back
         return;
     }
 
-    CCharacterComponent* component = player->m_characterComponent;
+    CCharacterComponent* component = player->m_appearance->m_characterComponent;
 
     if (!component) {
         return;
@@ -349,7 +349,7 @@ void CGBarberShop::ResetAppearance() {
         return;
     }
 
-    CCharacterComponent* component = player->m_characterComponent;
+    CCharacterComponent* component = player->m_appearance->m_characterComponent;
 
     if (!component) {
         return;
@@ -364,7 +364,7 @@ void CGBarberShop::ResetAppearance() {
 
 bool CGBarberShop::IsCurrentStyle(BARBER_SHOP_STYLE_TYPE type) {
     CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
-    CCharacterComponent* component = player->m_characterComponent;
+    CCharacterComponent* component = player->m_appearance->m_characterComponent;
 
     if (!component) {
         return true;
@@ -404,7 +404,7 @@ void CGBarberShop::DisableBarberShop() {
     }
 
     player->ChangeStandState(UNIT_STANDING);
-    CCharacterComponent* component = player->m_characterComponent;
+    CCharacterComponent* component = player->m_appearance->m_characterComponent;
 
     if (!component || player->m_unit->unitFieldDisplayid != player->m_unit->unitFieldNativedisplayid) {
         return;
@@ -457,7 +457,7 @@ int32_t CGBarberShop::GetTotalCost() {
     int32_t cost = 0;
     CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
 
-    if (!player->m_characterComponent) {
+    if (!player->m_appearance->m_characterComponent) {
         return 0;
     }
 
@@ -496,7 +496,7 @@ void CGBarberShop::ApplyAppearanceChange() {
         return;
     }
 
-    CCharacterComponent* component = player->m_characterComponent;
+    CCharacterComponent* component = player->m_appearance->m_characterComponent;
 
     if (!component) {
         return;
