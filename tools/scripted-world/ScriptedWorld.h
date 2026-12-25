@@ -383,6 +383,17 @@ uint64_t MemoryNow();
 void FramesStart();
 void FramesEnd(const char* what);
 
+// ---- SpellVisualScenes.cpp
+
+/** The dynamic object of a spell that lies on the ground: its GUID, its spell, who cast it, where, and when for the server. */
+Thing MakeArea(uint64_t guid, uint32_t spell, uint64_t caster, const float* place, uint32_t castTime);
+/** What areas of newer visuals started that is not over yet, or of it only the models that are in the map. */
+uint32_t OfAreas(bool shown);
+/** Two spells of the data whose newer visual shows a model in an area: one with a looped sound too, one that is thrown. 0: none. */
+void NewerAreaSpells(uint32_t& lasting, uint32_t& thrown);
+/** SMSG_SPELL_GO with who was hit, who was missed and the place it was cast at (null: none). */
+void SendGoAt(uint64_t caster, uint8_t castCount, uint32_t spell, const std::vector<uint64_t>& hits, const std::vector<uint64_t>& misses, const float* place, uint32_t serverTime);
+
 // ---- Scenes.cpp
 
 /** A scene: steps played one after the other. */

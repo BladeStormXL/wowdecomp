@@ -396,6 +396,8 @@ void MakeLanes(const std::vector<int32_t>& spells, float width) {
     }
 }
 
+} // namespace
+
 Thing MakeArea(uint64_t guid, uint32_t spell, uint64_t caster, const float* place, uint32_t castTime) {
     Thing area;
     area.guid = guid;
@@ -410,7 +412,6 @@ Thing MakeArea(uint64_t guid, uint32_t spell, uint64_t caster, const float* plac
     return area;
 }
 
-/// What an area started that is not over yet, or of it only the models that are in the map.
 uint32_t OfAreas(bool shown) {
     uint32_t count = 0;
 
@@ -422,6 +423,8 @@ uint32_t OfAreas(bool shown) {
 
     return count;
 }
+
+namespace {
 
 void SendLanes() {
     Update update;
@@ -922,6 +925,32 @@ bool HasEffectOfType(const SpellVisualRow& visual, uint32_t start, uint32_t type
     return false;
 }
 
+} // namespace
+
+void NewerAreaSpells(uint32_t& lasting, uint32_t& thrown) {
+    lasting = 0;
+    thrown = 0;
+
+    for (int32_t index = 0; index < g_spellDB.GetNumRecords(); index++) {
+        SpellRec spell;
+        const SpellVisualRow* visual = g_spellDB.GetRecordByIndex(index, &spell) ? NewerVisuals::Of(&spell) : nullptr;
+
+        if (!visual || !HasEffectOfType(*visual, Event::EVENT_AREA_START, SpellVisualKitEffectRow::TYPE_MODEL_ATTACH, false)) {
+            continue;
+        }
+
+        if (!lasting && HasEffectOfType(*visual, Event::EVENT_AREA_START, SpellVisualKitEffectRow::TYPE_SOUND, true)) {
+            lasting = static_cast<uint32_t>(spell.m_ID);
+        }
+
+        if (!thrown && spell.m_speed > 5.0f) {
+            thrown = static_cast<uint32_t>(spell.m_ID);
+        }
+    }
+}
+
+namespace {
+
 void FindRules() {
     Rules& rules = s_rules;
     rules = Rules();
@@ -966,18 +995,9 @@ void FindRules() {
                 rules.auraBoth = id;
             }
         }
-
-        if (HasEffectOfType(*visual, Event::EVENT_AREA_START, SpellVisualKitEffectRow::TYPE_MODEL_ATTACH, false)) {
-            if (!rules.area && HasEffectOfType(*visual, Event::EVENT_AREA_START, SpellVisualKitEffectRow::TYPE_SOUND, true)) {
-                rules.area = id;
-            }
-
-            if (!rules.thrownArea && spell.m_speed > 5.0f) {
-                rules.thrownArea = id;
-            }
-        }
     }
 
+    NewerAreaSpells(rules.area, rules.thrownArea);
     Trace("spells of the rules: impact %u, impact on the caster alone %u, impact at a place %u, cast with animation %u of %u, aura on the caster %u, aura on both %u, area %u, thrown area %u", rules.impact, rules.impactCaster, rules.impactPlace,
         rules.castAnim, rules.cast, rules.auraCaster, rules.auraBoth, rules.area, rules.thrownArea);
     Check(rules.impact && rules.impactCaster && rules.impactPlace && rules.cast && rules.auraCaster && rules.auraBoth && rules.area, "the data has a spell for each rule but the thrown area, which it may lack");
@@ -1012,6 +1032,8 @@ const SpellVisualRow& VisualOf(uint32_t id) {
     return *NewerVisuals::Of(&spell);
 }
 
+} // namespace
+
 // The same packet as SendGo, with who was missed and the place the spell was cast at.
 void SendGoAt(uint64_t caster, uint8_t castCount, uint32_t spell, const std::vector<uint64_t>& hits, const std::vector<uint64_t>& misses, const float* place, uint32_t serverTime) {
     Out out;
@@ -1037,8 +1059,6 @@ void SendGoAt(uint64_t caster, uint8_t castCount, uint32_t spell, const std::vec
 
     out.Send(SMSG_SPELL_GO);
 }
-
-} // namespace
 
 static void SceneSpellVisualRules(Script& script) {
     BuildPlayer(0, 1519, PLACE[0], PLACE[1], PLACE[2], PLACE[3]);
