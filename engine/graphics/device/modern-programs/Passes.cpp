@@ -357,8 +357,15 @@ uint32_t ScaledSize(uint32_t screen, PictureScale scale) {
 }
 
 PictureDescription DescribePicture(Picture picture, const PassSettings& settings) {
-    const PictureFacts& facts = PICTURE_FACTS[std::min<uint32_t>(static_cast<uint32_t>(picture), PICTURES - 1)];
     PictureDescription description;
+
+    // Those of the fog are described apart: nothing here knows their size.
+    if (static_cast<uint32_t>(picture) >= PICTURES) {
+        description.picture = picture;
+        return description;
+    }
+
+    const PictureFacts& facts = PICTURE_FACTS[static_cast<uint32_t>(picture)];
 
     description.picture = facts.picture;
     description.name = facts.name;

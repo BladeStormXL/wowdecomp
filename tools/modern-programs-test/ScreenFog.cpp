@@ -164,6 +164,13 @@ void CheckPictures() {
         Expect(frame.frame.fogGrid == frame.blackVolume && frame.fogGridFar > 0.0f, "with the fog off the readers take the flat picture of zeros");
     }
 
+    // The table of the other passes does not know them, and says so with a picture without a size.
+    for (const Picture picture : { Picture::FogGrid, Picture::FogGridKeptA, Picture::FogGridKeptB }) {
+        const PictureDescription none = DescribePicture(picture, {});
+        Expect(none.picture == picture && none.width == 0 && none.height == 0 && none.bytes == 0 && none.name.empty() && none.writer == 0 && none.readers == 0,
+            "the table of the other passes gives no picture of the fog");
+    }
+
     // The slices by level, and no blend: one picture.
     const uint32_t slices[] = { 64, 96, 128, 192, 192 };
 
@@ -381,6 +388,25 @@ void CheckPlan() {
         // Beyond the far end.
         body = BodyAhead(1100.0f);
         Expect(!taken(body) && !taken(body, whole), "a body beyond the far end is left out");
+        // The far end is a depth, not a distance: a ball 200 wide, 850 to the right and 950 ahead, is 1275 from the eye and
+        // still reaches the right edge of a wide view.
+        {
+            FogBody corner = BodyAhead(950.0f);
+            corner.place.y -= 850.0f;
+            corner.size = { 200.0f, 200.0f, 200.0f };
+            corner.flags = FOG_BODY_CUT_BY_SHADOW;
+            const FogBody bodies[] = { corner };
+            FogInputs inputs;
+            inputs.bodies = bodies;
+            const PassView wide = { 0.906f, 0.51f };
+            const FogPlan plan = PlanFog({}, frame, wide, {}, inputs, {});
+            Expect(plan.bodyCount == 1 && plan.bodies[0].firstCell[0] + plan.bodies[0].cells[0] == 240 && plan.bodies[0].firstCell[0] > 200
+                && plan.bodies[0].firstCell[2] + plan.bodies[0].cells[2] == 192, "a body in the far corner of the view is taken");
+            Expect(PlanFog(whole, frame, wide, {}, inputs, {}).bodyCount == 1, "not culled, a body in the far corner is taken");
+            // On the other side of a narrow view it reaches nothing.
+            Expect(PlanFog({}, frame, SOME_VIEW, {}, inputs, {}).bodyCount == 1 && PlanFog({}, frame, { 0.3f, 0.3f }, {}, inputs, {}).bodyCount == 0, "the same body beside a narrow view is left out");
+        }
+
         // Beside the view: 600 to the side at 50 ahead.
         body = BodyAhead(50.0f);
         body.place.y += 600.0f;
@@ -395,7 +421,7 @@ void CheckPlan() {
                 *numbers[which] = bad;
                 ExpectOf(!taken(body) && !taken(body, whole), "a body with a number that is none is left out", which);
                 Bytes bytes(FOG_BODY_BYTES, UNTOUCHED);
-                ExpectOf(!FillFogBody(frame, {}, body, {}, bytes) && bytes[0] == UNTOUCHED, "such a body fills no block", which);
+                ExpectOf(!FillFogBody(frame, {}, body, {}, {}, bytes) && bytes[0] == UNTOUCHED, "such a body fills no block", which);
             }
         }
 
@@ -578,7 +604,7 @@ void CheckBlocks() {
         Expect(RowIs(block, 19, 0.25f, 3.0f, 0.0f, 0.0f), "how the lamps light the fog");
         Expect(RowIs(block, 20, 1.0f / 240.0f, 1.0f / 135.0f, 0.0f, 0.0f), "the size of a cell");
         Expect(WordsAre(block, 21, 239, 134, 191, 0), "the last cells");
-        Expect(RowIs(block, 22, 0.0f, 12.5f, 0.0f, 0.0f), "the time of the noise");
+        Expect(RowIs(block, 22, 0.0f, 1.0f, 0.0f, 0.0f), "the time of the noise is in the drifts of the bodies");
         Expect(WordsAre(block, 23, 0, 0, 0, 0), "no fog without a body, no limit by column");
         Expect(RowsAreZero(block, 0, 3) && RowsAreZero(block, 7, 7) && RowsAreZero(block, 11, 15) && RowsAreZero(block, 24, FOG_GRID_BYTES / ROW - 1), "the rest of the block of the grid is zeros");
 
@@ -613,8 +639,14 @@ void CheckBlocks() {
         FogValues bad;
         bad.lampLobe = NO_NUMBER;
         bad.lampStrength = ENDLESS;
-        Expect(FillFogGrid(frame, SOME_VIEW, second, bad, { NO_NUMBER, 5 }, {}, other) && RowIs(other, 19, 0.0f, 0.0f, 0.0f, 0.0f) && RowIs(other, 22, 0.0f, 0.0f, 0.0f, 0.0f)
-            && RowIs(other, 18, 1000.0f, 0.0f, 192.0f, 5.0f), "a time or a lamp value that is none is 0");
+        Expect(FillFogGrid(frame, SOME_VIEW, second, bad, { NO_NUMBER, 5 }, {}, other) && RowIs(other, 19, 0.0f, 0.0f, 0.0f, 0.0f) && RowIs(other, 22, 0.0f, 1.0f, 0.0f, 0.0f)
+            && RowIs(other, 18, 1000.0f, 0.0f, 192.0f, 5.0f), "a lamp value that is none is 0");
+        // A way of the sun that is none.
+        for (const float none : { NO_NUMBER, ENDLESS }) {
+            SceneFrame dark = frame;
+            dark.frame.light.sunDirection.y = none;
+            Expect(FillFogGrid(dark, SOME_VIEW, second, values, moment, {}, other) && RowIs(other, 16, 0.0f, 0.0f, 0.0f, 0.0f), "a way of the sun that is none is no way");
+        }
         bad = {};
         bad.lampLobe = 5.0f;
         Expect(FillFogGrid(frame, SOME_VIEW, second, bad, moment, {}, other) && FloatAt(other, 19, 0) < 1.0f, "the lobe of the lamps stays under 1");
@@ -682,7 +714,8 @@ void CheckBlocks() {
         planned.firstCell = { 5, 6, 7 };
         planned.cells = { 9, 9, 9 };
         const FogValues scale;
-        const Bytes block = Filled(FOG_BODY_BYTES, [&](std::span<std::byte> to) { return FillFogBody(frame, planned, body, scale, to); }, "the block of a body");
+        const FogMoment later = { 12.5, 3 };
+        const Bytes block = Filled(FOG_BODY_BYTES, [&](std::span<std::byte> to) { return FillFogBody(frame, planned, body, scale, later, to); }, "the block of a body");
         // The middle of the box is 50 ahead: 0 in the box. Its sides are 10 along the depth, 20 across, 30 up.
         Expect(RowIsNear(block, 4, 0.0f, 0.0f, 0.1f, -5.0f) && RowIsNear(block, 5, -0.05f, 0.0f, 0.0f, 0.0f) && RowIsNear(block, 6, 0.0f, 1.0f / 30.0f, 0.0f, 0.0f), "from the view to the box of a body");
         Expect(RowIs(block, 12, 10.0f, 20.0f, 30.0f, 0.0f) && RowIs(block, 14, 0.7f, 0.8f, 0.9f, 0.0f) && RowIs(block, 15, 0.1f, 0.2f, 0.3f, 0.0f) && RowIs(block, 16, 0.4f, 0.5f, 0.6f, 0.0f),
@@ -695,24 +728,66 @@ void CheckBlocks() {
 
         planned.entry = 1;
         Bytes noisy(FOG_BODY_BYTES);
-        Expect(FillFogBody(frame, planned, body, scale, noisy) && RowsThatDiffer(block, noisy) == std::set<size_t>{ 19, 20, 21 } && RowIs(noisy, 19, 1.0f, 2.0f, 3.0f, 1.75f)
-            && RowIs(noisy, 20, 4.0f, 5.0f, 6.0f, 1.75f) && RowIs(noisy, 21, 1.5f, 0.5f, 0.2f, 0.25f), "the noise of a body");
+        // The drifts times the time, 12.5: how far each read has gone.
+        Expect(FillFogBody(frame, planned, body, scale, later, noisy) && RowsThatDiffer(block, noisy) == std::set<size_t>{ 19, 20, 21 } && RowIs(noisy, 19, 12.5f, 25.0f, 37.5f, 1.75f)
+            && RowIs(noisy, 20, 50.0f, 62.5f, 75.0f, 1.75f) && RowIs(noisy, 21, 1.5f, 0.5f, 0.2f, 0.25f), "the noise of a body");
+        // The noise repeats every 175 for this body: after a thousand million seconds and a quarter each drift is given
+        // from its last whole repeat, to the bit, where a float of that time would have lost the quarter.
+        Expect(FillFogBody(frame, planned, body, scale, { 1.0e9 + 0.25, 0 }, noisy) && RowIs(noisy, 19, 125.25f, 75.5f, 25.75f, 1.75f) && RowIs(noisy, 20, 151.0f, 101.25f, 51.5f, 1.75f),
+            "the time of the noise never wraps");
+        Expect(FillFogBody(frame, planned, body, scale, { static_cast<double>(NO_NUMBER), 0 }, noisy) && RowIs(noisy, 19, 0.0f, 0.0f, 0.0f, 1.75f), "a time that is none is 0");
+        {
+            FogBody flat = body;
+            flat.noiseScale = -2.0f;
+            Expect(FillFogBody(frame, planned, flat, scale, later, noisy) && FloatAt(noisy, 19, 3) > 0.0f && FloatAt(noisy, 20, 3) > 0.0f, "the scale of the noise stays above 0");
+        }
+        planned.entry = 0;
+
+        // Numbers that are numbers and still too much: held where no cell can leave what it can hold.
+        {
+            FogBody wild = body;
+            wild.sunLobe = 1.5f;
+            wild.sunStrength = 1.0e9f;
+            wild.topPower = 0.0f;
+            wild.edgePower = 0.0f;
+            wild.density = 1.0e8f;
+            wild.shadeDensity = 7.0f;
+            wild.colour = { 1.0e6f, -4.0f, 0.5f };
+            wild.shadeColour = { -1.0f, 1.0e30f, 2.0f };
+            wild.sunColour = { 3.0e38f, 0.25f, -0.0f };
+            Bytes held(FOG_BODY_BYTES);
+            Expect(FillFogBody(frame, planned, wild, scale, later, held) && RowIs(held, 25, 0.99f, 16.0f, 0.0f, 0.0f) && RowIs(held, 22, 2.5f, 6.5f, 1.0f / 64.0f, 0.0f)
+                && FloatAt(held, 21, 3) == 64.0f && RowIs(held, 17, 10.0f, 0.0f, 0.0f, 1.0f), "the lobe, the powers and the density of a body are held");
+            Expect(RowIs(held, 15, 16.0f, 0.0f, 0.5f, 0.0f) && RowIs(held, 16, 0.0f, 16.0f, 2.0f, 0.0f) && RowIs(held, 14, 16.0f, 0.25f, 0.0f, 0.0f), "the colours of a body are held");
+            wild = body;
+            wild.sunLobe = -0.5f;
+            wild.sunStrength = -2.0f;
+            wild.topPower = -3.0f;
+            wild.edgePower = -1.0f;
+            wild.shadeDensity = -1.0f;
+            Expect(FillFogBody(frame, planned, wild, scale, later, held) && RowIs(held, 25, 0.0f, 0.0f, 0.0f, 0.0f) && FloatAt(held, 22, 2) == 1.0f / 64.0f && FloatAt(held, 21, 3) == 64.0f
+                && FloatAt(held, 17, 3) == 0.0f, "numbers of a body under 0 are held");
+            wild = body;
+            wild.topPower = 1000.0f;
+            wild.edgePower = 1000.0f;
+            Expect(FillFogBody(frame, planned, wild, scale, later, held) && FloatAt(held, 22, 2) == 64.0f && FloatAt(held, 21, 3) == 1.0f / 64.0f, "the powers of a body are held from above");
+        }
+
+        planned.entry = 1;
 
         // Turned a quarter round the height: its first side now lies across.
         body.turn = { 0.0f, 0.0f, std::sqrt(0.5f), std::sqrt(0.5f) };
         Bytes turned(FOG_BODY_BYTES);
-        Expect(FillFogBody(frame, planned, body, scale, turned) && RowIsNear(turned, 4, -0.1f, 0.0f, 0.0f, 0.0f) && RowIsNear(turned, 5, 0.0f, 0.0f, -0.05f, 2.5f), "a body that is turned");
+        Expect(FillFogBody(frame, planned, body, scale, later, turned) && RowIsNear(turned, 4, -0.1f, 0.0f, 0.0f, 0.0f) && RowIsNear(turned, 5, 0.0f, 0.0f, -0.05f, 2.5f), "a body that is turned");
         // A turn that is not of length 1 is the same turn.
         body.turn = { 0.0f, 0.0f, 3.0f, 3.0f };
         Bytes long_(FOG_BODY_BYTES);
-        Expect(FillFogBody(frame, planned, body, scale, long_) && RowIsNear(long_, 4, -0.1f, 0.0f, 0.0f, 0.0f) && RowIsNear(long_, 5, 0.0f, 0.0f, -0.05f, 2.5f), "a long turn is brought back");
+        Expect(FillFogBody(frame, planned, body, scale, later, long_) && RowIsNear(long_, 4, -0.1f, 0.0f, 0.0f, 0.0f) && RowIsNear(long_, 5, 0.0f, 0.0f, -0.05f, 2.5f), "a long turn is brought back");
         body.turn = { 0.0f, 0.0f, 0.0f, 1.0f };
-        body.edgePower = 0.0f;
-        Expect(FillFogBody(frame, planned, body, scale, turned) && FloatAt(turned, 21, 3) == 0.0f, "an edge without a power divides nothing");
         FogValues thin;
         thin.densityScale = 0.0f;
         Bytes none(FOG_BODY_BYTES, UNTOUCHED);
-        Expect(!FillFogBody(frame, planned, body, thin, none) && none[0] == UNTOUCHED, "a body without fog fills no block");
+        Expect(!FillFogBody(frame, planned, body, thin, later, none) && none[0] == UNTOUCHED, "a body without fog fills no block");
     }
 
     // The block of the draw over the screen.

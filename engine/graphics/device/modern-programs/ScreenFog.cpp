@@ -46,6 +46,16 @@ constexpr uint32_t FRAME_NUMBERS = 1024;
 constexpr float TURN_SLACK = 1.0e-3f;
 /// The middle of the cut of the noise. Nothing was found to give it.
 constexpr float NOISE_MIDDLE = 0.5f;
+/// The noise repeats every so many units, times the scale of the body.
+constexpr double NOISE_REPEAT = 100.0;
+/// What the numbers of a body are held between, so that no cell leaves what its 16 bits can hold and no power is taken
+/// of nothing: how narrow the sun's share may be, as for the lamps; the powers; how thick, by unit of length; a colour.
+constexpr float NARROWEST_LOBE = 0.99f;
+constexpr float LEAST_POWER = 1.0f / 64.0f;
+constexpr float MOST_POWER = 64.0f;
+constexpr float THICKEST = 10.0f;
+constexpr float BRIGHTEST = 16.0f;
+constexpr float LEAST_NOISE_SCALE = 1.0e-3f;
 /// LampRecord::kind.z: the lamp lights the fog.
 constexpr uint32_t LAMP_LIGHTS_FOG = 2;
 
@@ -94,7 +104,7 @@ struct BodyBlock {
     Row unread1[5];
     Row size;
     Row unread2;
-    /// What the sun adds toward itself, times the tint below.
+    /// What the sun adds toward itself, times the tint below. That the colour of the sun of a body goes here is a guess.
     Row sunColour;
     Row colour;
     Row shadeColour;
@@ -180,6 +190,10 @@ Row AsRow(const Vector3& v) {
     return { v.x, v.y, v.z, 0.0f };
 }
 
+Row AsColour(const Vector3& v) {
+    return { std::clamp(v.x, 0.0f, BRIGHTEST), std::clamp(v.y, 0.0f, BRIGHTEST), std::clamp(v.z, 0.0f, BRIGHTEST), 0.0f };
+}
+
 /// The view of a frame as the fog reads it: its three axes and the eye, all in ground space.
 struct Eye {
     Vector3 right;
@@ -242,7 +256,7 @@ uint32_t Groups(uint32_t cells, uint32_t group) {
 
 /// A body the fog can show: numbers, a size, some fog.
 bool IsFog(const FogBody& body, const FogValues& values) {
-    // One number that is none would stay in the kept pictures for good.
+    // One number that is none in a cell goes down its whole column in the sum, and over the picture.
     const float alone[] = { body.density, body.shadeDensity, body.sunLobe, body.sunStrength, body.edgeShare, body.edgePower, body.topFrom, body.topTo, body.topPower,
         body.nearDistance, body.nearLength, body.nearFloor, body.farDistance, body.farLength, body.farFactor, body.noiseScale, body.noiseContrast };
     const bool numbers = IsNumber(body.place) && IsNumber(body.size) && IsNumber(body.colour) && IsNumber(body.shadeColour) && IsNumber(body.sunColour)
@@ -264,12 +278,13 @@ void Span(float from, float to, uint32_t count, uint32_t& first, uint32_t& cells
  * The cells the box of a body can reach, from its eight corners in view space. A corner behind the eye or too near to it
  * leaves the whole width and height.
  *
+ * @param nearest  the depth along the view of its nearest corner
  * @return false when it reaches none
  */
-bool Reach(const FogBody& body, const Eye& eye, const PassView& view, const FogPlan& plan, FogPlannedBody& planned) {
+bool Reach(const FogBody& body, const Eye& eye, const PassView& view, const FogPlan& plan, FogPlannedBody& planned, float& nearest) {
     const std::array<Vector3, 3> axes = AxesOf(body);
     const Vector3 fromEye = { body.place.x - eye.place.x, body.place.y - eye.place.y, body.place.z - eye.place.z };
-    float nearest = 1.0e9f;
+    nearest = 1.0e9f;
     float farthest = -1.0e9f;
     float left = 1.0e9f;
     float right = -1.0e9f;
@@ -365,11 +380,14 @@ constexpr size_t FILE_FLAGS = 88;
 constexpr size_t FILE_LEVEL = 96;
 constexpr size_t FILE_NUMBER = 100;
 constexpr size_t MORE_SIZE = 4;
+/// The three of the noise: a guess, no picture of noise was seen to tell.
 constexpr size_t MORE_NOISE_SCALE = 16;
 constexpr size_t MORE_NOISE_DRIFT = 20;
 constexpr size_t MORE_NOISE_SECOND_DRIFT = 32;
 constexpr size_t MORE_NUMBER = 68;
-/// The second part is floats alone, but the number that joins it: by their place among them.
+/// The second part is floats alone, but the number that joins it: by their place among them. Measured or deduced:
+/// the colour in the shadow, the power of the edge, the fades near and far. A guess: the three of the sun, the cut of
+/// the noise, the fade toward the top, the share of the edge; and, weakly held, the density in the shadow.
 constexpr size_t SECOND_SUN_COLOUR = 0;
 constexpr size_t SECOND_SUN_LOBE = 3;
 constexpr size_t SECOND_SUN_STRENGTH = 4;
@@ -584,13 +602,22 @@ FogPlan PlanFog(const FogSettings& settings, const SceneFrame& frame, const Pass
         FogPlannedBody planned;
         planned.index = static_cast<uint32_t>(i);
 
-        if (!std::isfinite(distance) || distance > plan.farEnd) {
+        if (!std::isfinite(distance)) {
             continue;
         }
 
+        // The far end is a depth along the view, not a distance from the eye: a body far to the side is still in reach.
+        float nearest = 0.0f;
+        const bool reached = Reach(body, eye, held, plan, planned, nearest);
+
         if (!settings.cullBodies) {
+            if (nearest > plan.farEnd) {
+                continue;
+            }
+
+            planned.firstCell = {};
             planned.cells = all;
-        } else if (!Reach(body, eye, held, plan, planned)) {
+        } else if (!reached) {
             continue;
         }
 
@@ -718,13 +745,18 @@ bool FillFogGrid(const SceneFrame& frame, const PassView& view, const FogPlan& p
         }
     }
 
-    block.sunDirection = { Dot(eye.right, sun), Dot(eye.up, sun), Dot(eye.forward, sun), 0.0f };
+    // A way of the sun that is no number lights no body toward the sun.
+    if (IsNumber(sun)) {
+        block.sunDirection = { Dot(eye.right, sun), Dot(eye.up, sun), Dot(eye.forward, sun), 0.0f };
+    }
+
     block.viewSize = { 2 * held.tangentAcross, 2 * held.tangentUp, 1.0f, 0.0f };
     block.grid = { plan.farEnd, 0.0f, static_cast<float>(plan.slices), plan.moved ? static_cast<float>(moment.frameNumber % FRAME_NUMBERS) : 0.0f };
     block.lamps = { std::isfinite(values.lampLobe) ? std::clamp(values.lampLobe, 0.0f, 0.99f) : 0.0f, std::isfinite(values.lampStrength) ? values.lampStrength : 0.0f, 0.0f, 0.0f };
     block.cell = { 1.0f / static_cast<float>(plan.width), 1.0f / static_cast<float>(plan.height), 0.0f, 0.0f };
     block.last = { plan.width - 1, plan.height - 1, plan.slices - 1, 0 };
-    block.moment = { 0.0f, std::isfinite(moment.time) ? moment.time : 0.0f, 0.0f, 0.0f };
+    // The time of the noise is in the drifts of each body (FillFogBody): the programs multiply them by this.
+    block.moment = { 0.0f, 1.0f, 0.0f, 0.0f };
 
     const uint32_t count = std::min<uint32_t>({ plan.globalFogs, static_cast<uint32_t>(globalFogs.size()), MAX_GLOBAL_FOGS });
     block.switches.x = count;
@@ -740,7 +772,7 @@ bool FillFogGrid(const SceneFrame& frame, const PassView& view, const FogPlan& p
     return Give(block, to);
 }
 
-bool FillFogBody(const SceneFrame& frame, const FogPlannedBody& planned, const FogBody& body, const FogValues& values, std::span<std::byte> to) {
+bool FillFogBody(const SceneFrame& frame, const FogPlannedBody& planned, const FogBody& body, const FogValues& values, const FogMoment& moment, std::span<std::byte> to) {
     if (!IsFog(body, values)) {
         return false;
     }
@@ -757,22 +789,28 @@ bool FillFogBody(const SceneFrame& frame, const FogPlannedBody& planned, const F
     }
 
     block.size = AsRow(body.size);
-    block.sunColour = AsRow(body.sunColour);
-    block.colour = AsRow(body.colour);
-    block.shadeColour = AsRow(body.shadeColour);
-    block.density = { body.density * values.densityScale, 0.0f, 0.0f, body.shadeDensity };
+    block.sunColour = AsColour(body.sunColour);
+    block.colour = AsColour(body.colour);
+    block.shadeColour = AsColour(body.shadeColour);
+    block.density = { std::min(body.density * values.densityScale, THICKEST), 0.0f, 0.0f, std::clamp(body.shadeDensity, 0.0f, 1.0f) };
     block.sunTint = { 1.0f, 1.0f, 1.0f, 0.0f };
 
+    // The noise repeats, so each drift is given as how far it has gone since the last whole repeat, counted in doubles:
+    // the time may grow for as long as it likes, and nothing jumps.
     if (noise) {
-        block.noise[0] = WithW(body.noiseDrift, body.noiseScale);
-        block.noise[1] = WithW(body.noiseSecondDrift, body.noiseScale);
+        const float scale = std::max(body.noiseScale, LEAST_NOISE_SCALE);
+        const double repeat = NOISE_REPEAT * scale;
+        const double time = std::isfinite(moment.time) ? moment.time : 0.0;
+        const auto gone = [&](float drift) { return static_cast<float>(std::fmod(drift * time, repeat)); };
+        block.noise[0] = { gone(body.noiseDrift.x), gone(body.noiseDrift.y), gone(body.noiseDrift.z), scale };
+        block.noise[1] = { gone(body.noiseSecondDrift.x), gone(body.noiseSecondDrift.y), gone(body.noiseSecondDrift.z), scale };
     }
 
-    block.edge = { noise ? body.noiseContrast : 0.0f, noise ? NOISE_MIDDLE : 0.0f, body.edgeShare, body.edgePower > 0.0f ? 1 / body.edgePower : body.edgePower };
-    block.top = { body.topFrom, body.topTo, body.topPower, 0.0f };
+    block.edge = { noise ? body.noiseContrast : 0.0f, noise ? NOISE_MIDDLE : 0.0f, body.edgeShare, std::clamp(1 / std::max(body.edgePower, LEAST_POWER), LEAST_POWER, MOST_POWER) };
+    block.top = { body.topFrom, body.topTo, std::clamp(body.topPower, LEAST_POWER, MOST_POWER), 0.0f };
     block.nearFade = { body.nearDistance, body.nearLength, body.nearFloor, 0.0f };
     block.farChange = { body.farDistance, body.farLength, body.farFactor, 0.0f };
-    block.sun = { body.sunLobe, body.sunStrength, 0.0f, 0.0f };
+    block.sun = { std::clamp(body.sunLobe, 0.0f, NARROWEST_LOBE), std::clamp(body.sunStrength, 0.0f, BRIGHTEST), 0.0f, 0.0f };
     block.firstCell = { planned.firstCell[0], planned.firstCell[1], planned.firstCell[2], 0 };
     return Give(block, to);
 }
@@ -808,6 +846,8 @@ bool FillFogStepRecord(const SceneFrame& frame, const FogSlots& slots, const Fog
 
     switch (step.step) {
         case FogStep::Global:
+            // Read at the numbers of the grid's cells, so outside this small picture: the bounded reads the device is
+            // asked for (Passes.h) give the same nothing in both, which cuts nothing.
             record.images[GLOBAL_CUT_FROM_IMAGE] = frame.black;
             record.images[GLOBAL_CUT_TO_IMAGE] = frame.black;
             record.images[GLOBAL_RAMP_IMAGE] = slots.sunRamp;

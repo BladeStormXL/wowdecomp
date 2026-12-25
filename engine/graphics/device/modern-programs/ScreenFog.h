@@ -54,6 +54,11 @@ enum class FogScreenFilter : uint8_t {
 
 /// How a frame's grid is mixed with the grid of the frame before: a twentieth of the new one, the rest of the old one read
 /// where each cell was in the view before. The three entries of its program differ in what they hold the old one between.
+///
+/// Plain alone settles, under a still camera, on the very picture a frame without a blend gives; after a jump that is not
+/// told (FogInputs::startAgain) it keeps the old view for many frames. Near and NearInDepth cut the old value to what this
+/// frame has around the cell: little is left after a jump, and a cell that stands out from its neighbours is softened for
+/// good. Near softens and flickers the most; NearInDepth is the middle way, softer than Plain and with a shorter trail.
 enum class FogBlend : uint8_t {
     /// No mixing: each frame stands alone, one picture less by two, and the columns are not moved in depth from frame to frame.
     Off,
@@ -93,7 +98,8 @@ struct FogSettings {
     uint32_t gridHeight = 135;
     /// Which of the four the newer client draws is not known; the last is the smoothest.
     FogScreenFilter screenFilter = FogScreenFilter::CubicFifth;
-    /// Which of the three the newer client runs is not known; the last leaves the least behind what moves.
+    /// Which of the three the newer client runs is not known. NearInDepth is chosen: less softening and flicker than Near,
+    /// a shorter trail than Plain.
     FogBlend blend = FogBlend::NearInDepth;
     /// A body is given to the cells its box can reach, and left out when it reaches none. Off, every body in reach runs
     /// over the whole grid: the same picture, only to see what the culling is worth.
@@ -123,6 +129,18 @@ uint32_t FogSlices(const FogSettings& settings);
 // mixed grid of the frame before, not summed, and the other takes that of this frame; they change roles each frame
 // (FogKept::last). Both are PictureDescription::kept: they must not be cleared or freed between two frames.
 //
+// The caller owns the waits. The clear of FogGrid waits for the frame before to have finished reading it, the draw over
+// the screen and the blended things included. The step that writes a kept picture waits for the blend of the frame before,
+// which read it. Clear and Keep are done by the device: the three pictures must allow being copied from, copied to and
+// cleared, beside being written by compute programs and sampled.
+//
+// The kept pictures and FogKept belong to one view: a second view of the same frame has its own three pictures and its own
+// FogKept. After frames that did not run the grid, either give Frame::previousGroundToView of the last frame that did, or
+// set FogInputs::startAgain.
+//
+// Two reads of the step of the fogs without a body go past the edge of the small picture they are given: the device must
+// bound such reads (robustImageAccess, which Passes.h asks for already).
+//
 // All are of three dimensions, four numbers of 16 bits with a point, one level. The device must let a compute program read
 // and write them as storage images that are declared without a format, and filter them when they are sampled.
 
@@ -148,7 +166,12 @@ uint64_t FogPictureBytes(const FogSettings& settings, uint32_t width, uint32_t h
  * defaults of the second half are those of a body whose file has no second part.
  *
  * Which number of the file feeds which number of the programs was found by measure against pictures of the newer client,
- * on one map: ReadFogBody has them, and the header beside it says which are guesses.
+ * on one map. Those marked "a guess" below fitted no better than another reading, or were never seen to change a picture.
+ *
+ * What is given to the programs is held in bounds (FillFogBody): a colour between 0 and 16, the density times its scale
+ * under 10 by unit of length, the share in the shadow between 0 and 1, the lobe of the sun between 0 and 0.99, its
+ * strength between 0 and 16, the two powers between 1/64 and 64. Past them a cell could hold what is no number, which
+ * the sum would carry down its whole column.
  */
 struct FogBody {
     /// The middle, in ground space, so minus Frame::origin.
@@ -162,20 +185,21 @@ struct FogBody {
     Vector3 shadeColour = { 1.0f, 1.0f, 1.0f };
     /// How thick it is, as the file says it: FogValues::densityScale brings it to a unit of length.
     float density = 0.0f;
-    /// The share of the density that stays in the shadow.
+    /// The share of the density that stays in the shadow. A weak guess: one body alone set it.
     float shadeDensity = 1.0f;
     /// 0x10: a ball in its box, cut by the shadow of the sun. Without it: a box, lit all through.
     uint32_t flags = 0;
     uint32_t level = 0;
     /// What the sun adds toward itself: its colour, how narrow (0 the same on all sides, toward 1 a narrow cone), how strong.
+    /// All three are a guess: which numbers of the file they are, and the row of the block the colour goes to.
     Vector3 sunColour = { 1.0f, 1.0f, 1.0f };
     float sunLobe = 0.0f;
     float sunStrength = 0.0f;
-    /// The soft edge: over which share of half the longest side the fog comes in from the edge, and the number whose
-    /// inverse is the power of that curve; 0 or less is taken as it is.
+    /// The soft edge: over which share of half the longest side the fog comes in from the edge (a guess), and the number
+    /// whose inverse is the power of that curve.
     float edgeShare = 1.0e-6f;
     float edgePower = 1.0f;
-    /// The fade toward the top: between these two heights, 0 at the bottom and 1 at the top, and its power.
+    /// The fade toward the top: between these two heights, 0 at the bottom and 1 at the top, and its power. A guess.
     float topFrom = 2.0f;
     float topTo = 3.0f;
     float topPower = 1.0f;
@@ -189,7 +213,7 @@ struct FogBody {
     float farFactor = 1.0f;
     /// For the moving noise, read with FogInputs::noise alone: two reads that drift, each by so much a unit of time along
     /// the axes of the world, over a picture that repeats every 100 units times the scale; and how hard the noise cuts,
-    /// 1 as it is to 2 a step.
+    /// 1 as it is to 2 a step. All four are a guess: no picture of noise was ever seen to tell.
     Vector3 noiseDrift = { 1.0f, 1.0f, 1.0f };
     Vector3 noiseSecondDrift = { 1.0f, 1.0f, 1.0f };
     float noiseScale = 1.0f;
@@ -249,8 +273,10 @@ struct FogValues {
 
 /// What moves from frame to frame.
 struct FogMoment {
-    /// For the moving noise, in the unit the drifts are counted by.
-    float time = 0.0f;
+    /// For the moving noise, in the unit the drifts are counted by, taken as seconds: from any start the caller likes, the
+    /// start of the session or of the map. It never needs to wrap: each drift is brought back to one repeat of the noise
+    /// in doubles, so nothing jumps however long it runs.
+    double time = 0.0;
     /// The number of the frame. With a blend it moves every column of the grid by another part of a slice each frame,
     /// which the blend then evens out; without a blend it is not read, so that the picture stands still.
     uint32_t frameNumber = 0;
@@ -425,7 +451,8 @@ bool FillFogGrid(const SceneFrame& frame, const PassView& view, const FogPlan& p
 ///
 /// @param planned  one of FogPlan::bodies
 /// @param body     the body it names in FogInputs::bodies
-bool FillFogBody(const SceneFrame& frame, const FogPlannedBody& planned, const FogBody& body, const FogValues& values, std::span<std::byte> to);
+bool FillFogBody(const SceneFrame& frame, const FogPlannedBody& planned, const FogBody& body, const FogValues& values, const FogMoment& moment,
+    std::span<std::byte> to);
 
 /// Pixel stage, a block for the draw over the screen.
 bool FillFogScreen(const FogPlan& plan, std::span<std::byte> to);

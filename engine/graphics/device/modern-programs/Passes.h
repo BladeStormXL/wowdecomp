@@ -225,6 +225,7 @@ struct PictureDescription {
 constexpr float NEUTRAL_DEPTH = 6000.0f;
 
 /// What describes a picture whatever the settings and the screen: its name, format, scale, writer, readers and neutral value.
+/// For a picture of the fog: only its number, no name and no size (DescribeFogPictures has them).
 PictureDescription DescribePicture(Picture picture, const PassSettings& settings);
 
 /**
