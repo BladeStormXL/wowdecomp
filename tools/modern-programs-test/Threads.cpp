@@ -5,6 +5,7 @@
 #include <atomic>
 #include <chrono>
 #include <cstdio>
+#include <new>
 #include <set>
 #include <thread>
 #include <windows.h>
@@ -151,6 +152,135 @@ std::string LongPixel() {
 
 } // namespace
 
+/// What a translation with an allocation that fails came to.
+struct Lacking {
+    bool failed = false;
+    bool thrown = false;
+    bool empty = false;
+};
+
+Lacking TranslateLacking(const Bytes& program, RecordForm form, uint64_t after, bool andAllTheNext) {
+    Lacking lacking;
+    Translation translation;
+    std::string reason;
+
+    FailAllocation(after, andAllTheNext);
+
+    try {
+        Translate(program, { form }, translation, &reason);
+    } catch (const std::bad_alloc&) {
+        lacking.thrown = true;
+    }
+
+    lacking.failed = StopFailingAllocations();
+    lacking.empty = translation.spirv.empty() && translation.stage == Stage::Unknown && reason.empty();
+    return lacking;
+}
+
+/**
+ * Memory that lacks, on the calling thread: every allocation of a translation fails in turn, the translator's pieces and
+ * the vectors of the library alike, once alone and once with every one after it.
+ */
+void CheckLackOfMemory(const char* name, const Bytes& program, RecordForm form, const Result& alone) {
+    // What the thread allocates once for good is there before anything is counted.
+    Expect(ResultOf(program, form) == alone, "a program gives the same before memory lacks");
+    ReleaseTranslatorMemory();
+
+    const int64_t held = HeldAllocations();
+    const uint64_t before = AllocationsAsked();
+    Expect(ResultOf(program, form) == alone, "a program gives the same from a thread that keeps nothing");
+    const uint64_t allocations = AllocationsAsked() - before;
+    ReleaseTranslatorMemory();
+    Expect(HeldAllocations() == held, "a translation leaves nothing in the heap once the thread released");
+
+    uint32_t wrong = 0;
+    uint64_t failed = 0;
+
+    for (const bool andAllTheNext : { false, true }) {
+        for (uint64_t after = 0; after < allocations + 8; after++) {
+            const Lacking lacking = TranslateLacking(program, form, after, andAllTheNext);
+            const size_t kept = KeptTranslatorMemory();
+            ReleaseTranslatorMemory();
+            const bool lost = HeldAllocations() != held;
+            const bool same = ResultOf(program, form) == alone;
+            ReleaseTranslatorMemory();
+            failed += lacking.failed;
+
+            // An allocation that failed must come out as std::bad_alloc, and nothing else may.
+            if (lacking.failed != lacking.thrown || (lacking.thrown && !lacking.empty) || kept > MAX_KEPT_TRANSLATOR_MEMORY || lost || !same) {
+                g_failures++;
+
+                // The first ones say enough.
+                if (++wrong > 4) {
+                    continue;
+                }
+
+                printf("wrong: %s, allocation %llu%s: %s%s%s%s%s\n", name, static_cast<unsigned long long>(after), andAllTheNext ? " and all the next" : "",
+                       lacking.failed && !lacking.thrown ? "no std::bad_alloc came out; " : "", !lacking.failed && lacking.thrown ? "std::bad_alloc without a failed allocation; " : "",
+                       lacking.thrown && !lacking.empty ? "something was left to read; " : "", lost ? "the heap holds something more; " : "", same ? "" : "the program no longer gives the same; ");
+            }
+        }
+    }
+
+    Expect(allocations != 0 && failed == 2 * allocations, "every allocation of a translation was made to fail, alone and with all the next");
+    printf("memory: %s: %llu allocations, each failed alone and with all the next: %u wrong\n", name, static_cast<unsigned long long>(allocations), wrong);
+}
+
+/// The pieces, as the library takes them by itself, on a thread that keeps nothing and then on one that keeps them: operator new
+/// is asked for the same both times, so not for the pieces.
+void CheckPiecesApart(const Bytes& program, RecordForm form, const Result& alone) {
+    // What the thread allocates once for good is there before anything is counted.
+    Expect(ResultOf(program, form) == alone, "a program gives the same before the allocations are counted");
+    ReleaseTranslatorMemory();
+
+    const int64_t held = HeldAllocations();
+    const uint64_t start = AllocationsAsked();
+    Expect(ResultOf(program, form) == alone, "a program gives the same with new pieces");
+    const uint64_t withNewPieces = AllocationsAsked() - start;
+    const bool kept = KeptTranslatorMemory() != 0;
+    const bool heldBesides = HeldAllocations() != held;
+    Expect(ResultOf(program, form) == alone, "a program gives the same with kept pieces");
+    const uint64_t withKeptPieces = AllocationsAsked() - start - withNewPieces;
+    ReleaseTranslatorMemory();
+
+    Expect(kept, "a thread that kept nothing took pieces for a program");
+    Expect(withNewPieces == withKeptPieces && !heldBesides, "the translator's pieces do not come from operator new");
+    Expect(HeldAllocations() == held, "the translator's pieces do not go back through operator delete");
+}
+
+/// A std::length_error at each piece in turn, as the translator's containers throw one for a count no memory can hold: a refusal
+/// with a reason, and nothing lost.
+void CheckTooLong(const Bytes& program, RecordForm form, const Result& alone) {
+    ReleaseTranslatorMemory();
+    const int64_t held = HeldAllocations();
+    const uint64_t start = PiecesTaken();
+    Expect(ResultOf(program, form) == alone, "a program gives the same before a piece is too long");
+    const uint64_t pieces = PiecesTaken() - start;
+    ReleaseTranslatorMemory();
+    Expect(pieces != 0, "a program takes pieces");
+
+    for (uint64_t after = 0; after < pieces; after++) {
+        Translation translation;
+        std::string reason;
+        bool refused = false;
+
+        LengthenPiece(after);
+
+        try {
+            refused = !Translate(program, { form }, translation, &reason);
+        } catch (const std::exception&) {
+        }
+
+        LengthenPiece(UINT64_MAX);
+        Expect(refused && translation.spirv.empty() && translation.stage == Stage::Unknown && reason.find("counts more") != std::string::npos, "a count no memory can hold is a refusal with its reason");
+        reason = std::string();
+        ReleaseTranslatorMemory();
+        Expect(HeldAllocations() == held, "a count no memory can hold leaves nothing in the heap");
+        Expect(ResultOf(program, form) == alone, "a program gives the same after a piece was too long");
+        ReleaseTranslatorMemory();
+    }
+}
+
 uint32_t RunMemoryChecks(const Compiler& compiler) {
     g_failures = 0;
 
@@ -290,6 +420,25 @@ uint32_t RunMemoryChecks(const Compiler& compiler) {
     Expect(different == 0, "threads that come and go give the same as a thread alone");
     Expect(keptAtMost <= THREADS * MAX_KEPT_TRANSLATOR_MEMORY, "many threads keep no more than their bounds together");
     Expect(KeptTranslatorMemory() == 0, "nothing is kept once every thread ended");
+
+    OnItsOwnThread([&] {
+        for (size_t i = 0; i < std::size(sources); i++) {
+            CheckPiecesApart(programs[i], FORM, alone[i]);
+        }
+    });
+
+    // Memory that lacks, in the translator and in what follows it, for programs that translate and for refused ones.
+    TakePiecesHere(true);
+
+    OnItsOwnThread([&] {
+        for (size_t i = 0; i < std::size(sources); i++) {
+            CheckLackOfMemory(sources[i].name, programs[i], FORM, alone[i]);
+            CheckTooLong(programs[i], FORM, alone[i]);
+        }
+    });
+
+    TakePiecesHere(false);
+    Expect(KeptTranslatorMemory() == 0, "nothing is kept after memory lacked");
     return g_failures;
 }
 

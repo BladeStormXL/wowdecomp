@@ -753,6 +753,26 @@ const List* ListOf(const ListChoices& choices) {
     return form == std::end(FORMS) ? nullptr : &lists.lists[static_cast<size_t>(form - FORMS) * 2 + (choices.bonesApart ? 1 : 0)];
 }
 
+/// Gives every set of options of a file to @p take: those of its lines in the list, or the choices alone for a file without a line.
+template <typename Take>
+void ForEachOptions(const ListChoices& choices, std::string_view container, Stage stage, Take&& take) {
+    const List* const list = ListOf(choices);
+    bool listed = false;
+
+    for (size_t i = 0; list && i < list->uses.size(); i++) {
+        const ContainerUse& use = list->uses[i];
+
+        if (use.stage == stage && SameContainer(use.container, container)) {
+            take(use.options);
+            listed = true;
+        }
+    }
+
+    if (!listed) {
+        take(OptionsFor(choices, stage, Bones::None));
+    }
+}
+
 } // namespace
 
 std::span<const ContainerUse> ListContainers(const ListChoices& choices) {
@@ -761,22 +781,21 @@ std::span<const ContainerUse> ListContainers(const ListChoices& choices) {
 }
 
 uint32_t ListOptions(const ListChoices& choices, std::string_view container, Stage stage, std::array<TranslateOptions, MAX_OPTIONS_OF_A_CONTAINER>& options) {
-    const List* const list = ListOf(choices);
     uint32_t count = 0;
 
-    for (size_t i = 0; list && i < list->uses.size() && count < MAX_OPTIONS_OF_A_CONTAINER; i++) {
-        const ContainerUse& use = list->uses[i];
-
-        if (use.stage == stage && SameContainer(use.container, container)) {
-            options[count++] = use.options;
+    ForEachOptions(choices, container, stage, [&](const TranslateOptions& set) {
+        if (count < MAX_OPTIONS_OF_A_CONTAINER) {
+            options[count++] = set;
         }
-    }
-
-    if (count == 0) {
-        options[count++] = OptionsFor(choices, stage, Bones::None);
-    }
+    });
 
     return count;
+}
+
+std::vector<TranslateOptions> ContainerOptions(const ListChoices& choices, std::string_view container, Stage stage) {
+    std::vector<TranslateOptions> options;
+    ForEachOptions(choices, container, stage, [&](const TranslateOptions& set) { options.push_back(set); });
+    return options;
 }
 
 bool OptionsOf(const ListChoices& choices, const ProgramName& program, TranslateOptions& options) {

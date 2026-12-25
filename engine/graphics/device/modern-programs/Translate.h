@@ -63,10 +63,25 @@ struct Translation {
  * digest made right again, reaches the translator, which was not written for such code: it can end the process.
  * Bytes that do not come from the player's own files should be translated in a process that may be lost.
  *
+ * Memory that lacks is never a refusal: Translate then leaves by std::bad_alloc and gives no answer, so a caller cannot take
+ * it for a program that does not translate. The translation and the reason are then empty, nothing is lost, the thread keeps
+ * its pieces within their bound and holds nothing half made: the same program can be given again at once, on this thread or
+ * another, and translates to the same words as ever. The translator never sees a null pointer. Which lack comes out so
+ * depends on the operator new of the program Translate is in:
+ * - the pieces the translator works in, 64 KiB each or more, come from malloc: one that lacks leaves by std::bad_alloc in
+ *   every program;
+ * - all else comes from operator new: what holds the parsed program and the converter, the lists of the pieces, the words
+ *   given and what the steps after the translator keep, the reason. One that lacks leaves by std::bad_alloc where operator
+ *   new throws. Where it ends the process instead, as the client's does (engine/storm/SMem.cpp), the process ends there.
+ * Neither covers a system that ends the process instead of refusing memory, nor the stack, which is not memory that is
+ * asked for.
+ *
  * @param program  a whole program, as Container::Program gives it
  * @return false with the reason in @p reason: a damaged program, a library, or a program that needs what this
  *         layout does not have (Layout.h) or whose code is for another stage than it says; with NumberedByDraw,
- *         also a program of another stage than vertex and pixel
+ *         also a program of another stage than vertex and pixel; and a program with a count that no memory could hold,
+ *         which is a fault of the program and not a lack of memory
+ * @throws std::bad_alloc when memory lacks, as told above; nothing else is thrown
  */
 bool Translate(std::span<const std::byte> program, const TranslateOptions& options, Translation& translation, std::string* reason);
 
@@ -85,6 +100,16 @@ size_t KeptTranslatorMemory();
 
 /// Gives back what the calling thread keeps: for a thread that goes on living and has nothing more to translate for a while.
 void ReleaseTranslatorMemory();
+
+/**
+ * Takes the translator's pieces from other functions than malloc and free: for a test that makes a piece lack. The client
+ * never calls it. To call while no thread translates or keeps a piece, since a piece goes back to the functions of the time
+ * it is given back.
+ *
+ * @param take  gives null when it has no memory; null in its place: malloc
+ * @param give  null in its place: free
+ */
+void SetTranslatorMemoryFunctions(void* (*take)(size_t), void (*give)(void*));
 
 /**
  * What tells a translation from every other one: the program, the options and VERSION. The same on every machine
