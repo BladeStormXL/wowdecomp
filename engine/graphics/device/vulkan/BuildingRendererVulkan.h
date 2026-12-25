@@ -21,6 +21,8 @@ class BuildingRendererVulkan final : public BuildingRenderer {
     void Update() { this->m_buildings.Update(std::chrono::steady_clock::now()); }
 
     const GxVk::Buildings& Buildings() const { return this->m_buildings; }
+    /// Somebody else draws with the scene of the pictures in this frame.
+    void ShareScene() { this->m_buildings.ShareScene(); }
 
     bool HasPrograms() override;
     uint32_t Prepare(const BuildingView& view) override;

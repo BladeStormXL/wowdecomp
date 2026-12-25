@@ -196,7 +196,7 @@ void Buildings::Destroy() {
     this->m_kept.clear();
     this->m_placeOf.clear();
     this->m_drawn.clear();
-    this->m_submission = this->m_refusedIn = this->m_sweptIn = 0;
+    this->m_submission = this->m_refusedIn = this->m_sweptIn = this->m_sharedIn = 0;
     this->m_isUsed = false;
     this->m_unusedSince.reset();
     this->m_programs.reset();
@@ -509,7 +509,9 @@ uint32_t Buildings::Prepare(const BuildingPicture& picture, const TargetFormats&
     this->m_drawn.assign(items.size(), {});
     this->m_leftOut = {};
 
-    if (!this->m_context || !this->m_programs || items.empty()) {
+    this->m_scene.submission = 0;
+
+    if (!this->m_context || !this->m_programs) {
         this->m_leftOut.refused = static_cast<uint32_t>(items.size());
         return 0;
     }
@@ -527,12 +529,15 @@ uint32_t Buildings::Prepare(const BuildingPicture& picture, const TargetFormats&
     this->m_ways = picture.ways;
     this->m_ways.shadowMaps = picture.ways.shadowMaps && picture.quality.shadows && picture.sun.count;
     this->m_choices.fill({});
-    const bool isUsed = std::ranges::any_of(items, [this](const BuildingItem& item) {
+    const bool isAsked = std::ranges::any_of(items, [this](const BuildingItem& item) {
         const Choice::State state = this->FindChoice(*item.material).state;
         return state == Choice::State::Ready || state == Choice::State::Loading;
     });
+    // The picture is made ready for who shares its scene, whatever the buildings draw.
+    const bool isShared = this->m_sharedIn && this->m_submission - this->m_sharedIn <= 1;
+    const bool isUsed = isAsked || isShared;
     this->m_askedIn = this->m_submission;
-    this->m_hasNone = !isUsed && !this->m_pairs.empty() && std::ranges::all_of(this->m_pairs, [](const Pair& pair) { return pair.found.state == FoundPrograms::State::Never; });
+    this->m_hasNone = !isAsked && !this->m_pairs.empty() && std::ranges::all_of(this->m_pairs, [](const Pair& pair) { return pair.found.state == FoundPrograms::State::Never; });
 
     if (!isUsed) {
         // No memory for what nothing is drawn with.
@@ -590,10 +595,18 @@ uint32_t Buildings::Prepare(const BuildingPicture& picture, const TargetFormats&
     }
 
     // The lists of the records may have grown without a new set for this picture: its next Prepare asks for one again.
-    if (drawn && (!this->m_pictures[this->m_picture].set || !this->WriteView())) {
+    const bool isWritten = (drawn || isShared) && this->m_pictures[this->m_picture].set && this->WriteView();
+
+    if (!isWritten) {
         this->m_drawn.assign(items.size(), {});
         this->m_leftOut.noRoom += drawn;
         drawn = 0;
+    } else {
+        const Buffer& view = this->m_pictures[this->m_picture].view;
+        this->m_scene = { this->m_frame, this->m_quality, this->m_ways, view.address + UNREAD, view.address + EXTRA_LIGHT, view.address + LIGHT, view.address + PROJECTION, view.address + SCREEN, view.address + CELLS,
+            view.address + SHADOWS, this->m_pictures[this->m_picture].lamps.handle, this->m_pictures[this->m_picture].cellsView, this->m_submission, this->m_picture, this->m_memoryVersion };
+        this->m_scene.frame.frame.fogs = {};
+        this->m_scene.frame.groupFogs = {};
     }
 
     // They are the caller's.
@@ -794,6 +807,8 @@ void Buildings::Update(std::chrono::steady_clock::time_point now) {
 
 void Buildings::ReleaseMemory() {
     const uint64_t submission = this->m_frames->Current();
+    this->m_memoryVersion++;
+    this->m_scene.submission = 0;
 
     for (PictureMemory& memory : this->m_pictures) {
         if (memory.set) {
@@ -849,6 +864,16 @@ void Buildings::Sweep() {
     };
     sweep(this->m_kept, this->m_numbers);
     sweep(this->m_placeOf, this->m_placeNumbers);
+}
+
+void Buildings::ShareScene() {
+    if (this->m_context) {
+        this->m_sharedIn = this->m_frames->Current();
+    }
+}
+
+const SceneOfPicture* Buildings::Scene() const {
+    return this->m_context && this->m_scene.submission && this->m_scene.submission == this->m_frames->Current() ? &this->m_scene : nullptr;
 }
 
 bool Buildings::CanDraw(uint32_t item) const {
