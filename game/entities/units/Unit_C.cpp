@@ -2,6 +2,7 @@
 #include <span>
 #include <vector>
 #include <iterator>
+#include "game/spells/NewerVisuals.h"
 #include "game/spells/Types.h"
 #include "game/entities/appearance/Types.h"
 #include "game/entities/objects/Types.h"
@@ -2508,7 +2509,7 @@ int32_t CGUnit_C::GetSpellVisualKitAnim(uint32_t* anim, SpellVisualKitRec::KIT_F
     const SpellVisualRec* visual = GetSpellVisual(&spellRec);
 
     if (!visual) {
-        return 0;
+        return NewerVisuals::CastingAnim(&spellRec, casting, anim) ? 1 : 0;
     }
 
     SpellVisualKitRec* kit = g_spellVisualKitDB.GetRecord(casting ? visual->m_precastKit : visual->m_channelKit);
@@ -9880,6 +9881,7 @@ void CGUnit_C::Disable() {
 
     this->m_chainSpellTargets.Clear();
     this->KillCreatureLoopSound();
+    NewerVisuals::Gone(this);
 
     if (this->m_effectManager) {
         for (int32_t i = OBJECT_EFFECT_STATE_ALWAYS; i < NUM_OBJECT_EFFECT_STATES; i++) {
@@ -15913,6 +15915,7 @@ store:
     const SpellVisualRec* visual = GetSpellVisual(spell);
 
     if (!visual) {
+        NewerVisuals::AuraStart(this, spell, this->m_auras->m_data[index].m_creator);
         return;
     }
 
@@ -16067,6 +16070,8 @@ void CGUnit_C::RemoveAuraEffect(uint32_t index, const SpellRec* spell) {
             PlaySpellVisuaKitData data(nullptr, kit, SPELL_VISUAL_KIT_STATE_DONE);
             this->PlaySpellVisualKit(data);
         }
+    } else {
+        NewerVisuals::AuraEnd(this, spell, this->m_auras->m_data[index].m_creator);
     }
 
     this->m_auras->m_handItemSpellIds[index] = 0;
@@ -16113,6 +16118,7 @@ void CGUnit_C::SetUIChannelSpell(int32_t spellId, int32_t duration) {
 
 void CGUnit_C::OnChannelSpellChanged(int32_t oldSpell) {
     if (oldSpell) {
+        NewerVisuals::ChannelEnd(this, oldSpell);
         this->ReleaseAurasBySpell(oldSpell);
 
         float alpha = this->GetBaseAlpha();
@@ -16365,6 +16371,19 @@ void CGUnit_C::PlaySpellVisualKit_PlayAnims(const SpellRec* spell, const SpellVi
         }
 
         SpellVisualsPlayCameraShakeID(kit->m_shakeID, shakePosition);
+    }
+}
+
+void CGUnit_C::PlayAnimationOfVisual(uint32_t animId, bool keep) {
+    if (IsWoundAnim(animId)) {
+        this->PlayWoundAnimKit(animId == ANIM_COMBAT_CRITICAL);
+        return;
+    }
+
+    this->PlayBaseAnimation(animId, ANIM_PLAY_FLAGS::PLAY_NONE);
+
+    if (keep) {
+        this->m_specialIdleAnim = static_cast<int32_t>(animId);
     }
 }
 
@@ -17684,6 +17703,7 @@ void CGUnit_C::UpdateChannelEffects() {
     const SpellVisualRec* visual = GetSpellVisual(&spell);
 
     if (!visual) {
+        NewerVisuals::ChannelStart(this, &spell, this->m_unit->unitFieldChannelObject);
         return;
     }
 

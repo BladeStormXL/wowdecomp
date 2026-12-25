@@ -1,4 +1,5 @@
 #include "game/entities/objects/DynamicObject_C.h"
+#include "game/spells/NewerVisuals.h"
 #include "engine/models/M2Model.h"
 #include "engine/services/SysMessage.h"
 #include "game/data/db/DBClient.h"
@@ -296,6 +297,7 @@ void CGDynamicObject_C::ObjectVisKitProc() {
     const SpellVisualRec* visual = GetSpellVisual(&spell);
 
     if (!visual) {
+        NewerVisuals::AreaStart(this, &spell, this->m_dynamicObject->m_caster);
         return;
     }
 
