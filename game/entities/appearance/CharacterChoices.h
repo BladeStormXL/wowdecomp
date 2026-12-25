@@ -119,7 +119,10 @@ void Leave(CCharacterComponent& component);
  */
 void Shown(CCharacterComponent& component, bool first, bool otherList);
 
-/** Makes again the characters whose next body is read, and tells what was shown. Once a frame, between two frames. */
+/**
+ * Makes again the characters whose next body is read, or whose present one is damaged, and tells what was shown. Once a
+ * frame, between two frames.
+ */
 void GoOn();
 
 } // namespace CharacterChoices

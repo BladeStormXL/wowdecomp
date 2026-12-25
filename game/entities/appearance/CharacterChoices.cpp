@@ -1,6 +1,5 @@
 #include "game/entities/appearance/CharacterChoices.h"
 #include <algorithm>
-#include <iterator>
 #include <map>
 #include <unordered_map>
 #include <utility>
@@ -225,10 +224,17 @@ void CharacterChoices::Shown(CCharacterComponent& component, bool first, bool ot
 }
 
 void CharacterChoices::GoOn() {
-    std::vector<CCharacterComponent*> ready;
-    std::copy_if(s_characters.begin(), s_characters.end(), std::back_inserter(ready), [](const CCharacterComponent* one) { return one->IsNextBodyRead(); });
+    std::vector<CCharacterComponent*> toMake;
 
-    for (CCharacterComponent* one : ready) {
+    for (CCharacterComponent* one : s_characters) {
+        one->LeaveDamagedBody();
+
+        if (one->IsNextBodyRead() || (one->FindsBodyDamaged() && one->m_data.subject.remake)) {
+            toMake.push_back(one);
+        }
+    }
+
+    for (CCharacterComponent* one : toMake) {
         // One that is made again may take others with it.
         if (std::find(s_characters.begin(), s_characters.end(), one) != s_characters.end()) {
             one->m_data.subject.remake(*one);

@@ -27,8 +27,8 @@ struct CharacterSubject {
     /// What has the component, for `remake` and `shown`.
     void* owner = nullptr;
     /**
-     * Makes the character again, whose choices ask for another body. The model of that body is read. The component is
-     * asked again at the next frame when it is still there. Null: it keeps its body.
+     * Makes the character again, whose choices ask for another body, or whose body is damaged. The model of another body
+     * is read, and the component is asked again at the next frame when it is still there. Null: it keeps its body.
      */
     void (*remake)(CCharacterComponent& component) = nullptr;
     /// A new look is now shown, in place of another one: who has copies of the character makes them again. Null: nobody has any.

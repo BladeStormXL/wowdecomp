@@ -291,6 +291,10 @@ class CCharacterComponent {
     void FollowChoices();
     /** Whether the choices ask for another body, and its model is read. */
     bool IsNextBodyRead() const;
+    /** Whether the file of its present body is damaged, for the first time: another one has to be found for it. */
+    bool FindsBodyDamaged();
+    /** Keeps the present body when the file of the next one is damaged, and takes the choices with it. */
+    void LeaveDamagedBody();
     /** The newer model of the character. Null: it has a 3.3.5 one. */
     const CharacterModelRow* GetNewerModel() const;
     /** The list of choices the character shows whole, as CharacterChoices::RevisionOf says it. */

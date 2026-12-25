@@ -25,7 +25,8 @@ class CM2Model;
  *  - else the row of the 3.3.5 file, whole, with its own model.
  *
  * Whether a model of the newer file can be drawn is known once one was loaded on the map: who loads one says so with
- * Watch, the answer is kept for the model until the map changes (ForgetMap), and Find reads it. Until it is known the
+ * Watch, the answer is kept for the model until the map changes (ForgetMap), and Find reads it. One whose file turns
+ * out damaged once it is read cannot be drawn anywhere, and that is kept to the end of the program. Until it is known the
  * newer row is the look. A look whose 3.3.5 file has no row to go back to keeps its newer row. Find decides and
  * writes nothing: the rows of both files stay as they are, and who holds a row that is no longer the one of its look
  * asks Find again.
@@ -181,10 +182,10 @@ enum class Watched : uint8_t {
  */
 Watched Watch(const CreatureModelRow& model, const CM2Model& loaded);
 
-/** Whether Watch has seen that a model cannot be drawn on this map. */
+/** Whether Watch has seen that a model cannot be drawn on this map, or on none. */
 bool IsNotDrawn(const CreatureModelRow& model);
 
-/** Forgets what Watch has seen: the answers change with the map. Called when the player enters a map. */
+/** Forgets what Watch has seen of the map, but not the damaged files. Called when the player enters a map. */
 void ForgetMap();
 
 /** The models of the newer file Watch has seen cannot be drawn on this map, for a check. */

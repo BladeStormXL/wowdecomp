@@ -719,7 +719,8 @@ const CreatureModelRow* CharacterLooks::BodyOf(const CharacterModelRow& model, c
     }
 
     const CreatureDisplayRow* display = g_creatureDisplayTable.FindOf(Formats::SourceKind::Modern, model.displayId);
-    return display ? CreatureLooks::ModelOf(*display) : nullptr;
+    const CreatureModelRow* body = display ? CreatureLooks::ModelOf(*display) : nullptr;
+    return body && !CreatureLooks::IsNotDrawn(*body) ? body : nullptr;
 }
 
 CharacterLook CharacterLooks::ChooseCreature(const CharacterModelRow& model, const CreatureExtraRow& extra) {

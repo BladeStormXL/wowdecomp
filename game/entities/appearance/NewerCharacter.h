@@ -8,6 +8,7 @@
 #include "game/entities/appearance/CharacterSheet.h"
 
 class CM2Model;
+struct CreatureModelRow;
 class ModelBoneSetFile;
 
 /**
@@ -58,8 +59,11 @@ struct NewerCharacter {
     uint32_t shownRevision = 0;
     /// Whether the character was shown whole once.
     bool shown = false;
-    /// The model of the body the choices ask for in place of the present one, while it is read.
+    /// The model of the body the choices ask for in place of the present one, while it is read, and its row.
     CM2Model* nextBody = nullptr;
+    const CreatureModelRow* nextBodyRow = nullptr;
+    /// Whether the file of the present body is damaged, and what can be done about it is done.
+    bool damaged = false;
 
     ~NewerCharacter();
     void ForgetPictures();

@@ -148,6 +148,8 @@ bool CCharacterComponent::InitNewer() {
 
     this->m_newer = std::make_unique<NewerCharacter>();
     this->m_newer->model = character;
+    // Known before it was made: there was no other one to take.
+    this->m_newer->damaged = CreatureLooks::IsNotDrawn(*this->m_data.body);
     this->m_flags = (this->m_flags & ~(FLAGS::DISPLAY_RESET_MASK | FLAGS::BARE_FEET)) | FLAGS::TEXTURES_AND_GEOSETS_DIRTY;
     this->m_flags |= character->flags & CharacterModelRow::FLAGS::BARE_FEET ? FLAGS::BARE_FEET : 0;
     this->m_dirtySections = 0xFFFFFFFF;
@@ -203,6 +205,7 @@ void CCharacterComponent::FollowChoices() {
         newer.nextBody = model->m_scene->CreateModel(body->modelName, 0);
 
         if (newer.nextBody) {
+            newer.nextBodyRow = body;
             newer.nextBody->m_runtimeFlags &= ~(M2_FLAGS::M2_DRAW_ENABLED | M2_FLAGS::M2_PARTICLES_ENABLED);
             return;
         }
@@ -214,6 +217,23 @@ void CCharacterComponent::FollowChoices() {
 
 bool CCharacterComponent::IsNextBodyRead() const {
     return this->m_newer && this->m_newer->nextBody && this->m_newer->nextBody->IsLoaded(0, 0);
+}
+
+bool CCharacterComponent::FindsBodyDamaged() {
+    if (!this->m_newer || this->m_newer->damaged || this->m_data.model2->m_shared->GetLoadState() != ModelLoadState::Refused) {
+        return false;
+    }
+
+    CreatureLooks::Watch(*this->m_data.body, *this->m_data.model2);
+    this->m_newer->damaged = true;
+    return true;
+}
+
+void CCharacterComponent::LeaveDamagedBody() {
+    if (this->m_newer && this->m_newer->nextBody && this->m_newer->nextBody->m_shared->GetLoadState() == ModelLoadState::Refused) {
+        CreatureLooks::Watch(*this->m_newer->nextBodyRow, *this->m_newer->nextBody);
+        this->FollowChoices();
+    }
 }
 
 const CharacterModelRow* CCharacterComponent::GetNewerModel() const {

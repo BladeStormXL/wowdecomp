@@ -216,7 +216,7 @@ std::vector<GivenChoice> Judge(const CharacterModelRow& model, const CharacterVa
 
 /**
  * The body of a character: the one of its model, or another one that a choice puts in its place and that can be drawn.
- * Null when the model has none.
+ * Null when the model has none that can be drawn.
  */
 const CreatureModelRow* BodyOf(const CharacterModelRow& model, const CharacterValues& values, std::span<const GivenChoice> given);
 

@@ -11,6 +11,7 @@
 #include "engine/console/IConsole.h"
 #include "engine/formats/names/FileNames.h"
 #include "engine/models/M2Model.h"
+#include "engine/models/M2Shared.h"
 #include "engine/models/ModelFilePrograms.h"
 #include "engine/services/WorldFileNames.h"
 #include "game/data/tables/CharacterLooks.h"
@@ -42,6 +43,12 @@ bool s_newerAlone = false;
 enum class Drawn : uint8_t { NotAsked, Yes, No };
 std::vector<Drawn> s_drawn;
 std::vector<uint32_t> s_notDrawn;
+// The places of the rows whose file is damaged. A few at most.
+std::vector<size_t> s_damaged;
+
+bool IsDamaged(size_t place) {
+    return std::find(s_damaged.begin(), s_damaged.end(), place) != s_damaged.end();
+}
 
 /// The place of a row of models in the table, or its size for a row that is not one of the table's.
 size_t PlaceOf(const CreatureModelRow& model) {
@@ -226,6 +233,7 @@ void CreatureLooks::Load() {
     s_texts.clear();
     s_leftOut.clear();
     s_firstId = -1;
+    s_damaged.clear();
     ForgetMap();
     ListGeosets();
 
@@ -312,7 +320,14 @@ CreatureLooks::Watched CreatureLooks::Watch(const CreatureModelRow& model, const
     const std::span<const CreatureModelRow> rows = g_creatureModelTable.Rows();
     const size_t at = PlaceOf(model);
 
-    if (at >= rows.size() || !IsNewer(model)) {
+    if (at >= rows.size() || !IsNewer(model) || IsDamaged(at)) {
+        return Watched::Settled;
+    }
+
+    if (loaded.m_shared && loaded.m_shared->GetLoadState() == ModelLoadState::Refused) {
+        s_damaged.push_back(at);
+        s_notDrawn.push_back(model.id);
+        ConsoleWriteA("Creatures: the file of %s is damaged; the looks that have a row in the 3.3.5 file take it", WARNING_COLOR, model.modelName);
         return Watched::Settled;
     }
 
@@ -348,7 +363,7 @@ CreatureLooks::Watched CreatureLooks::Watch(const CreatureModelRow& model, const
 
 bool CreatureLooks::IsNotDrawn(const CreatureModelRow& model) {
     const size_t at = PlaceOf(model);
-    return at < s_drawn.size() && s_drawn[at] == Drawn::No;
+    return (at < s_drawn.size() && s_drawn[at] == Drawn::No) || IsDamaged(at);
 }
 
 void CreatureLooks::ForgetMap() {

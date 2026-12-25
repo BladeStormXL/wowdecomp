@@ -13415,6 +13415,11 @@ bool CGUnit_C::SettleLook() {
 
 int32_t CGUnit_C::InitializeComponent() {
     if (!this->m_worldModel || !this->m_worldModel->IsLoaded(0, 0)) {
+        // A file that is damaged is never read: between two frames, the unit takes another model of its look.
+        if (this->m_worldModel && this->m_worldModel->m_shared->GetLoadState() == ModelLoadState::Refused) {
+            SettleLookLater(this->m_obj->m_guid);
+        }
+
         return 0;
     }
 
