@@ -138,7 +138,8 @@ namespace Ecs {
      *   - the end of the world update, once passengers are placed on their seats and the smooth facing of the visible
      *     units is done, before the systems of Update.
      * So the copy is right at AfterMove, and from Update to the end of the frame. At BeforeCamera it is the one of
-     * AfterMove: a passenger on its way in or out and the facing of a unit that turns may differ. At BeginFrame and at
+     * AfterMove, unless an extension that reads the places there had them written again: a passenger on its way in or
+     * out and the facing of a unit that turns may differ. At BeginFrame and at
      * AfterNetwork it may be one step late: a message of the server (a teleport, a new path, a transport, a scale) or a
      * key moved the object after the last write, and the movement of this frame has not run. The last four phases do
      * not run while nothing is painted: the copy is then the one of AfterMove. An object out of range keeps the place
