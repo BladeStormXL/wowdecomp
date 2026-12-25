@@ -278,6 +278,42 @@ static SI2SoundHandle* SoundOf(CGUnit_C* unit, uint32_t index) {
     return sounds[index];
 }
 
+// ---- What the scene knows a unit holds, from what it sent: asked of the unit at the steps where no clock of the
+// computer decides. A unit that let go too early of what it keeps for these fails here. Only a fault is written.
+
+template <typename... Args>
+static void Must(bool ok, const char* format, Args... args) {
+    if (!ok) {
+        Check(false, format, args...);
+    }
+}
+
+enum Kept : uint32_t {
+    KEPT_FADE,    // the effect of an aura that fades its unit
+    KEPT_TINT,    // the effect of an aura that tints its unit
+    KEPT_TO_FIRE, // a missile it has still to fire
+    KEPT_STUCK,   // a missile stuck in it
+};
+
+static void MustHold(uint64_t guid, Kept what) {
+    static const char* const NAMES[] = { "the effect of the aura that fades it", "the effect of the aura that tints it", "the missile it has to fire", "the missile stuck in it" };
+    CGUnit_C* unit = UnitOf(guid);
+    bool has = false;
+
+    if (unit) {
+        Held held = HeldBy(unit);
+        has = (what == KEPT_FADE && held.auras) || (what == KEPT_TINT && held.procs) || (what == KEPT_TO_FIRE && held.toFire) || (what == KEPT_STUCK && held.stuck);
+    }
+
+    Must(has, "%s holds %s, as the scene left it", NameOf(guid).c_str(), NAMES[what]);
+}
+
+static void MustSound(const Thing& thing, uint32_t index) {
+    CGUnit_C* unit = UnitOf(thing);
+    SI2SoundHandle* sound = unit ? SoundOf(unit, index) : nullptr;
+    Must(sound && SI2::IsPlaying(sound), "%s holds %s, which the scene had it start", thing.name.c_str(), SOUND_NAMES[index]);
+}
+
 static uint32_t s_boxChecks;
 
 // A check that writes only when it fails.
@@ -306,7 +342,9 @@ static void CheckNothingLeft() {
 static void EachUnit(const std::function<void(CGUnit_C*, bool)>& look);
 
 // One kind of box: the entity of each unit holds the one its unit points at and no other, a unit has one exactly while
-// it has something to keep there, and the world counts as many as there are units with one.
+// it has something to keep there, and the world counts as many as there are units with one. Where what a unit has to
+// keep cannot be read without the box (sounds, effects), `needed` is null: MustSound and MustHold ask for what the
+// scene knows is there, and the function of each of these boxes asks that an empty one goes.
 static void CheckBoxesOf(Ecs::Box box, const char* name, const std::function<void*(CGUnit_C*)>& pointer, const std::function<bool(CGUnit_C*)>& needed) {
     uint32_t held = 0;
     EachUnit([&](CGUnit_C* unit, bool inRange) {
@@ -315,7 +353,10 @@ static void CheckBoxesOf(Ecs::Box box, const char* name, const std::function<voi
         std::string who = NameOf(unit->m_obj->m_guid.m_guid) + (inRange ? "" : " (out of range)");
         Fault(unit->m_entity != 0, "%s has an entity", who.c_str());
         Fault(Ecs::BoxOf(unit->m_entity, box) == data, "%s: the box of %s of its entity is the one the unit points at", who.c_str(), name);
-        Fault((data != nullptr) == needed(unit), "%s: it has a box of %s (%s) exactly while it has something to keep there (%s)", who.c_str(), name, data ? "yes" : "no", needed(unit) ? "yes" : "no");
+
+        if (needed) {
+            Fault((data != nullptr) == needed(unit), "%s: it has a box of %s (%s) exactly while it has something to keep there (%s)", who.c_str(), name, data ? "yes" : "no", needed(unit) ? "yes" : "no");
+        }
     });
     Fault(Ecs::BoxCount(box) == held, "%u boxes of %s in the world for %u units that hold one", Ecs::BoxCount(box), name, held);
 }
@@ -336,7 +377,7 @@ static void CheckBoxesOfRound() {
 static void CheckBoxesOfSound() {
     static std::map<uint64_t, void*> s_silent;
     std::map<uint64_t, void*> silent;
-    CheckBoxesOf(Ecs::BOX_SOUND, "sound", [](CGUnit_C* unit) -> void* { return unit->m_sound; }, [](CGUnit_C* unit) { return unit->m_sound != nullptr; });
+    CheckBoxesOf(Ecs::BOX_SOUND, "sound", [](CGUnit_C* unit) -> void* { return unit->m_sound; }, nullptr);
     EachUnit([&](CGUnit_C* unit, bool inRange) {
         if (unit->m_sound && unit->m_sound->IsSilent() && inRange) {
             uint64_t guid = unit->m_obj->m_guid.m_guid;
@@ -353,7 +394,7 @@ static void CheckBoxesOfSound() {
 static void CheckBoxesOfEffects() {
     static std::map<uint64_t, void*> s_empty;
     std::map<uint64_t, void*> empty;
-    CheckBoxesOf(Ecs::BOX_EFFECTS, "effects", [](CGUnit_C* unit) -> void* { return unit->m_effects; }, [](CGUnit_C* unit) { return unit->m_effects != nullptr; });
+    CheckBoxesOf(Ecs::BOX_EFFECTS, "effects", [](CGUnit_C* unit) -> void* { return unit->m_effects; }, nullptr);
     EachUnit([&](CGUnit_C* unit, bool inRange) {
         if (unit->m_effects && unit->m_effects->HoldsNone() && inRange) {
             uint64_t guid = unit->m_obj->m_guid.m_guid;
@@ -730,6 +771,15 @@ static void Step(Script& script, uint32_t watch, const char* text, std::function
     script.After(watch, "what the addon wrote and what the units hold", Drain);
 }
 
+// The same, then what the scene knows the units hold at that moment.
+static void Step(Script& script, uint32_t watch, const char* text, std::function<void()> action, std::function<void()> then) {
+    script.After(50, text, std::move(action));
+    script.After(watch, "what the addon wrote and what the units hold", [then] {
+        Drain();
+        then();
+    });
+}
+
 static void Ask(Script& script, const char* what) {
     std::string source = std::string("ScriptedWorldRare_Ask = '") + what + "'";
     std::string text = std::string("the addon is asked: ") + what;
@@ -988,7 +1038,11 @@ static void StepsSound(Script& script) {
         SendReaction(s_wolf, AI_REACT_HOSTILE);
         SendReaction(s_wolf, AI_REACT_HOSTILE);
     });
-    script.After(50, "who holds a sound", ShowAllSounds);
+    script.After(50, "who holds a sound", [] {
+        ShowAllSounds();
+        MustSound(s_wolf, 1);
+        MustSound(s_spirit, 4);
+    });
     Step(script, 100, "the hound is given an order while the wolf cries, then told to attack: the second is more than the first", [] {
         SendPetSound(s_hound, PET_ACTION_SOUND_ORDER);
         SendPetSound(s_hound, PET_ACTION_SOUND_ATTACK);
@@ -1003,6 +1057,8 @@ static void StepsSound(Script& script) {
         }
 
         ShowAllSounds();
+        MustSound(s_guard, 0);
+        MustSound(s_spirit, 4);
     });
     Step(script, 100, "the character cheers", [] {
         uint32_t emote = EmoteWithVoice();
@@ -1021,7 +1077,10 @@ static void StepsSound(Script& script) {
         Change(s_spirit, F_UNIT_HEALTH, 12000);
         Change(s_wolf, F_UNIT_HEALTH, 12000);
     });
-    script.After(100, "who holds a sound", ShowAllSounds);
+    script.After(100, "who holds a sound", [] {
+        ShowAllSounds();
+        MustSound(s_spirit, 4);
+    });
 
     // ---- Units that go with a sound.
     Step(script, 100, "the wolf cries out and goes out of range, the guard greets and goes, the spirit goes with its hum, in one frame", [] {
@@ -1254,6 +1313,10 @@ static void SceneRare(Script& script) {
     script.After(50, "the server moves the character to another map", [] {
         Drain();
         s_place = OTHER_PLACE;
+        // How long the world takes to load a second time is not the same in two runs, and the client writes its clock
+        // in these two.
+        LinkTraceWithoutBytes(CMSG_TIME_SYNC_RESPONSE);
+        LinkTraceWithoutBytes(MSG_MOVE_FALL_LAND);
         ServerChangeMap(1, OTHER_PLACE[0], OTHER_PLACE[1], OTHER_PLACE[2], OTHER_PLACE[3]);
     });
     script.When("the character is on the other map", [] { return InWorld() && MapOfManager() == 1 && HasObject(g_server.player.guid); }, 120000, [] {
@@ -1331,6 +1394,70 @@ static uint32_t AuraThatDoes(SPELL_VISUAL_CHAR_PROC what) {
     return 0;
 }
 
+// The first spell shot with the weapon of the ranged slot whose missile is the ammunition, and flies.
+static uint32_t ShotSpell() {
+    for (int32_t id = 1; id < 80000; id++) {
+        SpellRec spell;
+
+        if (!g_spellDB.GetRecord(id, &spell) || !(spell.m_attributes & SPELL_ATTR0::SPELL_ATTR0_USES_RANGED_SLOT) || (spell.m_attributes & SPELL_ATTR0::SPELL_ATTR0_PASSIVE) || spell.m_speed <= 0.0f
+            || (spell.m_attributesExD & SPELL_ATTR4::SPELL_ATTR4_BOUNCY_CHAIN_MISSILES)) {
+            continue;
+        }
+
+        const SpellVisualRec* visual = g_spellVisualDB.GetRecord(spell.m_spellVisualID[0]);
+
+        if (visual && visual->m_hasMissile && visual->m_missileModel == SPELL_MISSILE_MODEL_AMMUNITION) {
+            return static_cast<uint32_t>(id);
+        }
+    }
+
+    return 0;
+}
+
+// The first item of this class, and of this subclass when one is asked for, that has a display.
+static const ItemRec* ItemOf(ITEM_CLASS itemClass, int32_t subclass, INVENTORY_TYPES inventoryType) {
+    for (int32_t i = 0; i < g_itemDB.GetNumRecords(); i++) {
+        const ItemRec* item = g_itemDB.GetRecordByIndex(i);
+        ItemDisplayInfoRec display;
+
+        if (item->m_classID == itemClass && (subclass < 0 || item->m_subclassID == subclass) && item->m_inventoryType == inventoryType && g_itemDisplayInfoDB.GetRecord(item->m_displayInfoID, &display)) {
+            return item;
+        }
+    }
+
+    return nullptr;
+}
+
+static const uint16_t F_UNIT_RANGED_ITEM = F_UNIT + CGUnitData::UNIT_VIRTUAL_ITEM_SLOT_ID + 2;
+static uint32_t s_shotSpell, s_bow, s_arrowDisplay;
+
+// PendingSpellCast::OnSpellGo of a shot: the display of the ammunition and its place in the inventory come last.
+static void SendShot(uint64_t caster, uint64_t target) {
+    Out out;
+    out.Packed(caster).Packed(caster).U8(0).U32(s_shotSpell).U32(PendingSpellCastData::CAST_HAS_AMMO).U32(ClockNow());
+    out.U8(1).U64(target).U8(0);
+    out.U32(static_cast<uint32_t>(SPELL_TARGET_TYPE::TARGET_FLAG_UNIT)).Packed(target);
+    out.U32(s_arrowDisplay).U32(INVTYPE_AMMO);
+    out.Send(SMSG_SPELL_GO);
+}
+
+static bool ArrowInFriend() {
+    CGUnit_C* victim = UnitOf(s_friend);
+    return victim && HeldBy(victim).stuck;
+}
+
+// The guard shoots the friend, once nothing of an earlier shot is left, and the arrow sticks in the friend for five
+// seconds. The frame the arrow leaves the bow is the frame its model is read: nothing is asked before it has landed.
+static void StepsShot(Script& script, const char* text) {
+    script.When("the models are read and no arrow is in the friend", [] { return Loaded() && !ArrowInFriend(); }, 60000);
+    script.After(50, text, [] { SendShot(s_guard.guid, s_friend.guid); });
+    script.When("the arrow is stuck in the friend", ArrowInFriend, 30000, [] {
+        Drain();
+        MustHold(s_friend.guid, KEPT_STUCK);
+    });
+    Step(script, 300, "a moment later", [] {}, [] { MustHold(s_friend.guid, KEPT_STUCK); });
+}
+
 static const uint32_t SPELL_WITH_MISSILE = 133;
 static const uint8_t AURA_SHOWN = AURA_FLAG_EFFECT_0 | AURA_FLAG_SELF_CAST;
 static uint32_t s_fadeSpell, s_tintSpell;
@@ -1360,15 +1487,22 @@ static void SceneRareEffects(Script& script) {
         s_tintSpell = AuraThatDoes(SPELL_VISUAL_CHAR_PROC_COLOR_TINT);
         Trace("spells: an aura that fades its unit %u, one that tints it %u", s_fadeSpell, s_tintSpell);
         Check(s_fadeSpell && s_tintSpell, "the files of the game have an aura for each");
+        const ItemRec* bow = ItemOf(ITEM_CLASS_WEAPON, ITEM_SUBCLASS_WEAPON_BOW, INVTYPE_RANGED);
+        const ItemRec* arrow = ItemOf(ITEM_CLASS_PROJECTILE, -1, INVTYPE_AMMO);
+        s_shotSpell = ShotSpell();
+        s_bow = bow ? static_cast<uint32_t>(bow->m_id) : 0;
+        s_arrowDisplay = arrow ? static_cast<uint32_t>(arrow->m_displayInfoID) : 0;
+        Trace("a shot: spell %u, with the bow %u and arrows of display %u", s_shotSpell, s_bow, s_arrowDisplay);
+        Check(s_shotSpell && s_bow && s_arrowDisplay, "the files of the game have a shot, a bow and arrows");
     });
     StepsPeople(script);
     uint64_t self = g_server.player.guid;
 
     // ---- Missiles.
     Step(script, 1000, "the wolf starts a cast of 3 s on the bear", [] { SendCast(s_wolf.guid, SPELL_WITH_MISSILE, 3000, s_bear.guid); });
-    Step(script, 100, "the spell goes", [] { SendGo(s_wolf.guid, SPELL_WITH_MISSILE, s_bear.guid); });
+    Step(script, 100, "the spell goes", [] { SendGo(s_wolf.guid, SPELL_WITH_MISSILE, s_bear.guid); }, [] { MustHold(s_wolf.guid, KEPT_TO_FIRE); });
     Step(script, 5000, "the missile has landed", [] {});
-    Step(script, 100, "the spell goes again, with no cast before", [] { SendGo(s_wolf.guid, SPELL_WITH_MISSILE, s_bear.guid); });
+    Step(script, 100, "the spell goes again, with no cast before", [] { SendGo(s_wolf.guid, SPELL_WITH_MISSILE, s_bear.guid); }, [] { MustHold(s_wolf.guid, KEPT_TO_FIRE); });
     Step(script, 5000, "the missile has landed", [] {});
     Step(script, 1000, "the wolf starts a cast and goes out of range", [] {
         SendCast(s_wolf.guid, SPELL_WITH_MISSILE, 3000, s_bear.guid);
@@ -1392,27 +1526,66 @@ static void SceneRareEffects(Script& script) {
     });
     Step(script, 3000, "and lives again", [] { Change(s_wolf, F_UNIT_HEALTH, s_wolf.Get(F_UNIT_MAXHEALTH)); });
 
+    // ---- An arrow that sticks in its victim, which then goes out of range, dies, is destroyed, or keeps it to its end.
+    Step(script, 300, "the guard takes a bow", [] { Change(s_guard, F_UNIT_RANGED_ITEM, s_bow); });
+    StepsShot(script, "the guard shoots the friend, who goes out of range with the arrow in it");
+    Step(script, 300, "out of range", [] { Update().OutOfRange({ s_friend.guid }).Send(); });
+    Step(script, 1000, "the friend returns", [] { Update().Create(s_friend).Send(); });
+    StepsShot(script, "the guard shoots the friend, who dies with the arrow in it");
+    Step(script, 300, "dead", [] { Change(s_friend, F_UNIT_HEALTH, 0); });
+    Step(script, 300, "and alive again", [] { Change(s_friend, F_UNIT_HEALTH, s_friend.Get(F_UNIT_MAXHEALTH)); });
+    StepsShot(script, "the guard shoots the friend, who is destroyed with the arrow in it");
+    Step(script, 300, "destroyed", [] { SendDestroy(s_friend.guid, false); });
+    Step(script, 1000, "a new friend", [] { Update().Create(s_friend, true).Send(); });
+    StepsShot(script, "the guard shoots the friend, who keeps the arrow to its end");
+    Step(script, 7000, "the arrow has gone", [] {}, [] { Must(!ArrowInFriend(), "the arrow leaves the friend after its five seconds"); });
+
     // ---- What an aura does to the model of its unit.
-    Step(script, 1000, "the spirit gets an aura that fades it", [] { SendAuras(s_spirit.guid, { { 0, s_fadeSpell, AURA_SHOWN, 80, 1, 0, 0 } }, false); });
-    Step(script, 1000, "and one that tints it", [] { SendAuras(s_spirit.guid, { { 1, s_tintSpell, AURA_SHOWN, 80, 1, 0, 0 } }, false); });
-    Step(script, 1000, "the one that fades it goes", [] { SendAuras(s_spirit.guid, { { 0, 0, 0, 0, 0, 0, 0 } }, false); });
+    auto spiritHas = [](bool fade, bool tint) {
+        return [fade, tint] {
+            if (fade) {
+                MustHold(s_spirit.guid, KEPT_FADE);
+            }
+
+            if (tint) {
+                MustHold(s_spirit.guid, KEPT_TINT);
+            }
+        };
+    };
+    Step(script, 1000, "the spirit gets an aura that fades it", [] { SendAuras(s_spirit.guid, { { 0, s_fadeSpell, AURA_SHOWN, 80, 1, 0, 0 } }, false); }, spiritHas(true, false));
+    Step(script, 1000, "and one that tints it", [] { SendAuras(s_spirit.guid, { { 1, s_tintSpell, AURA_SHOWN, 80, 1, 0, 0 } }, false); }, spiritHas(true, true));
+    Step(script, 1000, "the one that fades it goes", [] { SendAuras(s_spirit.guid, { { 0, 0, 0, 0, 0, 0, 0 } }, false); }, spiritHas(false, true));
     Step(script, 1000, "and the other", [] { SendAuras(s_spirit.guid, { { 1, 0, 0, 0, 0, 0, 0 } }, false); });
-    Step(script, 1000, "both again", [] { SendAuras(s_spirit.guid, { { 0, s_fadeSpell, AURA_SHOWN, 80, 1, 0, 0 }, { 1, s_tintSpell, AURA_SHOWN, 80, 1, 0, 0 } }, false); });
+    Step(script, 1000, "both again", [] { SendAuras(s_spirit.guid, { { 0, s_fadeSpell, AURA_SHOWN, 80, 1, 0, 0 }, { 1, s_tintSpell, AURA_SHOWN, 80, 1, 0, 0 } }, false); }, spiritHas(true, true));
     Step(script, 1000, "the spirit goes out of range with both", [] { Update().OutOfRange({ s_spirit.guid }).Send(); });
     Step(script, 3000, "the spirit returns with both", [] {
         Update().Create(s_spirit).Send();
         SendAuras(s_spirit.guid, { { 0, s_fadeSpell, AURA_SHOWN, 80, 1, 0, 0 }, { 1, s_tintSpell, AURA_SHOWN, 80, 1, 0, 0 } }, true);
-    });
+    }, spiritHas(true, true));
     Step(script, 1000, "the spirit is destroyed with both", [] { SendDestroy(s_spirit.guid, false); });
     Step(script, 3000, "a new spirit, with none", [] { Update().Create(s_spirit, true).Send(); });
-    Step(script, 1000, "the character gets both", [self] { SendAuras(self, { { 0, s_fadeSpell, AURA_SHOWN, 80, 1, 0, 0 }, { 1, s_tintSpell, AURA_SHOWN, 80, 1, 0, 0 } }, false); });
+    Step(script, 1000, "the character gets both", [self] { SendAuras(self, { { 0, s_fadeSpell, AURA_SHOWN, 80, 1, 0, 0 }, { 1, s_tintSpell, AURA_SHOWN, 80, 1, 0, 0 } }, false); }, [self] {
+        MustHold(self, KEPT_FADE);
+        MustHold(self, KEPT_TINT);
+    });
     Step(script, 1000, "and loses both", [self] { SendAuras(self, { { 0, 0, 0, 0, 0, 0, 0 }, { 1, 0, 0, 0, 0, 0, 0 } }, false); });
 
     // ---- Another map, then away, while units hold all of it.
-    Step(script, 1000, "units cast and have their auras", GiveEffects);
+    Step(script, 1000, "units cast and have their auras", GiveEffects, [spiritHas] {
+        spiritHas(true, true)();
+        MustHold(s_hound.guid, KEPT_TINT);
+
+        for (const Thing& one : s_pack) {
+            MustHold(one.guid, KEPT_FADE);
+        }
+    });
     script.After(50, "the server moves the character to another map", [] {
         Drain();
         s_place = OTHER_PLACE;
+        // How long the world takes to load a second time is not the same in two runs, and the client writes its clock
+        // in these two.
+        LinkTraceWithoutBytes(CMSG_TIME_SYNC_RESPONSE);
+        LinkTraceWithoutBytes(MSG_MOVE_FALL_LAND);
         ServerChangeMap(1, OTHER_PLACE[0], OTHER_PLACE[1], OTHER_PLACE[2], OTHER_PLACE[3]);
     });
     script.When("the character is on the other map", [] { return InWorld() && MapOfManager() == 1 && HasObject(g_server.player.guid); }, 120000, [] {
@@ -1423,6 +1596,12 @@ static void SceneRareEffects(Script& script) {
     Step(script, 1000, "units cast and have their auras; two are out of range", [] {
         GiveEffects();
         Update().OutOfRange({ s_pack[0].guid, s_spirit.guid }).Send();
+    }, [] {
+        MustHold(s_hound.guid, KEPT_TINT);
+
+        for (uint32_t i = 1; i < s_pack.size(); i++) {
+            MustHold(s_pack[i].guid, KEPT_FADE);
+        }
     });
     script.After(50, "the character leaves", [] {
         Drain();
