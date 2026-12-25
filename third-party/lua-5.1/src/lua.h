@@ -110,6 +110,11 @@ LUA_API int lua_taintedclosure;
 LUA_API const char *lua_closuretaint;
 LUA_API const char *lua_gctag;
 
+/* How much the host holds while its functions run. A protected call that catches an error gives the depth it was
+   entered with to lua_hostunwind, since the functions that would have given the rest back were jumped over. */
+LUA_API int lua_hostdepth;
+LUA_API void (*lua_hostunwind) (int depth);
+
 /* lua_tainteventcallback event IDs, named after the taint log messages */
 enum {
   LUA_TAINTEVENT_GLOBAL_TAINTED = 1,       /* "Global variable %s tainted by %s" */
