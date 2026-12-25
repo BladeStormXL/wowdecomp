@@ -24,6 +24,7 @@ class ModelRendererVulkan final : public ModelRenderer {
     bool HasPrograms() override;
     void SetQuality(const ModernPrograms::BuildingQuality& quality, const ModernPrograms::SceneWays& ways) override { this->m_models.SetQuality(quality, ways); }
     Kind FindKind(const ModernPrograms::ModelMaterial& material, ModernPrograms::ModelVertices vertices, bool namesBones) override;
+    Kind FindWorldKind(const ModernPrograms::ModelMaterial& material, ModernPrograms::ModelVertices vertices, bool namesBones) override;
     uint32_t Prepare(const ModelView& view) override;
     bool IsCurrent() const override;
     bool CanDraw(uint32_t part) const override { return this->m_models.CanDraw(part); }
@@ -41,6 +42,9 @@ class ModelRendererVulkan final : public ModelRenderer {
     ModelCounts m_counts;
     /// Those of the last Prepare.
     GxVk::TargetFormats m_targets;
+    /// Those of the last Prepare that had any, once there was one.
+    GxVk::TargetFormats m_worldTargets;
+    bool m_hasWorldTargets = false;
     uint64_t m_submission = 0;
     std::vector<GxVk::ModelItem> m_items;
     std::vector<ModernPrograms::ModelMaterial> m_materials;

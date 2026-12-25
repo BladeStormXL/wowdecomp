@@ -43,6 +43,16 @@ ModelRenderer::Kind ModelRendererVulkan::FindKind(const ModernPrograms::ModelMat
     return kind;
 }
 
+ModelRenderer::Kind ModelRendererVulkan::FindWorldKind(const ModernPrograms::ModelMaterial& material, ModernPrograms::ModelVertices vertices, bool namesBones) {
+    JOBS_ASSERT_SERIAL();
+
+    if (!this->m_device.m_context) {
+        return Kind::Never;
+    }
+
+    return this->m_hasWorldTargets ? this->m_models.FindKind(material, vertices, namesBones, this->m_worldTargets) : Kind::Later;
+}
+
 uint32_t ModelRendererVulkan::Prepare(const ModelView& view) {
     JOBS_ASSERT_SERIAL();
     WorldRendererVulkan& world = *this->m_device.m_world;
@@ -97,6 +107,8 @@ uint32_t ModelRendererVulkan::Prepare(const ModelView& view) {
     pass.bones = view.bones;
     pass.runs = view.runs;
     this->m_targets = world.CurrentFormats();
+    this->m_worldTargets = this->m_targets;
+    this->m_hasWorldTargets = true;
     this->m_submission = this->m_device.m_frames.Current();
     this->m_counts.drawn = this->m_models.Prepare(pass, this->m_targets, this->m_items);
     const ModelsLeftOut& left = this->m_models.LeftOut();

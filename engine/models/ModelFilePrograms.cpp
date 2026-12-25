@@ -34,8 +34,6 @@ struct ModelFileBatch {
     /// How many bones a vertex of its section names, 4 at most, and whether none of them moves.
     uint8_t influences = 0;
     bool isStill = true;
-    /// Its vertices name the bones they follow: not so when all follow one bone that a vertex cannot name.
-    bool hasNamedBones = true;
     /// Its programs take the light of the first copy of a draw for all of them.
     bool lightIsOfDraw = false;
     /// Numbers of ModelData::textures, textureTransforms and textureWeights, or NONE: the textures in the order of the batch, the
@@ -75,8 +73,6 @@ struct Skinning {
     Modern::ModelVertices vertices = Modern::ModelVertices::OneBone;
     bool namesBones = false;
     uint16_t bone = 0;
-    /// False when the vertices would have to name a bone that they cannot.
-    bool isDrawable = true;
 };
 
 struct Part {
@@ -160,7 +156,6 @@ ModelFileBatch MakeBatch(const ModelData& data, const ModelSkin& skin, const Mod
     if (!influences) {
         isStill = IsStill(bones, section.bone);
         made.bone = section.bone;
-        made.hasNamedBones = section.bone < MODEL_NAMED_BONES;
     } else {
         std::array<bool, 256> seen = {};
         const size_t first = std::min<size_t>(section.firstVertex, vertices.size());
@@ -208,7 +203,6 @@ Skinning SkinningOf(const ModelFileSurfaces& file, uint32_t first, uint32_t last
     const ModelFileBatch& start = file.batches[first];
     bool isStill = true;
     bool followsOne = true;
-    bool hasNamedBones = true;
     uint32_t influences = 0;
 
     for (uint32_t i = first; i <= std::min<size_t>(last, file.batches.size() - 1); i++) {
@@ -216,13 +210,11 @@ Skinning SkinningOf(const ModelFileSurfaces& file, uint32_t first, uint32_t last
         isStill &= batch.isStill;
         followsOne &= !batch.influences && batch.bone == start.bone;
         influences = std::max<uint32_t>(influences, batch.influences);
-        hasNamedBones &= batch.hasNamedBones;
     }
 
     Skinning skinning;
     skinning.bone = start.bone;
     skinning.namesBones = !isStill && !followsOne;
-    skinning.isDrawable = !skinning.namesBones || hasNamedBones;
     skinning.vertices = skinning.namesBones && influences > 1 ? Modern::ModelVertices::FourBones : Modern::ModelVertices::OneBone;
     return skinning;
 }
@@ -539,6 +531,51 @@ Modern::ModelMaterial ModelFilePrograms::MaterialOf(const ModelData& data, const
 namespace {
 
 /**
+ * Whether the programs would draw a model of a file in the world, asked outside its drawing: all its batches one by one, and what the
+ * model joined. Nothing is kept of it, but the answer Decide has for the batches of the file in this frame is taken.
+ */
+ModelRenderer::Kind WorldKindOf(ModelRenderer& renderer, const CM2Model& model, const ModelFileSurfaces& file, int32_t frame) {
+    ModelRenderer::Kind kind = file.kind;
+
+    if (file.frame != frame) {
+        kind = ModelRenderer::Kind::Ready;
+
+        for (const ModelFileBatch& batch : file.batches) {
+            const ModelRenderer::Kind one = renderer.FindWorldKind(batch.material, batch.vertices, batch.namesBones);
+
+            if (one == ModelRenderer::Kind::Never) {
+                return one;
+            }
+
+            if (one == ModelRenderer::Kind::Later) {
+                kind = one;
+            }
+        }
+    }
+
+    if (model.m_optGeo && kind != ModelRenderer::Kind::Never) {
+        for (const M2BatchRange& range : model.m_optGeo->m_batchRanges) {
+            if (range.m_first >= file.batches.size()) {
+                return ModelRenderer::Kind::Never;
+            }
+
+            const Skinning skinning = SkinningOf(file, range.m_first, range.m_last);
+            const ModelRenderer::Kind joined = renderer.FindWorldKind(file.batches[range.m_first].material, skinning.vertices, skinning.namesBones);
+
+            if (joined == ModelRenderer::Kind::Never) {
+                return joined;
+            }
+
+            if (joined == ModelRenderer::Kind::Later) {
+                kind = joined;
+            }
+        }
+    }
+
+    return kind;
+}
+
+/**
  * Whether the programs draw a model of a file in this frame: all its batches one by one, and what the model joined. The answer for
  * the batches of the file is asked once a frame, with the quality the picture of the frame will have, and kept.
  */
@@ -584,7 +621,7 @@ ModelRenderer::Kind KindOf(ModelRenderer& renderer, WorldRenderer& world, const 
             }
 
             const Skinning skinning = SkinningOf(file, range.m_first, range.m_last);
-            const ModelRenderer::Kind joined = skinning.isDrawable ? renderer.FindKind(file.batches[range.m_first].material, skinning.vertices, skinning.namesBones) : ModelRenderer::Kind::Never;
+            const ModelRenderer::Kind joined = renderer.FindKind(file.batches[range.m_first].material, skinning.vertices, skinning.namesBones);
 
             if (joined == ModelRenderer::Kind::Never) {
                 return joined;
@@ -608,14 +645,18 @@ ModelFilePrograms::Drawable ModelFilePrograms::FindDrawable(const CM2Scene& scen
     drawable.batches = static_cast<uint32_t>(leftOut.size());
     drawable.byGamePrograms = static_cast<uint32_t>(std::ranges::count(leftOut, false));
     ModelRenderer* const renderer = s_enabled && s_source.applies ? g_theGxDevicePtr->Models() : nullptr;
-    WorldRenderer* const world = g_theGxDevicePtr->World();
     ModelRenderer::Kind kind = ModelRenderer::Kind::Never;
 
-    if (renderer && world && renderer->HasPrograms() && s_source.applies(scene)) {
-        ModelFileSurfaces& file = FindFile(*model.m_shared);
+    if (!drawable.batches) {
+        drawable.answer = Drawable::Answer::NoBatches;
+        return drawable;
+    }
+
+    if (renderer && g_theGxDevicePtr->World() && renderer->HasPrograms() && s_source.applies(scene)) {
+        const ModelFileSurfaces& file = FindFile(*model.m_shared);
 
         if (file.isDrawn && (!file.isStock || (s_source.stockToo && s_source.stockToo()))) {
-            kind = KindOf(*renderer, *world, model, file, g_theGxDevicePtr->m_frameCount);
+            kind = WorldKindOf(*renderer, model, file, g_theGxDevicePtr->m_frameCount);
         }
     }
 

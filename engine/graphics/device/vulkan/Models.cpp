@@ -422,7 +422,8 @@ Models::Choice Models::FindChoice(const Modern::ModelMaterial& material, Modern:
         pair = this->m_pairs.end() - 1;
     }
 
-    // Programs that were missing are looked for again with the kind that is.
+    // Programs on their way are looked for again. So are refused ones when a refused kind is asked again, to no other end: the
+    // translated programs keep a refusal for the session.
     if (pair->found.state == FoundPrograms::State::Later || (wasRefused && pair->found.state == FoundPrograms::State::Never)) {
         pair->found = FindPlayerPrograms(*this->m_programs, this->m_maker, names);
     }
@@ -679,10 +680,20 @@ uint32_t Models::Prepare(const ModelPass& pass, const TargetFormats& targets, st
     }
 
     const uint32_t first = this->m_nextRecord;
+    const auto pixelsBefore = this->m_pixelRecords.Memory().handle;
+    const auto verticesBefore = this->m_vertexRecords.Memory().handle;
     const bool hasRoom = wanted && first + wanted <= MOST_RECORDS && this->m_pixelRecords.Reserve(*this->m_context, *this->m_frames, first + wanted, MOST_RECORDS)
         && this->m_vertexRecords.Reserve(*this->m_context, *this->m_frames, first + wanted, MOST_RECORDS);
     std::span<uint8_t> pixelRecords;
     std::span<uint8_t> vertexRecords;
+
+    // A buffer that has grown is another one, and a later one may be given the handle of one that is gone: no set is known to name
+    // the records any more.
+    if (pixelsBefore != this->m_pixelRecords.Memory().handle || verticesBefore != this->m_vertexRecords.Memory().handle) {
+        for (Set& set : this->m_sets) {
+            set.made = {};
+        }
+    }
 
     if (hasRoom) {
         this->WaitOnce();

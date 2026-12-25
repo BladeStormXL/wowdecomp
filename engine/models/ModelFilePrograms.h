@@ -62,8 +62,11 @@ namespace ModelFilePrograms {
             No,
             /// Some of it is drawn, by one or the other: the counts say how much.
             Yes,
-            /// The programs of the player's files for it are being made, and those of the game do not draw all of it.
+            /// The programs of the player's files for it are being made, or the world was not drawn yet, and those of the game do not
+            /// draw all of it.
             NotKnownYet,
+            /// It has no batch to draw. What it shows, if anything, is particles and ribbons, which are not judged here.
+            NoBatches,
         };
 
         Answer answer = Answer::No;
@@ -78,7 +81,9 @@ namespace ModelFilePrograms {
     void SetSource(const Source& source);
     /**
      * What can draw a model in a scene, as things are now: it changes with the map, the settings and the files of the player. The
-     * answer for the batches of a file is asked once a frame and shared with Decide.
+     * programs are judged for the picture of the world as it was last drawn, whatever is drawn at the time of the call. Asking keeps
+     * nothing alive and decides nothing for the frame: where Decide has an answer for the file in this frame it is taken, else each
+     * batch is looked up, and programs that are missing are asked for.
      *
      * @param scene  the one the model is drawn in
      * @param model  its file is read, and its textures are those it is drawn with

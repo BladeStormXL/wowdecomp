@@ -102,6 +102,11 @@ class ModelRenderer {
      */
     virtual Kind FindKind(const ModernPrograms::ModelMaterial& material, ModernPrograms::ModelVertices vertices, bool namesBones) = 0;
     /**
+     * The same for the targets the models of the world were last drawn into, whatever is drawn now: Later as long as none was. It
+     * asks for what is missing, and nothing else: no memory is kept in use by it.
+     */
+    virtual Kind FindWorldKind(const ModernPrograms::ModelMaterial& material, ModernPrograms::ModelVertices vertices, bool namesBones) = 0;
+    /**
      * Makes the parts of a pass ready, before any of them is drawn. What `view` points to is read during the call alone, but for the
      * memory of the buffers. The buildings have prepared their picture of the same view before, even without a part.
      *

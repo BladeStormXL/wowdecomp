@@ -2764,7 +2764,9 @@ void CM2SceneRender::Draw(M2PASS pass, M2Element* elements, uint32_t* indices, u
                 continue;
             }
 
-            // What could not be drawn that way is left to the programs of the game, where they have something for it.
+            // What could not be drawn that way is left to the programs of the game, where they have something for it: an effect,
+            // or the record of a formula in a group. A batch that only a formula draws is therefore missing in such a frame when its
+            // model fades or stands outside the groups, or when its record is late, as it is without the programs of the files.
         }
 
         if (groups && element->m_flags & M2Element::FLAGS::GROUPED) {
