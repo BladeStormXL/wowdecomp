@@ -9,6 +9,8 @@ add_library(ModernPrograms STATIC
     Frame.h
     FrameBlocks.cpp
     FrameBlocks.h
+    Grass.cpp
+    Grass.h
     Ground.cpp
     Ground.h
     Layout.h
