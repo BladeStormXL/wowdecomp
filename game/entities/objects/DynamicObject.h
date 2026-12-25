@@ -5,22 +5,6 @@
 #include "game/entities/objects/Object.h"
 #include "game/entities/objects/WGUID.h"
 
-class CGDynamicObjectData;
-
-class CGDynamicObject {
-    public:
-    static uint32_t DescriptorToMirrorOffset(uint32_t offset, uint32_t size, int32_t local, uint32_t base);
-    static uint32_t GetSavedIndexFromDataIndex(uint32_t index, uint32_t unused_count, int32_t unused_local);
-    static int32_t TotalFieldsSaved();
-    static uint32_t GetDataSize();
-    static uint32_t TotalFields() {
-        return GetDataSize() / sizeof(uint32_t);
-    }
-
-    CGDynamicObjectData* m_dynamicObject;
-    void* m_dynamicObjectMirror;
-};
-
 class CGDynamicObjectData {
     public:
     // DWORD indices relative to this data block, not absolute network-field indices.
@@ -38,7 +22,6 @@ class CGDynamicObjectData {
         DYNAMICOBJECT_CASTER_SIZE = 2,
     };
 
-
     static const int32_t NUM_FIELDS = 6;
     WOWGUID m_caster;
     uint8_t m_bytes[4];
@@ -47,6 +30,27 @@ class CGDynamicObjectData {
     uint32_t m_castTime;
 };
 
-inline uint32_t CGDynamicObject::GetDataSize() {
-    return sizeof(CGObjectData) + sizeof(CGDynamicObjectData);
+/** The fields of a dynamic object as the server sends them, those of every object first. */
+struct DynamicObjectFields : CGObjectData {
+    CGDynamicObjectData m_dynamicObject;
+
+    // No old value of its own fields is kept beside them: only those of every object.
+    static uint32_t DescriptorToMirrorOffset(uint32_t offset, uint32_t size, uint32_t base);
+    static uint32_t TotalFieldsSaved() {
+        return CGObject::TotalFieldsSaved();
+    }
+
+    static constexpr uint32_t GetDataSize();
+    static constexpr uint32_t TotalFields();
+};
+
+static_assert(sizeof(DynamicObjectFields) == sizeof(CGObjectData) + sizeof(CGDynamicObjectData), "the fields of a dynamic object follow those of the object");
+static_assert(sizeof(CGDynamicObjectData) == CGDynamicObjectData::NUM_FIELDS * sizeof(uint32_t), "the fields of a dynamic object");
+
+constexpr uint32_t DynamicObjectFields::GetDataSize() {
+    return sizeof(DynamicObjectFields);
+}
+
+constexpr uint32_t DynamicObjectFields::TotalFields() {
+    return sizeof(DynamicObjectFields) / sizeof(uint32_t);
 }

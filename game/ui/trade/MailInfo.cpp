@@ -11,7 +11,7 @@
 #include "engine/base/CDataStore.h"
 #include "game/data/cache/DBCacheInstances.h"
 #include "game/data/cache/ItemStats.h"
-#include "game/entities/items/Item_C.h"
+#include "game/entities/items/Items.h"
 #include "game/entities/players/Player_C.h"
 #include "game/entities/manager/ObjectMgrClient.h"
 #include "engine/math/cmath.h"
@@ -720,7 +720,7 @@ void CGMailInfo::ParseInboxSubject(MailboxMessageInfo* message) {
         }
 
         char itemName[CGMailInfo::ITEM_NAME_BUFFER_SIZE];
-        CGItem_C::BuildItemName(itemName, sizeof(itemName), itemID, randomPropertiesID);
+        Items::BuildItemName(itemName, sizeof(itemName), itemID, randomPropertiesID);
         const char* format;
 
         switch (type) {
@@ -938,8 +938,8 @@ void CGMailInfo::UpdateStationeryList() {
 
     for (uint32_t i = 0; i < CGMailInfo::m_stationeries.m_count; i++) {
         StationeryRec* rec = g_stationeryDB.GetRecord(CGMailInfo::m_stationeries.m_data[i]->m_id);
-        CGItem_C* item = player->m_bag.FindItemOfType(rec->m_itemID, BAG_SEARCH_NONE);
-        CGMailInfo::m_stationeries.m_data[i]->m_itemGUID = item ? item->m_obj->m_guid : WOWGUID{ 0 };
+        Item item = player->m_bag.FindItemOfType(rec->m_itemID, BAG_SEARCH_NONE);
+        CGMailInfo::m_stationeries.m_data[i]->m_itemGUID = item ? item.Guid() : WOWGUID{ 0 };
 
         if (CGMailInfo::m_stationeries.m_data[i]->m_isDefault || CGMailInfo::m_stationeries.m_data[i]->m_itemGUID) {
             if (g_itemDBCache.GetRecord(rec->m_itemID, WOWGUID{ 0 }, nullptr, nullptr, false)) {
@@ -1007,7 +1007,7 @@ void CGMailInfo::QueryNextMailTime() {
 }
 
 bool CGMailInfo::AddItemToOutgoingMail(uint32_t index, WOWGUID item, WOWGUID container, uint8_t slot) {
-    CGItem_C* object = static_cast<CGItem_C*>(ClntObjMgrObjectPtr(item, TYPE_ITEM, __FILE__, __LINE__));
+    Item object = Item::Find(item);
 
     if (!object) {
         return false;
@@ -1019,14 +1019,14 @@ bool CGMailInfo::AddItemToOutgoingMail(uint32_t index, WOWGUID item, WOWGUID con
     }
 
     WOWGUID none = WOWGUID();
-    ItemStats_C* stats = g_itemDBCache.GetRecord(object->m_obj->m_entryID, none, nullptr, nullptr, false);
+    ItemStats_C* stats = g_itemDBCache.GetRecord(object.Entry(), none, nullptr, nullptr, false);
 
     if (!stats) {
         CGGameUI::DisplayError(ERR_ITEM_NOT_FOUND);
         return false;
     }
 
-    if (object->IsBound()) {
+    if (Items::IsBound(object)) {
         if (stats->m_bonding == ITEM_BINDING::ITEM_BINDING_QUEST) {
             CGGameUI::DisplayError(ERR_MAIL_QUEST_ITEM);
             return false;
@@ -1038,23 +1038,23 @@ bool CGMailInfo::AddItemToOutgoingMail(uint32_t index, WOWGUID item, WOWGUID con
         }
     }
 
-    if (object->GetItemStaticFlags(0) & ITEM_STATIC_FLAGS::ITEM_FLAG_CONJURED) {
+    if (Items::GetItemStaticFlags(object, 0) & ITEM_STATIC_FLAGS::ITEM_FLAG_CONJURED) {
         CGGameUI::DisplayError(ERR_MAIL_CONJURED_ITEM);
         return false;
     }
 
-    if ((object->GetItemStaticFlags(0) & ITEM_STATIC_FLAGS::ITEM_FLAG_REAL_DURATION) || object->m_item->m_itemFieldDuration || stats->m_holidayId) {
+    if ((Items::GetItemStaticFlags(object, 0) & ITEM_STATIC_FLAGS::ITEM_FLAG_REAL_DURATION) || object.Fields().m_itemFieldDuration || stats->m_holidayId) {
         CGGameUI::DisplayError(ERR_MAIL_LIMITED_DURATION_ITEM);
         return false;
     }
 
-    if (object->IsZoneBound() || object->IsInstanceBound()) {
+    if (Items::IsZoneBound(object) || Items::IsInstanceBound(object)) {
         CGGameUI::DisplayError(ERR_MAIL_CONJURED_ITEM);
         return false;
     }
 
-    if (object->m_obj->m_type & TYPE_CONTAINER) {
-        CGBag_C* bag = object->GetBag();
+    if (object.IsBag()) {
+        CGBag_C* bag = object.Bag();
 
         if (bag && bag->GetNumItems()) {
             CGGameUI::DisplayError(ERR_MAIL_BAG);
@@ -1084,9 +1084,9 @@ bool CGMailInfo::AddItemToOutgoingMail(uint32_t index, WOWGUID item, WOWGUID con
     CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
 
     if (player) {
-        CGItem_C::ItemPurchaseData* purchase = object->m_itemPurchaseData;
+        ItemPurchaseData* purchase = object.State().m_purchaseData.get();
 
-        if (purchase && static_cast<int32_t>(purchase->m_purchasePlayedTime - player->GetPlayedTime() + CGItem_C::ItemPurchaseData::REFUND_PERIOD_SECONDS) > 0 && !object->HasEnchantments()) {
+        if (purchase && static_cast<int32_t>(purchase->m_purchasePlayedTime - player->GetPlayedTime() + ItemPurchaseData::REFUND_PERIOD_SECONDS) > 0 && !Items::HasEnchantments(object)) {
             CGMailInfo::m_lockSendItems = 1;
             FrameScript_SignalEvent(SCRIPT_EVENT_MAIL_LOCK_SEND_ITEMS, "%d%s", sendIndex + 1, CGTooltip::GetItemHyperlinkString(object));
         }
@@ -1603,7 +1603,7 @@ static int32_t Script_GetStationeryInfo(lua_State* L) {
     WOWGUID none = { 0 };
 
     if (index < CGMailInfo::m_stationeries.Count() && (stationery = CGMailInfo::m_stationeries.m_data[index]) && (stats = g_itemDBCache.GetRecord(stationery->m_itemID, none, nullptr, nullptr, false))) {
-        CGItem_C::GetInventoryArtPath(s_stationeryTexture, sizeof(s_stationeryTexture), stats->m_displayId);
+        Items::GetInventoryArtPath(s_stationeryTexture, sizeof(s_stationeryTexture), stats->m_displayId);
         lua_pushstring(L, stats->m_name[0]);
         lua_pushstring(L, s_stationeryTexture);
 
@@ -1742,7 +1742,7 @@ static int32_t Script_GetSendMailItemLink(lua_State* L) {
         return 0;
     }
 
-    CGItem_C* item = static_cast<CGItem_C*>(ClntObjMgrObjectPtr(guid, TYPE_ITEM, __FILE__, __LINE__));
+    Item item = Item::Find(guid);
 
     if (!item) {
         return 0;
@@ -1792,7 +1792,7 @@ static int32_t Script_GetInboxHeaderInfo(lua_State* L) {
         SStrPack(s_headerTexture, package->m_icon, sizeof(s_headerTexture));
         lua_pushstring(L, s_headerTexture);
     } else if (numAttachments > 1) {
-        SStrPack(s_headerTexture, CGItem_C::GetInventoryArt(CGMailInfo::MULTI_ATTACHMENT_ICON_DISPLAY_ID), sizeof(s_headerTexture));
+        SStrPack(s_headerTexture, Items::GetInventoryArt(CGMailInfo::MULTI_ATTACHMENT_ICON_DISPLAY_ID), sizeof(s_headerTexture));
         lua_pushstring(L, s_headerTexture);
     } else {
         ItemStats_C* stats = nullptr;
@@ -1803,7 +1803,7 @@ static int32_t Script_GetInboxHeaderInfo(lua_State* L) {
         }
 
         if (stats) {
-            SStrPack(s_headerTexture, CGItem_C::GetInventoryArt(stats->m_displayId), sizeof(s_headerTexture));
+            SStrPack(s_headerTexture, Items::GetInventoryArt(stats->m_displayId), sizeof(s_headerTexture));
             lua_pushstring(L, s_headerTexture);
         } else {
             lua_pushnil(L);
@@ -1820,7 +1820,7 @@ static int32_t Script_GetInboxHeaderInfo(lua_State* L) {
     }
 
     if (stationeryStats) {
-        SStrPack(s_headerTexture, CGItem_C::GetInventoryArt(stationeryStats->m_displayId), sizeof(s_headerTexture));
+        SStrPack(s_headerTexture, Items::GetInventoryArt(stationeryStats->m_displayId), sizeof(s_headerTexture));
         lua_pushstring(L, s_headerTexture);
     } else {
         lua_pushnil(L);
@@ -1908,7 +1908,7 @@ static int32_t Script_GetInboxInvoiceInfo(lua_State* L) {
     }
 
     char itemName[CGMailInfo::ITEM_NAME_BUFFER_SIZE];
-    CGItem_C::BuildItemName(itemName, sizeof(itemName), message->m_invoiceItemID, message->m_invoiceRandomPropertiesID);
+    Items::BuildItemName(itemName, sizeof(itemName), message->m_invoiceItemID, message->m_invoiceRandomPropertiesID);
     WOWGUID player = WOWGUID();
     int32_t bid = 0;
     int32_t buyout = 0;
@@ -2223,12 +2223,12 @@ static int32_t Script_GetSendMailItem(lua_State* L) {
     }
 
     WOWGUID guid = CGMailInfo::m_sendItems[index].m_guid;
-    CGItem_C* item = guid ? static_cast<CGItem_C*>(ClntObjMgrObjectPtr(guid, TYPE_ITEM, __FILE__, __LINE__)) : nullptr;
+    Item item = guid ? Item::Find(guid) : nullptr;
     ItemStats_C* stats = nullptr;
 
     if (item) {
         WOWGUID none = WOWGUID();
-        stats = g_itemDBCache.GetRecord(item->m_obj->m_entryID, none, &SendItemQueryCallback, nullptr, false);
+        stats = g_itemDBCache.GetRecord(item.Entry(), none, &SendItemQueryCallback, nullptr, false);
     }
 
     if (!stats) {
@@ -2240,12 +2240,12 @@ static int32_t Script_GetSendMailItem(lua_State* L) {
     }
 
     char name[CGMailInfo::ITEM_NAME_BUFFER_SIZE];
-    item->GetFullItemName(name, sizeof(name));
+    Items::GetFullItemName(item, name, sizeof(name));
     lua_pushstring(L, name);
     char texture[CGMailInfo::TEXTURE_PATH_BUFFER_SIZE];
-    CGItem_C::GetInventoryArtPath(texture, sizeof(texture), stats->m_displayId);
+    Items::GetInventoryArtPath(texture, sizeof(texture), stats->m_displayId);
     lua_pushstring(L, texture);
-    lua_pushnumber(L, item->m_item->m_itemFieldStackCount);
+    lua_pushnumber(L, item.Fields().m_itemFieldStackCount);
     lua_pushnumber(L, stats->m_inventoryType ? static_cast<int32_t>(stats->m_quality) : -1);
     return CGMailInfo::NUM_SEND_MAIL_ITEM_RESULTS;
 }
@@ -2295,9 +2295,9 @@ static int32_t Script_SendMail(lua_State* L) {
         }
 
         count++;
-        CGItem_C* item = static_cast<CGItem_C*>(ClntObjMgrObjectPtr(guid, TYPE_ITEM, __FILE__, __LINE__));
+        Item item = Item::Find(guid);
 
-        if (!item || item->m_item->m_itemFieldOwner != ClntObjMgrGetActivePlayer()) {
+        if (!item || item.Fields().m_itemFieldOwner != ClntObjMgrGetActivePlayer()) {
             CGGameUI::DisplayError(static_cast<UIErrors>(GetDisplayErrorByInventoryError(BAG_ITEM_NOT_FOUND)));
             CGMailInfo::ClearSendItem(i);
             FrameScript_SignalEvent(SCRIPT_EVENT_MAIL_SEND_INFO_UPDATE, nullptr);
@@ -2475,9 +2475,9 @@ static int32_t Script_GetInboxItem(lua_State* L) {
     }
 
     char name[CGMailInfo::ITEM_NAME_BUFFER_SIZE];
-    CGItem_C::BuildItemName(name, sizeof(name), attachment->m_itemID, attachment->m_randomPropertiesID);
+    Items::BuildItemName(name, sizeof(name), attachment->m_itemID, attachment->m_randomPropertiesID);
     lua_pushstring(L, name);
-    CGItem_C::GetInventoryArtPath(texture, sizeof(texture), stats->m_displayId);
+    Items::GetInventoryArtPath(texture, sizeof(texture), stats->m_displayId);
     lua_pushstring(L, texture);
     lua_pushnumber(L, static_cast<int32_t>(attachment->m_count));
     lua_pushnumber(L, stats->m_inventoryType ? static_cast<int32_t>(stats->m_quality) : -1);

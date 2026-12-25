@@ -17,7 +17,7 @@
 #include "game/data/cache/ItemStats.h"
 #include "game/entities/items/Item.h"
 #include "game/entities/players/Player.h"
-#include "game/entities/items/Item_C.h"
+#include "game/entities/items/Items.h"
 #include "game/ui/guild/GuildInfo.h"
 #include <cstdint>
 #include "engine/ui/script/FrameScript_Object.h"
@@ -121,20 +121,20 @@ void CGGuildBankInfo::SwapItems(uint8_t tab, uint32_t slot, WOWGUID item, WOWGUI
         return;
     }
 
-    CGItem_C* object = static_cast<CGItem_C*>(ClntObjMgrObjectPtr(item, TYPE_ITEM, __FILE__, __LINE__));
+    Item object = Item::Find(item);
 
     if (!object) {
         return;
     }
 
     WOWGUID none = WOWGUID();
-    ItemStats_C* stats = g_itemDBCache.GetRecord(object->m_obj->m_entryID, none, nullptr, nullptr, false);
+    ItemStats_C* stats = g_itemDBCache.GetRecord(object.Entry(), none, nullptr, nullptr, false);
 
     if (!stats) {
         return;
     }
 
-    if (object->IsBound()) {
+    if (Items::IsBound(object)) {
         if (stats->m_bonding == ITEM_BINDING::ITEM_BINDING_QUEST) {
             CGGameUI::DisplayError(ERR_GUILD_BANK_QUEST_ITEM);
         } else {
@@ -144,12 +144,12 @@ void CGGuildBankInfo::SwapItems(uint8_t tab, uint32_t slot, WOWGUID item, WOWGUI
         return;
     }
 
-    if ((object->GetItemStaticFlags(0) & ITEM_STATIC_FLAGS::ITEM_FLAG_CONJURED) || ((object->GetItemStaticFlags(0) & ITEM_STATIC_FLAGS::ITEM_FLAG_REAL_DURATION) && static_cast<int32_t>(stats->m_duration) > 0) || object->m_item->m_itemFieldDuration || object->IsZoneBound() || object->IsInstanceBound()) {
+    if ((Items::GetItemStaticFlags(object, 0) & ITEM_STATIC_FLAGS::ITEM_FLAG_CONJURED) || ((Items::GetItemStaticFlags(object, 0) & ITEM_STATIC_FLAGS::ITEM_FLAG_REAL_DURATION) && static_cast<int32_t>(stats->m_duration) > 0) || object.Fields().m_itemFieldDuration || Items::IsZoneBound(object) || Items::IsInstanceBound(object)) {
         CGGameUI::DisplayError(ERR_GUILD_BANK_CONJURED_ITEM);
         return;
     }
 
-    if (object->m_item->m_itemFieldFlags & ITEM_DYNAMIC_FLAGS::ITEM_DFLAG_WRAPPED) {
+    if (object.Fields().m_itemFieldFlags & ITEM_DYNAMIC_FLAGS::ITEM_DFLAG_WRAPPED) {
         CGGameUI::DisplayError(ERR_GUILD_BANK_WRAPPED_ITEM);
         return;
     }
@@ -187,20 +187,20 @@ void CGGuildBankInfo::SwapItems(uint8_t tab, uint32_t slot, WOWGUID item, WOWGUI
     msg.Put(bagSlot);
     int32_t count = 0;
 
-    if (object->GetStats() && object->GetStats()->m_stackable) {
+    if (Items::GetStats(object) && Items::GetStats(object)->m_stackable) {
         if (!bankItemId) {
             count = split;
-        } else if (bankItemId == object->m_obj->m_entryID) {
+        } else if (bankItemId == object.Entry()) {
             count = split;
 
             if (split) {
-                if (split >= object->GetStats()->m_stackable - bankItem->m_count) {
-                    count = object->GetStats()->m_stackable - bankItem->m_count;
+                if (split >= Items::GetStats(object)->m_stackable - bankItem->m_count) {
+                    count = Items::GetStats(object)->m_stackable - bankItem->m_count;
                 }
-            } else if (object->m_item->m_itemFieldStackCount < object->GetStats()->m_stackable - bankItem->m_count) {
-                count = object->m_item->m_itemFieldStackCount;
+            } else if (object.Fields().m_itemFieldStackCount < Items::GetStats(object)->m_stackable - bankItem->m_count) {
+                count = object.Fields().m_itemFieldStackCount;
             } else {
-                count = object->GetStats()->m_stackable - bankItem->m_count;
+                count = Items::GetStats(object)->m_stackable - bankItem->m_count;
             }
         }
     }
@@ -1079,7 +1079,7 @@ static int32_t Script_GetGuildBankItemInfo(lua_State* L) {
 
     if (tab < MAX_GUILDBANK_TABS && slot < CGGuildBankInfo::m_tabSlots[tabByte].m_count && (info = &CGGuildBankInfo::m_tabSlots[tab].m_data[slot])->m_itemID && info && ClntObjMgrGetActivePlayerObj() && (rec = g_itemDB.GetRecord(info->m_itemID))) {
         char texture[260];
-        CGItem_C::GetInventoryArtPath(texture, sizeof(texture), rec->m_displayInfoID);
+        Items::GetInventoryArtPath(texture, sizeof(texture), rec->m_displayInfoID);
         lua_pushstring(L, texture);
         lua_pushnumber(L, info->m_count);
 

@@ -11,7 +11,7 @@
 #include "game/data/cache/CGPetition.h"
 #include "game/entities/players/Player.h"
 #include "game/entities/units/Unit.h"
-#include "game/entities/items/Item_C.h"
+#include "game/entities/items/Items.h"
 #include "game/entities/players/Player_C.h"
 #include "game/entities/manager/ObjectMgrClient.h"
 #include "game/ui/pvp/ArenaTeamInfo.h"
@@ -63,9 +63,9 @@ int32_t CGPetitionVendorInfo::ClickPetitionButton(WOWGUID item, WOWGUID containe
         return 1;
     }
 
-    CGItem_C* object = static_cast<CGItem_C*>(ClntObjMgrObjectPtr(item, TYPE_ITEM, __FILE__, __LINE__));
+    Item object = Item::Find(item);
 
-    if (!object || !object->IsPetition()) {
+    if (!object || !Items::IsPetition(object)) {
         return 0;
     }
 
@@ -222,10 +222,10 @@ static int32_t Script_GetPetitionItemInfo(lua_State* L) {
 
     if (index < CGPetitionVendorInfo::m_numPetitionItems && (petition = &CGPetitionVendorInfo::m_petitionItems[index]) && petition->m_itemID && (none = WOWGUID(), g_itemDBCache.GetRecord(petition->m_itemID, none, PetitionVendorItemCallback, nullptr, false))) {
         char name[256];
-        CGItem_C::BuildItemName(name, sizeof(name), petition->m_itemID, 0);
+        Items::BuildItemName(name, sizeof(name), petition->m_itemID, 0);
         lua_pushstring(L, name);
         char texture[260];
-        CGItem_C::GetInventoryArtPath(texture, sizeof(texture), petition->m_displayID);
+        Items::GetInventoryArtPath(texture, sizeof(texture), petition->m_displayID);
         lua_pushstring(L, texture);
         lua_pushnumber(L, petition->m_cost);
         return 3;
