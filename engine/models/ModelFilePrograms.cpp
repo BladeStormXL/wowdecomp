@@ -766,6 +766,7 @@ bool ModelFilePrograms::Decide(const CM2Scene& scene, CM2Model& model) {
     ModelFileSurfaces& file = FindFile(*model.m_shared);
 
     if (file.isStock && !(s_source.stockToo && s_source.stockToo())) {
+        SayRefused(model, &file, "it is a file of the stock client, and those keep the programs of the game on this map");
         return false;
     }
 
