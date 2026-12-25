@@ -89,6 +89,14 @@ uint32_t LightCoversAt(const C3Vector& place, int32_t time, bool underWater, Lig
 uint64_t GivenColumns(const LightDataRow& row);
 
 /**
+ * The columns between two rows, as LightCover::data has them.
+ *
+ * @param t        how far from the first row to the second, from 0 to 1
+ * @param given    out: as LightCover::given
+ */
+LightDataRow ColumnsBetween(const LightDataRow& before, const LightDataRow& after, float t, uint64_t& given);
+
+/**
  * Fills the light of a set from its LightData rows.
  *
  * @param time    in half minutes from midnight

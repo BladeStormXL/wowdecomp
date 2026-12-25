@@ -1,7 +1,5 @@
 #include "tools/scripted-world/ScriptedWorld.h"
 
-#include "engine/ui/script/FrameScript.h"
-#include "third-party/lua-5.1/src/lua.h"
 #include "game/data/db/DBClient.h"
 #include "game/ecs/Ecs.h"
 #include "game/entities/manager/ObjectMgrClient.h"
@@ -58,31 +56,7 @@ static std::vector<uint32_t> s_plain;
 
 // The lines the addon wrote since the last time, into the trace.
 static void Drain() {
-    lua_State* L = FrameScript_GetContext();
-
-    if (!L) {
-        return;
-    }
-
-    lua_getglobal(L, "ScriptedWorldAuras_Lines");
-
-    if (lua_istable(L, -1)) {
-        int32_t count = static_cast<int32_t>(lua_objlen(L, -1));
-
-        for (int32_t i = 1; i <= count; i++) {
-            lua_rawgeti(L, -1, i);
-            const char* text = lua_tostring(L, -1);
-            Trace("  addon: %s", text ? text : "(not a text)");
-            lua_pop(L, 1);
-        }
-
-        for (int32_t i = count; i >= 1; i--) {
-            lua_pushnil(L);
-            lua_rawseti(L, -2, i);
-        }
-    }
-
-    lua_pop(L, 1);
+    TraceLines("ScriptedWorldAuras_Lines");
 }
 
 static uint32_t Counter(const char* name) {
@@ -129,7 +103,7 @@ static void FindPlainBuffs(uint32_t count) {
 
 // Packet_Group_30 and PendingSpellCast::OnSpellStartPacket: the item the spell comes from (the caster when none), the
 // caster, the count of the cast, the spell, the flags, the cast time, then the target.
-static void SendSpellStart(uint64_t caster, uint8_t castCount, uint32_t spell, uint32_t castTimeMs, uint64_t target) {
+void SendSpellStart(uint64_t caster, uint8_t castCount, uint32_t spell, uint32_t castTimeMs, uint64_t target) {
     Out out;
     out.Packed(caster).Packed(caster).U8(castCount).U32(spell).U32(PendingSpellCastData::CAST_NONE).U32(castTimeMs);
     out.U32(static_cast<uint32_t>(SPELL_TARGET_TYPE::TARGET_FLAG_UNIT)).Packed(target);
@@ -146,7 +120,7 @@ static void SendSpellGo(uint64_t caster, uint8_t castCount, uint32_t spell, uint
 }
 
 // Packet_SMSG_SPELL_FAILURE and Packet_SMSG_SPELL_FAILED_OTHER: the caster, the count of the cast, the spell, why.
-static void SendSpellFailure(uint64_t caster, uint8_t castCount, uint32_t spell, uint8_t reason) {
+void SendSpellFailure(uint64_t caster, uint8_t castCount, uint32_t spell, uint8_t reason) {
     Out out;
     out.Packed(caster).U8(castCount).U32(spell).U8(reason);
     out.Send(SMSG_SPELL_FAILURE);
@@ -161,14 +135,14 @@ static void SendSpellDelayed(uint64_t caster, uint32_t delayMs) {
 }
 
 // Packet_MSG_CHANNEL_START: the caster, the spell, how long it lasts.
-static void SendChannelStart(uint64_t caster, uint32_t spell, uint32_t durationMs) {
+void SendChannelStart(uint64_t caster, uint32_t spell, uint32_t durationMs) {
     Out out;
     out.Packed(caster).U32(spell).U32(durationMs);
     out.Send(MSG_CHANNEL_START);
 }
 
 // Packet_MSG_CHANNEL_UPDATE: the caster, what is left; nothing left ends it.
-static void SendChannelUpdate(uint64_t caster, uint32_t remainingMs) {
+void SendChannelUpdate(uint64_t caster, uint32_t remainingMs) {
     Out out;
     out.Packed(caster).U32(remainingMs);
     out.Send(MSG_CHANNEL_UPDATE);
@@ -183,7 +157,7 @@ static void SendResumeCast(uint64_t caster, uint64_t target, uint32_t spell, uin
 }
 
 // The fields a server sets on who channels: the spell and who it is channelled on.
-static void SetChannelFields(Thing& unit, uint32_t spell, uint64_t target) {
+void SetChannelFields(Thing& unit, uint32_t spell, uint64_t target) {
     unit.SetGuid(F_UNIT_CHANNEL_OBJECT, target).Set(F_UNIT_CHANNEL_SPELL, spell);
     Update().Values(unit, { F_UNIT_CHANNEL_OBJECT, static_cast<uint16_t>(F_UNIT_CHANNEL_OBJECT + 1), F_UNIT_CHANNEL_SPELL }).Send();
 }
@@ -581,7 +555,7 @@ static std::chrono::steady_clock::time_point s_framesStart;
 static uint32_t s_framesClock;
 static ULONG64 s_framesCycles;
 
-static uint64_t MemoryNow() {
+uint64_t MemoryNow() {
     PROCESS_MEMORY_COUNTERS_EX counters = {};
     counters.cb = sizeof(counters);
     GetProcessMemoryInfo(GetCurrentProcess(), static_cast<PROCESS_MEMORY_COUNTERS*>(static_cast<void*>(&counters)), sizeof(counters));
@@ -614,13 +588,13 @@ static void SendCrowdAuras(uint32_t count, bool all, uint32_t duration) {
     }
 }
 
-static void FramesStart() {
+void FramesStart() {
     s_framesStart = std::chrono::steady_clock::now();
     s_framesClock = ClockNow();
     QueryThreadCycleTime(GetCurrentThread(), &s_framesCycles);
 }
 
-static void FramesEnd(const char* what) {
+void FramesEnd(const char* what) {
     uint64_t microseconds = static_cast<uint64_t>(std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::steady_clock::now() - s_framesStart).count());
     // Three frames of the clock are 50 ms.
     uint32_t frames = (ClockNow() - s_framesClock) * 3 / 50;

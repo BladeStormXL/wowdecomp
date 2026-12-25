@@ -1,12 +1,13 @@
 /*
- * The extension host DLL of the tests of ext_tables.h. It uses every function of the six tables, wrong uses
+ * The extension host DLL of the tests of ext_tables.h. It uses every function of the tables, wrong uses
  * included, and says what it saw through the log of a table of its own, one line each: "ok ...", "FAIL ..." or a
  * fact the test program reads. Valid in C99 and in C++.
  *
  * Script functions it registers: ProbeAdd, ProbeFail, ProbeEcho, ProbeTable, ProbeSecure, ProbeSignal, ProbeNested,
  * ProbeBad, ProbeLog, ProbeOwn and ProbeDo(what), which runs one of the cases below; for the kept functions ProbeKeep,
  * ProbeCall, ProbeDrop, ProbeIs, ProbeForward; for the widgets ProbeWidget, ProbeRead, ProbePush, ProbeIsType,
- * ProbeFloat. points-probe.lua drives these in the real client.
+ * ProbeFloat; for the objects ProbeObject, ProbeObjectDo and the methods of what ProbeObject gives; ProbeGlobal reads a
+ * global, and ProbeLib.Add is an entry of a table. points-probe.lua drives these in the real client.
  *
  * Environment variables: EXT_TABLES_PROBE "refuse" makes ext_host_start set everything and return 0;
  * EXT_TABLES_PROBE_DUMP names a file of the client whose bytes are written to probe-dump.bin once the archives are
@@ -26,6 +27,7 @@ static const ext_interface_api* s_interface;
 static const ext_net_api* s_net;
 static const ext_files_api* s_files;
 static const ext_widgets_api* s_widgets;
+static const ext_objects_api* s_objects;
 static const ext_progress_api* s_progress;
 static const ext_shaders_api* s_shaders;
 static unsigned s_frames;
@@ -541,6 +543,200 @@ static int Dead(uint64_t widget) {
     return failures;
 }
 
+/* ---- A global, read raw. */
+
+/* ProbeGlobal(name): the type get_global answers, the value, and whether the code is secure after it. */
+static int GlobalBody(void* state, void* user) {
+    int type;
+    (void)user;
+
+    if (!s_lua->check_stack(state, 4)) {
+        return -1;
+    }
+
+    type = s_lua->get_global(state, s_lua->to_lstring(state, 1, NULL));
+
+    if (type < 0) {
+        return 0;
+    }
+
+    s_lua->push_number(state, type);
+    s_lua->push_boolean(state, s_lua->is_secure(state));
+    return 3;
+}
+
+static int Global(void* state, void* user) {
+    return s_lua->protect(state, s_lua->top(state), GlobalBody, user);
+}
+
+/* A global of an addon read under protect where the client sets the taint aside: the code stays as it was. */
+static int s_protectWork;
+
+static int ReadAddonGlobal(void* state, void* user) {
+    if (s_lua->check_stack(state, 1)) {
+        s_lua->get_global(state, "PROBE_OF_ADDON");
+    }
+
+    if (user) {
+        s_lua->error(state, "read, then raised");
+    }
+
+    return 0;
+}
+
+static void ProtectReads(void* user) {
+    void* state = s_lua->state();
+    int top;
+    char line[100];
+
+    if (!s_protectWork || !state) {
+        return;
+    }
+
+    top = s_lua->top(state);
+    snprintf(line, sizeof(line), "protect leaves no taint in %s", (const char*)user);
+    Check(s_lua->protect(state, 0, ReadAddonGlobal, NULL) == 0 && s_lua->is_secure(state) && s_lua->protect(state, 0, ReadAddonGlobal, user) == -1 && s_lua->is_secure(state), line);
+    s_lua->set_top(state, top);
+}
+
+/* ---- Objects */
+
+#define ENDED_MAX 4096
+
+static uint32_t s_probeType;
+static uint32_t s_otherType;
+static uint64_t s_anyObject; /* one that is held */
+static uint64_t s_ended[ENDED_MAX]; /* the last ones told over */
+static unsigned s_endedCount;
+static unsigned s_endedTwice;
+static unsigned s_endedLate;
+
+/* It calls nothing of the tables: only what is counted here. */
+static void OnEnded(uint64_t object) {
+    unsigned i;
+
+    for (i = 0; i < s_endedCount && i < ENDED_MAX; i++) {
+        s_endedTwice += s_ended[i] == object;
+    }
+
+    s_ended[s_endedCount++ % ENDED_MAX] = object;
+    s_endedLate += s_closing != 0;
+}
+
+/* object:Number(): its number, 0 when it is over. */
+static int ObjectNumber(void* state, void* user) {
+    (void)user;
+    s_lua->push_number(state, (double)s_objects->from_script(state, 1, s_probeType));
+    return 1;
+}
+
+/* object:Add(a): under protect, what a and the data of the method make. */
+static int ObjectAddBody(void* state, void* user) {
+    if (!s_objects->from_script(state, 1, s_probeType)) {
+        s_lua->error(state, "not an object of the probe");
+    }
+
+    s_lua->push_number(state, s_lua->to_number(state, 2) + *(const int*)user);
+    return 1;
+}
+
+static int ObjectAdd(void* state, void* user) {
+    return s_lua->protect(state, s_lua->top(state), ObjectAddBody, user);
+}
+
+/* ProbeObject(held): a new object, held by the DLL only when asked. */
+static int NewObject(void* state, void* user) {
+    int held = s_lua->to_boolean(state, 1);
+    uint64_t object = s_objects->create(s_probeType);
+    int pushed = s_objects->push(state, object);
+    (void)user;
+
+    if (!held) {
+        s_objects->release(object);
+    }
+
+    return pushed;
+}
+
+/* ProbeObjectDo(what, number). */
+static int ObjectDo(void* state, void* user) {
+    const char* what = s_lua->to_lstring(state, 1, NULL);
+    uint64_t object = (uint64_t)s_lua->to_number(state, 2);
+    (void)user;
+
+    if (!what) {
+        return 0;
+    }
+
+    if (!strcmp(what, "push")) {
+        return s_objects->push(state, object);
+    }
+
+    if (!strcmp(what, "release")) {
+        s_objects->release(object);
+        return 0;
+    }
+
+    if (!strcmp(what, "ended")) {
+        s_lua->push_number(state, s_endedCount);
+        return 1;
+    }
+
+    s_lua->push_number(state, !strcmp(what, "hold") ? s_objects->hold(object) : s_objects->alive(object));
+    return 1;
+}
+
+static int DeadObject(void* state, uint64_t object) {
+    int failures = 0;
+    failures += s_objects->alive(object) != 0;
+    failures += s_objects->push(state, object) != 0;
+    failures += s_objects->hold(object) != 0;
+    s_objects->release(object);
+    return failures;
+}
+
+static void Types(void) {
+    static const int s_ten = 10;
+    ext_method methods[3];
+    ext_method wrong[2];
+    char name[16];
+
+    /* The names are copied: these are written over after the call. */
+    snprintf(name, sizeof(name), "%s", "Number");
+    methods[0].name = name;
+    methods[0].fn = ObjectNumber;
+    methods[0].user = NULL;
+    methods[1].name = "Add";
+    methods[1].fn = ObjectAdd;
+    methods[1].user = (void*)&s_ten;
+    methods[2].name = "__gc";
+    methods[2].fn = ObjectNumber;
+    methods[2].user = NULL;
+    s_probeType = s_objects->add_type("Probe", methods, 3, OnEnded);
+    memset(name, 'x', sizeof(name) - 1);
+    memset(methods, 0, sizeof(methods));
+    s_otherType = s_objects->add_type("ProbeOther", NULL, 0, NULL);
+    Check(s_probeType != 0 && s_otherType != 0 && s_probeType != s_otherType, "objects: two types");
+
+    memset(wrong, 0, sizeof(wrong));
+    wrong[0].name = "Same";
+    wrong[0].fn = ObjectNumber;
+    wrong[1] = wrong[0];
+    Check(s_objects->add_type(NULL, NULL, 0, NULL) == 0 && s_objects->add_type("", NULL, 0, NULL) == 0 && s_objects->add_type("Probe", NULL, 0, NULL) == 0, "objects: a type without a name, a name used already");
+    Check(s_objects->add_type("Wrong", wrong, 2, NULL) == 0 && s_objects->add_type("Wrong", NULL, 1, NULL) == 0, "objects: the same method twice, no methods");
+    wrong[1].name = "";
+    Check(s_objects->add_type("Wrong", wrong, 2, NULL) == 0, "objects: a method with an empty name");
+    wrong[1].name = NULL;
+    Check(s_objects->add_type("Wrong", wrong, 2, NULL) == 0, "objects: a method without a name");
+    wrong[1].name = "Other";
+    wrong[1].fn = NULL;
+    Check(s_objects->add_type("Wrong", wrong, 2, NULL) == 0, "objects: a method without a function");
+
+    if (!s_lua->state()) {
+        Check(s_objects->create(s_probeType) == 0, "objects: none without a script context");
+    }
+}
+
 /* ProbeDo('points', function, script table or nil): the wrong uses of the kept functions and of the widgets. */
 static void Points(void* state) {
     int top = s_lua->top(state);
@@ -690,6 +886,14 @@ static void OnLoad(uint32_t where, int after, const char* toc, const char* addon
         s_anyWidget = 0;
     }
 
+    if (!after && where != EXT_INTERFACE_ADDON && s_anyObject) {
+        char counts[120];
+        Check(DeadObject(state, s_anyObject) == 0 && s_endedTwice == 0, "a new interface: the objects of the one before are over");
+        snprintf(counts, sizeof(counts), "objects ended %u, twice %u", s_endedCount, s_endedTwice);
+        Say(counts);
+        s_anyObject = 0;
+    }
+
     if (s_loadPush == 2) {
         s_lua->error(state, "raised inside a load notice");
     }
@@ -708,6 +912,7 @@ static void OnLoad(uint32_t where, int after, const char* toc, const char* addon
     Say(line);
 
     KeepGlobalsIn(IN_LOAD);
+    ProtectReads((void*)"a load notice");
 
     if (!after) {
         s_interface->execute("PROBE_LOADS = (PROBE_LOADS or 0) + 1", "probe-load");
@@ -721,6 +926,7 @@ static int OnReceive(uint32_t opcode, uint32_t time, const uint8_t* body, uint32
     Say(line);
 
     KeepGlobalsIn(IN_MESSAGE);
+    ProtectReads((void*)"a message");
 
     /* A long body is summed, to see that every byte came. */
     if (size > 1000) {
@@ -959,6 +1165,11 @@ static DWORD WINAPI Nothing(void* state) {
     *failures += s_widgets->from_script(context, 1) != 0;
     *failures += s_widgets->push(context, s_anyWidget) != 0;
     *failures += Dead(s_anyWidget);
+    *failures += s_lua->get_global(context, "ProbeAdd") != -1;
+    *failures += s_objects->add_type("Nothing", NULL, 0, NULL) != 0;
+    *failures += s_objects->create(s_probeType) != 0;
+    *failures += s_objects->from_script(context, 1, s_probeType) != 0;
+    *failures += DeadObject(context, s_anyObject);
     /* These two belong to any thread: they still answer, the file is not there. Closed, they answer the same. */
     *failures += s_files->exists("Probe\\NoSuchFile.txt", 0) != 0;
     *failures += s_files->read("Probe\\NoSuchFile.txt", 0, 16, OnBytes, (void*)"nothing") != EXT_FILE_NOT_FOUND;
@@ -1043,6 +1254,25 @@ static int Do(void* state, void* user) {
         /* What another thread could not take away. */
         Check(s_lua->call_function(s_anyKept, NULL, NULL) == 1, "the kept function is still called");
         Check(s_anyWidget == 0 || s_widgets->alive(s_anyWidget) == 1, "the widget is still alive");
+        Check(s_anyObject == 0 || s_objects->alive(s_anyObject) == 1, "the object is still alive");
+    } else if (!strcmp(what, "object")) {
+        /* Another object of the DLL, held until the context closes. */
+        uint64_t object = s_objects->create(s_probeType);
+        int top = s_lua->top(state);
+        Check(object != 0 && s_objects->alive(object) == 1 && s_objects->push(state, object) == 1 && s_lua->type(state, -1) == 7, "an object made, held and pushed");
+        Check(s_objects->from_script(state, -1, s_probeType) == object && s_objects->from_script(state, -1, s_otherType) == 0 && s_objects->from_script(state, -1, 0) == 0 && s_objects->from_script(state, 1, s_probeType) == 0, "an object known by its type");
+        Check(s_objects->from_script(state, 0, s_probeType) == 0 && s_objects->from_script(state, top + 2, s_probeType) == 0 && s_objects->from_script(state, -10000, s_probeType) == 0 && s_objects->from_script(state, -10002, s_probeType) == 0 && s_objects->from_script(state, -10003, s_probeType) == 0 && s_objects->from_script(NULL, 1, s_probeType) == 0, "from_script of objects: no such index, no state");
+        s_lua->set_top(state, top);
+        Check(DeadObject(state, 0) == 0 && DeadObject(state, object ^ ((uint64_t)1 << 24)) == 0 && DeadObject(state, object + 1000) == 0 && DeadObject(state, object | ((uint64_t)1 << 63)) == 0 && DeadObject(state, s_anyWidget) == 0 && DeadObject(state, s_anyKept) == 0 && s_objects->push(NULL, object) == 0, "objects: numbers made up, and those of a widget and of a function");
+        Check(Dead(object) == 0 && s_lua->call_function(object, NULL, NULL) == 0, "the number of an object is no widget and no function");
+        Check(s_objects->create(0) == 0 && s_objects->create(9999) == 0, "objects: no such type");
+        Check(s_lua->top(state) == top, "objects leave the stack");
+        s_anyObject = object;
+    } else if (!strcmp(what, "protect-reads")) {
+        s_protectWork = 1;
+        s_lua->as_own(ProtectReads, (void*)"as_own");
+    } else if (!strcmp(what, "protect-quiet")) {
+        s_protectWork = 0;
     } else if (!strcmp(what, "frame-say")) {
         s_frameSay = 1;
     } else if (!strcmp(what, "globals-keep")) {
@@ -1218,7 +1448,18 @@ static void RegisterAll(void) {
     ok &= s_interface->register_function("ProbeIsType", IsType, NULL);
     ok &= s_interface->register_function("ProbeFloat", Float, NULL);
     ok &= s_interface->register_function("ProbeDo", Do, NULL);
+    ok &= s_interface->register_function("ProbeGlobal", Global, NULL);
+    ok &= s_interface->register_function("ProbeObject", NewObject, NULL);
+    ok &= s_interface->register_function("ProbeObjectDo", ObjectDo, NULL);
+    ok &= s_interface->register_function("ProbeLib.Add", Add, NULL);
+    ok &= s_interface->register_function("ProbeLib.Secure", Secure, NULL);
     Check(ok, "register the functions");
+    Check(s_interface->register_function(".Add", Add, NULL) == 0 && s_interface->register_function("ProbeLib.", Add, NULL) == 0 && s_interface->register_function(".", Add, NULL) == 0 && s_interface->register_function("ProbeLib..Add", Add, NULL) == 0 && s_interface->register_function("ProbeLib.Add.More", Add, NULL) == 0, "names with a dot out of place answer 0");
+
+    /* `type` is a function of the script system: without a context nobody can tell, and the log says it later. */
+    if (!s_lua->state()) {
+        Check(s_interface->register_function("type.Never", Add, NULL) == 1, "an entry of a global that will be no table");
+    }
 }
 
 /* ---- The host */
@@ -1294,6 +1535,7 @@ static void OnFrame(void) {
     }
 
     KeepGlobalsIn(IN_FRAME);
+    ProtectReads((void*)"a frame");
 
     if (s_closing == 1) {
         s_closing = 2;
@@ -1335,23 +1577,31 @@ int32_t ext_host_start(const ext_host_api* api) {
     s_files = (const ext_files_api*)api->get("files", EXT_FILES_VERSION);
     s_widgets = (const ext_widgets_api*)api->get("widgets", EXT_WIDGETS_VERSION);
     s_anyKept = 0;
+    s_objects = (const ext_objects_api*)api->get("objects", EXT_OBJECTS_VERSION);
     s_anyWidget = 0;
+    s_anyObject = 0;
+    s_endedCount = 0;
+    s_endedTwice = 0;
+    s_endedLate = 0;
+    s_protectWork = 0;
     s_globalsWork = GLOBALS_OFF;
     s_frameSay = 0;
 
     s_progress = (const ext_progress_api*)api->get("progress", EXT_PROGRESS_VERSION);
     s_shaders = (const ext_shaders_api*)api->get("shaders", EXT_SHADERS_VERSION);
 
-    if (!s_lua || !s_interface || !s_net || !s_files || !s_widgets || !s_progress || !s_shaders) {
+    if (!s_lua || !s_interface || !s_net || !s_files || !s_widgets || !s_objects || !s_progress || !s_shaders) {
         Say("FAIL a table is missing");
         api->close(s_table);
         return 0;
     }
 
     Check(!api->get("lua", 2) && !api->get("interface", 1) && !api->get("files", 1) && !api->get("packets", 1), "unknown names and versions answer null");
-    Check(s_lua->version == EXT_LUA_VERSION && s_lua->struct_size >= EXT_TABLE_NEEDS(ext_lua_api, forward_function), "lua size and version");
+    Check(s_lua->version == EXT_LUA_VERSION && s_lua->struct_size >= EXT_TABLE_NEEDS(ext_lua_api, get_global), "lua size and version");
     /* A host built before the kept functions tests 176 bytes and finds every member where it was. */
     Check(EXT_TABLE_NEEDS(ext_lua_api, as_own) == 176 && offsetof(ext_lua_api, keep_function) == 176 && EXT_TABLE_NEEDS(ext_lua_api, drop_function) == 200 && EXT_TABLE_NEEDS(ext_lua_api, forward_function) == 216, "lua: the first 176 bytes are the table of before");
+    Check(offsetof(ext_lua_api, get_global) == 216 && EXT_TABLE_NEEDS(ext_lua_api, get_global) == 224, "lua: the first 216 bytes too");
+    Check(s_objects->version == EXT_OBJECTS_VERSION && s_objects->struct_size == 64 && offsetof(ext_objects_api, add_type) == 8 && EXT_TABLE_NEEDS(ext_objects_api, release) == 64 && !api->get("objects", 2), "objects size and version");
     Check(s_widgets->version == EXT_WIDGETS_VERSION && s_widgets->struct_size >= EXT_TABLE_NEEDS(ext_widgets_api, alpha) && !api->get("widgets", 2), "widgets size and version");
     Check(s_interface->version == EXT_INTERFACE_VERSION && s_interface->struct_size >= EXT_TABLE_NEEDS(ext_interface_api, execute), "interface size and version");
     Check(s_net->version == EXT_NET_VERSION && s_net->struct_size >= EXT_TABLE_NEEDS(ext_net_api, set_character_create), "net size and version");
@@ -1362,6 +1612,7 @@ int32_t ext_host_start(const ext_host_api* api) {
     snprintf(line, sizeof(line), "start state=%d connected=%d first=%u", s_lua->state() != NULL, s_net->connected(), (unsigned)s_net->first_opcode());
     Say(line);
 
+    Types();
     RegisterAll();
     s_interface->set_event_names(OnEventNames);
     s_interface->set_load(OnLoad);
@@ -1386,10 +1637,14 @@ int32_t ext_host_start(const ext_host_api* api) {
 }
 
 void ext_host_stop(void) {
+    char line[100];
+
     if (s_closing) {
         AfterClosing("stop");
     }
 
+    snprintf(line, sizeof(line), "%s objects: %u ended, twice %u, after the closing stage %u", s_endedTwice || s_endedLate ? "FAIL" : "ok", s_endedCount, s_endedTwice, s_endedLate);
+    Say(line);
     Say("stopped");
     s_api->close(s_table);
     free((void*)s_names);

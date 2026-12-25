@@ -67,8 +67,19 @@ struct FogCurve {
  * The columns of LightData a LightCover tells apart, one bit each: the bits of LightCover::given.
  *
  * In the columns of ZERO_IS_NOT_GIVEN a 0 is not a colour or a distance: the row leaves the column out, because the
- * sky is a model, the fog has another shape, or the value is the one of another column. In the other columns 0 is a
- * value like any other.
+ * sky is a model, the fog has another shape, or the value is the one of another column.
+ *
+ * The columns of ZERO_IS_NO_SHAPE are numbers that make the shape of a fog together. FogHeightScaler goes with
+ * FogHeight: when the scaler is 0 the row has no shape by height, and its height, which may well be 0 beside a scaler,
+ * says nothing. Of MainFogCoefficients and HeightDensityFogCoefficients the four numbers go together: when all four
+ * are 0 the row has no such curve, while a single 0 is a number of the curve. This is deduced from the numbers, which
+ * look like the cubics of a fog that ends: it is not proved.
+ *
+ * FogHeightCoefficients is in neither. Four zeros there stand for 0, 0, 1, 0: a straight line over the band the scaler
+ * gives. This is deduced as well, and not proved: nearly all the rows with four zeros beside a row with a curve have a
+ * scaler and a density by height, so they have that fog, and four zeros taken as they are would make it nothing.
+ *
+ * In the other columns 0 is a value like any other.
  */
 namespace LightColumn {
 
@@ -117,7 +128,9 @@ constexpr uint64_t COLOR_GRADING_FILE = 1ull << 41;
 constexpr uint64_t DARKER_COLOR_GRADING_FILE = 1ull << 42;
 
 constexpr uint64_t ZERO_IS_NOT_GIVEN = SKY_TOP | SKY_MIDDLE | SKY_BAND_1 | SKY_BAND_2 | SKY_SMOG | SUN | CLOUD_SUN | OCEAN_CLOSE | OCEAN_FAR | RIVER_CLOSE | RIVER_FAR | SHADOW_OPACITY | HORIZON_AMBIENT |
-    GROUND_AMBIENT | END_FOG | SUN_FOG | FOG_HEIGHT_COLOR | END_FOG_HEIGHT_COLOR | FOG_END | FOG_SCALER | FOG_DENSITY | MAIN_FOG_END_DIST | COLOR_GRADING_FILE | DARKER_COLOR_GRADING_FILE;
+    GROUND_AMBIENT | END_FOG | SUN_FOG | FOG_HEIGHT_COLOR | END_FOG_HEIGHT_COLOR | FOG_END | FOG_SCALER | FOG_DENSITY | MAIN_FOG_END_DIST | END_FOG_DISTANCE | COLOR_GRADING_FILE |
+    DARKER_COLOR_GRADING_FILE;
+constexpr uint64_t ZERO_IS_NO_SHAPE = FOG_HEIGHT_SCALER | MAIN_FOG_COEFFICIENTS | HEIGHT_DENSITY_FOG_COEFFICIENTS;
 
 } // namespace LightColumn
 
@@ -146,20 +159,39 @@ struct LightCover {
     /// then all 0, `given` is 0, and there are no rows. A set of the newer file without a LightData row is never a cover.
     bool hasData = false;
     /// The two LightData rows around the time of day, and how far the time is from the first to the second, from 0 to 1:
-    /// for a reader that mixes them its own way, or that fills what a row leaves out before it mixes. They are the same
-    /// row when the set has one only. Null without data.
+    /// for a reader that mixes them its own way, or that fills what a row leaves out before it mixes. A reader may count
+    /// on this: with `hasData` neither row is ever null and `t` is never under 0 nor over 1, whatever times the rows of
+    /// the file have. They are the same row, and `t` is 0, when the set has one only. Null and 0 without data.
     const LightDataRow* before = nullptr;
     const LightDataRow* after = nullptr;
     float t = 0.0f;
     /// The columns the rows give: a bit of LightColumn is set when the column is not 0 in the row before the time of
-    /// day or in the row after it. For a column of LightColumn::ZERO_IS_NOT_GIVEN a bit that is not set says the
-    /// rows leave the column out; for another column it only says the value is 0.
+    /// day or in the row after it, for a list of coefficients when one of its four numbers is not. For a column of
+    /// LightColumn::ZERO_IS_NOT_GIVEN a bit that is not set says the rows leave the column out, for one of
+    /// LightColumn::ZERO_IS_NO_SHAPE that neither row has the shape, and for LightColumn::FOG_HEIGHT_COEFFICIENTS that
+    /// both rows have the straight line: see `data`. For another column it only says the value is 0.
     uint64_t given = 0;
-    /// The columns at the time of day, between the row before and the row after: a colour is mixed part by part
-    /// and stays 0x00RRGGBB, a number is mixed, a file and the columns nothing names yet are those of the nearer row.
-    /// A column of LightColumn::ZERO_IS_NOT_GIVEN that one of the two rows leaves out is the value of the other row:
-    /// a 0 that says "not given" is never mixed with a value, but the column may then change at once when the time
-    /// passes a row. The colours of the state do not. `id` is the row before, `time` the time asked.
+    /// The columns at the time of day, between the row before and the row after. `id` is the row before, `time` the
+    /// time asked. A colour is mixed part by part and stays 0x00RRGGBB, and a number is mixed, with a 0 too:
+    /// `fogHeightDensity` fades to nothing towards a row that has none. The columns nothing names yet are those of the
+    /// nearer row, and so is a file, unless the nearer row has none and the other one does.
+    ///
+    /// What only one of the two rows gives is not mixed with the 0 of the other: it is the value of the row that gives
+    /// it, for the whole of the time between the two.
+    /// - A column of LightColumn::ZERO_IS_NOT_GIVEN, by itself.
+    /// - `fogHeightScaler` and `fogHeight` together, by the scaler alone: the height of the row without a scaler is not
+    ///   used, whatever it is. When both rows or neither have a scaler, both columns are mixed.
+    /// - `mainFogCoefficients` and `heightDensityFogCoefficients`, each as a whole, when all four are 0 in one row only.
+    ///   Else each of the four is mixed.
+    ///
+    /// Such a column may then change at once when the time passes the row that leaves it out: it goes from what the row
+    /// before that one gives to what the row after it gives, or to 0. A reader that wants it smooth has `before`,
+    /// `after` and `t`. The colours of the state do not change at once.
+    ///
+    /// `fogHeightCoefficients` is always mixed. When all four are 0 in one row only, that row counts as 0, 0, 1, 0, the
+    /// straight line: a curve is the sum of its coefficients, so the four mixed are the mix of the two curves. When all
+    /// four are 0 in both rows they are 0 here and the bit of `given` is not set: the reader is to take 0, 0, 1, 0
+    /// itself, by the bit and not by the zeros, and the curve then never changes at once from one row to the next.
     ///
     /// `shadowOpacity` is 0 in many rows of the newer file, and such a row still has cast shadows at full strength
     /// in the client the file is made for: what the column means there is not known, and 0 is not "no shadow".
