@@ -1,6 +1,7 @@
 #include "engine/graphics/device/vulkan/ScreenPasses.h"
 #include <algorithm>
 #include <cstddef>
+#include <cstdlib>
 #include <cstring>
 #include <iterator>
 #include "engine/graphics/device/CGxDevice.h"
@@ -60,14 +61,15 @@ bool IsSame(const Modern::PictureDescription& a, const Modern::PictureDescriptio
     return a.picture == b.picture && a.format == b.format && a.width == b.width && a.height == b.height && a.levels == b.levels && a.layers == b.layers;
 }
 
-/// A level and a layer of a picture become a target: what they held is lost, and whoever read them is waited for.
-void BecomeTarget(VkCommandBuffer commands, VkImage image, uint32_t level, uint32_t layer) {
+/// A level and a layer of a picture become a target: what they held is lost unless it is kept, and whoever read them is waited for.
+void BecomeTarget(VkCommandBuffer commands, VkImage image, uint32_t level, uint32_t layer, bool keeps = false) {
     VkImageMemoryBarrier2 barrier = { VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER_2 };
     barrier.srcStageMask = VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT | VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT;
     barrier.srcAccessMask = VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT;
     barrier.dstStageMask = VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT;
     barrier.dstAccessMask = VK_ACCESS_2_COLOR_ATTACHMENT_READ_BIT | VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT;
-    barrier.oldLayout = VK_IMAGE_LAYOUT_UNDEFINED;
+    // A target that is drawn into again was one already.
+    barrier.oldLayout = keeps ? VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL : VK_IMAGE_LAYOUT_UNDEFINED;
     barrier.newLayout = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
     barrier.srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
     barrier.dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
@@ -113,6 +115,23 @@ void BecomeReadWhole(VkCommandBuffer commands, const Image& image) {
     dependency.imageMemoryBarrierCount = 1;
     dependency.pImageMemoryBarriers = &barrier;
     vkCmdPipelineBarrier2(commands, &dependency);
+}
+
+/**
+ * Debug feature: with WOW_VK_REFUSE_PASSES set to a number, every draw of the passes whose count is a multiple of it is refused, as
+ * when the memory of a frame is full.
+ */
+bool IsRefusedForTools() {
+#ifdef WOWDECOMP_DEBUG_FEATURES
+    static const int s_every = [] {
+        const char* const value = getenv("WOW_VK_REFUSE_PASSES");
+        return value ? atoi(value) : 0;
+    }();
+    static int s_count = 0;
+    return s_every > 0 && ++s_count % s_every == 0;
+#else
+    return false;
+#endif
 }
 
 /// Clip space with y up, as the programs of the passes have it, over a target whose first line is its top.
@@ -331,7 +350,7 @@ bool ScreenPasses::MakePicture(PictureState& state, const Modern::PictureDescrip
 
     if (isMade) {
         // Its slots are named by records before its first draw.
-BecomeReadWhole(this->m_frames->Uploads(), state.image);
+        BecomeReadWhole(this->m_frames->Uploads(), state.image);
     }
 
     return isMade;
@@ -718,9 +737,9 @@ void ScreenPasses::Hold() {
     this->Show(false);
 }
 
-void ScreenPasses::PrepassBecomesTarget(VkCommandBuffer commands) {
-    BecomeTarget(commands, this->LinearDepth().handle, 0, 0);
-    BecomeTarget(commands, this->Normals().handle, 0, 0);
+void ScreenPasses::PrepassBecomesTarget(VkCommandBuffer commands, bool again) {
+    BecomeTarget(commands, this->LinearDepth().handle, 0, 0, again);
+    BecomeTarget(commands, this->Normals().handle, 0, 0, again);
 }
 
 void ScreenPasses::PrepassBecomesRead(VkCommandBuffer commands) {
@@ -798,10 +817,50 @@ void ScreenPasses::DrawOver(VkCommandBuffer commands, std::span<const Target> ta
     }
 }
 
+void ScreenPasses::Fill(VkCommandBuffer commands, Modern::Picture picture, float value) {
+    const PictureState& state = this->Of(picture);
+
+    if (!state.image.handle) {
+        return;
+    }
+
+    BecomeTarget(commands, state.image.handle, 0, 0);
+    VkRenderingAttachmentInfo color = { VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO };
+    color.imageView = state.image.targetViews[0];
+    color.imageLayout = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
+    color.loadOp = VK_ATTACHMENT_LOAD_OP_CLEAR;
+    color.storeOp = VK_ATTACHMENT_STORE_OP_STORE;
+    color.clearValue.color = { { value, value, value, value } };
+    VkRenderingInfo rendering = { VK_STRUCTURE_TYPE_RENDERING_INFO };
+    rendering.renderArea.extent = { state.image.width, state.image.height };
+    rendering.layerCount = 1;
+    rendering.colorAttachmentCount = 1;
+    rendering.pColorAttachments = &color;
+    vkCmdBeginRendering(commands, &rendering);
+    vkCmdEndRendering(commands);
+    BecomeRead(commands, state.image.handle, 0, 0);
+}
+
+void ScreenPasses::FillUndrawn(VkCommandBuffer commands, bool mask, bool light) {
+    if (mask && this->m_maskPipeline) {
+        this->Fill(commands, Modern::Picture::ShadowMask, 1.0f);
+    }
+
+    if (light && this->m_lampPipeline) {
+        this->Fill(commands, Modern::Picture::LightImage, 0.0f);
+    }
+}
+
 bool ScreenPasses::Draw(VkCommandBuffer commands, const ScreenPassView& view) {
     this->m_counts = {};
 
-    if (!this->IsReady() || this->m_drawnIn == this->m_frames->Current()) {
+    if (!this->IsReady()) {
+        return false;
+    }
+
+    // A second view of the submission: the pictures are those of the first one, which this one must not read.
+    if (this->m_drawnIn == this->m_frames->Current()) {
+        this->FillUndrawn(commands, true, true);
         return false;
     }
 
@@ -812,7 +871,9 @@ bool ScreenPasses::Draw(VkCommandBuffer commands, const ScreenPassView& view) {
     const Slice lampBlocks = lamps.empty() ? Slice() : this->m_frames->Upload(lamps.size() * Modern::LIGHT_IMAGE_LAMP_BYTES, 16);
     const Slice rectangles = lamps.empty() ? Slice() : this->m_frames->Upload(lamps.size() * Modern::LIGHT_IMAGE_RECTANGLE_BYTES, 16);
 
-    if (!common.data || (!lamps.empty() && (!lampBlocks.data || !rectangles.data))) {
+    if (!common.data || (!lamps.empty() && (!lampBlocks.data || !rectangles.data)) || IsRefusedForTools()) {
+        // The colours of this frame read the pictures all the same.
+        this->FillUndrawn(commands, true, true);
         return false;
     }
 
@@ -957,6 +1018,8 @@ bool ScreenPasses::Draw(VkCommandBuffer commands, const ScreenPassView& view) {
         if (isWritten) {
             this->DrawOver(commands, { &target, 1 }, state.image.width, state.image.height, this->m_maskPipeline, MASK_RECORD);
             this->m_counts.maskDraws++;
+        } else {
+            this->FillUndrawn(commands, true, false);
         }
     }
 

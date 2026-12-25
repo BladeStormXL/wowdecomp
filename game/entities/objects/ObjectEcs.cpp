@@ -5,12 +5,16 @@
 #include "game/ecs/Ecs.h"
 #include "game/entities/manager/ObjectMgrClient.h"
 #include "game/entities/objects/Object_C.h"
+#include "game/entities/objects/ObjectFade.h"
 #include "game/entities/units/UnitAuras.h"
 #include "game/entities/units/UnitCast.h"
 #include "game/entities/units/UnitCombatRound.h"
 #include "game/entities/units/UnitSound.h"
 #include "game/entities/units/UnitNamePlate.h"
+#include "game/entities/units/UnitAppearance.h"
+#include "game/entities/units/UnitMount.h"
 #include "game/entities/units/UnitThreats.h"
+#include "game/entities/units/UnitTint.h"
 #include "game/entities/vehicles/VehiclePassenger_C.h"
 #include "game/entities/vehicles/Vehicle_C.h"
 #include "game/entities/units/Unit_C.h"
@@ -155,6 +159,24 @@ static void FreeBox(uint32_t box, void* data) {
         case Ecs::BOX_EFFECTS: {
             // The unit released its effects and deleted its missiles before: only the heads of the lists go.
             delete static_cast<UnitEffects*>(data);
+            break;
+        }
+        case Ecs::BOX_MOUNT: {
+            // The unit gave its reference on the model back before: only the memory goes.
+            delete static_cast<UnitMount*>(data);
+            break;
+        }
+        case Ecs::BOX_APPEARANCE: {
+            // The unit freed or handed on its parts, and gave its references on the models back: only the memory goes.
+            delete static_cast<UnitAppearance*>(data);
+            break;
+        }
+        case Ecs::BOX_FADE: {
+            delete static_cast<ObjectFade*>(data);
+            break;
+        }
+        case Ecs::BOX_TINT: {
+            delete static_cast<UnitTint*>(data);
             break;
         }
         case Ecs::BOX_COMBAT_ROUND: {

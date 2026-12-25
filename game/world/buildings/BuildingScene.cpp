@@ -18,9 +18,11 @@
 #include "game/world/lighting/DayNight.h"
 #include "game/world/lighting/DayNight__DNInfo.h"
 #include "game/world/lighting/MapLight.h"
+#include "game/world/lighting/PlayerLamp.h"
 #include "game/world/map/CMap.h"
 #include "game/world/terrain/ViewAmbient.h"
 #include "game/world/terrain/ViewFogs.h"
+#include "game/world/visibility/ScreenPassDraw.h"
 
 namespace {
 
@@ -108,7 +110,7 @@ void BuildingScene::Open(const C44Matrix& toView) {
     frame.light.skyAmbient = Values(ambient);
     frame.light.horizonAmbient = Values(sides.horizon);
     frame.light.groundAmbient = Values(sides.ground);
-    this->m_sun = FindSunMaps(toView);
+    this->m_sun = ScreenPassDraw::ShowsSunShadows() ? FindSunMaps(toView) : BuildingSunMaps();
     this->m_fogs = MakeViewFogs();
     this->m_roomFogs = MakeRoomFogs();
     frame.fogs = this->m_fogs.View();
@@ -217,6 +219,21 @@ void BuildingScene::FindLamps() {
         const ModernPrograms::Vector3& place = lamp.place;
         return std::tuple(place.x * place.x + place.y * place.y + place.z * place.z, place.x, place.y, place.z, lamp.end, lamp.colour.x, lamp.colour.y, lamp.colour.z);
     });
+
+    C3Vector place;
+
+    if (PlayerLamp::Find(place)) {
+        ModernPrograms::BuildingLamp lamp;
+        lamp.place = Values(place - eye);
+        lamp.colour = { 1.0f, 1.0f, 1.0f };
+        lamp.start = PlayerLamp::START;
+        lamp.end = PlayerLamp::END;
+
+        // The first of all: a far camera would else have those near it take its place.
+        if (ReachesView(this->m_frame.frame, lamp)) {
+            this->m_lamps.insert(this->m_lamps.begin(), lamp);
+        }
+    }
 }
 
 std::span<const ModernPrograms::BuildingLamp> BuildingScene::Lamps() {
@@ -228,18 +245,23 @@ std::span<const ModernPrograms::BuildingLamp> BuildingScene::Lamps() {
     return this->m_lamps;
 }
 
+void BuildingScene::FindQuality(bool hasSunMaps, ModernPrograms::BuildingQuality& quality, ModernPrograms::SceneWays& ways) {
+    quality.shadows = hasSunMaps;
+    quality.localLights = HasLamps();
+    quality.reflections = CWorldParam::cvar_modernBuildingReflections->m_intValue != 0;
+    quality.layers = CWorldParam::cvar_modernBuildingLayers->m_intValue != 0;
+    // Nothing here makes a picture for them.
+    quality.occlusion = false;
+    quality.fogGrid = false;
+    ways.lights = ModernPrograms::BuildingLightSource::Cells;
+    ways.shadowMaps = true;
+}
+
 void BuildingScene::Prepare(BuildingRenderer& renderer, std::span<const BuildingPart> parts) {
     BuildingView view;
     view.frame = this->m_frame;
-    view.quality.shadows = this->m_sun.count != 0;
-    view.quality.localLights = HasLamps();
-    view.quality.reflections = CWorldParam::cvar_modernBuildingReflections->m_intValue != 0;
-    view.quality.layers = CWorldParam::cvar_modernBuildingLayers->m_intValue != 0;
+    FindQuality(this->m_sun.count != 0, view.quality, view.ways);
     view.quality.occlusion = this->m_passes.drawn && this->m_passes.occlusion;
-    // Nothing here makes a picture for it.
-    view.quality.fogGrid = false;
-    view.ways.lights = ModernPrograms::BuildingLightSource::Cells;
-    view.ways.shadowMaps = true;
 
     view.passes = this->m_passes.drawn;
     view.depthEqual = this->m_passes.depthEqual;

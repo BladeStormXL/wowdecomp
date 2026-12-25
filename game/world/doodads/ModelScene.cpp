@@ -1,0 +1,66 @@
+#include "game/world/doodads/ModelScene.h"
+#include <algorithm>
+#include "engine/console/ConsoleVar.h"
+#include "engine/graphics/device/CGxDevice.h"
+#include "engine/graphics/shader-effects/ShadowRecords.h"
+#include "engine/math/C44Matrix.h"
+#include "engine/models/ModelFilePrograms.h"
+#include "game/world/World.h"
+#include "game/world/WorldParam.h"
+#include "game/world/buildings/BuildingDraw.h"
+#include "game/world/buildings/BuildingScene.h"
+#include "game/world/map/CMap.h"
+#include "game/world/visibility/ScreenPassDraw.h"
+
+namespace {
+
+/// The scene of a view none of whose buildings opened one, and what it was opened for.
+BuildingScene s_own;
+int32_t s_ownFrame = -1;
+C44Matrix s_ownView;
+
+bool Applies(const CM2Scene& scene) {
+    return &scene == World::s_m2Scene && CMap::s_map.filesByNumber;
+}
+
+bool FindFrame(const C44Matrix& toView, ModernPrograms::SceneFrame& frame) {
+    BuildingRenderer* const renderer = g_theGxDevicePtr->Buildings();
+
+    // The scene is made even where no program draws a building.
+    if (!renderer) {
+        return false;
+    }
+
+    BuildingScene* scene = BuildingDraw::PrepareScene();
+
+    if (!scene) {
+        const int32_t now = g_theGxDevicePtr->m_frameCount;
+
+        if (s_ownFrame != now || !std::equal(&toView.a0, &toView.a0 + 16, &s_ownView.a0)) {
+            s_ownFrame = now;
+            s_ownView = toView;
+            s_own.Open(toView);
+        }
+
+        if (!s_own.IsPrepared() || !renderer->IsCurrent()) {
+            s_own.Prepare(*renderer, {});
+        }
+
+        scene = &s_own;
+    }
+
+    frame = scene->Frame();
+    return renderer->IsCurrent();
+}
+
+} // namespace
+
+void ModelScene::Register() {
+    ModelFilePrograms::SetSource({ Applies, FindFrame, [] { return CWorldParam::cvar_modernStockModels->m_intValue != 0; },
+        [](ModernPrograms::BuildingQuality& quality, ModernPrograms::SceneWays& ways) {
+            // The buildings give their scene the choice of the shadow: the models are drawn with that scene.
+            BuildingScene::FindQuality(HasSunMaps() && ScreenPassDraw::ShowsSunShadows(), quality, ways);
+            // As the renderer of the buildings has it: no maps of the sun without its shadow.
+            ways.shadowMaps = ways.shadowMaps && quality.shadows;
+        } });
+}

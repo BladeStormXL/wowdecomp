@@ -1,4 +1,5 @@
 #include "game/entities/objects/Object_C.h"
+#include "game/entities/objects/ObjectFade.h"
 #include "game/ecs/Ecs.h"
 #include "game/entities/items/Container.h"
 #include "game/entities/objects/DynamicObject.h"
@@ -334,9 +335,9 @@ void CGObject_C::Disable() {
         this->m_interactIcon = nullptr;
     }
 
-    this->m_fadeDuration = 0;
-    this->m_fadeEndAlpha = 0;
-    this->m_alpha = 0;
+    this->m_fade->m_fadeDuration = 0;
+    this->m_fade->m_fadeEndAlpha = 0;
+    this->m_fade->m_alpha = 0;
     this->m_modelFlags = (this->m_modelFlags & ~OBJECT_MODEL_FLAGS::OBJECT_MODEL_FLAG_HIGHLIGHT_MASK)
         | OBJECT_MODEL_FLAGS::OBJECT_MODEL_FLAG_DISABLED;
     this->m_disableTime = FrameTime::s_curTimeMs;
@@ -352,7 +353,7 @@ void CGObject_C::Fadeout() {
             this->Animate(0.0f);
         }
 
-        CGObject_C::PrepareToFadeInt(this->m_worldObject, this->m_alpha * ONE_OVER_255, this->GetTransportGUID());
+        CGObject_C::PrepareToFadeInt(this->m_worldObject, this->m_fade->m_alpha * ONE_OVER_255, this->GetTransportGUID());
         this->m_worldObject = nullptr;
     } else {
         World::ObjectDestroy(this->m_worldObject);
@@ -489,6 +490,7 @@ void CGObject_C::LoopEffectHandler(CM2Model* model, uint32_t boneId, uint32_t se
 
 CGObject_C::CGObject_C() {
     this->m_entity = 0;
+    this->m_fade = nullptr;
 }
 
 void CGObject_C::HandleOutOfRange(OUT_OF_RANGE_TYPE type) {
@@ -626,16 +628,16 @@ void CGObject_C::ApplyAlpha(uint32_t time) {
         return;
     }
 
-    if (this->m_fadeDuration) {
-        if (static_cast<int32_t>(time - this->m_fadeStartTime - this->m_fadeDuration) < 0) {
-            this->m_alpha = this->m_fadeStartAlpha + static_cast<int32_t>((this->m_fadeEndAlpha - this->m_fadeStartAlpha) * (time - this->m_fadeStartTime)) / static_cast<int32_t>(this->m_fadeDuration);
+    if (this->m_fade->m_fadeDuration) {
+        if (static_cast<int32_t>(time - this->m_fade->m_fadeStartTime - this->m_fade->m_fadeDuration) < 0) {
+            this->m_fade->m_alpha = this->m_fade->m_fadeStartAlpha + static_cast<int32_t>((this->m_fade->m_fadeEndAlpha - this->m_fade->m_fadeStartAlpha) * (time - this->m_fade->m_fadeStartTime)) / static_cast<int32_t>(this->m_fade->m_fadeDuration);
         } else {
-            this->m_fadeDuration = 0;
-            this->m_alpha = this->m_fadeEndAlpha;
+            this->m_fade->m_fadeDuration = 0;
+            this->m_fade->m_alpha = this->m_fade->m_fadeEndAlpha;
         }
     }
 
-    model->SetFadeAlpha(static_cast<float>(this->m_alphaScale) * this->m_alpha * (1.0f / 65025.0f));
+    model->SetFadeAlpha(static_cast<float>(this->m_fade->m_alphaScale) * this->m_fade->m_alpha * (1.0f / 65025.0f));
 }
 
 int32_t CGObject_C::Animate(float elapsed) {
@@ -782,22 +784,22 @@ void CGObject_C::ClearSpellEffect(uint32_t spellId, int32_t all) {
 
 void CGObject_C::DoFade(float alpha, uint32_t time) {
     uint8_t target = static_cast<int32_t>(alpha * 255.0f);
-    uint8_t current = this->m_alpha;
+    uint8_t current = this->m_fade->m_alpha;
 
     if (target == current) {
-        this->m_fadeEndAlpha = target;
-        this->m_fadeDuration = 0;
-        this->m_alpha = target;
+        this->m_fade->m_fadeEndAlpha = target;
+        this->m_fade->m_fadeDuration = 0;
+        this->m_fade->m_alpha = target;
         return;
     }
 
-    this->m_fadeStartTime = FrameTime::s_curTimeMs;
-    this->m_fadeDuration = time;
-    this->m_fadeStartAlpha = current;
-    this->m_fadeEndAlpha = target;
+    this->m_fade->m_fadeStartTime = FrameTime::s_curTimeMs;
+    this->m_fade->m_fadeDuration = time;
+    this->m_fade->m_fadeStartAlpha = current;
+    this->m_fade->m_fadeEndAlpha = target;
 
     if (!time) {
-        this->m_alpha = target;
+        this->m_fade->m_alpha = target;
     }
 }
 
@@ -921,6 +923,7 @@ void CGObject_C::ReleaseModel() {
     this->m_worldModel->SetEventCallback(nullptr, 0);
     this->m_worldModel->Release();
     this->m_worldModel = nullptr;
+    Ecs::ModelSet(this->m_entity, nullptr);
 }
 
 void CGObject_C::RemoveInteractIcon() {
@@ -1013,6 +1016,7 @@ CM2Model* CGObject_C::SetModelStart(CM2Model* model) {
 
     CM2Model* previous = this->m_worldModel;
     this->m_worldModel = model;
+    Ecs::ModelSet(this->m_entity, model);
     return previous;
 }
 
@@ -1168,7 +1172,12 @@ CGObject_C::~CGObject_C() {
         this->m_effectManager = nullptr;
     }
 
-    // Port: the derived destructors are done.
+    // Port: the derived destructors are done. The entity frees the boxes it owns.
+    if (!this->m_entity) {
+        delete this->m_fade;
+    }
+
+    this->m_fade = nullptr;
     Ecs::ObjectDead(this->m_entity);
     this->m_entity = 0;
 }
@@ -1219,18 +1228,23 @@ CGObject_C::CGObject_C(uint32_t time, const CClientObjCreate& create) {
     this->m_worldModel = nullptr;
     this->m_worldObject = nullptr;
     this->m_modelFlags = OBJECT_MODEL_FLAGS::OBJECT_MODEL_FLAG_NONE;
-    this->m_fadeStartTime = 0;
-    this->m_fadeDuration = 0;
-    this->m_alpha = 0;
-    this->m_fadeStartAlpha = 0;
-    this->m_fadeEndAlpha = 0;
-    this->m_alphaScale = 0xFF;
     this->m_effectManager = nullptr;
     this->m_observers = nullptr;
 
     ClntObjMgrLinkInNewObject(this);
-    // Port: the entity is born here, the first constructor of the chain, when kind, GUID and fields are there.
+    // Port: the entity is born here, the first constructor of the chain, when kind, GUID and fields are there. It is born
+    // with no model, as the object above; each place that changes the model of the object tells it.
     this->m_entity = Ecs::ObjectBorn(this, this->m_obj->m_guid.m_guid, this->m_typeId, this->m_obj->m_guid == ClntObjMgrGetActivePlayer());
+    // Port: how opaque the object is lives in a box of its entity, made here and freed with the entity at the end of the
+    // destructor. An object without entity frees it itself.
+    this->m_fade = new ObjectFade();
+
+    if (this->m_entity) {
+        bool attached = Ecs::BoxAttach(this->m_entity, Ecs::BOX_FADE, this->m_fade);
+        STORM_ASSERT(attached);
+        static_cast<void>(attached);
+    }
+
     this->m_scale = this->m_obj->m_scale;
 }
 
@@ -1790,6 +1804,7 @@ void CGObject_C::SetModel(CM2Model* model) {
 
     CM2Model* old = this->m_worldModel;
     this->m_worldModel = model;
+    Ecs::ModelSet(this->m_entity, model);
     this->SetModelFinish(old);
 }
 

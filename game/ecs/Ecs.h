@@ -50,7 +50,8 @@ namespace Ecs {
     };
 
     /**
-     * A box: memory of the client that hangs on the entity of a unit or of a player. The object keeps a plain pointer to
+     * A box: memory of the client that hangs on the entity of a unit or of a player, or of any object for the kind that
+     * every object has. The object keeps a plain pointer to
      * it and reads it without asking here; the entity owns it and gives it back through Client::freeBox when the box is
      * released or when the entity dies, after the destructors of the object.
      */
@@ -64,6 +65,10 @@ namespace Ecs {
         BOX_VEHICLE,    // what a unit is as a vehicle: its seats and who sits there
         BOX_PASSENGER,  // what a unit is as a passenger, from its way in to the end of its way out
         BOX_EFFECTS,    // the effects and the missiles a unit holds
+        BOX_TINT,       // the colour a unit flashes with, until the flash is over
+        BOX_MOUNT,      // what a unit keeps of its mount, until it is on foot again
+        BOX_APPEARANCE, // the records of the display of a unit, its parts and its weapons: every unit has one, from its birth
+        BOX_FADE,       // how opaque an object is and where its fade goes: every object has one, from its birth
         NUM_BOXES
     };
 
@@ -98,8 +103,8 @@ namespace Ecs {
     // ---- Boxes.
 
     /**
-     * Gives a box to the entity. False, and nothing is kept, when there is no world, when the entity is 0 or is not a
-     * unit or a player, or when it holds a box of this kind already: the caller still owns the memory.
+     * Gives a box to the entity. False, and nothing is kept, when there is no world, when the entity is 0 or has no
+     * place for this kind of box, or when it holds a box of this kind already: the caller still owns the memory.
      */
     bool BoxAttach(uint64_t entity, Box box, void* data);
     /** Frees the box of the entity now, if it has one. */
@@ -108,6 +113,17 @@ namespace Ecs {
     void* BoxOf(uint64_t entity, Box box);
     /** How many entities hold a box of this kind now. For checks. */
     uint32_t BoxCount(Box box);
+
+    // ---- The model of an object in the world.
+
+    /**
+     * Notes the model the object shows in the world from now on, null for none: to be called wherever the object changes
+     * the model it keeps, and nowhere else. The entity holds a copy, which the object does not read; it is born with
+     * none. The pointer is not followed here.
+     */
+    void ModelSet(uint64_t entity, void* model);
+    /** The model last noted for the entity, null when it has none or when there is no such entity. */
+    void* ModelOf(uint64_t entity);
 
     // ---- The world of the game: from the object manager of a map to its end.
 

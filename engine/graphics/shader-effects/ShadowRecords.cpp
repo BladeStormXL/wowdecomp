@@ -112,12 +112,16 @@ ShadowNumbers AddShadowRecords(WorldRenderer& renderer, const C44Matrix& view) {
     return { renderer.AddShadow(outside), renderer.AddShadow(inside) };
 }
 
+bool HasSunMaps() {
+    // Maps without a depth format hold distances, which nothing compares.
+    return CShadowCache::GetShadowValue() && CShaderEffect::s_usePcfFiltering;
+}
+
 BuildingSunMaps FindSunMaps(const C44Matrix& view) {
     const uint32_t rule = CShadowCache::GetShadowValue();
     BuildingSunMaps sun;
 
-    // Maps without a depth format hold distances, which nothing compares.
-    if (!rule || !CShaderEffect::s_usePcfFiltering) {
+    if (!HasSunMaps()) {
         return sun;
     }
 

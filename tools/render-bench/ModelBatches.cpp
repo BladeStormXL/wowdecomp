@@ -15,6 +15,7 @@
 #include "engine/models/M2Model.h"
 #include "engine/models/M2Shared.h"
 #include "engine/models/ModelBatchSurfaces.h"
+#include "engine/models/ModelFilePrograms.h"
 #include "engine/models/data/ModelRead.h"
 #include "tools/render-bench/ModelUse.h"
 #include "tools/render-bench/Startup.h"
@@ -343,8 +344,11 @@ void Check::CountNewer(const std::string& name, const ModelData& model, const Mo
         m_modelWhole = m_modelWhole && formula;
         // As ModelDraws::leftOut: the formulas are for what hides what is behind it.
         const char* const state = !formula ? " without a formula" : !program && CM2Model::IsBatchTransparent(model, batch, 1.0f) ? " transparent without a program" : "";
-        char text[80];
-        snprintf(text, sizeof(text), "%u 0x%04X blend %u%s", batch.stageCount, batch.effect, static_cast<uint32_t>(material.blend), state);
+        ModernPrograms::ProgramPair programs;
+        const bool chosen = ModernPrograms::ChooseModelPrograms(ModernPrograms::MakeModelKind(ModelFilePrograms::MaterialOf(model, drawn, drawn.batches[i]), ModernPrograms::ModelVertices::OneBone, {}, {}), programs)
+            == ModernPrograms::ModelChoice::Chosen;
+        char text[96];
+        snprintf(text, sizeof(text), "%u 0x%04X blend %u%s%s", batch.stageCount, batch.effect, static_cast<uint32_t>(material.blend), state, chosen ? "" : " without programs");
         m_modelEffects[text]++;
     }
 }
@@ -456,6 +460,11 @@ bool Check::Run(uint32_t kinds) {
         if (kinds & 4) {
             for (const auto& [text, count] : m_modelEffects) {
                 printf("effect\t%s\t%s\t%u\n", name.c_str(), text.c_str(), count);
+            }
+
+            // What a model has beside its batches.
+            if (!model->emitters.empty() || !model->ribbons.empty() || !model->lights.empty()) {
+                printf("parts\t%s\t%zu\t%zu\t%zu\n", name.c_str(), model->emitters.size(), model->ribbons.size(), model->lights.size());
             }
         }
 

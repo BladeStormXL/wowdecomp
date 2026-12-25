@@ -385,11 +385,11 @@ void CGUnit_C::PlaySplashSound(const C3Vector* position) {
 }
 
 int32_t CGUnit_C::GetNewNPCSoundCount(int32_t count, int32_t* soundKitId, int32_t* soundIndex) const {
-    if (!this->m_displayInfo) {
+    if (!this->m_appearance->m_displayInfo) {
         return -1;
     }
 
-    NPCSoundsRec* sounds = g_npcSoundsDB.GetRecord(this->m_displayInfo->m_npcsoundID);
+    NPCSoundsRec* sounds = g_npcSoundsDB.GetRecord(this->m_appearance->m_displayInfo->m_npcsoundID);
 
     if (!sounds || !sounds->m_SoundID[NPCSOUND_HELLO]) {
         return -1;
@@ -527,21 +527,21 @@ float CreatureSoundDataGetFidgetDelayMax(const CreatureSoundDataRec* rec) {
 }
 
 uint32_t CGUnit_C::GetImpactType() const {
-    if (this->m_soundData && this->m_soundData->m_creatureImpactType < 4) {
-        return s_impactTypes[this->m_soundData->m_creatureImpactType];
+    if (this->m_appearance->m_soundData && this->m_appearance->m_soundData->m_creatureImpactType < 4) {
+        return s_impactTypes[this->m_appearance->m_soundData->m_creatureImpactType];
     }
 
     return 0;
 }
 
 void CGUnit_C::PlayFoleySound() {
-    STORM_ASSERT(m_modelData);
+    STORM_ASSERT(m_appearance->m_modelData);
 
     static CVar* s_enableArmorFoley = CVar::Lookup("Sound_EnableArmorFoleySoundForOthers");
 
     if (s_enableArmorFoley && s_enableArmorFoley->m_intValue) {
         C3Vector position = this->GetPosition();
-        SI2::PlayFoleySound(this->m_modelData->m_foleyMaterialID, &position, 0);
+        SI2::PlayFoleySound(this->m_appearance->m_modelData->m_foleyMaterialID, &position, 0);
     }
 }
 
@@ -696,7 +696,7 @@ void CGUnit_C::OnAiReaction(int32_t reaction) {
         return;
     }
 
-    if (!this->m_soundData || (this->m_sound && SI2::IsPlaying(&this->m_sound->m_ai))) {
+    if (!this->m_appearance->m_soundData || (this->m_sound && SI2::IsPlaying(&this->m_sound->m_ai))) {
         return;
     }
 
@@ -718,7 +718,7 @@ void CGUnit_C::OnAiReaction(int32_t reaction) {
             return;
         }
 
-        soundKitId = this->m_soundData->m_soundAggroID;
+        soundKitId = this->m_appearance->m_soundData->m_soundAggroID;
         break;
 
     case AI_REACTION_SOUND_PET_ORDER:
@@ -726,7 +726,7 @@ void CGUnit_C::OnAiReaction(int32_t reaction) {
             return;
         }
 
-        soundKitId = this->m_soundData->m_soundPetOrderID;
+        soundKitId = this->m_appearance->m_soundData->m_soundPetOrderID;
         break;
 
     case AI_REACTION_SOUND_PET_ATTACK:
@@ -734,11 +734,11 @@ void CGUnit_C::OnAiReaction(int32_t reaction) {
             return;
         }
 
-        soundKitId = this->m_soundData->m_soundPetAttackID;
+        soundKitId = this->m_appearance->m_soundData->m_soundPetAttackID;
         break;
 
     case AI_REACTION_SOUND_DEATH:
-        soundKitId = this->m_soundData->m_soundDeathID;
+        soundKitId = this->m_appearance->m_soundData->m_soundDeathID;
         break;
 
     default:

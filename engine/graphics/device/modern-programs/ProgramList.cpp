@@ -5,11 +5,14 @@
 #include <unordered_set>
 #include <vector>
 #include "engine/graphics/device/modern-programs/Building.h"
+#include "engine/graphics/device/modern-programs/Grass.h"
 #include "engine/graphics/device/modern-programs/Ground.h"
 #include "engine/graphics/device/modern-programs/Model.h"
 #include "engine/graphics/device/modern-programs/Passes.h"
 #include "engine/graphics/device/modern-programs/ScreenFog.h"
+#include "engine/graphics/device/modern-programs/Sky.h"
 #include "engine/graphics/device/modern-programs/SunMaps.h"
+#include "engine/graphics/device/modern-programs/Water.h"
 
 namespace ModernPrograms {
 
@@ -179,13 +182,17 @@ static_assert(FieldCount<ModelKind>() == 13 && FieldCount<ModelQuality>() == 10)
 static_assert(FieldCount<SceneWays>() == 2 && FieldCount<SunCasterKind>() == 5);
 static_assert(FieldCount<PassSettings>() == 14);
 static_assert(FieldCount<FogSettings>() == 11 && FieldCount<FogInputs>() == 6 && FieldCount<FogBody>() == 27);
+static_assert(FieldCount<SkySettings>() == 8 && FieldCount<SkyInputs>() == 8 && FieldCount<SkyBox>() == 4 && FieldCount<SkyPlanet>() == 7);
+static_assert(FieldCount<GrassSettings>() == 8 && FieldCount<GrassWays>() == 2 && FieldCount<GrassLampInputs>() == 5);
+static_assert(FieldCount<WaterSettings>() == 4 && FieldCount<WaterHas>() == 2);
 
 // A switch that leaves a value out is an error here, whatever the warnings of the build are.
 #pragma clang diagnostic push
 #pragma clang diagnostic error "-Wswitch"
 
 [[maybe_unused]] constexpr void EveryValueIsWalked(GroundMix mix, BuildingBlend buildingBlend, LightSource lights, ModelNumbering numbering, ModelBlend modelBlend, ModelVertices vertices,
-    SunCasterPlaces places, SunCasterCover cover, FogScreenFilter filter, FogBlend fogBlend, LightImageFormat lightFormat) {
+    SunCasterPlaces places, SunCasterCover cover, FogScreenFilter filter, FogBlend fogBlend, LightImageFormat lightFormat, SkyPart skyPart,
+    GrassLampStep lampStep, GrassPicture grassPicture) {
     switch (mix) {
         case GroundMix::Over:
         case GroundMix::Weights:
@@ -268,6 +275,30 @@ static_assert(FieldCount<FogSettings>() == 11 && FieldCount<FogInputs>() == 6 &&
     switch (lightFormat) {
         case LightImageFormat::Float16:
         case LightImageFormat::Packed:
+            break;
+    }
+
+    switch (skyPart) {
+        case SkyPart::Dome:
+        case SkyPart::Stars:
+        case SkyPart::Planet:
+        case SkyPart::Clouds:
+        case SkyPart::Box:
+        case SkyPart::CelestialBox:
+        case SkyPart::FogBand:
+            break;
+    }
+
+    switch (lampStep) {
+        case GrassLampStep::Ground:
+        case GrassLampStep::Lamps:
+            break;
+    }
+
+    switch (grassPicture) {
+        case GrassPicture::LampDepth:
+        case GrassPicture::LampNormals:
+        case GrassPicture::Lamps:
             break;
     }
 }
@@ -606,6 +637,56 @@ void WalkFog(Gathering& to) {
     }
 }
 
+/// The sky: its parts that are no model. Its models are batches like any other, walked with them.
+void WalkSky(Gathering& to) {
+    for (const SkyPart part : { SkyPart::Dome, SkyPart::Stars, SkyPart::Planet, SkyPart::Clouds, SkyPart::Box, SkyPart::CelestialBox, SkyPart::FogBand }) {
+        for (const bool layered : { false, true }) {
+            const ProgramPair programs = SkyPrograms(part, layered);
+
+            if (!programs.vertex.container.empty()) {
+                to.Add(programs, Bones::None);
+            }
+        }
+    }
+}
+
+/// The plants of the ground, and the two draws of the picture of their lamps.
+void WalkGrass(Gathering& to) {
+    for (uint32_t bits = 0; bits < 1u << 4; bits++) {
+        GrassSettings settings;
+        settings.sunShadows = Bit(bits, 0);
+        GrassWays ways;
+        ways.depthTarget = Bit(bits, 1);
+        ways.fogGrid = Bit(bits, 2);
+        SceneWays scene;
+        scene.shadowMaps = Bit(bits, 3);
+        to.Add(ChooseGrassPrograms(settings, ways, scene), Bones::None);
+    }
+
+    // A first frame makes both draws.
+    GrassLampInputs inputs;
+    inputs.lampLists = true;
+    const GrassLampPlan plan = PlanGrassLamps({}, {}, {}, inputs, {});
+
+    for (uint32_t i = 0; i < plan.drawCount; i++) {
+        to.Add(plan.draws[i].programs, Bones::None);
+    }
+}
+
+/// The water: every level of its settings against what a caller has, with and without a list of fogs, from above and from under.
+void WalkWater(Gathering& to) {
+    for (uint32_t bits = 0; bits < 16; bits++) {
+        for (uint32_t levels = 0; levels < 4 * 4 * 3 * 3; levels++) {
+            const WaterSettings settings = { levels % 4, levels / 4 % 4, levels / 16 % 3, levels / 48 % 3 };
+            const WaterChoice choice = ChooseWater(settings, { Bit(bits, 0), Bit(bits, 1) }, Bit(bits, 2), Bit(bits, 3));
+
+            if (choice.drawn) {
+                to.Add(choice.programs, Bones::None);
+            }
+        }
+    }
+}
+
 // ---------------------------------------------------------------------------------------------------------------
 // The lists
 // ---------------------------------------------------------------------------------------------------------------
@@ -652,6 +733,9 @@ struct Lists {
         WalkSunCasters(gathering);
         WalkPasses(gathering);
         WalkFog(gathering);
+        WalkSky(gathering);
+        WalkGrass(gathering);
+        WalkWater(gathering);
 
         for (size_t form = 0; form < std::size(FORMS); form++) {
             for (const bool bonesApart : { false, true }) {

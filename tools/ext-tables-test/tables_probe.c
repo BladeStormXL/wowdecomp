@@ -791,11 +791,73 @@ static void Points(void* state) {
     Check(s_lua->top(state) == top && s_lua->is_secure(state) == secure, "points: stack and taint as found");
 }
 
+/* ---- Functions kept before the first file of an interface */
+
+/* With TABLES_PROBE_KEEP set (game-check.sh). None in the first two, then more each time: they reach the numbers
+   the templates of the interface before had. */
+enum { EARLY_STEP = 1000, EARLY_MOST = 8 * EARLY_STEP };
+static uint64_t s_early[EARLY_MOST];
+static int s_earlyCount;
+static int s_interfaces;
+
+static int EarlyKept(void* state) {
+    int top = s_lua->top(state);
+    int kept = 0;
+    int i;
+
+    s_lua->get_global(state, "CreateFrame");
+
+    for (i = 0; i < s_earlyCount; i++) {
+        kept += s_lua->is_function(s_early[i], state, -1) == 1;
+    }
+
+    s_lua->set_top(state, top);
+    return kept;
+}
+
+static void KeepEarly(void) {
+    void* state = s_lua->state();
+    int top = s_lua->top(state);
+    int i;
+
+    s_interfaces++;
+    s_earlyCount = s_interfaces > 2 ? (s_interfaces - 2) * EARLY_STEP : 0;
+    s_earlyCount = s_earlyCount < EARLY_MOST ? s_earlyCount : EARLY_MOST;
+    s_lua->get_global(state, "CreateFrame");
+
+    for (i = 0; i < s_earlyCount; i++) {
+        s_early[i] = s_lua->keep_function(state, -1);
+    }
+
+    s_lua->set_top(state, top);
+
+    if (s_earlyCount) {
+        Check(EarlyKept(state) == s_earlyCount, "early: functions kept with the event names");
+    }
+}
+
+static void CheckEarly(uint32_t where, int after) {
+    char text[160];
+    int kept;
+
+    if (!s_earlyCount) {
+        return;
+    }
+
+    kept = EarlyKept(s_lua->state());
+    snprintf(text, sizeof(text), "early: interface %d, where=%u after=%d: %d of %d kept functions are the ones kept", s_interfaces, (unsigned)where, after, kept, s_earlyCount);
+    Check(kept == s_earlyCount, text);
+}
+
 /* ---- The other tables */
 
 static void OnEventNames(uint32_t where, const char* const** names, uint32_t* count) {
     uint32_t have = *count;
     char line[120];
+
+    if (getenv("TABLES_PROBE_KEEP")) {
+        KeepEarly();
+    }
 
     free((void*)s_names);
     s_names = (const char**)malloc((have + 3) * sizeof(*s_names));
@@ -880,6 +942,10 @@ static void CallGlobals(void) {
 static void OnLoad(uint32_t where, int after, const char* toc, const char* addon) {
     char line[400];
     void* state = s_lua->state();
+
+    if (where != EXT_INTERFACE_ADDON) {
+        CheckEarly(where, after);
+    }
 
     /* A new interface, the first of the game or a reload: what was kept in the one before is unknown in it. */
     if (!after && where != EXT_INTERFACE_ADDON && (s_anyKept || s_anyWidget)) {

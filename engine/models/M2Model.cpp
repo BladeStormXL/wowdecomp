@@ -2670,6 +2670,7 @@ CM2Model::CM2Model() {
     this->m_materialsFixed = false;
     this->m_groupPass = 0;
     this->m_groupNumber = 0;
+    this->m_fileProgramsFrame = -1;
     this->m_hitTestMode = HIT_TEST_RENDER;
     this->m_hitTestPrev = nullptr;
     this->m_hitTestNext = nullptr;
@@ -5559,6 +5560,7 @@ int32_t CM2Model::InitializeLoaded() {
             light->m_ambientIntensityTrack.m_currentValue = 1.0f;
             light->m_diffuseIntensityTrack.m_currentValue = 1.0f;
             light->m_visibilityTrack.m_currentValue = 1;
+            light->m_enabled = !model.extras || model.extras->Shines(i);
         }
     }
 

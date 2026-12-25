@@ -81,8 +81,9 @@ class ScreenPasses {
     bool HasOwnDepth() const { return this->m_ownDepth.handle != VK_NULL_HANDLE; }
     /// The caller cannot draw the prepass of the last Prepare: there are no passes for the view, and the colours read the flat pictures.
     void Hold();
-    /// Around the draws of the prepass: before the first one, whose rendering clears both targets, and after the last one.
-    void PrepassBecomesTarget(VkCommandBuffer commands);
+    /// Around the draws of the prepass: before the first one, whose rendering clears both targets, before each time its rendering is
+    /// opened again (again: what it holds is kept), and after the last one.
+    void PrepassBecomesTarget(VkCommandBuffer commands, bool again);
     void PrepassBecomesRead(VkCommandBuffer commands);
     /// What the pipelines of the prepass are made for.
     TargetFormats PrepassFormats() const;
@@ -168,6 +169,10 @@ class ScreenPasses {
     ModernPrograms::PassSlots Slots() const;
     std::span<uint8_t> WriteRecord(uint32_t number, bool vertex);
     void DrawOver(VkCommandBuffer commands, std::span<const Target> targets, uint32_t width, uint32_t height, VkPipeline pipeline, uint32_t record);
+    /// Fills a picture with one value, for a frame whose pass could not be drawn: what reads it finds nothing of an earlier frame.
+    void Fill(VkCommandBuffer commands, ModernPrograms::Picture picture, float value);
+    /// The mask without a shadow and the picture of the lamps without a lamp.
+    void FillUndrawn(VkCommandBuffer commands, bool mask, bool light);
 
     Context* m_context = nullptr;
     Frames* m_frames = nullptr;

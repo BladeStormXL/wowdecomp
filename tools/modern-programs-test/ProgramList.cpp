@@ -17,12 +17,15 @@
 #include <unordered_set>
 #include "engine/graphics/device/modern-programs/Building.h"
 #include "engine/graphics/device/modern-programs/Container.h"
+#include "engine/graphics/device/modern-programs/Grass.h"
 #include "engine/graphics/device/modern-programs/Ground.h"
 #include "engine/graphics/device/modern-programs/Model.h"
 #include "engine/graphics/device/modern-programs/Passes.h"
 #include "engine/graphics/device/modern-programs/ProgramList.h"
 #include "engine/graphics/device/modern-programs/ScreenFog.h"
+#include "engine/graphics/device/modern-programs/Sky.h"
 #include "engine/graphics/device/modern-programs/SunMaps.h"
+#include "engine/graphics/device/modern-programs/Water.h"
 #include "engine/graphics/device/modern-programs/Translate.h"
 #include "tools/modern-programs-test/Test.h"
 
@@ -395,6 +398,54 @@ void AskPasses(Names& names) {
     names.AddWithMotion(LightImagePrograms(), NO_BONES);
 }
 
+/// The water: every setting, levels past the highest too, against what a caller has.
+void AskWater(Names& names) {
+    for (uint32_t bits = 0; bits < 16; bits++) {
+        for (uint32_t levels = 0; levels < 6 * 6 * 5 * 5; levels++) {
+            const WaterSettings settings = { levels % 6, levels / 6 % 6, levels / 36 % 5, levels / 180 % 5 };
+            const WaterChoice choice = ChooseWater(settings, { Bit(bits, 0), Bit(bits, 1) }, Bit(bits, 2), Bit(bits, 3));
+
+            if (choice.drawn) {
+                names.AddWithMotion(choice.programs, NO_BONES);
+            }
+        }
+    }
+}
+
+/// The sky: every plan of every setting, with all a frame can have.
+void AskSky(Names& names) {
+    for (uint32_t bits = 0; bits < 1u << 14; bits++) {
+        SkySettings settings;
+        settings.sky = !Bit(bits, 0);
+        settings.domeOnly = Bit(bits, 1);
+        settings.skyBoxes = !Bit(bits, 2);
+        settings.skyCloudLOD = Bit(bits, 3) ? 0 : 3;
+        settings.planets = !Bit(bits, 4);
+        settings.stars = !Bit(bits, 5);
+
+        SkyInputs inputs;
+        inputs.boxCount = Bit(bits, 6) ? 2 : 0;
+        inputs.boxes[0] = { Bit(bits, 7) ? 7u : 0u, 1.0f, true, Bit(bits, 8) };
+        inputs.boxes[1] = { 4, 0.5f, true, false };
+        inputs.planetCount = Bit(bits, 9) ? 2 : 0;
+        inputs.planets[1].layered = Bit(bits, 10);
+        inputs.cloudPicture = Bit(bits, 11);
+        inputs.light.cloudDensity = 1.0f;
+        inputs.starModel = Bit(bits, 12);
+        inputs.light.stars = 1.0f;
+        inputs.order = Bit(bits, 13) ? SkyOrder::AfterWorld : SkyOrder::BeforeWorld;
+
+        SkyPlan plan;
+        PlanSky(settings, inputs, plan);
+
+        for (uint32_t step = 0; step < plan.stepCount; step++) {
+            if (!plan.steps[step].programs.vertex.container.empty()) {
+                names.Add(plan.steps[step].programs, NO_BONES);
+            }
+        }
+    }
+}
+
 /// The fog: every setting against what a frame has, over three frames, so that the second and the third mix with the one before.
 void AskFog(Names& names) {
     SceneFrame frame;
@@ -447,6 +498,42 @@ void AskFog(Names& names) {
         FogSettings settings;
         settings.screenFilter = static_cast<FogScreenFilter>(filter);
         names.AddWithMotion(FogScreenPrograms(settings), NO_BONES);
+    }
+}
+
+/// The grass: every setting and way against each other, and the picture of the lamps over three frames, the last with another view.
+void AskGrass(Names& names) {
+    for (uint32_t bits = 0; bits < 1u << 10; bits++) {
+        GrassSettings settings;
+        settings.groundEffectDensity = Bit(bits, 0) ? 0 : 256;
+        settings.groundEffectDist = Bit(bits, 1) ? 0.0f : 320.0f;
+        settings.sunShadows = Bit(bits, 2);
+        settings.lamps = Bit(bits, 3);
+        settings.farDensity = Bit(bits, 4) ? 64 : 256;
+
+        GrassWays ways;
+        ways.depthTarget = Bit(bits, 5);
+        ways.fogGrid = Bit(bits, 6);
+
+        SceneWays scene;
+        scene.shadowMaps = Bit(bits, 7);
+        scene.lights = Bit(bits, 8) ? LightSource::Cells : LightSource::Screen;
+        names.AddWithMotion(ChooseGrassPrograms(settings, ways, scene), NO_BONES);
+
+        GrassLampInputs inputs;
+        inputs.lampLists = Bit(bits, 9);
+        SceneFrame frame;
+        GrassLampKept kept;
+
+        for (uint32_t i = 0; i < 3; i++) {
+            frame.frame.groundToView.m[12] = i == 2 ? 5.0f : 0.0f;
+            const GrassLampPlan plan = PlanGrassLamps(settings, frame, {}, inputs, kept);
+            kept = plan.kept;
+
+            for (uint32_t draw = 0; draw < plan.drawCount; draw++) {
+                names.AddWithMotion(plan.draws[draw].programs, NO_BONES);
+            }
+        }
     }
 }
 
@@ -857,6 +944,9 @@ uint32_t RunListChecks() {
     AskSunCasters(g_names);
     AskPasses(g_names);
     AskFog(g_names);
+    AskSky(g_names);
+    AskGrass(g_names);
+    AskWater(g_names);
     printf("list: %.0f million programs asked of the functions that choose, in %.0f ms\n", static_cast<double>(g_names.asked) / 1e6, Milliseconds(start));
 
     for (const RecordForm form : FORMS) {

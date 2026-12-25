@@ -314,9 +314,7 @@ void CGxDeviceVulkan::IPassBegin() {
         const VkCommandBuffer commands = this->m_frames.Commands();
         const bool first = !this->m_prepass.begun;
 
-        if (first) {
-            passes.PrepassBecomesTarget(commands);
-        }
+        passes.PrepassBecomesTarget(commands, !first);
 
         const VkImageView views[2] = { passes.LinearDepth().targetViews[0], passes.Normals().targetViews[0] };
         VkRenderingAttachmentInfo colors[2] = {};

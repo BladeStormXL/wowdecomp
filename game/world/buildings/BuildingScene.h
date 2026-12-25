@@ -57,8 +57,12 @@ class BuildingScene {
     uint32_t AddSurface(const BuildingMaterial& material, EGxBlend blend, std::span<const uint32_t> textures, const SurfaceUse& use);
     uint32_t AddLight(const GroupLight& group);
 
+    /// What Prepare asks of a picture, by whether the sun has maps.
+    static void FindQuality(bool hasSunMaps, ModernPrograms::BuildingQuality& quality, ModernPrograms::SceneWays& ways);
     void Prepare(BuildingRenderer& renderer, std::span<const BuildingPart> parts);
     bool IsPrepared() const { return this->m_isPrepared; }
+    /// The frame of the view, with its fogs, for what else stands on the ground: good until the next Open.
+    const ModernPrograms::BuildingFrame& Frame() const { return this->m_frame; }
 
     /** What the passes over the screen do for the frame, told before Prepare. Open forgets it. */
     struct Passes {
@@ -70,16 +74,14 @@ class BuildingScene {
     };
 
     void SetPasses(const Passes& passes) { this->m_passes = passes; }
-    /// The view and the light of the frame.
-    const ModernPrograms::BuildingFrame& Frame() const { return this->m_frame; }
     const BuildingSunMaps& Sun() const { return this->m_sun; }
-    /// The lamps whose light comes into the view, the nearest first; none where the settings have no lamps.
+    /// The lamps whose light comes into the view, that of the player first, then the nearest; none where the settings have no lamps.
     std::span<const ModernPrograms::BuildingLamp> Lamps();
 
     private:
     /**
-     * The lamps of the models and those of the files of the buildings whose light comes into the view, the nearest first. What gives a lamp
-     * may be out of sight itself.
+     * The lamp of the player, then those of the models and of the files of the buildings, the nearest first: all whose light comes into the
+     * view. What gives a lamp may be out of sight itself.
      */
     void FindLamps();
 

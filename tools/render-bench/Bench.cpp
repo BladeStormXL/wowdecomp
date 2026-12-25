@@ -19,6 +19,10 @@
 #include "engine/ui/script/FrameScript.h"
 #include "engine/graphics/device/BuildingRenderer.h"
 #include "engine/graphics/device/ScreenPassRenderer.h"
+#include "engine/graphics/device/ModelRenderer.h"
+#include "engine/models/M2Model.h"
+#include "engine/models/M2Scene.h"
+#include "engine/models/ModelFilePrograms.h"
 #include "engine/graphics/device/CGxDevice.h"
 #include "engine/graphics/device/Gx.h"
 #include "engine/graphics/device/GxPerf.h"
@@ -43,6 +47,7 @@
 #include "game/world/World.h"
 #include "game/world/buildings/BuildingDraw.h"
 #include "game/world/WorldParam.h"
+#include "game/world/lighting/PlayerLamp.h"
 #include "game/world/shadows/shadow.h"
 #include "game/world/terrain/GroundDraw.h"
 #include "game/app/WowSysMessageOutput.h"
@@ -103,6 +108,7 @@ static const char USAGE[] =
     "  -cvar <name=value> any setting of the client; can be repeated\n"
     "  -turn <name=value> changes a setting halfway through the frames measured, and prints how long the frames after take;\n"
     "                     can be repeated, for changes at once: the last may be gxRestart=\n"
+    "  -turn-pictures <count> a picture of each of that many frames from the change on, <scene>-turn-<n>\n"
     "  -early <name=value> the same halfway through each warm-up, before the picture. Of both, a name that starts with WOW_\n"
     "                     is a variable of the environment\n"
     "  -formula <draws>   no scene: compares the first world program of our own with the game's, on pictures of the same\n"
@@ -115,6 +121,8 @@ static const char USAGE[] =
     "                     files: 1 from the start, 2 coming late, leaving and coming back; 3 prints the time of a notice,\n"
     "                     4 keeps the squares of every chunk, for the time of a load and the memory, 5 makes and checks the\n"
     "                     squares of every tile of the map of each scene\n"
+    "  -player <x>,<y>,<z>,<facing>  where the feet of a character stand, in the world and in degrees: its light is drawn, not\n"
+    "                     the character\n"
     "  -fly <x>,<y>       with -chunks 1, 2 or 4: once a scene is loaded, the camera flies that many yards along the\n"
     "                     world's x and y\n"
     "  -queries <count>   asks the world that many points around the camera of each scene, once it is loaded, and writes\n"
@@ -155,6 +163,8 @@ static const char USAGE[] =
     "                     one by the programs of the game; needs the debug features\n"
     "  -decals 1          circles of selected units and footprints on the ground ahead of the camera of each scene\n"
     "  -players-buildings 0  the programs of the newer client never draw the newer buildings\n"
+    "  -players-models 0  nor the newer models; 2: they are taken and every draw of theirs fails, as without memory\n"
+    "  -fade <share>      every model of the world is faded to this share, 0 to 1\n"
     "  -own-ground 1      our own programs draw the ground of the newer maps, whatever files of the newer client there are\n"
     "  A scene: name map x y z yaw pitch time [weather=rain|snow|sand] [effect=<ID of ScreenEffect.dbc>]\n"
     "           [view=<left>,<right>,<bottom>,<top>]\n"
@@ -365,6 +375,8 @@ struct Options {
     uint32_t modelKinds = 3;
     /// Follows what the models are drawn with in place of drawing (ModelBatches.h): which versions; 0 for none.
     uint32_t modelBatches = 0;
+    /// How many frames from the change of -turn on have their picture kept.
+    uint32_t turnPictures = 0;
     /// Buildings drawn alone, in place of the scenes.
     std::vector<std::string> building;
     /// Buildings drawn alone from inside their first liquid.
@@ -379,6 +391,9 @@ struct Options {
     int32_t decals = 0;
     bool ownGround = false;
     bool playersBuildings = true;
+    int32_t playersModels = 1;
+    /// The alpha every model of the world is given.
+    float fade = 1.0f;
     /// Yards a second forward, left and up, degrees a second to the left.
     float move[4] = {};
 };
@@ -400,6 +415,7 @@ struct Frame {
     double gpu; // of the frame the GPU ended meanwhile, 0 when the device does not count it
     double pipelines; // the wait of the draws of the world for theirs, as above
     EntityCounts entities;
+    ModelFilePrograms::Counts models; // of the newer models
 };
 
 static Options s_options;
@@ -433,6 +449,11 @@ static UnreadyDraws s_unready;
 static BuildingCounts s_buildings;
 /** What the passes over the screen took and drew, in the last frame. */
 static ScreenPassUse s_passes;
+
+/// The newer models of the last frame: the draws of its three passes, and when the count of those that wait last changed.
+static ModelFilePrograms::Counts s_models;
+static uint32_t s_modelsLate;
+static double s_modelsSince;
 static double s_unreadyStart;
 /** How many chunks the renderer of the ground gave back in the last frame, and since when it is as many. */
 static uint32_t s_groundLeft;
@@ -505,12 +526,13 @@ static DWORD WINAPI WatchDeadline(LPVOID parameter) {
 // ---- Results
 
 /** The last picture of a scene has its name alone, those before it their number too (-pictures). */
-static std::string PicturePath(const Scene& scene, uint32_t left) {
-    const std::string number = left ? "-" + std::to_string(s_options.pictures - left) : "";
+static std::string PicturePath(const Scene& scene, uint32_t left, uint32_t turn) {
+    const std::string number = turn ? "-turn-" + std::to_string(turn) : left ? "-" + std::to_string(s_options.pictures - left) : "";
     return s_options.out + "\\" + scene.name + number + "-" + DEVICE_NAME + ".bmp";
 }
 
-static void TakePicture(const Scene& scene) {
+/** The picture of the frame; with a number from 1, one of the frames from the change of -turn on. */
+static void TakePicture(const Scene& scene, uint32_t turn = 0) {
     CRect window = { 0.0f, 0.0f, 0.0f, 0.0f };
     g_theGxDevicePtr->CapsWindowSize(window);
     CiRect rect;
@@ -533,7 +555,7 @@ static void TakePicture(const Scene& scene) {
 
     const uint8_t* bytes = reinterpret_cast<const uint8_t*>(pixels.Ptr());
     image.pixels.assign(bytes, bytes + static_cast<size_t>(pixels.Count()) * 4);
-    const std::string path = PicturePath(scene, (s_options.warmup - s_stepFrames) / PICTURE_FRAMES);
+    const std::string path = PicturePath(scene, (s_options.warmup - s_stepFrames) / PICTURE_FRAMES, turn);
 
     if (!ImageWriteBmp(path.c_str(), image)) {
         printf("%s: could not write %s\n", scene.name.c_str(), path.c_str());
@@ -599,6 +621,11 @@ static void WriteResults(const Scene& scene) {
 #ifdef WOWDECOMP_DEBUG_FEATURES
         printf(", %u faults so far", GroundDraw::Faults());
 #endif
+    }
+
+    if (s_models.draws || s_models.left || s_models.late) {
+        printf("; models: %u draws by the player's programs for %u batches, %u batches left, %u models wait, %llu bytes written", s_models.draws, s_models.elements, s_models.left, s_models.late,
+            static_cast<unsigned long long>(g_theGxDevicePtr->Models() ? g_theGxDevicePtr->Models()->Counts().bytes : 0));
     }
 
     if (s_buildings.drawn || s_buildings.loading || s_buildings.refused || s_buildings.notReady) {
@@ -679,7 +706,23 @@ static void WriteTurn() {
         printf(" %.3f", time);
     }
 
-    printf(", median after %.3f; longest wait for pipelines %.3f\n", median(milliseconds(settled, s_frames.size())), wait);
+    printf(", median after %.3f; longest wait for pipelines %.3f", median(milliseconds(settled, s_frames.size())), wait);
+    // Whether a frame after the turn lacks models: those that wait are drawn by the programs of the game meanwhile.
+    ModelFilePrograms::Counts before = {};
+    ModelFilePrograms::Counts worst = { UINT32_MAX, 0, 0, 0 };
+
+    for (size_t i = 0; i < s_frames.size(); i++) {
+        const ModelFilePrograms::Counts& models = s_frames[i].models;
+
+        if (i < turn) {
+            before = models;
+        } else {
+            worst = { std::min(worst.draws, models.draws), 0, std::max(worst.left, models.left), std::max(worst.late, models.late) };
+        }
+    }
+
+    printf("; models before: %u draws, %u batches left, %u models wait; after, in any frame: %u draws at least, %u batches left at most, %u models wait at most\n", before.draws, before.left, before.late,
+        worst.draws == UINT32_MAX ? 0 : worst.draws, worst.left, worst.late);
 }
 
 /** Counts a frame of -first-sight that was presented. */
@@ -838,6 +881,8 @@ static void OpenScene() {
 
     BuildingDraw::SetEnabled(!s_options.oldBuildings);
     BuildingDraw::UsePlayersPrograms(s_options.playersBuildings);
+    ModelFilePrograms::SetEnabled(s_options.playersModels != 0);
+    ModelFilePrograms::SetFailing(s_options.playersModels == 2);
     WorldSetPortals(s_options.portals);
     WorldSetDecals(s_options.decals != 0);
     WorldSetOwnGround(s_options.ownGround);
@@ -889,7 +934,10 @@ static bool WaitsForDraws() {
     constexpr double GROUND_SEC = 2.0;
     const bool ground = s_groundLeft && ClockRealSeconds() - s_groundSince < GROUND_SEC;
     // Buildings whose programs of the player's files are on their way are drawn by the client's own programs meanwhile.
-    return !s_options.unready && (s_unready.plainer || s_unready.leftOut || ground || s_passes.waiting || s_buildings.loading);
+    // The models whose programs are on their way are drawn as before meanwhile: the picture waits for them, but not for ever.
+    constexpr double MODELS_SEC = 30.0;
+    const bool models = s_modelsLate && ClockRealSeconds() - s_modelsSince < MODELS_SEC;
+    return models || (!s_options.unready && (s_unready.plainer || s_unready.leftOut || ground || s_passes.waiting || s_buildings.loading));
 }
 
 /** Puts the camera where the path of -move has it on this frame. */
@@ -1289,6 +1337,18 @@ void __wrap__Z14GxScenePresentv() {
     s_unready = g_theGxDevicePtr->World() ? g_theGxDevicePtr->World()->Unready() : UnreadyDraws();
     s_buildings = s_options.playersBuildings && g_theGxDevicePtr->Buildings() ? g_theGxDevicePtr->Buildings()->Counts() : BuildingCounts();
     s_passes = g_theGxDevicePtr->ScreenPasses() ? g_theGxDevicePtr->ScreenPasses()->Use() : ScreenPassUse();
+    s_models = ModelFilePrograms::FrameCounts();
+
+    if (s_options.fade < 1.0f && World::s_m2Scene) {
+        for (CM2Model* model = World::s_m2Scene->m_modelList; model; model = model->m_sceneNext) {
+            model->SetBaseAlpha(s_options.fade);
+        }
+    }
+
+    if (s_models.late != s_modelsLate) {
+        s_modelsLate = s_models.late;
+        s_modelsSince = ClockRealSeconds();
+    }
 
     if (const uint32_t left = GroundDraw::LastView().left; left != s_groundLeft) {
         s_groundLeft = left;
@@ -1353,7 +1413,7 @@ void __wrap__Z14GxScenePresentv() {
         // The first few frames after the picture pay for its read back.
         if (++s_stepFrames > 10) {
             SetEvent(s_measureEvent);
-            Frame frame = { end - s_lastPresentEnd, end - start, s_slept, 0, 0, 0.0, 0.0, EntitiesCount() };
+            Frame frame = { end - s_lastPresentEnd, end - start, s_slept, 0, 0, 0.0, 0.0, EntitiesCount(), s_models };
 #ifdef WOWDECOMP_DEBUG_FEATURES
             frame.draws = GxPerfCounter(GxPerf_Batches);
             frame.primitives = GxPerfCounter(GxPerf_Primitives);
@@ -1365,6 +1425,10 @@ void __wrap__Z14GxScenePresentv() {
 
         if (s_frames.size() == s_options.frames / 2) {
             ChangeSettings(s_options.turns);
+        }
+
+        if (const size_t after = s_frames.size() - std::min<size_t>(s_frames.size(), s_options.frames / 2); after && after <= s_options.turnPictures && !s_options.turns.empty()) {
+            TakePicture(s_scenes[s_scene], static_cast<uint32_t>(after));
         }
 
         if (s_frames.size() >= s_options.frames) {
@@ -2101,6 +2165,13 @@ static int Run(int argc, char** argv) {
             s_options.chunks = atoi(value);
         } else if (option == "-fly") {
             s_options.hasFly = sscanf(value, "%f,%f", &s_options.fly[0], &s_options.fly[1]) == 2;
+        } else if (option == "-player") {
+            C3Vector feet;
+            float facing = 0.0f;
+
+            if (sscanf(value, "%f,%f,%f,%f", &feet.x, &feet.y, &feet.z, &facing) == 4) {
+                PlayerLamp::StandAt(feet, facing * DEG_TO_RAD);
+            }
         } else if (option == "-ground") {
             s_options.ground = static_cast<float>(atof(value));
         } else if (option == "-queries") {
@@ -2113,6 +2184,10 @@ static int Run(int argc, char** argv) {
             s_options.pictures = static_cast<uint32_t>(std::max(atoi(value), 1));
         } else if (option == "-players-buildings") {
             s_options.playersBuildings = atoi(value) != 0;
+        } else if (option == "-players-models") {
+            s_options.playersModels = atoi(value);
+        } else if (option == "-fade") {
+            s_options.fade = std::clamp(static_cast<float>(atof(value)), 0.0f, 1.0f);
         } else if (option == "-own-ground") {
             s_options.ownGround = atoi(value) != 0;
         } else if (option == "-decals") {
@@ -2140,6 +2215,8 @@ static int Run(int argc, char** argv) {
             s_options.groups = static_cast<uint32_t>(std::max(atoi(value), 0));
         } else if (option == "-move" && sscanf(value, "%f,%f,%f,%f", &s_options.move[0], &s_options.move[1], &s_options.move[2], &s_options.move[3]) == 4) {
             continue;
+        } else if (option == "-turn-pictures") {
+            s_options.turnPictures = static_cast<uint32_t>(atoi(value));
         } else if (option == "-turn" && strchr(value, '=')) {
             s_options.turns.emplace_back(value);
             s_options.turns.back()[strchr(value, '=') - value] = ' ';

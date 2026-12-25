@@ -24,6 +24,8 @@ class BuildingRendererVulkan final : public BuildingRenderer {
     GxVk::Buildings& Buildings() { return this->m_buildings; }
     /// None when one of them has no image.
     GxVk::SunMapsView FindSunMaps(const BuildingSunMaps& sun);
+    /// Somebody else draws with the scene of the pictures in this frame.
+    void ShareScene() { this->m_buildings.ShareScene(); }
 
     bool HasPrograms() override;
     uint32_t Prepare(const BuildingView& view) override;
@@ -45,6 +47,8 @@ class BuildingRendererVulkan final : public BuildingRenderer {
     bool m_begins = true;
     /// Of the last Prepare: the colours of what was in the prepass test for an equal depth.
     bool m_depthEqual = false;
+    /// By part, whether its draw into the prepass was recorded for the picture being drawn.
+    std::vector<uint8_t> m_inPrepass;
     void Record(uint32_t part, bool prepass);
     BuildingCounts m_counts;
     /// Those of the last Prepare.

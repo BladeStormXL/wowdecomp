@@ -19,8 +19,8 @@ The headers of `third-party/spirv-headers` cannot serve: dxil-spirv includes `sp
 ## What is here
 
 The files of the upstream targets `dxil-spirv-c-static`, `dxil-converter`, `spirv-module`, `llvm-bc`, `dxil-utils`,
-`dxil-debug`, `bc-decoder` and `glslang-spirv-builder`, at their upstream places, unchanged, and of SPIRV-Headers
-`spirv.hpp` and `GLSL.std.450.h`.
+`dxil-debug`, `bc-decoder` and `glslang-spirv-builder`, at their upstream places, unchanged but for the one change told
+below, and of SPIRV-Headers `spirv.hpp` and `GLSL.std.450.h`.
 
 ## What was left out
 
@@ -36,7 +36,13 @@ The files of the upstream targets `dxil-spirv-c-static`, `dxil-converter`, `spir
 - `without-direct3d-11/module_dxbc_ir.cpp`: the two functions of the file left out that the rest still names
   (`parseDXBCIR`, `parseDXBCBinary`). They find nothing: `dxil_spv_parse_dxil_blob` on Direct3D 11 bytecode fails.
 
-No upstream file is changed.
+## What was changed
+
+One change to upstream files, each line of it marked "Local change, not upstream": the thread allocator takes its
+blocks from two functions the client sets, `dxil_spv_set_thread_allocator_block_functions` (`dxil_spirv_c.h`,
+`dxil_spirv_c.cpp`, `util/thread_local_allocator.hpp`, `util/thread_local_allocator.cpp`), in place of `malloc` and
+`free`. The client keeps these blocks by thread: many threads that each take them from the heap for every program wait
+on each other. To carry over at each update.
 
 ## To update
 
