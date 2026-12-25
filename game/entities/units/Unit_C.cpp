@@ -13039,7 +13039,6 @@ void CGUnit_C::SetLocalClientControl(bool control) {
 }
 
 int32_t CGUnit_C::InitializeExtendedDisplay(CGPlayer_C* player, BOOL hasDisplayInfo) {
-    this->m_characterComponent = CCharacterComponent::AllocComponent();
     ComponentData data;
 
     if (hasDisplayInfo) {
@@ -13093,6 +13092,8 @@ int32_t CGUnit_C::InitializeExtendedDisplay(CGPlayer_C* player, BOOL hasDisplayI
         CCharacterComponent::ValidateComponentData(&data, COMPONENT_CONTEXT_2);
     }
 
+    // Made only here: a way out above leaves the unit without a component, not with one that has no model.
+    this->m_characterComponent = CCharacterComponent::AllocComponent();
     this->m_characterComponent->Init(&data, nullptr);
     return 1;
 }
@@ -22573,13 +22574,14 @@ void CGUnit_C::OnReceiveMirrorImageDataFromServer(CDataStore* msg) {
             }
         }
     } else if (this->m_displayInfoExtra) {
-        this->m_characterComponent = CCharacterComponent::AllocComponent();
         const char* textureName = this->GetDisplayBakeName();
         STORM_ASSERT(textureName);
 
         if (!textureName || !*textureName) {
             return;
         }
+
+        this->m_characterComponent = CCharacterComponent::AllocComponent();
 
         const CreatureDisplayInfoExtraRec* extra = this->m_displayInfoExtra;
         data.preferences.m_raceID = extra->m_DisplayRaceID;
