@@ -379,7 +379,7 @@ struct OcclusionValues {
     float multiplier = 1.1f;
     float power = 1.34f;
     float clamp = 0.98f;
-    /// Multiplies the multiplier: 1 as the table gives it. 2 is what this client has chosen.
+    /// Multiplies the multiplier: 1 as the table gives it. 2 is chosen here.
     float strength = 2.0f;
     /// The occlusion fades between these two distances: the defaults of ASSAO, a guess for the newer client.
     float fadeFrom = 50.0f;
