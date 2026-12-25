@@ -17460,13 +17460,11 @@ void CGUnit_C::ReleaseMissiles(const C3Vector& position) {
             continue;
         }
 
-        if (!g_spellDB.GetRecord(this->Effects().m_missileList->m_spellID, &spell)) {
-            continue;
-        }
-
+        // Only the place a spell chooses for its missile needs the record of the spell: a missile without one leaves
+        // from the place given, and leaves the list as the others do.
         C3Vector overridePosition = C3Vector();
 
-        if (this->OverrideMissileFirePos(&overridePosition, &spell)) {
+        if (g_spellDB.GetRecord(this->Effects().m_missileList->m_spellID, &spell) && this->OverrideMissileFirePos(&overridePosition, &spell)) {
             this->Effects().m_missileList->FireMissiles(&overridePosition);
         } else {
             this->Effects().m_missileList->FireMissiles(&position);
