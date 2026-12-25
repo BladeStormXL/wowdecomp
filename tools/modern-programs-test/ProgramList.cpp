@@ -22,6 +22,7 @@
 #include "engine/graphics/device/modern-programs/Passes.h"
 #include "engine/graphics/device/modern-programs/ProgramList.h"
 #include "engine/graphics/device/modern-programs/ScreenFog.h"
+#include "engine/graphics/device/modern-programs/Sky.h"
 #include "engine/graphics/device/modern-programs/SunMaps.h"
 #include "engine/graphics/device/modern-programs/Translate.h"
 #include "tools/modern-programs-test/Test.h"
@@ -393,6 +394,40 @@ void AskPasses(Names& names) {
 
     names.AddWithMotion(ShadowMaskPrograms(), NO_BONES);
     names.AddWithMotion(LightImagePrograms(), NO_BONES);
+}
+
+/// The sky: every plan of every setting, with all a frame can have.
+void AskSky(Names& names) {
+    for (uint32_t bits = 0; bits < 1u << 14; bits++) {
+        SkySettings settings;
+        settings.sky = !Bit(bits, 0);
+        settings.domeOnly = Bit(bits, 1);
+        settings.skyBoxes = !Bit(bits, 2);
+        settings.skyCloudLOD = Bit(bits, 3) ? 0 : 3;
+        settings.planets = !Bit(bits, 4);
+        settings.stars = !Bit(bits, 5);
+
+        SkyInputs inputs;
+        inputs.boxCount = Bit(bits, 6) ? 2 : 0;
+        inputs.boxes[0] = { Bit(bits, 7) ? 7u : 0u, 1.0f, true, Bit(bits, 8) };
+        inputs.boxes[1] = { 4, 0.5f, true, false };
+        inputs.planetCount = Bit(bits, 9) ? 2 : 0;
+        inputs.planets[1].layered = Bit(bits, 10);
+        inputs.cloudPicture = Bit(bits, 11);
+        inputs.light.cloudDensity = 1.0f;
+        inputs.starModel = Bit(bits, 12);
+        inputs.light.stars = 1.0f;
+        inputs.order = Bit(bits, 13) ? SkyOrder::AfterWorld : SkyOrder::BeforeWorld;
+
+        SkyPlan plan;
+        PlanSky(settings, inputs, plan);
+
+        for (uint32_t step = 0; step < plan.stepCount; step++) {
+            if (!plan.steps[step].programs.vertex.container.empty()) {
+                names.Add(plan.steps[step].programs, NO_BONES);
+            }
+        }
+    }
 }
 
 /// The fog: every setting against what a frame has, over three frames, so that the second and the third mix with the one before.
@@ -857,6 +892,7 @@ uint32_t RunListChecks() {
     AskSunCasters(g_names);
     AskPasses(g_names);
     AskFog(g_names);
+    AskSky(g_names);
     printf("list: %.0f million programs asked of the functions that choose, in %.0f ms\n", static_cast<double>(g_names.asked) / 1e6, Milliseconds(start));
 
     for (const RecordForm form : FORMS) {

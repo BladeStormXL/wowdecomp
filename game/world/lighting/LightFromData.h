@@ -10,8 +10,9 @@ struct LightSkyboxRow;
 class C3Vector;
 
 /**
- * The light of the rows of the newer tables: Light, LightParams and LightSkybox rows the 3.3.5 files do not have, and
- * the LightData rows that give a set of light its colours hour by hour, where the 3.3.5 files have their bands.
+ * The light of the rows of the newer tables: the Light, LightParams and LightSkybox rows of the newer files, which win
+ * over the rows the 3.3.5 files have for the same ids, and the LightData rows that give a set of light its colours
+ * hour by hour, where the 3.3.5 files have their bands. Which of the two lights a place is by its sets, not by its map.
  *
  * A set of light has a few LightData rows, each with a time of day; the colours at a time are those of the row before
  * and of the row after, mixed by where the time is between them, round midnight too. What a row leaves at 0 because
@@ -37,20 +38,29 @@ struct LightSets {
 /** Reads the LightData rows once the tables are loaded: which rows each set has, in the order of the day. */
 void IndexLightData();
 
-/** Whether the lights of the map are rows of the newer Light table: the 3.3.5 table then has none on it. */
+/**
+ * Whether a light of the map, a sphere or the light of the whole map, has a set of clear weather, above or under
+ * water, with LightData rows: its lights are then listed as covers. The other lights of such a map may be lit by the
+ * bands of the 3.3.5 tables. Never true without a LightData table.
+ */
 bool MapHasNewerLights(int32_t map);
 
 /**
- * The set of a light: for a light of the newer table the row of the newer LightParams table, which may have the id of
- * another row of the 3.3.5 table; else the row the id finds. A row counts only when it has colours: LightData rows
- * for a row of the newer file, bands for a row of the 3.3.5 file.
+ * The set of a light, on any map: ParamsOfId of the id the light names.
  *
  * @param set    which of the sets of the light
  * @return       null when the light names no set (0), a set no table has, or one without colours
  */
 const LightParamsRow* ParamsOfLight(const LightRow& light, uint32_t set);
 
-/** The set of an id of the 3.3.5 client, as a liquid names its light; null when no table has it with colours. */
+/**
+ * The set of an id, as a light or a liquid names it: the row the id finds, which is the row of the newer file when
+ * both files have the id. A row counts only when it has colours: LightData rows for a row of the newer file, bands for
+ * a row of the 3.3.5 file. When the row of the newer file has none and the 3.3.5 file has a row of the id with bands,
+ * that row is the set, and the console says so once for the id.
+ *
+ * @return    null when no table has the id with colours
+ */
 const LightParamsRow* ParamsOfId(uint32_t id);
 
 /**
@@ -60,7 +70,7 @@ const LightParamsRow* ParamsOfId(uint32_t id);
  */
 LightSets SetsOfLight(const LightRow& light, bool underWater);
 
-/** The skybox of a set, from the same kind of file as the set when both kinds have the id; null for none. */
+/** The skybox of a set, the row of the same kind of file as the set when that file has the id; null for none. */
 const LightSkyboxRow* SkyboxOfParams(const LightParamsRow& params);
 
 /**
@@ -74,8 +84,8 @@ const LightSkyboxRow* SkyboxOfParams(const LightParamsRow& params);
 void SkyboxModel(const LightSkyboxRow& skybox, char* out, size_t outSize);
 
 /**
- * The lights of the loaded map that cover a place, when they are rows of the newer Light table: see LightCover. Their
- * `share` is left at 0: it is known once the lights are blended.
+ * The lights of the loaded map that cover a place, when the map has a light with LightData rows (MapHasNewerLights):
+ * see LightCover. Their `share` is left at 0: it is known once the lights are blended.
  *
  * @param place         in the axes of the world
  * @param time          in half minutes from midnight
