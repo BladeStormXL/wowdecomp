@@ -68,6 +68,12 @@ void Close();
 size_t AheadBytes();
 constexpr size_t MOST_AHEAD_BYTES = size_t(32) * 1024 * 1024;
 
+/**
+ * The most chunks one call of Ahead::Make has ended while its tile was gone: never more than 1, the one it was at. For a
+ * check. From any thread.
+ */
+uint32_t MostMadeAfterDrop();
+
 /** Some of the chunks of a tile, by their place in it. */
 using ChunkSet = std::bitset<TERRAIN_CHUNKS_PER_TILE>;
 

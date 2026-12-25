@@ -13,6 +13,8 @@
 namespace {
 
 std::atomic<size_t> s_aheadBytes;
+/// See TerrainSquares::MostMadeAfterDrop.
+std::atomic<uint32_t> s_mostMadeAfterDrop;
 /// What FreeLater was given since the last Free.
 std::vector<std::shared_ptr<const void>> s_toFree;
 
@@ -323,6 +325,10 @@ size_t TerrainSquares::AheadBytes() {
     return s_aheadBytes.load(std::memory_order_relaxed);
 }
 
+uint32_t TerrainSquares::MostMadeAfterDrop() {
+    return s_mostMadeAfterDrop.load(std::memory_order_relaxed);
+}
+
 TerrainSquares::Ahead::Ahead(std::shared_ptr<const TerrainTile> tile, bool bigWeights)
     : m_tile(std::move(tile))
     , m_bigWeights(bigWeights) {
@@ -352,6 +358,8 @@ TerrainSquares::ChunkSet TerrainSquares::Ahead::Ask(const ChunkSet& chunks) {
 }
 
 void TerrainSquares::Ahead::Make(const ChunkSet& asked, const std::atomic<bool>* dropped) {
+    const auto isGone = [this, dropped] { return m_abandoned.load(std::memory_order_relaxed) || (dropped && dropped->load(std::memory_order_relaxed)); };
+    uint32_t madeAfterDrop = 0;
     bool stop = false;
 
     for (uint32_t chunk = 0; chunk < TERRAIN_CHUNKS_PER_TILE; chunk++) {
@@ -359,7 +367,7 @@ void TerrainSquares::Ahead::Make(const ChunkSet& asked, const std::atomic<bool>*
             continue;
         }
 
-        stop = stop || m_abandoned.load(std::memory_order_relaxed) || (dropped && dropped->load(std::memory_order_relaxed)) || AsyncFileReadIsWaiting();
+        stop = stop || isGone() || AsyncFileReadIsWaiting();
         uint8_t state = STATE_ASKED;
 
         // It may have been made with the frame's loops since, or be far from the view by now.
@@ -379,6 +387,7 @@ void TerrainSquares::Ahead::Make(const ChunkSet& asked, const std::atomic<bool>*
 
         Memory memory = std::make_shared_for_overwrite<uint8_t[]>(bytes);
         TerrainSquares::Make(*m_tile, data, m_bigWeights, memory.get());
+        madeAfterDrop += isGone();
         m_squares[chunk] = std::move(memory);
         state = STATE_MAKING;
 
@@ -387,6 +396,11 @@ void TerrainSquares::Ahead::Make(const ChunkSet& asked, const std::atomic<bool>*
             s_aheadBytes.fetch_sub(bytes, std::memory_order_relaxed);
             m_states[chunk].store(STATE_MISSING, std::memory_order_release);
         }
+    }
+
+    uint32_t most = s_mostMadeAfterDrop.load(std::memory_order_relaxed);
+
+    while (madeAfterDrop > most && !s_mostMadeAfterDrop.compare_exchange_weak(most, madeAfterDrop, std::memory_order_relaxed)) {
     }
 }
 

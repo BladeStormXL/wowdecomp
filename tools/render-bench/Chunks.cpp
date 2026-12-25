@@ -1,6 +1,7 @@
 #include "tools/render-bench/Chunks.h"
 #include <algorithm>
-#include <chrono>
+#include <array>
+#include <atomic>
 #include <cmath>
 #include <cstdarg>
 #include <cstdio>
@@ -14,6 +15,7 @@
 #include "engine/blizzard-core/files/SFile2-Core.h"
 #include "engine/graphics/textures/Texture.h"
 #include "engine/math/C3Vector.h"
+#include "engine/services/JobThreads.h"
 #include "engine/storm/storm.h"
 #include "game/world/map/CMap.h"
 #include "game/world/map/Types.h"
@@ -356,6 +358,10 @@ class Checker final : public TerrainChunkListener {
     }
 
     std::span<uint8_t> Squares(uint32_t count) override {
+        if (!m_all) {
+            Fault("memory was asked for %u squares of a chunk that comes into view", count);
+        }
+
         m_asked = count;
         m_gaveNone = ++m_askedTimes % NO_MEMORY_EVERY == 0;
 
@@ -1109,6 +1115,197 @@ void CheckEveryTile(const char* scene) {
     fflush(stdout);
 }
 
+/// How many times the squares of a tile are made on the job thread while the main one takes them, for each scene.
+constexpr uint32_t RACES = 240;
+/// Seconds after which a job is not waited for any more.
+constexpr double JOB_LIMIT = 10.0;
+
+/// The tile of the last scene with the most squares, kept past the closing of its map.
+std::shared_ptr<const TerrainTile> s_raceTile;
+bool s_raceBig;
+uint64_t s_raceTaken;
+uint64_t s_raceNotThere;
+
+uint32_t SquaresOf(const TerrainTile& tile) {
+    uint32_t squares = 0;
+
+    for (const TerrainChunk& chunk : tile.chunks) {
+        squares += TerrainSquares::Count(chunk);
+    }
+
+    return squares;
+}
+
+void KeepRaceTile() {
+    uint32_t most = 0;
+    s_raceBig = CMap::s_map.BigWeights();
+    s_raceTile.reset();
+
+    for (CMapBaseObjLink* link = CMap::areaLinkList.Head(); link; link = CMap::areaLinkList.Next(link)) {
+        const std::shared_ptr<TerrainTile>& tile = static_cast<CMapArea*>(link->owner)->tile;
+        const uint32_t squares = tile ? SquaresOf(*tile) : 0;
+
+        if (squares > most) {
+            most = squares;
+            s_raceTile = tile;
+        }
+    }
+}
+
+/** Waits until what is asked is so. False when it takes too long. */
+template <class Condition>
+bool WaitUntil(Condition condition, double limit) {
+    const double start = ClockRealSeconds();
+
+    for (uint32_t spins = 1; !condition(); spins++) {
+        // The main thread must see a change at once, and a machine with one processor must get on.
+        if (spins % 256 == 0) {
+            std::this_thread::yield();
+
+            if (ClockRealSeconds() - start > limit) {
+                return false;
+            }
+        }
+    }
+
+    return true;
+}
+
+/** The map is closed: the jobs under way end soon, and leave no squares. */
+void CheckNoSquaresLeft(const char* scene, const char* when) {
+    const auto passed = std::make_shared<std::atomic<bool>>(false);
+    JobThreads::Run([passed] { *passed = true; });
+
+    if (!WaitUntil([&passed] { return passed->load(); }, JOB_LIMIT)) {
+        Fault("%s: %s: the jobs do not end", scene, when);
+    }
+
+    // Who makes squares for a tile that is gone stops after a chunk: there are none left soon.
+    if (!WaitUntil([] { return !TerrainSquares::AheadBytes(); }, 1.0)) {
+        Fault("%s: %s: %llu bytes of squares made ahead are left", scene, when, Wide(TerrainSquares::AheadBytes()));
+    }
+
+    if (TerrainSquares::MostMadeAfterDrop() > 1) {
+        Fault("%s: %s: a job has made the squares of %u chunks of a tile that was gone", scene, when, TerrainSquares::MostMadeAfterDrop());
+    }
+}
+
+/**
+ * Has the squares of a tile made on the job thread while this one takes them, as the world does but as tightly as can
+ * be. What is taken must be whole, whenever it is; it is written over before it is let go, so that memory used again
+ * does not look right. By turns: each chunk is taken as soon as it is there; the one being made after it is given up,
+ * and asked for again later; the tile goes in the middle, attached or still being read.
+ */
+void CheckTwoThreads(const char* scene) {
+    const std::shared_ptr<const TerrainTile> tile = std::exchange(s_raceTile, nullptr);
+
+    if (!tile) {
+        return;
+    }
+
+    enum TURN : uint32_t {
+        TURN_TAKE,
+        TURN_GIVE_UP,
+        TURN_ABANDON,
+        TURN_DROP,
+        TURN_COUNT,
+    };
+
+    std::array<std::vector<uint8_t>, TERRAIN_CHUNKS_PER_TILE> expected;
+    TerrainSquares::ChunkSet all;
+
+    for (uint32_t chunk = 0; chunk < TERRAIN_CHUNKS_PER_TILE; chunk++) {
+        expected[chunk].resize(static_cast<size_t>(TerrainSquares::Count(tile->chunks[chunk])) * TERRAIN_SQUARE_BYTES);
+        TerrainSquares::Make(*tile, tile->chunks[chunk], s_raceBig, expected[chunk].data());
+        all[chunk] = !expected[chunk].empty();
+    }
+
+    for (uint32_t race = 0; race < RACES; race++) {
+        const uint32_t turn = race % TURN_COUNT;
+        const auto squares = std::make_shared<TerrainSquares::Ahead>(tile, s_raceBig);
+        const auto dropped = std::make_shared<std::atomic<bool>>(false);
+        // Another place each time.
+        const uint32_t goes = turn >= TURN_ABANDON ? race * 37 % TERRAIN_CHUNKS_PER_TILE : TERRAIN_CHUNKS_PER_TILE;
+        TerrainSquares::ChunkSet left = all;
+
+        const auto take = [&](uint32_t chunk) {
+            const TerrainSquares::Memory memory = squares->Take(chunk);
+
+            if (!memory) {
+                s_raceNotThere++;
+                return;
+            }
+
+            if (memcmp(memory.get(), expected[chunk].data(), expected[chunk].size())) {
+                Fault("%s: two threads: the squares of chunk %u were taken before they were whole", scene, chunk);
+            }
+
+            memset(memory.get(), UNWRITTEN, expected[chunk].size());
+            left.reset(chunk);
+            s_raceTaken++;
+        };
+
+        for (uint32_t pass = 0; pass < 2 && left.any(); pass++) {
+            const auto ended = std::make_shared<std::atomic<bool>>(false);
+            const TerrainSquares::ChunkSet asked = squares->Ask(left);
+
+            if (asked != left) {
+                Fault("%s: two threads: %u chunks could be asked for, not %u", scene, static_cast<uint32_t>(asked.count()), static_cast<uint32_t>(left.count()));
+            }
+
+            JobThreads::Run([squares, dropped, ended, asked] {
+                squares->Make(asked, dropped.get());
+                *ended = true;
+            });
+
+            for (uint32_t chunk = 0; chunk < goes; chunk++) {
+                if (!asked[chunk]) {
+                    continue;
+                }
+
+                if (!WaitUntil([&] { return squares->IsReady(chunk) || ended->load(); }, JOB_LIMIT) || !squares->IsReady(chunk)) {
+                    Fault("%s: two threads: the squares of chunk %u were not made", scene, chunk);
+                    return;
+                }
+
+                take(chunk);
+
+                if (turn == TURN_GIVE_UP && !pass) {
+                    do {
+                        chunk++;
+                    } while (chunk < goes && !asked[chunk]);
+
+                    if (chunk < goes) {
+                        take(chunk);
+                    }
+                }
+            }
+
+            if (goes < TERRAIN_CHUNKS_PER_TILE) {
+                // Who leaves waits for nobody: the last to let go of the squares frees them.
+                if (turn == TURN_ABANDON) {
+                    squares->Abandon();
+                } else {
+                    *dropped = true;
+                }
+
+                break;
+            }
+
+            if (!WaitUntil([&ended] { return ended->load(); }, JOB_LIMIT)) {
+                Fault("%s: two threads: the job does not end", scene);
+                return;
+            }
+        }
+
+        if (goes == TERRAIN_CHUNKS_PER_TILE && left.any()) {
+            Fault("%s: two threads: the squares of %u chunks were never there", scene, static_cast<uint32_t>(left.count()));
+        }
+    }
+
+    CheckNoSquaresLeft(scene, "two threads");
+}
+
 } // namespace
 
 void ChunksStart(int32_t mode) {
@@ -1141,6 +1338,7 @@ void ChunksSceneLoaded(const char* scene, float x, float y, float z, bool fly, f
             s_checker.Join();
         }
 
+        KeepRaceTile();
         s_checker.CheckWorld("once loaded");
         PrintCounts(scene, "loaded");
         s_checker.LoseAll();
@@ -1231,16 +1429,8 @@ void ChunksMapClosed(const char* scene) {
 
     s_flight.active = false;
 
-    // Who makes squares for a tile that is gone stops after a chunk: there are none left soon.
-    const double start = ClockRealSeconds();
-
-    while (TerrainSquares::AheadBytes() && ClockRealSeconds() - start < 1.0) {
-        std::this_thread::sleep_for(std::chrono::milliseconds(1));
-    }
-
-    if (TerrainSquares::AheadBytes()) {
-        Fault("%s: the map is closed and %llu bytes of squares made ahead are left", scene, Wide(TerrainSquares::AheadBytes()));
-    }
+    CheckNoSquaresLeft(scene, "the map is closed");
+    CheckTwoThreads(scene);
 
     if (TerrainChunkNotices::Living() || TerrainChunkNotices::NumberEnd()) {
         Fault("%s: the map is closed and %u chunks live, numbers up to %u", scene, TerrainChunkNotices::Living(), TerrainChunkNotices::NumberEnd());
@@ -1265,6 +1455,12 @@ bool ChunksEnd() {
     if (s_mode == CHUNKS_FROM_START || s_mode == CHUNKS_LATE) {
         s_printed = Counts();
         PrintCounts("all", "the end");
+        printf("chunks: all: two threads: the squares of %llu chunks taken while others were made, %llu not there yet; %u chunks at most made by a job for a tile that was gone\n", Wide(s_raceTaken), Wide(s_raceNotThere),
+            TerrainSquares::MostMadeAfterDrop());
+
+        if (!s_raceTaken) {
+            Fault("no squares were taken while others were made");
+        }
 
         if (s_checker.attached) {
             s_checker.Leave();
