@@ -218,12 +218,24 @@ bool HasRowFor(const SpellVisualRow& visual, uint32_t event, bool target) {
     });
 }
 
+/**
+ * Whom a row is for. A channel shows on the one who channels: its rows say "target", and hold the animations of a
+ * channel and the models of the hands. Only a visual with a row of the channel for the caster would mean another.
+ */
+int32_t TargetTypeOf(const SpellVisualRow& visual, const SpellVisualEventRow& row) {
+    if (row.startEvent == Event::EVENT_CHANNEL_START && row.targetType == SpellVisualEventRow::TARGET_TARGET && !HasRowFor(visual, row.startEvent, false)) {
+        return SpellVisualEventRow::TARGET_CASTER;
+    }
+
+    return row.targetType;
+}
+
 bool Concerns(const NewerVisuals::Moment& moment, const SpellVisualEventRow& row) {
     if (row.targetType == SpellVisualEventRow::TARGET_AREA || row.targetType == SpellVisualEventRow::TARGET_MISSILE_DESTINATION) {
         return moment.ofCast;
     }
 
-    if (ForTarget(row) && !moment.target) {
+    if (ForTarget(row) && !moment.target && TargetTypeOf(*moment.visual, row) != SpellVisualEventRow::TARGET_CASTER) {
         return false;
     }
 
@@ -303,7 +315,7 @@ bool Resolve(const NewerVisuals::Moment& moment, const SpellVisualEventRow& row,
     CGObject_C* caster = ObjectOf(moment.caster);
     CGObject_C* target = ObjectOf(moment.target);
 
-    switch (row.targetType) {
+    switch (TargetTypeOf(*moment.visual, row)) {
         case SpellVisualEventRow::TARGET_CASTER:
             where.holder = caster;
             break;
@@ -1293,7 +1305,7 @@ bool NewerVisuals::CastingAnim(const SpellRec* spell, bool casting, uint32_t* an
     const uint32_t start = casting ? Event::EVENT_PRECAST_START : Event::EVENT_CHANNEL_START;
 
     for (const SpellVisualEventRow* row : EventsOf(*visual)) {
-        if (row->startEvent != start || row->targetType != SpellVisualEventRow::TARGET_CASTER) {
+        if (row->startEvent != start || TargetTypeOf(*visual, *row) != SpellVisualEventRow::TARGET_CASTER) {
             continue;
         }
 

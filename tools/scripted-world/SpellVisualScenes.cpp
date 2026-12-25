@@ -585,7 +585,7 @@ struct Cases {
     uint32_t precastTarget = 0; // the same, on the target
     uint32_t aura = 0;          // a spell whose visual holds something on who has its aura
     uint32_t missile = 0;       // a spell with speed whose visual has missiles
-    uint32_t channel = 0;       // a spell whose visual holds something on the target of a channel
+    uint32_t channel = 0;       // a spell whose visual holds something in a channel
     Thing a, b, c, d;
     uint8_t casts = 0;
     uint64_t memoryBefore = 0;
@@ -653,7 +653,7 @@ void FindCases() {
         }
     }
 
-    Trace("spells of the cases: held on the caster in a cast %u, on the target in a cast %u, under an aura %u, with a missile %u, on the target of a channel %u", cases.precast, cases.precastTarget, cases.aura, cases.missile, cases.channel);
+    Trace("spells of the cases: held on the caster in a cast %u, on the target in a cast %u, under an aura %u, with a missile %u, in a channel %u", cases.precast, cases.precastTarget, cases.aura, cases.missile, cases.channel);
     Check(cases.precast && cases.precastTarget && cases.aura && cases.missile && cases.channel, "the data has a spell for each case");
 }
 
@@ -777,13 +777,13 @@ static void SceneSpellVisualCases(Script& script) {
     });
     script.When("A is there", [] { return HasObject(s_cases.a.guid); }, 20000);
 
-    // ---- A channel that holds something on its target; it ends, then again and the target goes, then the caster.
+    // ---- A channel that holds something on the one who channels; it ends, then again and that one goes.
     script.After(500, "A channels on B", [] {
         SetChannelFields(s_cases.a, s_cases.channel, s_cases.b.guid);
         SendChannelStart(s_cases.a.guid, s_cases.channel, 20000);
     });
-    script.After(1000, "the channel shows on B, and ends", [] {
-        Check(Lasting(s_cases.b.guid) > 0, "the channel holds something on B (%u)", Lasting(s_cases.b.guid));
+    script.After(1000, "the channel shows on A, and ends", [] {
+        Check(Lasting(s_cases.a.guid) > 0 && Lasting(s_cases.b.guid) == 0, "the channel holds something on A (%u), nothing on B (%u)", Lasting(s_cases.a.guid), Lasting(s_cases.b.guid));
         SendChannelUpdate(s_cases.a.guid, 0);
         SetChannelFields(s_cases.a, 0, 0);
     });
@@ -796,7 +796,7 @@ static void SceneSpellVisualCases(Script& script) {
         SendChannelStart(s_cases.a.guid, s_cases.channel, 20000);
     });
     script.After(1000, "A goes in its channel", [] {
-        Check(Lasting(s_cases.b.guid) > 0, "the channel holds something on B (%u)", Lasting(s_cases.b.guid));
+        Check(Lasting(s_cases.a.guid) > 0 && Lasting(s_cases.b.guid) == 0, "the channel holds something on A (%u), nothing on B (%u)", Lasting(s_cases.a.guid), Lasting(s_cases.b.guid));
         s_cases.a.SetGuid(F_UNIT_CHANNEL_OBJECT, 0).Set(F_UNIT_CHANNEL_SPELL, 0);
         Update().OutOfRange({ s_cases.a.guid }).Send();
     });
@@ -1164,12 +1164,13 @@ static void SceneSpellVisualRules(Script& script) {
         }
     });
     script.After(1000, "A stops", [] {
-        s_rules.held = Lasting(s_cases.b.guid);
+        s_rules.held = Lasting(s_cases.c.guid);
+        Check(s_rules.held > 0 && Lasting(s_cases.a.guid) == s_rules.held, "A and C show the same: %u and %u", Lasting(s_cases.a.guid), s_rules.held);
         SendChannelUpdate(s_cases.a.guid, 0);
         SetChannelFields(s_cases.a, 0, 0);
     });
     script.After(1000, "C goes on", [] {
-        Check(s_rules.held > 1 && Lasting(s_cases.b.guid) == s_rules.held / 2, "B keeps what C channels on it: %u of %u", Lasting(s_cases.b.guid), s_rules.held);
+        Check(Lasting(s_cases.c.guid) == s_rules.held && Lasting(s_cases.a.guid) == 0, "C keeps what its channel shows (%u of %u), A nothing (%u)", Lasting(s_cases.c.guid), s_rules.held, Lasting(s_cases.a.guid));
         SendChannelUpdate(s_cases.c.guid, 0);
         SetChannelFields(s_cases.c, 0, 0);
     });
