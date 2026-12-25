@@ -432,12 +432,16 @@ void SI2::NewerSoundKitCounts(uint32_t* kits, uint32_t* replaced, uint32_t* with
 
 /**
  * The sounds of the newer table (SoundKit, with its files in SoundKitEntry), each made from its own rows. A sound
- * whose id the newer table has is the newer one, whole; the others stay those of the 3.3.5 file. A newer sound keeps
- * its first ten files, the number a sound of this client holds. Of its flags the three both files say the same way
- * are kept: looping, varied pitch, varied volume. Its SoundKitAdvanced row is not read.
+ * whose id the newer table has is the newer one, whole; the others stay those of the 3.3.5 file. A newer sound without
+ * any file is no sound: it replaces nothing and is not there. A newer sound keeps its first ten files, the number a
+ * sound of this client holds. Of its flags the three both files say the same way are kept: looping, varied pitch,
+ * varied volume. Its SoundKitAdvanced row is not read.
  */
 static void AddNewerSoundKits() {
     constexpr uint32_t KEPT_FLAGS = SoundKitRow::FLAG_LOOPING | SoundKitRow::FLAG_VARY_PITCH | SoundKitRow::FLAG_VARY_VOLUME;
+    // The sounds are held in an array by their id. The ids of the known files stay under 400000: a row far beyond is
+    // of a damaged file, and is left out.
+    constexpr uint32_t MAX_ID = 0x3FFFFF;
     const std::span<const SoundKitRow> kits = g_soundKitTable.Rows();
 
     if (kits.empty()) {
@@ -447,7 +451,7 @@ static void AddNewerSoundKits() {
     uint32_t count = s_soundKitDefs.Count();
 
     for (const SoundKitRow& kit : kits) {
-        if (kit.id >= count) {
+        if (kit.id >= count && kit.id <= MAX_ID) {
             count = kit.id + 1;
         }
     }
@@ -462,7 +466,7 @@ static void AddNewerSoundKits() {
     std::vector<SOUNDKITDEF*> made(count, nullptr);
 
     for (const SoundKitRow& kit : kits) {
-        if (!kit.id) {
+        if (!kit.id || kit.id >= count || made[kit.id]) {
             continue;
         }
 
@@ -504,18 +508,24 @@ static void AddNewerSoundKits() {
             continue;
         }
 
-        s_newerSoundKits++;
+        // No sound group is made yet: the two members of the sound that goes hold nothing.
+        const auto drop = [](SOUNDKITDEF* def) {
+            def->m_pInitialSoundGroup = 0;
+            def->m_pSoundGroup = 0;
+            delete def;
+        };
 
         if (!made[id]->m_numFiles) {
             s_newerSoundKitsWithoutFile++;
+            drop(made[id]);
+            continue;
         }
 
+        s_newerSoundKits++;
+
         if (s_soundKitDefs[id]) {
-            // No sound group is made yet: the two members of the sound that goes hold nothing.
             s_newerSoundKitsReplaced++;
-            s_soundKitDefs[id]->m_pInitialSoundGroup = 0;
-            s_soundKitDefs[id]->m_pSoundGroup = 0;
-            delete s_soundKitDefs[id];
+            drop(s_soundKitDefs[id]);
         }
 
         s_soundKitDefs[id] = made[id];
