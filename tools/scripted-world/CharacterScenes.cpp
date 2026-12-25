@@ -654,7 +654,10 @@ void SceneCharacterChoices(Script& script) {
         s_skinFrame = SkinFrame(ComponentOf(s_dead.guid));
     });
     script.When("the card lost its textures: the skin is given again", [] { return SkinFrame(ComponentOf(s_dead.guid)) != s_skinFrame; }, 60000);
-    script.After(500, "the dead changes once more", [] { Become(LOOK_B, HAIR_COLOR_B); });
+    script.After(500, "the dead changes once more", [] {
+        Check(!(ComponentOf(s_dead.guid)->m_flags & CCharacterComponent::FLAGS::TEXTURES_AND_GEOSETS_DIRTY), "all of its look is there again");
+        Become(LOOK_B, HAIR_COLOR_B);
+    });
     script.When("it still follows its choices", HasBecome, 60000, [] {
         CheckBecome(true);
         RunLua("ScriptedModelsTold = 0 local f = CreateFrame('Frame') f:RegisterEvent('UNIT_MODEL_CHANGED') f:SetScript('OnEvent', function(_, _, unit) if unit == 'target' then ScriptedModelsTold = ScriptedModelsTold + 1 end end)");
