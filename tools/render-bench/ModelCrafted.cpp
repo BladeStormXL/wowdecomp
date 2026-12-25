@@ -253,6 +253,15 @@ Crafted ModelOfManyBones(uint16_t named) {
     return file;
 }
 
+/// A collision of one face, with as many normals.
+Crafted ModelOfNormals(uint32_t normals) {
+    Crafted file = Model();
+    file.Array(0xD8, 3, file.More(8));
+    file.Array(0xE0, 1, file.More(sizeof(C3Vector)));
+    file.Array(0xE8, normals, file.More(normals * sizeof(C3Vector)));
+    return file;
+}
+
 PROCESS_MEMORY_COUNTERS Memory() {
     PROCESS_MEMORY_COUNTERS counters = {};
     counters.cb = sizeof(counters);
@@ -337,6 +346,12 @@ bool ModelCrafted() {
             const std::unique_ptr<ModelSkin> skin = four ? ReadModelSkin(file.bytes, boned.bytes, *four, &sink, report, &notes) : nullptr;
             constexpr uint8_t EXPECTED[4] = { 1, 0, 0, 0 };
             return skin && ModelUse(*skin, sink, *four) && notes.idleBonesPastEnd == 2 && !memcmp(sink.vertices[0].bones, EXPECTED, sizeof(EXPECTED));
+        });
+
+        file = ModelOfNormals(harm ? 5 : 1);
+        whole &= Outcome("a collision with more normals than faces", file.bytes.size(), 0, nullptr, [&](ReadReport& report) {
+            const std::unique_ptr<ModelData> solid = ReadModel(file.bytes, ModelReadContext(), report);
+            return solid && solid->collisionIndices.size() == 3 && solid->collisionNormals.size() == 1;
         });
 
         const auto drawn = [&](const char* what, uint16_t named, const Crafted& skinFile, const char* why) {

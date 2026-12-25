@@ -67,6 +67,8 @@ struct ModelReadNotes {
     uint32_t stockBlocksInChunks = 0;
     /// Lists of keys of the chunks for the sequences of a parent that do not fit their chunk: left empty.
     uint32_t parentKeysPastChunk = 0;
+    /// Normals of a collision past those of its faces: left out.
+    uint32_t collisionNormalsPastFaces = 0;
     /// Ribbons that name a texture transform past the end of a list: read as none.
     uint32_t ribbonTransformsPastEnd = 0;
     /// Sequences with a blend out of 0 that takes the time of the blend in, and sequences whose 0 is kept.

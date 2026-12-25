@@ -365,7 +365,9 @@ bool BlockReader::ReadCollision() {
     }
 
     m_model->collisionPositions = m_arena.Copy<C3Vector>(m_block.subspan(positions.count ? positions.offset : 0), positions.count);
-    m_model->collisionNormals = m_arena.Copy<C3Vector>(m_block.subspan(normals.count ? normals.offset : 0), normals.count);
+    // Who walks the normals finds three corners for each.
+    m_notes.collisionNormalsPastFaces += static_cast<uint32_t>(normals.count - faces);
+    m_model->collisionNormals = m_arena.Copy<C3Vector>(m_block.subspan(faces ? normals.offset : 0), faces);
 
     for (const std::span<const C3Vector> points : { m_model->collisionPositions, m_model->collisionNormals }) {
         for (const C3Vector& point : points) {
