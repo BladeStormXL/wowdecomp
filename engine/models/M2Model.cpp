@@ -36,6 +36,7 @@
 #include "engine/models/data/ModelTracks.h"
 #include "engine/services/AsyncFile.h"
 #include "engine/graphics/camera/Camera.h"
+#include "engine/graphics/particles/GfxSingletonManager.h"
 #include "engine/graphics/particles/ParticleSystem2.h"
 #include "engine/graphics/particles/RibbonEmitter.h"
 #include "engine/graphics/textures/Texture.h"
@@ -5680,6 +5681,9 @@ int32_t CM2Model::InitializeLoaded() {
         memset(this->m_particleEmitters, 0, draws.emitters.size() * sizeof(CParticleEmitter2*));
 
         uint8_t* emitterMemory = memory + emitterOffset;
+        // The manager fills the random numbers of the twinkle when it is first asked for: without them no particle twinkles
+        // and each keeps the smallest size of its twinkle.
+        ParticleSystemManager::GetInstance();
 
         for (uint32_t i = 0; i < draws.emitters.size(); i++) {
             const ModelEmitter& particleData = draws.emitters[i];
