@@ -25,6 +25,8 @@ add_library(ModernPrograms STATIC
     SceneBlocks.h
     ScreenFog.cpp
     ScreenFog.h
+    Sky.cpp
+    Sky.h
     SpirvBarycentrics.cpp
     SpirvBarycentrics.h
     SpirvBones.cpp
