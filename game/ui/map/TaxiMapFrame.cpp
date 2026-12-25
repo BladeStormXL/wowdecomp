@@ -183,7 +183,7 @@ int32_t TaxiNodeCost(uint32_t index) {
     }
 
     UNIT_REACTION reaction = taxiUnit->UnitReaction(player);
-    FactionTemplateRec* factionTemplate = g_factionTemplateDB.GetRecord(taxiUnit->m_unit->unitFieldFactiontemplate);
+    FactionTemplateRec* factionTemplate = g_factionTemplateDB.GetRecord(taxiUnit->Fields().unitFieldFactiontemplate);
 
     if (factionTemplate && !CGUnit_C::FactionHasReputation(factionTemplate->m_faction)) {
         reaction = UNIT_REACTION_NEUTRAL;
@@ -349,7 +349,7 @@ void CGTaxiMap::RecursePath(uint32_t iToNode, uint32_t parent, int32_t cost) {
     TaxiNodesRec* node = s_taxiNodes.m_data[iToNode].m_rec;
 
     if (node && player) {
-        FactionTemplateRec* factionTemplate = g_factionTemplateDB.GetRecord(player->m_unit->unitFieldFactiontemplate);
+        FactionTemplateRec* factionTemplate = g_factionTemplateDB.GetRecord(player->Fields().unitFieldFactiontemplate);
 
         if (factionTemplate) {
             int32_t mount0 = node->m_mountCreatureID[0];

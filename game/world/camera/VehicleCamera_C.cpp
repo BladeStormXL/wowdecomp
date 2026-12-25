@@ -64,7 +64,7 @@ uint64_t CVehicleCamera_C::GetRelativeTo() const {
             return 0;
         }
 
-        CVehicleCamera_C* camera = unit->m_vehicleCamera;
+        CVehicleCamera_C* camera = unit->State().m_vehicleCamera;
 
         if (!camera || !camera->m_state) {
             return unit->GetTransportGUID();
@@ -91,7 +91,7 @@ int32_t CVehicleCamera_C::WouldAddingNextCameraCreateLoop(const CVehicleCamera_C
 
     CGUnit_C* unit = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(guid, TYPE_UNIT, __FILE__, __LINE__));
 
-    if (unit && unit->m_vehicleCamera && this->WouldAddingNextCameraCreateLoop(unit->m_vehicleCamera)) {
+    if (unit && unit->State().m_vehicleCamera && this->WouldAddingNextCameraCreateLoop(unit->State().m_vehicleCamera)) {
         return 1;
     }
 
@@ -139,7 +139,7 @@ int32_t CVehicleCamera_C::ConvertSmoothFacingFromRawToWorld(float& facing, CGObj
 
     if (relativeTo->m_obj->m_type & TYPE_UNIT) {
         CGObject_C* transport = ClntObjMgrObjectPtr(WOWGUID{ relativeTo->GetTransportGUID() }, TYPE_OBJECT, __FILE__, __LINE__);
-        float smoothFacing = static_cast<CGUnit_C*>(relativeTo)->m_facing->m_smoothTarget.m_value;
+        float smoothFacing = static_cast<CGUnit_C*>(relativeTo)->State().m_facing->m_smoothTarget.m_value;
         ConvertSmoothFacingFromRawToWorld(smoothFacing, transport);
         facing = smoothFacing + facing;
     } else {
@@ -191,11 +191,11 @@ BOOL CVehicleCamera_C::IsHierarchyChasingFacing() const {
 
         CGUnit_C* unit = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(camera->m_nextCameraGuid, TYPE_UNIT, __FILE__, __LINE__));
 
-        if (!unit || !unit->m_vehicleCamera) {
+        if (!unit || !unit->State().m_vehicleCamera) {
             return 0;
         }
 
-        camera = unit->m_vehicleCamera;
+        camera = unit->State().m_vehicleCamera;
     }
 }
 
@@ -250,7 +250,7 @@ float CVehicleCamera_C::GetTransitionProgress(uint32_t time) const {
         return 1.0f;
     }
 
-    CVehiclePassenger_C* passenger = this->m_unit->m_vehiclePassenger;
+    CVehiclePassenger_C* passenger = this->m_unit->State().m_vehiclePassenger;
     int32_t waiting;
     int32_t mask;
 
@@ -292,7 +292,7 @@ int32_t CVehicleCamera_C::ConvertSmoothFacingFromWorldToRaw(float& facing, CGObj
 
     if (relativeTo->m_obj->m_type & TYPE_UNIT) {
         CGObject_C* transport = ClntObjMgrObjectPtr(WOWGUID{ relativeTo->GetTransportGUID() }, TYPE_OBJECT, __FILE__, __LINE__);
-        float smoothFacing = static_cast<CGUnit_C*>(relativeTo)->m_facing->m_smoothTarget.m_value;
+        float smoothFacing = static_cast<CGUnit_C*>(relativeTo)->State().m_facing->m_smoothTarget.m_value;
         ConvertSmoothFacingFromRawToWorld(smoothFacing, transport);
         facing = facing - smoothFacing;
     } else {
@@ -322,14 +322,14 @@ int32_t CVehicleCamera_C::AttachToHierarchy() {
             return 0;
         }
 
-        camera = unit->m_vehicleCamera;
+        camera = unit->State().m_vehicleCamera;
 
         if (!camera) {
             return 0;
         }
     }
 
-    CVehiclePassenger_C* passenger = camera->m_unit->m_vehiclePassenger;
+    CVehiclePassenger_C* passenger = camera->m_unit->State().m_vehiclePassenger;
     WOWGUID vehicleGuid = passenger ? passenger->m_transitionVehicleGuid : WOWGUID();
 
     if (vehicleGuid != this->m_unit->m_obj->m_guid || camera->WouldAddingNextCameraCreateLoop(this)) {
@@ -363,7 +363,7 @@ void CVehicleCamera_C::DetachFromHierarchy() {
             return;
         }
 
-        camera = unit->m_vehicleCamera;
+        camera = unit->State().m_vehicleCamera;
     }
 }
 
@@ -392,8 +392,8 @@ C3Vector CVehicleCamera_C::ComputeEndWorldPosition(CGUnit_C* target) {
         if (target == this->m_unit
             && this->m_seatRec
             && (this->m_seatRec->m_flagsB & VEHICLE_SEAT_FLAGS_B::VEHICLE_SEAT_FLAG_B_CAMERA_USE_VEHICLE_POSITION)
-            && this->m_unit->m_vehiclePassenger) {
-            CGUnit_C* vehicle = this->m_unit->m_vehiclePassenger->GetVehicleUnit();
+            && this->m_unit->State().m_vehiclePassenger) {
+            CGUnit_C* vehicle = this->m_unit->State().m_vehiclePassenger->GetVehicleUnit();
 
             if (vehicle) {
                 unit = vehicle;
@@ -406,9 +406,9 @@ C3Vector CVehicleCamera_C::ComputeEndWorldPosition(CGUnit_C* target) {
     C3Vector result(0.0f, 0.0f, 0.0f);
     float facing;
 
-    if (unit && unit != this->m_unit && unit->m_vehicleCamera) {
-        result = unit->m_vehicleCamera->m_curWorldPos;
-        facing = unit->m_vehicleCamera->m_worldFacing;
+    if (unit && unit != this->m_unit && unit->State().m_vehicleCamera) {
+        result = unit->State().m_vehicleCamera->m_curWorldPos;
+        facing = unit->State().m_vehicleCamera->m_worldFacing;
     } else {
         if (!unit) {
             unit = this->m_unit;
@@ -417,33 +417,33 @@ C3Vector CVehicleCamera_C::ComputeEndWorldPosition(CGUnit_C* target) {
         C3Vector raw(0.0f, 0.0f, 0.0f);
 
         if (transitioning && this->m_seatRec && (this->m_seatRec->m_flagsB & VEHICLE_SEAT_FLAGS_B::VEHICLE_SEAT_FLAG_B_CAMERA_USE_MODEL_POSITION)) {
-            C3Vector model = unit->m_vehiclePassenger ? unit->m_vehiclePassenger->GetEndPosition() : unit->GetModelPosition();
+            C3Vector model = unit->State().m_vehiclePassenger ? unit->State().m_vehiclePassenger->GetEndPosition() : unit->GetModelPosition();
             raw = model;
-            raw = unit->m_movement->GetRawPosition(raw);
+            raw = unit->State().m_movement->GetRawPosition(raw);
         } else {
             raw = unit->GetRawPosition();
         }
 
-        float targetFacing = unit->m_facing->m_smoothTarget.m_value;
+        float targetFacing = unit->State().m_facing->m_smoothTarget.m_value;
         CGUnit_C* next = nullptr;
 
         if (this->m_nextCameraGuid && unit->GetTransportGUID() == this->m_nextCameraGuid.m_guid) {
             next = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(this->m_nextCameraGuid, TYPE_UNIT, __FILE__, __LINE__));
         }
 
-        if (next && next->m_vehicleCamera) {
-            float nextFacing = next->m_vehicleCamera->m_worldFacing;
+        if (next && next->State().m_vehicleCamera) {
+            float nextFacing = next->State().m_vehicleCamera->m_worldFacing;
             C44Matrix matrix;
             matrix.RotateAroundZ(nextFacing);
-            matrix.d0 = next->m_vehicleCamera->m_curWorldPos.x;
-            matrix.d1 = next->m_vehicleCamera->m_curWorldPos.y;
-            matrix.d2 = next->m_vehicleCamera->m_curWorldPos.z;
+            matrix.d0 = next->State().m_vehicleCamera->m_curWorldPos.x;
+            matrix.d1 = next->State().m_vehicleCamera->m_curWorldPos.y;
+            matrix.d2 = next->State().m_vehicleCamera->m_curWorldPos.z;
             result = raw;
             result *= matrix;
             facing = nextFacing + targetFacing;
         } else {
-            result = unit->m_movement->GetPosition(raw);
-            facing = unit->m_movement->GetFacing(targetFacing);
+            result = unit->State().m_movement->GetPosition(raw);
+            facing = unit->State().m_movement->GetFacing(targetFacing);
         }
     }
 
@@ -476,7 +476,7 @@ void CVehicleCamera_C::ComputeSafeCurWorldPos() {
         return;
     }
 
-    CGUnit_C* root = target->m_vehiclePassenger ? target->m_vehiclePassenger->GetStoredRootVehicleUnit() : target->FindRootVehicle(nullptr);
+    CGUnit_C* root = target->State().m_vehiclePassenger ? target->State().m_vehiclePassenger->GetStoredRootVehicleUnit() : target->FindRootVehicle(nullptr);
 
     if (!root) {
         return;
@@ -554,7 +554,7 @@ void CVehicleCamera_C::UpdatePosition(CGUnit_C* target, uint32_t time, float pro
     CVehicleCamera_C* next = nullptr;
 
     if (transport && unit->GetTransportGUID() == this->m_nextCameraGuid.m_guid) {
-        next = static_cast<CGUnit_C*>(transport)->m_vehicleCamera;
+        next = static_cast<CGUnit_C*>(transport)->State().m_vehicleCamera;
     }
 
     uint32_t state = this->m_state;
@@ -629,13 +629,13 @@ void CVehicleCamera_C::UpdateFacing(CGUnit_C* target, uint32_t time, float progr
     float targetFacing;
     WOWGUID relative;
 
-    if (target && target != this->m_unit && target->m_vehicleCamera) {
-        targetFacing = target->m_vehicleCamera->m_facing;
-        relative.m_guid = target->m_vehicleCamera->GetRelativeTo();
+    if (target && target != this->m_unit && target->State().m_vehicleCamera) {
+        targetFacing = target->State().m_vehicleCamera->m_facing;
+        relative.m_guid = target->State().m_vehicleCamera->GetRelativeTo();
     } else {
         CGUnit_C* unit = target ? target : this->m_unit;
         unit->UpdateSmoothFacing(nullptr);
-        targetFacing = unit->m_facing->m_smoothTarget.m_value;
+        targetFacing = unit->State().m_facing->m_smoothTarget.m_value;
         relative.m_guid = unit->GetTransportGUID();
     }
 
@@ -643,8 +643,8 @@ void CVehicleCamera_C::UpdateFacing(CGUnit_C* target, uint32_t time, float progr
     this->m_targetFacing = targetFacing;
     CGObject_C* object = ClntObjMgrObjectPtr(relative, TYPE_OBJECT, __FILE__, __LINE__);
 
-    if (object && relative == this->m_nextCameraGuid && static_cast<CGUnit_C*>(object)->m_vehicleCamera) {
-        this->m_targetFacing = static_cast<CGUnit_C*>(object)->m_vehicleCamera->m_worldFacing + this->m_targetFacing;
+    if (object && relative == this->m_nextCameraGuid && static_cast<CGUnit_C*>(object)->State().m_vehicleCamera) {
+        this->m_targetFacing = static_cast<CGUnit_C*>(object)->State().m_vehicleCamera->m_worldFacing + this->m_targetFacing;
     } else {
         CVehicleCamera_C::ConvertSmoothFacingFromRawToWorld(this->m_targetFacing, object);
     }
@@ -762,7 +762,7 @@ void CVehicleCamera_C::UpdateWorldCameraState(uint32_t time, uint32_t duration) 
         return;
     }
 
-    WOWGUID vehicleGuid = player->m_vehiclePassenger ? player->m_vehiclePassenger->m_transitionVehicleGuid : WOWGUID();
+    WOWGUID vehicleGuid = player->State().m_vehiclePassenger ? player->State().m_vehiclePassenger->m_transitionVehicleGuid : WOWGUID();
     CGUnit_C* vehicle = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(vehicleGuid, TYPE_UNIT, __FILE__, __LINE__));
 
     if (!vehicle || player == this->m_unit || vehicle->FindRootVehicle(this->m_unit) != this->m_unit) {
@@ -793,7 +793,7 @@ void CVehicleCamera_C::SetTarget(WOWGUID target, WOWGUID next) {
         BOOL valid = 0;
 
         if (unit && unit->IsInVehicle()) {
-            CVehicleCamera_C* camera = unit->m_vehicleCamera;
+            CVehicleCamera_C* camera = unit->State().m_vehicleCamera;
 
             if (!camera) {
                 camera = unit->CreateVehicleCamera();
@@ -844,7 +844,7 @@ void CVehicleCamera_C::MaybeChangeTarget(CGUnit_C* vehicle, VehicleSeatRec* seat
     }
 
     WOWGUID self = this->m_unit->m_obj->m_guid;
-    CVehiclePassenger_C* passenger = this->m_unit->m_vehiclePassenger;
+    CVehiclePassenger_C* passenger = this->m_unit->State().m_vehiclePassenger;
 
     if (passenger) {
         relativeTo = exiting ? passenger->m_startRelativeGuid : passenger->m_transitionVehicleGuid;
@@ -855,7 +855,7 @@ void CVehicleCamera_C::MaybeChangeTarget(CGUnit_C* vehicle, VehicleSeatRec* seat
     if (!vehicle) {
         this->m_relativeToGuid.m_guid = this->m_unit->GetTransportGUID();
     } else if (exiting || (seat && (seat->m_flagsB & VEHICLE_SEAT_FLAGS_B::VEHICLE_SEAT_FLAG_B_CAMERA_FACING_INTERPOLATION_MASK))) {
-        CGUnit_C* root = vehicle->m_vehiclePassenger ? vehicle->m_vehiclePassenger->GetStoredRootVehicleUnit() : vehicle->FindRootVehicle(nullptr);
+        CGUnit_C* root = vehicle->State().m_vehiclePassenger ? vehicle->State().m_vehiclePassenger->GetStoredRootVehicleUnit() : vehicle->FindRootVehicle(nullptr);
         CGUnit_C* unit = root ? root : vehicle;
         this->m_relativeToGuid.m_guid = unit->GetTransportGUID();
     } else {
@@ -866,7 +866,7 @@ void CVehicleCamera_C::MaybeChangeTarget(CGUnit_C* vehicle, VehicleSeatRec* seat
 }
 
 void CVehicleCamera_C::BeginTransition(uint32_t time) {
-    CVehiclePassenger_C* passenger = this->m_unit->m_vehiclePassenger;
+    CVehiclePassenger_C* passenger = this->m_unit->State().m_vehiclePassenger;
 
     if (!passenger) {
         return;
@@ -975,8 +975,8 @@ void CVehicleCamera_C::BeginTransition(uint32_t time) {
     this->m_startRawPos = this->m_curWorldPos;
     CGObject_C* object = ClntObjMgrObjectPtr(relativeTo, TYPE_OBJECT, __FILE__, __LINE__);
 
-    if (object && relativeTo == this->m_nextCameraGuid && static_cast<CGUnit_C*>(object)->m_vehicleCamera) {
-        this->m_startRawPos -= static_cast<CGUnit_C*>(object)->m_vehicleCamera->m_curWorldPos;
+    if (object && relativeTo == this->m_nextCameraGuid && static_cast<CGUnit_C*>(object)->State().m_vehicleCamera) {
+        this->m_startRawPos -= static_cast<CGUnit_C*>(object)->State().m_vehicleCamera->m_curWorldPos;
     } else {
         CVehicleCamera_C::ConvertFromWorldToRawOrOffset(this->m_startRawPos, object);
     }
@@ -1031,8 +1031,8 @@ void CVehicleCamera_C::Update(uint32_t time) {
 
     CGUnit_C* next = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(this->m_nextCameraGuid, TYPE_UNIT, __FILE__, __LINE__));
 
-    if (next && next->m_vehicleCamera) {
-        next->m_vehicleCamera->Update(time);
+    if (next && next->State().m_vehicleCamera) {
+        next->State().m_vehicleCamera->Update(time);
     }
 
     uint32_t state = this->m_state;
@@ -1083,7 +1083,7 @@ void CVehicleCamera_C::Update(uint32_t time) {
 }
 
 CVehicleCamera_C* CVehicleCamera_C::Create(CGUnit_C* unit, uint32_t time) {
-    if (!unit->m_vehiclePassenger || !unit->m_vehiclePassenger->m_state) {
+    if (!unit->State().m_vehiclePassenger || !unit->State().m_vehiclePassenger->m_state) {
         return nullptr;
     }
 
@@ -1116,7 +1116,7 @@ CVehicleCamera_C* CVehicleCamera_C::Create(CGUnit_C* unit, uint32_t time) {
     float facing = unit->GetSmoothFacing();
     camera->m_startFacing = facing;
     camera->m_worldFacing = facing;
-    camera->m_facing = unit->m_facing->m_smoothTarget.m_value;
+    camera->m_facing = unit->State().m_facing->m_smoothTarget.m_value;
     camera->m_targetFacing = facing;
     camera->m_collideFraction = 1.0f;
     camera->m_collideVelocity = 0.0f;

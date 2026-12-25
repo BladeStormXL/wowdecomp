@@ -21,6 +21,7 @@
 #include "game/entities/units/UnitEffects.h"
 #include "game/entities/units/UnitFacing.h"
 #include "game/entities/units/UnitSound.h"
+#include "game/entities/units/UnitState.h"
 #include "game/entities/units/UnitNamePlate.h"
 #include "game/entities/units/UnitAppearance.h"
 #include "game/entities/units/UnitMount.h"
@@ -38,6 +39,7 @@
 #include "game/entities/effects/WTOBJECT.h"
 
 
+enum EMOTE_FLAGS : int32_t;
 class CGPlayer_C;
 class CGWorldFrame;
 class CGPartyPetState;
@@ -96,25 +98,9 @@ struct AnimSlot {
     uint32_t unknown_001C;
 };
 
-struct QUESTGIVEREMOTENODE {
-    uint32_t delay;
-    int32_t emoteID;
-};
-
 struct QUESTGIVEREMOTEQUEUE {
     uint32_t m_count;
     QUESTGIVEREMOTENODE* m_nodes;
-};
-
-class CGUnitVirtualItem {
-    public:
-    uint8_t m_classID;
-    uint8_t m_subclassID;
-    uint8_t m_soundOverrideSubclassID;
-    uint8_t m_material;
-    uint8_t m_inventoryType;
-    uint8_t m_sheatheType;
-    uint8_t m_pad [2];
 };
 
 class UnitBloodRec;
@@ -135,7 +121,7 @@ constexpr float NPC_INTERACT_DISTANCE = 4.0f;
 struct ATTACKROUNDINFO;
 #endif
 
-class CGUnit_C : public CGObject_C, public CGUnit {
+class CGUnit_C : public CGObject_C {
     friend class SI2; // (inferred) uses GetSoundData
     friend class CMissile; // (inferred) uses PlayBaseAnimation
     public:
@@ -269,95 +255,45 @@ class CGUnit_C : public CGObject_C, public CGUnit {
     static void MountAnimEndCallback(CM2Model* model, uint32_t boneId, uint32_t sequenceId, int32_t interrupted, uint32_t time, uint64_t param);
     static void AnimEventCallback(CM2Model* model, uint32_t boneId, uint32_t eventId, uint32_t data, const C3Vector* position, uint32_t time, uint64_t param);
 
-    float m_swimDepth;
-    UnitFacing* m_facing; // Port: the way it is shown to face, from the constructor to the end of the destructor
-    int32_t unknown_08E0;
-    float unknown_08E4 [3];
-    int32_t m_splashSoundKitId;
-    UnitSound* m_sound; // Port: the sounds it holds a handle on, null while it holds none
-    uint32_t m_floodsafeTurnPitch [4];
-    OBJECT_EFFECT_STATE m_animEffectStates [3];
-    const CreatureStats_C* m_stats;
-    UnitAppearance* m_appearance; // Port: what decides how it looks, from the constructor to the end of the destructor
-    UnitEffects* m_effects; // Port: the effects and the missiles it holds, null while it holds none
-    UnitMount* m_mount; // Port: what it keeps of its mount, null on foot
-    float m_mountScale; // of the display of the last mount whose model was made: it stays when the unit is on foot again
-    uint32_t m_virtualItemDisplayId [NUM_VIRTUAL_MONSTER_SLOTS];
-    CGUnitVirtualItem m_virtualItem [NUM_VIRTUAL_MONSTER_SLOTS];
-    uint32_t m_nextBreathCheckTime;
-    C3Vector m_groundNormal;
-    uint32_t m_targetChangeTime;
-    uint32_t m_lastMissileTime;
-    UNITSTANDSTATE m_animStandState;
-    QUESTGIVEREMOTENODE m_emoteQueue [4];
-    uint32_t m_nextBloodPoolTime;
-    CCombatClient m_combat;
-    uint32_t m_stopAttackSent;
-    uint32_t m_clientFlags; // UNIT_CLIENT_FLAGS
-    uint32_t m_clientFlags2; // UNIT_CLIENT_FLAGS2
-    uint32_t m_animFlags; // UNIT_ANIM_FLAGS
-    int32_t m_footprintTextureId;
-    int32_t m_terrainTypeId;
-    float m_footprintLength;
-    float m_footprintWidth;
-    float m_footprintParticleScale;
-    float m_lastSentFacing;
-    float m_lastSentPitch;
-    uint32_t m_nextRippleTime;
-    uint8_t m_castCount;
-    int32_t m_castSpellId;
-    int32_t m_castSchoolImmunities;
-    int32_t m_castImmunities; // Mechanic mask, 1 << SPELL_MECHANIC
-    UnitCast* m_cast; // Port: the cast and the channel it shows, null while it shows neither
-    uint32_t m_pendingModelAuraSpellId;
-    uint32_t m_scriptRegistration;
-    uint32_t m_lootableTime;
-    uint32_t unknown_0AE4 [3];
-    C3Vector m_animEventPosition;
-    uint32_t unknown_0B00 [3];
-    float m_selectionRadius;
-    UnitTint* m_tint; // Port: the colour it flashes with, null while it does not flash
-    uint8_t unknown_0B21 [3];
-    uint32_t m_pendingWeaponTrailColor;
-    uint32_t m_pendingWeaponTrailDuration;
-    WTOBJECT* m_weaponTrails [2];
-    TSGrowableArray<WOWGUID> m_chainSpellTargets;
-    C3Vector m_chainSpellLocation;
-    int32_t m_animTier;
-    int32_t m_splitBone;
-    int32_t m_meleeAttackAnimId;
-    int32_t m_pendingAnimId;
-    int32_t m_awaitingEndAnimId;
-    int32_t unknown_0B94;
-    UnitCombatRound* m_attackRound; // Port: its last round as an attacker, null while none waits for its end
-    UnitNamePlate* m_namePlate; // Port: what it keeps for its name plate, null while it shows none
-    CGChatBubbleFrame* m_chatBubble;
-    WOWGUID m_masterLooter;
-    WOWGUID m_looter;
-    UnitAuras* m_auras; // Port: its aura slots, null until the first one is made
-    uint8_t m_auraEffectMask [(TOTAL_AURAS + 7) / 8]; // One bit per SPELL_AURA present
-    uint32_t m_lightningSequence;
-    CVehicle_C* m_vehicle;
-    CVehiclePassenger_C* m_vehiclePassenger;
-    CVehicleCamera_C* m_vehicleCamera;
-    int32_t m_missileTrajectorySpell;
-    uint32_t m_missileTrajectoryCastId;
-    uint32_t m_missileTrajectoryStart;
-    uint32_t m_missileTrajectoryEnd;
-    uint8_t m_missileTrajectoryReleased;
-    uint32_t m_wheelMask;
-    float m_wheelAngles [NUM_WHEEL_KEY_BONES];
-    uint32_t m_lastWheelUpdateTime;
-    int32_t m_specialIdleAnim;
-    CM2Model* m_precastMissileModel;
-    uint8_t m_precastCastCount;
-    int32_t m_predictedHealth;
-    int32_t m_predictedPower [NUM_POWER_TYPES];
-    uint32_t m_powerRegenRemainder;
-    uint32_t m_manaRegenInterruptTime;
-    UnitThreats* m_threats; // Port: its threat list, null while the list is empty and it attacks nobody
 
     public:
+    int32_t GetQuestGreenRange() const;
+    static float __stdcall GetPowerRegenBase(POWER_TYPE powerType, uint8_t inCombat);
+    C3Vector GetVelocity() const;
+    bool CanSwim() const;
+    BOOL CanPlayEmote(EMOTE_FLAGS emoteFlags, int32_t targeted, int32_t* standUp) const;
+    void GetResistanceAndBuffs(int32_t school, int32_t* baseValue, int32_t* total, int32_t* effective, int32_t* positive, int32_t* negative) const;
+    const WOWGUID* GetOwnerGUID() const;
+    uint32_t GetMaxHealth() const;
+    bool HasCreator() const;
+    bool HasSummoner() const;
+    bool IsPossessedBy(const WOWGUID& guid) const;
+    bool IsCharmed() const;
+    bool IsSitting() const;
+    bool IsGuildMaster() const;
+    int32_t GetSpellCostModifier(int32_t schoolMask) const;
+    float GetSpellCostMultiplier(int32_t schoolMask) const;
+    float GetMeleeRange(const CGUnit_C* target) const;
+    int32_t GetEffectiveStat(int32_t statNumber) const;
+    BOOL HasAuraState(int32_t state) const;
+    BOOL IsOnFlyingSpline() const;
+    BOOL IsOnSpline() const;
+    BOOL IsSplineMover() const;
+    bool IsStunned() const;
+    BOOL IsJumping() const;
+    BOOL CanMove() const;
+    float GetPowerRegen(POWER_TYPE powerType, bool inCombat) const;
+
+    /** What the client keeps of it beside its fields. */
+    UnitState& State() const {
+        return static_cast<UnitState&>(*this->m_state);
+    }
+
+    /** The fields the server sends. */
+    CGUnitData& Fields() const {
+        return static_cast<UnitFields*>(this->m_obj)->m_unit;
+    }
+
     /** What it does as the kind of unit it is. */
     const UnitBehaviour& Behaviour() const {
         return static_cast<const UnitBehaviour&>(*this->m_behaviour);
@@ -440,7 +376,6 @@ class CGUnit_C : public CGObject_C, public CGUnit {
     void OnDeath();
     void PostInit(uint32_t time, const CClientObjCreate& create, bool reenable);
     void SetClientInitData(const CClientObjCreate& create, bool activeMover);
-    void SetStorage(uint32_t* storage, uint32_t* saved);
     void SetUpdateInfo(const CClientMoveUpdate& update, int32_t activeMover);
     BOOL IsActiveMover() const;
     float GetDistanceToPos(const C3Vector& pos) const;
@@ -578,7 +513,7 @@ class CGUnit_C : public CGObject_C, public CGUnit {
     bool IsInVehicle() const;
     // INLINED: 4.1 keeps it out of line (CGUnit_C::IsVehicleExitVoluntary() const).
     uint32_t IsVehicleExitVoluntary() const {
-        return this->m_movement->m_moveFlags2 & MovementFlags2::MOVEFLAG2_VEHICLE_EXIT_VOLUNTARY;
+        return this->State().m_movement->m_moveFlags2 & MovementFlags2::MOVEFLAG2_VEHICLE_EXIT_VOLUNTARY;
     }
     float GetTorsoAnimProgress() const;
     void BuildSmoothMatrix(C44Matrix& matrix) const;
@@ -685,7 +620,7 @@ class CGUnit_C : public CGObject_C, public CGUnit {
     UnitTint& MakeTint();
     /** What the unit keeps of its mount; that of a unit on foot while it has none. Not to be kept across a call that may put it on foot. */
     const UnitMount& Mount() const {
-        return this->m_mount ? *this->m_mount : s_noMount;
+        return this->State().m_mount ? *this->State().m_mount : s_noMount;
     }
     UnitMount& MakeMount();
     void ReleaseMountIfOnFoot();
@@ -752,7 +687,7 @@ class CGUnit_C : public CGObject_C, public CGUnit {
     bool CalculateThreat(const WOWGUID& guid, uint8_t* status, uint8_t* rawPercent, float* percent, int32_t* threat);
     /** Whom the unit attacks, as the server told it: 0 when it named nobody. */
     WOWGUID GetHighestThreatGuid() const {
-        return this->m_threats ? this->m_threats->m_highest : WOWGUID();
+        return this->State().m_threats ? this->State().m_threats->m_highest : WOWGUID();
     }
     /** The entry of somebody on its threat list, null when they are not on it. */
     UnitThreat* FindThreat(const WOWGUID& guid) const;
@@ -826,7 +761,7 @@ class CGUnit_C : public CGObject_C, public CGUnit {
     void CheckApplyPeriodicClientTriggers();
     /** The frame of its name plate, null while it shows none. */
     CGNamePlateFrame* GetNamePlateFrame() const {
-        return this->m_namePlate ? this->m_namePlate->m_frame : nullptr;
+        return this->State().m_namePlate ? this->State().m_namePlate->m_frame : nullptr;
     }
     void MakeNamePlate(CGNamePlateFrame* frame);
     void ReleaseNamePlate();
@@ -935,7 +870,7 @@ class CGUnit_C : public CGObject_C, public CGUnit {
     void ReleaseSoundIfSilent();
     /** The effects and the missiles it holds; a box that holds none when the unit has no box. To read only. */
     const UnitEffects& Effects() const {
-        return this->m_effects ? *this->m_effects : s_noEffects;
+        return this->State().m_effects ? *this->State().m_effects : s_noEffects;
     }
     /** The same to write in, made when it is not there: an effect or a missile is about to be linked to it. */
     UnitEffects& MakeEffects();
@@ -945,7 +880,7 @@ class CGUnit_C : public CGObject_C, public CGUnit {
     void ClearAttackRound();
     /** Its last round as an attacker; one that names nobody when none waits. */
     const ATTACKROUNDINFO& AttackRound() const {
-        return this->m_attackRound ? this->m_attackRound->m_round : s_noAttackRound;
+        return this->State().m_attackRound ? this->State().m_attackRound->m_round : s_noAttackRound;
     }
     ATTACKROUNDINFO& MakeAttackRound();
     void ReleaseAttackRoundIfOver();
@@ -963,7 +898,7 @@ class CGUnit_C : public CGObject_C, public CGUnit {
     void MakeAuras();
     /** The cast and the channel the unit shows; all zero while it shows neither. Not to be kept across a call that may end them. */
     const UnitCast& Cast() const {
-        return this->m_cast ? *this->m_cast : s_noCast;
+        return this->State().m_cast ? *this->State().m_cast : s_noCast;
     }
     UnitCast& MakeCast();
     void ReleaseCastIfIdle();

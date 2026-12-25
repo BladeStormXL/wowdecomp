@@ -152,19 +152,19 @@ int32_t UnitBase::AddPassenger(CGObject_C& object, CPassenger* passenger, int32_
     CGUnit_C* unit = static_cast<CGUnit_C*>(&object);
 
     STORM_ASSERT(!unit->IsDisabled());
-    STORM_ASSERT(unit->m_vehicle);
+    STORM_ASSERT(unit->State().m_vehicle);
 
-    if (!unit->m_vehicle) {
+    if (!unit->State().m_vehicle) {
         return 0;
     }
 
-    return unit->m_vehicle->AddPassenger(passenger);
+    return unit->State().m_vehicle->AddPassenger(passenger);
 }
 
 void UnitBase::CleanUpVehicleBoneAnimsBeforeObjectModelChange(CGObject_C& object) {
     CGUnit_C* unit = static_cast<CGUnit_C*>(&object);
 
-    CVehicle_C* vehicle = unit->m_vehicle;
+    CVehicle_C* vehicle = unit->State().m_vehicle;
 
     if (!vehicle || !(vehicle->m_flags & CVehicle_C::FLAGS::BONE_ANIMS_PLAYING)) {
         return;
@@ -195,7 +195,7 @@ void UnitBase::CleanUpVehicleBoneAnimsBeforeObjectModelChange(CGObject_C& object
 }
 
 BOOL CGUnit_C::VehiclePassengerIsTransitionAllowed(const VehicleSeatRec* seat, BOOL checkSeat) const {
-    return (this->m_clientFlags & UNIT_CLIENT_FLAGS::UNIT_CLIENT_FLAG_ALLOW_VEHICLE_TRANSITION) || (checkSeat && seat && (seat->m_flagsB & VEHICLE_SEAT_FLAGS_B::VEHICLE_SEAT_FLAG_B_ALLOW_PASSENGER_TRANSITION));
+    return (this->State().m_clientFlags & UNIT_CLIENT_FLAGS::UNIT_CLIENT_FLAG_ALLOW_VEHICLE_TRANSITION) || (checkSeat && seat && (seat->m_flagsB & VEHICLE_SEAT_FLAGS_B::VEHICLE_SEAT_FLAG_B_ALLOW_PASSENGER_TRANSITION));
 }
 
 void CGUnit_C::VehiclePassengerInitWorldCameraState() {
@@ -205,17 +205,17 @@ void CGUnit_C::VehiclePassengerInitWorldCameraState() {
 }
 
 void CGUnit_C::VehiclePassengerOnUninit() {
-    this->m_vehiclePassenger = nullptr;
+    this->State().m_vehiclePassenger = nullptr;
 }
 
 BOOL CGUnit_C::HasVehicleTransport() const {
-    return this->m_movement->GetTransportGUID().IsVehicle() || this->m_movement->GetTransportGUID().IsPlayer();
+    return this->State().m_movement->GetTransportGUID().IsVehicle() || this->State().m_movement->GetTransportGUID().IsPlayer();
 }
 
 CGUnit_C* CGUnit_C::FindRootVehicle(CGUnit_C* stop) {
     CGUnit_C* unit = this;
 
-    if (this == stop && this->m_vehicle && this->m_vehicle->m_vehicleRec) {
+    if (this == stop && this->State().m_vehicle && this->State().m_vehicle->m_vehicleRec) {
         return this;
     }
 
@@ -245,7 +245,7 @@ CGUnit_C* CGUnit_C::FindRootVehicle(CGUnit_C* stop) {
         return unit;
     }
 
-    if (unit->m_vehicle && unit->m_vehicle->m_vehicleRec) {
+    if (unit->State().m_vehicle && unit->State().m_vehicle->m_vehicleRec) {
         return unit;
     }
 
@@ -254,10 +254,10 @@ CGUnit_C* CGUnit_C::FindRootVehicle(CGUnit_C* stop) {
 
 CGUnit_C* CGUnit_C::FindRootVehicleOfPassengerChain(CGUnit_C* stop) {
     CGUnit_C* unit = this;
-    WOWGUID guid = this->m_vehiclePassenger ? this->m_vehiclePassenger->m_transitionVehicleGuid : WOWGUID();
+    WOWGUID guid = this->State().m_vehiclePassenger ? this->State().m_vehiclePassenger->m_transitionVehicleGuid : WOWGUID();
 
     if (!guid) {
-        if (!this->m_vehicle || !this->m_vehicle->m_vehicleRec) {
+        if (!this->State().m_vehicle || !this->State().m_vehicle->m_vehicleRec) {
             return nullptr;
         }
 
@@ -271,7 +271,7 @@ CGUnit_C* CGUnit_C::FindRootVehicleOfPassengerChain(CGUnit_C* stop) {
     }
 
     while (unit != stop) {
-        guid = unit->m_vehiclePassenger ? unit->m_vehiclePassenger->m_transitionVehicleGuid : WOWGUID();
+        guid = unit->State().m_vehiclePassenger ? unit->State().m_vehiclePassenger->m_transitionVehicleGuid : WOWGUID();
 
         if (!guid) {
             break;
@@ -292,13 +292,13 @@ bool CGUnit_C::IsVehiclePreventingTurning() const {
         return false;
     }
 
-    CGUnit_C* transport = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(this->m_movement->GetTransportGUID(), TYPE_UNIT, __FILE__, __LINE__));
+    CGUnit_C* transport = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(this->State().m_movement->GetTransportGUID(), TYPE_UNIT, __FILE__, __LINE__));
 
-    if (!transport || !transport->m_vehicle) {
+    if (!transport || !transport->State().m_vehicle) {
         return false;
     }
 
-    VehicleSeatRec* seat = transport->m_vehicle->GetVehicleSeatRec(static_cast<uint8_t>(this->m_movement->m_transportSeat));
+    VehicleSeatRec* seat = transport->State().m_vehicle->GetVehicleSeatRec(static_cast<uint8_t>(this->State().m_movement->m_transportSeat));
     return seat && !(seat->m_flags & VEHICLE_SEAT_FLAGS::VEHICLE_SEAT_FLAG_ALLOW_TURNING);
 }
 
@@ -307,7 +307,7 @@ bool CGUnit_C::IsAlteredFormTransitionPreventingMovement() const {
         return false;
     }
 
-    CVehiclePassenger_C* passenger = this->m_vehiclePassenger;
+    CVehiclePassenger_C* passenger = this->State().m_vehiclePassenger;
 
     if (passenger && passenger->m_state && passenger->m_state != CVehiclePassenger_C::TRANSITION_STATE::STATE_RIDING) {
         return true;
@@ -317,10 +317,10 @@ bool CGUnit_C::IsAlteredFormTransitionPreventingMovement() const {
         return true;
     }
 
-    CGUnit_C* charmer = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(this->m_unit->unitFieldCharmedby, TYPE_UNIT, __FILE__, __LINE__));
+    CGUnit_C* charmer = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(this->Fields().unitFieldCharmedby, TYPE_UNIT, __FILE__, __LINE__));
 
     if (charmer) {
-        CVehiclePassenger_C* charmerPassenger = charmer->m_vehiclePassenger;
+        CVehiclePassenger_C* charmerPassenger = charmer->State().m_vehiclePassenger;
 
         if (!charmerPassenger
             || ((charmerPassenger->m_state == CVehiclePassenger_C::STATE_NONE || charmerPassenger->m_state == CVehiclePassenger_C::STATE_RIDING)
@@ -331,7 +331,7 @@ bool CGUnit_C::IsAlteredFormTransitionPreventingMovement() const {
         return true;
     }
 
-    if (!(this->m_unit->unitFieldFlags & UNIT_FLAGS::UNIT_FLAG_POSSESSED) && this->m_obj->m_guid != ClntObjMgrGetActivePlayer()) {
+    if (!(this->Fields().unitFieldFlags & UNIT_FLAGS::UNIT_FLAG_POSSESSED) && this->m_obj->m_guid != ClntObjMgrGetActivePlayer()) {
         return true;
     }
 
@@ -339,10 +339,10 @@ bool CGUnit_C::IsAlteredFormTransitionPreventingMovement() const {
 }
 
 void CGUnit_C::ConvertVehicleCameraRelativeFacingToTransportRelativeFacing(float& facing) {
-    if (this->m_vehicleCamera) {
-        CGObject_C* relativeTo = ClntObjMgrObjectPtr(WOWGUID{ this->m_vehicleCamera->GetRelativeTo() }, TYPE_OBJECT, __FILE__, __LINE__);
+    if (this->State().m_vehicleCamera) {
+        CGObject_C* relativeTo = ClntObjMgrObjectPtr(WOWGUID{ this->State().m_vehicleCamera->GetRelativeTo() }, TYPE_OBJECT, __FILE__, __LINE__);
         CVehicleCamera_C::ConvertFromRawToWorld(facing, relativeTo);
-        facing = this->m_movement->GetRawFacing(facing);
+        facing = this->State().m_movement->GetRawFacing(facing);
     }
 }
 
@@ -368,7 +368,7 @@ void CGUnit_C::UpdateVehicleUISliders(CGUnit_C* unit, const VehicleRec* vehicleR
 }
 
 int32_t CGUnit_C::VehiclePassengerShouldWaitForVehicleTransitionAnim(uint64_t transport, uint8_t seat) const {
-    if (transport == this->GetTransportGUID() && seat == this->m_movement->m_transportSeat) {
+    if (transport == this->GetTransportGUID() && seat == this->State().m_movement->m_transportSeat) {
         return 0;
     }
 
@@ -392,13 +392,13 @@ int32_t CGUnit_C::VehiclePassengerShouldWaitForVehicleTransitionAnim(uint64_t tr
         return 0;
     }
 
-    CVehicle_C* vehicle = unit->m_vehicle;
+    CVehicle_C* vehicle = unit->State().m_vehicle;
 
     if (!vehicle) {
         return 0;
     }
 
-    VehicleSeatRec* seatRec = vehicle->GetVehicleSeatRec(entering ? seat : this->m_movement->m_transportSeat);
+    VehicleSeatRec* seatRec = vehicle->GetVehicleSeatRec(entering ? seat : this->State().m_movement->m_transportSeat);
 
     if (!seatRec) {
         return 0;
@@ -451,20 +451,20 @@ int32_t CGUnit_C::VehiclePassengerStartWaitingForVehicleTransitionAnim(uint64_t 
         return 0;
     }
 
-    CVehicle_C* vehicle = unit->m_vehicle;
+    CVehicle_C* vehicle = unit->State().m_vehicle;
 
     if (!vehicle) {
         return 0;
     }
 
-    VehicleSeatRec* seatRec = vehicle->GetVehicleSeatRec(entering ? seat : this->m_movement->m_transportSeat);
+    VehicleSeatRec* seatRec = vehicle->GetVehicleSeatRec(entering ? seat : this->State().m_movement->m_transportSeat);
 
     if (!seatRec) {
         return 0;
     }
 
-    if (this->m_vehiclePassenger) {
-        this->m_vehiclePassenger->StopWaitingForVehicleTransitionAnim();
+    if (this->State().m_vehiclePassenger) {
+        this->State().m_vehiclePassenger->StopWaitingForVehicleTransitionAnim();
     }
 
     CVehicle_C* animVehicle = vehicle->FindVehicleToPlayBoneAnim();
@@ -490,30 +490,30 @@ int32_t CGUnit_C::VehiclePassengerStartWaitingForVehicleTransitionAnim(uint64_t 
             return 0;
         }
 
-        if (this->m_vehiclePassenger) {
-            this->m_vehiclePassenger->StopBoneAnimIfSameBone(animVehicle->m_unit->m_obj->m_guid, seatRec);
+        if (this->State().m_vehiclePassenger) {
+            this->State().m_vehiclePassenger->StopBoneAnimIfSameBone(animVehicle->m_unit->m_obj->m_guid, seatRec);
         }
 
         animVehicle->InstallBoneAnimListener(this->m_obj->m_guid, seatRec->m_vehicleExitAnimBone, &CVehiclePassenger_C::OnVehicleTransitionAnimEnd);
     }
 
-    if (!this->m_vehiclePassenger) {
-        this->m_vehiclePassenger = CVehiclePassenger_C::Alloc(this);
+    if (!this->State().m_vehiclePassenger) {
+        this->State().m_vehiclePassenger = CVehiclePassenger_C::Alloc(this);
     }
 
-    this->m_vehiclePassenger->StartWaitingForVehicleTransitionAnim(WOWGUID{ transport }, seat, seatRec, entering, animVehicle);
+    this->State().m_vehiclePassenger->StartWaitingForVehicleTransitionAnim(WOWGUID{ transport }, seat, seatRec, entering, animVehicle);
     return 1;
 }
 
 void CGUnit_C::DestroyVehicleCamera() {
-    if (!this->m_vehicleCamera) {
+    if (!this->State().m_vehicleCamera) {
         return;
     }
 
-    CGUnit_C* unit = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(this->m_vehicleCamera->m_nextCameraGuid, TYPE_UNIT, __FILE__, __LINE__));
-    CVehicleCamera_C* camera = this->m_vehicleCamera;
+    CGUnit_C* unit = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(this->State().m_vehicleCamera->m_nextCameraGuid, TYPE_UNIT, __FILE__, __LINE__));
+    CVehicleCamera_C* camera = this->State().m_vehicleCamera;
     camera->Destroy();
-    this->m_vehicleCamera = nullptr;
+    this->State().m_vehicleCamera = nullptr;
     CGCamera* activeCamera = CGWorldFrame::GetActiveCamera();
 
     if (activeCamera && activeCamera->m_vehicleCamera == camera) {
@@ -526,8 +526,8 @@ void CGUnit_C::DestroyVehicleCamera() {
 }
 
 CGUnit_C* CGUnit_C::GetRootVehicleUnit() {
-    if (this->m_vehiclePassenger) {
-        return this->m_vehiclePassenger->GetStoredRootVehicleUnit();
+    if (this->State().m_vehiclePassenger) {
+        return this->State().m_vehiclePassenger->GetStoredRootVehicleUnit();
     }
 
     return this->FindRootVehicle(nullptr);
@@ -535,11 +535,11 @@ CGUnit_C* CGUnit_C::GetRootVehicleUnit() {
 
 void CGUnit_C::PlayVehicleExitEndAnimation(const VehicleSeatRec* seat, uint32_t anim) {
     if (!seat || !(seat->m_flags & VEHICLE_SEAT_FLAGS::VEHICLE_SEAT_FLAG_FORCE_EXIT_END_ANIM) || anim == INVALID_ANIMATION) {
-        uint32_t flags = this->m_movement->m_flags;
+        uint32_t flags = this->State().m_movement->m_flags;
 
         if (flags & MOVEMENTFLAG_FALLING) {
             this->PlayBaseAnimation(ANIM_FALL, ANIM_PLAY_FLAGS::PLAY_NONE);
-            this->m_animFlags |= UNIT_ANIM_FLAGS::UNIT_ANIM_FLAG_FALL_LAND_PENDING;
+            this->State().m_animation.m_animFlags |= UNIT_ANIM_FLAGS::UNIT_ANIM_FLAG_FALL_LAND_PENDING;
             return;
         }
 
@@ -557,7 +557,7 @@ void CGUnit_C::PlayVehicleExitEndAnimation(const VehicleSeatRec* seat, uint32_t 
 }
 
 void CGUnit_C::OnVehicleCameraPossiblyUnneeded() {
-    CVehicleCamera_C* camera = this->m_vehicleCamera;
+    CVehicleCamera_C* camera = this->State().m_vehicleCamera;
 
     if (!camera || static_cast<int8_t>(camera->m_flags) < 0) {
         return;
@@ -569,7 +569,7 @@ void CGUnit_C::OnVehicleCameraPossiblyUnneeded() {
         CVehicleCamera_C* current = active->m_vehicleCamera;
 
         while (current) {
-            if (current == this->m_vehicleCamera) {
+            if (current == this->State().m_vehicleCamera) {
                 return;
             }
 
@@ -583,7 +583,7 @@ void CGUnit_C::OnVehicleCameraPossiblyUnneeded() {
                 break;
             }
 
-            current = unit->m_vehicleCamera;
+            current = unit->State().m_vehicleCamera;
         }
     }
 
@@ -591,11 +591,11 @@ void CGUnit_C::OnVehicleCameraPossiblyUnneeded() {
 }
 
 void CGUnit_C::VehiclePassengerOnUpdateTransport(WOWGUID transport, uint8_t seat, BOOL deferred) {
-    if (!(this->m_clientFlags & UNIT_CLIENT_FLAGS::UNIT_CLIENT_FLAG_POST_INIT_COMPLETE) && !deferred) {
+    if (!(this->State().m_clientFlags & UNIT_CLIENT_FLAGS::UNIT_CLIENT_FLAG_POST_INIT_COMPLETE) && !deferred) {
         return;
     }
 
-    CGUnit_C* root = this->m_vehiclePassenger ? this->m_vehiclePassenger->GetStoredRootVehicleUnit() : this->FindRootVehicle(nullptr);
+    CGUnit_C* root = this->State().m_vehiclePassenger ? this->State().m_vehiclePassenger->GetStoredRootVehicleUnit() : this->FindRootVehicle(nullptr);
 
     if (root) {
         root->SetMaxAlpha(1.0f);
@@ -611,7 +611,7 @@ void CGUnit_C::VehiclePassengerOnUpdateTransport(WOWGUID transport, uint8_t seat
             guid = WOWGUID{ 0 };
             seat = 0xFF;
 
-            if (!this->m_vehiclePassenger || !this->m_vehiclePassenger->m_transitionVehicleGuid) {
+            if (!this->State().m_vehiclePassenger || !this->State().m_vehiclePassenger->m_transitionVehicleGuid) {
                 return;
             }
         }
@@ -619,21 +619,21 @@ void CGUnit_C::VehiclePassengerOnUpdateTransport(WOWGUID transport, uint8_t seat
         vehicle = nullptr;
     }
 
-    if (!this->m_vehiclePassenger) {
+    if (!this->State().m_vehiclePassenger) {
         if (!guid) {
             return;
         }
 
-        this->m_vehiclePassenger = CVehiclePassenger_C::Alloc(this);
+        this->State().m_vehiclePassenger = CVehiclePassenger_C::Alloc(this);
     }
 
-    STORM_ASSERT(m_vehiclePassenger->GetUnit() == this);
-    this->m_vehiclePassenger->OnUpdateTransport(guid, seat, vehicle, deferred);
+    STORM_ASSERT(State().m_vehiclePassenger->GetUnit() == this);
+    this->State().m_vehiclePassenger->OnUpdateTransport(guid, seat, vehicle, deferred);
 
-    if (this->m_vehicleCamera) {
-        this->m_vehicleCamera->BeginTransition(FrameTime::s_curTimeMs);
+    if (this->State().m_vehicleCamera) {
+        this->State().m_vehicleCamera->BeginTransition(FrameTime::s_curTimeMs);
 
-        if (!this->m_vehicleCamera->m_state) {
+        if (!this->State().m_vehicleCamera->m_state) {
             this->DestroyVehicleCamera();
         }
     } else {
@@ -642,19 +642,19 @@ void CGUnit_C::VehiclePassengerOnUpdateTransport(WOWGUID transport, uint8_t seat
 }
 
 uint32_t CGUnit_C::IsStrafingDisabled() const {
-    return this->m_movement->m_moveFlags2 & MOVEFLAG2_NO_STRAFE;
+    return this->State().m_movement->m_moveFlags2 & MOVEFLAG2_NO_STRAFE;
 }
 
 void CGUnit_C::SetVehicleExitVoluntary(BOOL enable) {
-    this->m_movement->SetVehicleExitVoluntary(enable);
+    this->State().m_movement->SetVehicleExitVoluntary(enable);
 }
 
 void CGUnit_C::OnDismissControlledVehicleLocal(uint32_t eventTime) {
-    this->m_movement->OnDismissControlledVehicleLocal(eventTime);
+    this->State().m_movement->OnDismissControlledVehicleLocal(eventTime);
 }
 
 void CGUnit_C::OnChangeSeatsOnControlledVehicleLocal(uint32_t eventTime, WOWGUID transport, uint8_t seat) {
-    this->m_movement->OnChangeSeatsOnControlledVehicleLocal(eventTime, transport, seat);
+    this->State().m_movement->OnChangeSeatsOnControlledVehicleLocal(eventTime, transport, seat);
 }
 
 BOOL CGUnit_C::ShouldUseVehicleSeatExitAnimation(const VehicleSeatRec* rec) const {
@@ -666,17 +666,17 @@ BOOL CGUnit_C::ShouldUseVehicleSeatExitAnimation(const VehicleSeatRec* rec) cons
 }
 
 uint32_t CGUnit_C::IsVehicleCurrentlyUnstoppable() const {
-    VehicleRec* vehicle = this->m_vehicle ? this->m_vehicle->m_vehicleRec : nullptr;
+    VehicleRec* vehicle = this->State().m_vehicle ? this->State().m_vehicle->m_vehicleRec : nullptr;
 
     if (!vehicle) {
         return 0;
     }
 
-    return vehicle->m_flags & ((this->m_movement->m_flags & MOVEMENTFLAG_SWIMMING_OR_FLYING_MASK) ? VehicleRec::FLAGS::UNSTOPPABLE_SWIMMING_OR_FLYING : VehicleRec::FLAGS::UNSTOPPABLE_GROUND);
+    return vehicle->m_flags & ((this->State().m_movement->m_flags & MOVEMENTFLAG_SWIMMING_OR_FLYING_MASK) ? VehicleRec::FLAGS::UNSTOPPABLE_SWIMMING_OR_FLYING : VehicleRec::FLAGS::UNSTOPPABLE_GROUND);
 }
 
 void CGUnit_C::SignalPlayerGainsVehicleDataEvent() {
-    VehicleRec* vehicleRec = this->m_vehicle ? this->m_vehicle->m_vehicleRec : nullptr;
+    VehicleRec* vehicleRec = this->State().m_vehicle ? this->State().m_vehicle->m_vehicleRec : nullptr;
     WOWGUID guid = this->m_obj->m_guid;
     int32_t count;
     char** tokens = Script_GetTokenIDsFromGUID(guid, &count);
@@ -697,9 +697,9 @@ void CGUnit_C::SignalPlayerLosesVehicleDataEvent() {
 }
 
 int32_t CGUnit_C::DeferVehicleTransitionSpline(CDataStore* msg, uint64_t transport, uint8_t seat) {
-    if (this->m_vehiclePassenger) {
-        this->m_vehiclePassenger->DeleteAllDeferredVehicleTransitionAnimSplines();
-        this->m_vehiclePassenger->StopWaitingForVehicleTransitionAnim();
+    if (this->State().m_vehiclePassenger) {
+        this->State().m_vehiclePassenger->DeleteAllDeferredVehicleTransitionAnimSplines();
+        this->State().m_vehiclePassenger->StopWaitingForVehicleTransitionAnim();
     }
 
     int32_t result = this->VehiclePassengerShouldWaitForVehicleTransitionAnim(transport, seat);
@@ -708,16 +708,16 @@ int32_t CGUnit_C::DeferVehicleTransitionSpline(CDataStore* msg, uint64_t transpo
         return result;
     }
 
-    this->m_movement->FlushMoveQueue(0, 0);
+    this->State().m_movement->FlushMoveQueue(0, 0);
 
-    if (!this->m_vehiclePassenger) {
-        this->m_vehiclePassenger = CVehiclePassenger_C::Alloc(this);
+    if (!this->State().m_vehiclePassenger) {
+        this->State().m_vehiclePassenger = CVehiclePassenger_C::Alloc(this);
     }
 
-    this->m_vehiclePassenger->StartDeferringVehicleTransitionAnimSpline(msg);
+    this->State().m_vehiclePassenger->StartDeferringVehicleTransitionAnimSpline(msg);
 
     if (!this->VehiclePassengerStartWaitingForVehicleTransitionAnim(transport, seat)) {
-        this->m_vehiclePassenger->ExecuteAllDeferredVehicleTransitionAnimSplines();
+        this->State().m_vehiclePassenger->ExecuteAllDeferredVehicleTransitionAnimSplines();
     }
 
     return 1;
@@ -732,7 +732,7 @@ void CGUnit_C::VehiclePassengerUpdateWorldCameraState(VehicleRec* vehicleRec, Ve
 
     uint32_t active = 0;
 
-    if (this->m_vehiclePassenger && (this->m_vehiclePassenger->m_state == CVehiclePassenger_C::TRANSITION_STATE::STATE_ENTER_DELAY || this->m_vehiclePassenger->m_state == CVehiclePassenger_C::TRANSITION_STATE::STATE_ENTERING || this->m_vehiclePassenger->m_state == CVehiclePassenger_C::TRANSITION_STATE::STATE_RIDING)) {
+    if (this->State().m_vehiclePassenger && (this->State().m_vehiclePassenger->m_state == CVehiclePassenger_C::TRANSITION_STATE::STATE_ENTER_DELAY || this->State().m_vehiclePassenger->m_state == CVehiclePassenger_C::TRANSITION_STATE::STATE_ENTERING || this->State().m_vehiclePassenger->m_state == CVehiclePassenger_C::TRANSITION_STATE::STATE_RIDING)) {
         active = 1;
     }
 
@@ -847,7 +847,7 @@ void CGUnit_C::VehiclePassengerUpdateWorldCameraState(VehicleRec* vehicleRec, Ve
 }
 
 void CGUnit_C::VehiclePassengerUpdateWorldCameraStateInstantly() {
-    CVehiclePassenger_C* passenger = this->m_vehiclePassenger;
+    CVehiclePassenger_C* passenger = this->State().m_vehiclePassenger;
     VehicleRec* vehicleRec = passenger ? passenger->m_vehicleRec : nullptr;
 
     if (passenger) {
@@ -858,12 +858,12 @@ void CGUnit_C::VehiclePassengerUpdateWorldCameraStateInstantly() {
 }
 
 void CGUnit_C::CreateVehicleData(const CClientObjCreate* create, int32_t vehicleId) {
-    if (this->m_vehicle) {
-        this->m_vehicle->ReceiveVehicleRecIDFromServer(vehicleId);
+    if (this->State().m_vehicle) {
+        this->State().m_vehicle->ReceiveVehicleRecIDFromServer(vehicleId);
         return;
     }
 
-    this->m_vehicle = CVehicle_C::Create(create, this, vehicleId);
+    this->State().m_vehicle = CVehicle_C::Create(create, this, vehicleId);
 
     if ((this->m_modelFlags & OBJECT_MODEL_FLAGS::OBJECT_MODEL_FLAG_POST_INITED) && this->IsActivePlayer()) {
         this->SignalPlayerGainsVehicleDataEvent();
@@ -871,12 +871,12 @@ void CGUnit_C::CreateVehicleData(const CClientObjCreate* create, int32_t vehicle
 }
 
 void CGUnit_C::DestroyVehicleData(int32_t removePassengers) {
-    if (!this->m_vehicle) {
+    if (!this->State().m_vehicle) {
         return;
     }
 
-    this->m_vehicle->Destroy(removePassengers);
-    this->m_vehicle = nullptr;
+    this->State().m_vehicle->Destroy(removePassengers);
+    this->State().m_vehicle = nullptr;
 
     if (this->IsActivePlayer()) {
         this->SignalPlayerLosesVehicleDataEvent();
@@ -902,11 +902,11 @@ void CGUnit_C::VehiclePrevSeat() {
     WOWGUID guid = this->m_obj->m_guid;
 
     if (guid == CGUnit_C::s_activeMover && player && player->GetTransportGUID() == guid.m_guid) {
-        if (player->m_vehiclePassenger) {
-            player->m_vehiclePassenger->StopMovement();
+        if (player->State().m_vehiclePassenger) {
+            player->State().m_vehiclePassenger->StopMovement();
         }
 
-        this->m_movement->OnChangeSeatsOnControlledVehicleLocal(FrameTime::s_curTimeMs, WOWGUID(), 0xFF);
+        this->State().m_movement->OnChangeSeatsOnControlledVehicleLocal(FrameTime::s_curTimeMs, WOWGUID(), 0xFF);
         return;
     }
 
@@ -921,11 +921,11 @@ void CGUnit_C::VehicleNextSeat() {
     WOWGUID guid = this->m_obj->m_guid;
 
     if (guid == CGUnit_C::s_activeMover && player && player->GetTransportGUID() == guid.m_guid) {
-        if (player->m_vehiclePassenger) {
-            player->m_vehiclePassenger->StopMovement();
+        if (player->State().m_vehiclePassenger) {
+            player->State().m_vehiclePassenger->StopMovement();
         }
 
-        this->m_movement->OnChangeSeatsOnControlledVehicleLocal(FrameTime::s_curTimeMs, WOWGUID(), 1);
+        this->State().m_movement->OnChangeSeatsOnControlledVehicleLocal(FrameTime::s_curTimeMs, WOWGUID(), 1);
         return;
     }
 
@@ -936,7 +936,7 @@ void CGUnit_C::VehicleNextSeat() {
 }
 
 int32_t CGUnit_C::SwitchToVehicleSeat(CGUnit_C* vehicle, int32_t virtualSeat) {
-    CVehicle_C* root = vehicle->m_vehicle;
+    CVehicle_C* root = vehicle->State().m_vehicle;
     const CVehicle_C* target;
     uint8_t seat;
 
@@ -972,8 +972,8 @@ int32_t CGUnit_C::SwitchToVehicleSeat(CGUnit_C* vehicle, int32_t virtualSeat) {
         return 1;
     }
 
-    if (this->m_vehiclePassenger) {
-        this->m_vehiclePassenger->StopMovement();
+    if (this->State().m_vehiclePassenger) {
+        this->State().m_vehiclePassenger->StopMovement();
     }
 
     mover->OnChangeSeatsOnControlledVehicleLocal(FrameTime::s_curTimeMs, target->m_unit->m_obj->m_guid, seat);
@@ -981,7 +981,7 @@ int32_t CGUnit_C::SwitchToVehicleSeat(CGUnit_C* vehicle, int32_t virtualSeat) {
 }
 
 void CGUnit_C::CheckVehicleExitOnCast() {
-    VehicleSeatRec* seat = this->m_vehiclePassenger ? this->m_vehiclePassenger->m_seatRec : nullptr;
+    VehicleSeatRec* seat = this->State().m_vehiclePassenger ? this->State().m_vehiclePassenger->m_seatRec : nullptr;
 
     if (!seat || !(seat->m_flagsB & VEHICLE_SEAT_FLAGS_B::VEHICLE_SEAT_FLAG_B_EXIT_ON_CAST)) {
         return;
@@ -996,13 +996,13 @@ void CGUnit_C::CheckVehicleExitOnCast() {
 
 CVehicleCamera_C* CGUnit_C::CreateVehicleCamera() {
     this->DestroyVehicleCamera();
-    this->m_vehicleCamera = CVehicleCamera_C::Create(this, FrameTime::s_curTimeMs);
+    this->State().m_vehicleCamera = CVehicleCamera_C::Create(this, FrameTime::s_curTimeMs);
 
-    if (!this->m_vehicleCamera) {
+    if (!this->State().m_vehicleCamera) {
         return nullptr;
     }
 
-    if (!this->m_vehicleCamera->m_state) {
+    if (!this->State().m_vehicleCamera->m_state) {
         this->DestroyVehicleCamera();
         return nullptr;
     }
@@ -1013,11 +1013,11 @@ CVehicleCamera_C* CGUnit_C::CreateVehicleCamera() {
         camera->PickVehicleCamera();
     }
 
-    return this->m_vehicleCamera;
+    return this->State().m_vehicleCamera;
 }
 
 void CGUnit_C::OnVehicleCameraPossiblyNeeded() {
-    if (!this->m_vehiclePassenger || !this->m_vehiclePassenger->m_state || this->m_vehicleCamera) {
+    if (!this->State().m_vehiclePassenger || !this->State().m_vehiclePassenger->m_state || this->State().m_vehicleCamera) {
         return;
     }
 
@@ -1033,7 +1033,7 @@ void CGUnit_C::OnVehicleCameraPossiblyNeeded() {
     if (this->IsActivePlayer() || this->m_obj->m_guid == camera->m_targetGUID || (player && player->FindRootVehicleOfPassengerChain(this) == this) || (activeVehicleCamera && activeVehicleCamera->m_unit && activeVehicleCamera->m_unit != player && activeVehicleCamera->m_unit->FindRootVehicleOfPassengerChain(this) == this)) {
         this->CreateVehicleCamera();
 
-        if (this->m_vehicleCamera && this->m_vehicleCamera != camera->m_vehicleCamera && !this->m_vehicleCamera->AttachToHierarchy()) {
+        if (this->State().m_vehicleCamera && this->State().m_vehicleCamera != camera->m_vehicleCamera && !this->State().m_vehicleCamera->AttachToHierarchy()) {
             this->DestroyVehicleCamera();
         }
     }

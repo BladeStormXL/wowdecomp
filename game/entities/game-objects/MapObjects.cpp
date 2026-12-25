@@ -419,7 +419,7 @@ namespace Building {
     static void DropMover(GameObject object) {
         CGUnit_C* mover = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(CGUnit_C::s_activeMover, TYPE_UNIT, __FILE__, __LINE__));
 
-        if (!mover || mover->HasVehicleTransport() || (mover->m_movement->m_flags & MOVEMENTFLAG_FLYING)) {
+        if (!mover || mover->HasVehicleTransport() || (mover->State().m_movement->m_flags & MOVEMENTFLAG_FLYING)) {
             return;
         }
 

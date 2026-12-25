@@ -721,7 +721,7 @@ static const ext_cast* CastOf(uint64_t guid) {
 // be interrupted, as an extension is to read them.
 static bool SameCastState(const ext_cast* cast, uint64_t guid) {
     const CGUnit_C* unit = static_cast<const CGUnit_C*>(ClntObjMgrObjectPtr(WOWGUID{ guid }, TYPE_UNIT, __FILE__, __LINE__));
-    return cast && unit && cast->cast_count == (cast->spell ? unit->m_castCount : 0)
+    return cast && unit && cast->cast_count == (cast->spell ? unit->State().m_spells.m_castCount : 0)
         && cast->flags == ((cast->spell || cast->channel_spell) && unit->IsCastNotInterruptible() ? EXT_CAST_NOT_INTERRUPTIBLE : 0) && cast->reserved == 0;
 }
 

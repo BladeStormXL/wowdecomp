@@ -566,8 +566,8 @@ int32_t CMovement_C::UpdateTransportStatus(WOWGUID transport, uint8_t seat) {
         if (this->m_transportGUID.IsVehicle() || this->m_transportGUID.IsPlayer()) {
             CGUnit_C* vehicle = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(this->m_transportGUID, TYPE_UNIT, __FILE__, __LINE__));
 
-            if (vehicle && vehicle->m_vehicle) {
-                vehicle->m_vehicle->UpdateFreeSeatMask();
+            if (vehicle && vehicle->State().m_vehicle) {
+                vehicle->State().m_vehicle->UpdateFreeSeatMask();
             }
         }
 
@@ -781,7 +781,7 @@ void CMovement_C::OnPitchStopLocal(uint32_t eventTime) {
 }
 
 void CMovement_C::OnPitchToAngleLocal(uint32_t eventTime, float pitch) {
-    CVehicle_C* vehicle = this->m_unit->m_vehicle;
+    CVehicle_C* vehicle = this->m_unit->State().m_vehicle;
     VehicleRec* rec = vehicle ? vehicle->m_vehicleRec : nullptr;
 
     if (rec && (rec->m_flags & VehicleRec::FLAGS::USE_PITCH_LIMITS)) {
@@ -854,7 +854,7 @@ void CMovement_C::OnSetCollisionHeightLocal(uint32_t eventTime, uint32_t ackCoun
 }
 
 void CMovement_C::OnSetPitchLocal(uint32_t eventTime, float pitch) {
-    CVehicle_C* vehicle = this->m_unit->m_vehicle;
+    CVehicle_C* vehicle = this->m_unit->State().m_vehicle;
     VehicleRec* rec = vehicle ? vehicle->m_vehicleRec : nullptr;
 
     if (rec && (rec->m_flags & VehicleRec::FLAGS::USE_PITCH_LIMITS)) {
@@ -1391,7 +1391,7 @@ void CMovement_C::UpdateHeartbeatTimerA(uint32_t time) {
 
 int32_t CMovement_C::ComputeLegalRawFacingRange(float& min, float& max) const {
     CGUnit_C* unit = this->m_unit;
-    CVehicle_C* vehicle = unit->m_vehicle;
+    CVehicle_C* vehicle = unit->State().m_vehicle;
 
     if (!vehicle || !vehicle->m_vehicleRec) {
         return 0;
@@ -1403,7 +1403,7 @@ int32_t CMovement_C::ComputeLegalRawFacingRange(float& min, float& max) const {
         return 0;
     }
 
-    float facing = unit->m_vehicle->m_rawFacing;
+    float facing = unit->State().m_vehicle->m_rawFacing;
     min = facing - rec->m_facingLimitRight;
     max = facing + rec->m_facingLimitLeft;
     return 1;
@@ -1466,7 +1466,7 @@ void CMovement_C::OnTurnStartLocal(uint32_t eventTime, int32_t left) {
 }
 
 void CMovement_C::OnPitchStartLocal(uint32_t eventTime, int32_t up) {
-    CVehicle_C* vehicle = this->m_unit->m_vehicle;
+    CVehicle_C* vehicle = this->m_unit->State().m_vehicle;
     VehicleRec* rec = vehicle ? vehicle->m_vehicleRec : nullptr;
 
     if (rec && (rec->m_flags & VehicleRec::FLAGS::USE_PITCH_LIMITS)) {
@@ -1907,7 +1907,7 @@ int32_t CMovement_C::UpdatePlayerMovement(uint32_t time) {
     while ((event = this->m_moveQueue.Head()) && static_cast<int32_t>(time - event->eventTime) >= 0) {
         CGUnit_C* unit = this->m_unit;
 
-        if ((unit->m_vehiclePassenger && (unit->m_vehiclePassenger->m_flags & VEHICLE_PASSENGER_FLAGS::VEHICLE_PASSENGER_FLAG_WAITING_FOR_TRANSITION_ANIM))
+        if ((unit->State().m_vehiclePassenger && (unit->State().m_vehiclePassenger->m_flags & VEHICLE_PASSENGER_FLAGS::VEHICLE_PASSENGER_FLAG_WAITING_FOR_TRANSITION_ANIM))
             || (event->eventId == MOVEEVENT_TELEPORT && CGUnit_C::MaybeDeferTeleport(&event->transportGuid))) {
             return 2;
         }
@@ -2321,13 +2321,13 @@ int32_t CMovement_C::UpdatePlayerMovement(uint32_t time) {
 
         heartbeat:
             if (event->eventId != MOVEEVENT_TELEPORT) {
-                this->m_unit->m_clientFlags |= UNIT_CLIENT_FLAGS::UNIT_CLIENT_FLAG_ALLOW_VEHICLE_TRANSITION;
+                this->m_unit->State().m_clientFlags |= UNIT_CLIENT_FLAGS::UNIT_CLIENT_FLAG_ALLOW_VEHICLE_TRANSITION;
 
                 if (event->hasMoveStatus && this->HeartBeat(event) && stoppedFalling) {
                     this->m_unit->OnCollideFallLand(oldFlags, jumping);
                 }
 
-                this->m_unit->m_clientFlags &= ~UNIT_CLIENT_FLAGS::UNIT_CLIENT_FLAG_ALLOW_VEHICLE_TRANSITION;
+                this->m_unit->State().m_clientFlags &= ~UNIT_CLIENT_FLAGS::UNIT_CLIENT_FLAG_ALLOW_VEHICLE_TRANSITION;
             }
 
             this->SetInterpolation(time);
@@ -2646,8 +2646,8 @@ int32_t CMovement_C::ForceSetTransportInt(WOWGUID transport, uint8_t seat, BOOL 
         if (this->m_transportGUID.IsVehicle() || this->m_transportGUID.IsPlayer()) {
             CGUnit_C* vehicle = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(this->m_transportGUID, TYPE_UNIT, __FILE__, __LINE__));
 
-            if (vehicle && vehicle->m_vehicle) {
-                vehicle->m_vehicle->UpdateFreeSeatMask();
+            if (vehicle && vehicle->State().m_vehicle) {
+                vehicle->State().m_vehicle->UpdateFreeSeatMask();
             }
         } else {
             this->FixupQueuedSetFacingEvents(facing);
@@ -2695,13 +2695,13 @@ int32_t CMovement_C::ForceSetTransportInt(WOWGUID transport, uint8_t seat, BOOL 
 
 void CMovement_C::Teleport(WOWGUID transport, const C3Vector& position, float facing, BOOL removeSpline, BOOL needAck, uint8_t seat) {
     if (this->m_moveFlags2 & MOVEFLAG2_WAIT_FOR_VEHICLE_TRANSITION_ANIM) {
-        this->m_unit->m_clientFlags |= UNIT_CLIENT_FLAGS::UNIT_CLIENT_FLAG_ALLOW_VEHICLE_TRANSITION;
+        this->m_unit->State().m_clientFlags |= UNIT_CLIENT_FLAGS::UNIT_CLIENT_FLAG_ALLOW_VEHICLE_TRANSITION;
     } else {
-        this->m_unit->m_clientFlags &= ~UNIT_CLIENT_FLAGS::UNIT_CLIENT_FLAG_ALLOW_VEHICLE_TRANSITION;
+        this->m_unit->State().m_clientFlags &= ~UNIT_CLIENT_FLAGS::UNIT_CLIENT_FLAG_ALLOW_VEHICLE_TRANSITION;
     }
 
     this->ForceSetTransportInt(transport, seat, 1);
-    this->m_unit->m_clientFlags &= ~UNIT_CLIENT_FLAGS::UNIT_CLIENT_FLAG_ALLOW_VEHICLE_TRANSITION;
+    this->m_unit->State().m_clientFlags &= ~UNIT_CLIENT_FLAGS::UNIT_CLIENT_FLAG_ALLOW_VEHICLE_TRANSITION;
 
     if (!(this->m_transportGUID == transport)) {
         return;
@@ -2728,8 +2728,8 @@ void CMovement_C::Teleport(WOWGUID transport, const C3Vector& position, float fa
 
 int32_t CMovement_C::UpdateStatusInternal(uint32_t time, const CMovementStatus& status, int32_t& timeOffset, int32_t local, BOOL force) {
     if ((!this->m_spline || (this->m_spline->flags & SPLINEFLAG_NO_SPLINE))
-        && this->m_unit->m_vehiclePassenger
-        && (this->m_unit->m_vehiclePassenger->m_flags & VEHICLE_PASSENGER_FLAGS::VEHICLE_PASSENGER_FLAG_WAITING_FOR_TRANSITION_ANIM)) {
+        && this->m_unit->State().m_vehiclePassenger
+        && (this->m_unit->State().m_vehiclePassenger->m_flags & VEHICLE_PASSENGER_FLAGS::VEHICLE_PASSENGER_FLAG_WAITING_FOR_TRANSITION_ANIM)) {
         return 0;
     }
 
@@ -3002,7 +3002,7 @@ void CMovement_C::FlushMoveQueue(BOOL removeSpline, BOOL halt) {
     }
 
     this->m_moveFlags2 &= (MOVEFLAG2_ALL_MASK & ~MOVEFLAG2_INTERP_MASK);
-    CVehiclePassenger_C* passenger = this->m_unit->m_vehiclePassenger;
+    CVehiclePassenger_C* passenger = this->m_unit->State().m_vehiclePassenger;
     s_flushingQueue = 1;
 
     if (passenger && passenger->m_vehicleAnimDeferredSpline) {

@@ -243,7 +243,7 @@ void CGDanceStudio::DisplayDance(DanceCache* record) {
             SStrPrintf(text, sizeof(text), "%d) Move: %s Chance: %d%%", i + 1, move->m_internalName, i < record->m_dataCount ? record->m_data[i].m_chance : 0);
             COLOR_T color = DEFAULT_COLOR;
 
-            if (!IsDanceMoveAvailable(move, player->m_unit->raceID)) {
+            if (!IsDanceMoveAvailable(move, player->Fields().raceID)) {
                 color = ERROR_COLOR;
             }
 

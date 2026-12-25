@@ -129,7 +129,7 @@ static void Cast(void* object, ext_cast* out) {
     out->channel_start_ms = cast.m_channelStartTime;
     out->channel_end_ms = cast.m_channelEndTime;
     // The number of the cast the unit is in, as the script functions give it with the cast shown.
-    out->cast_count = cast.m_castingSpellId ? unit->m_castCount : 0;
+    out->cast_count = cast.m_castingSpellId ? unit->State().m_spells.m_castCount : 0;
     out->flags = (cast.m_castingSpellId || cast.m_channelSpellId) && unit->IsCastNotInterruptible() ? EXT_CAST_NOT_INTERRUPTIBLE : 0;
 }
 
@@ -202,6 +202,11 @@ static void FreeBox(uint32_t box, void* data) {
             // The game object gave its models, its sounds and its place among the transports back before: only the
             // memory goes.
             delete static_cast<GameObjectState*>(data);
+            break;
+        }
+        case Ecs::BOX_UNIT: {
+            // The unit gave its models back before: only the memory goes.
+            delete static_cast<UnitState*>(data);
             break;
         }
         case Ecs::BOX_NEWER_VISUALS: {

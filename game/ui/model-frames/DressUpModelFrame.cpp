@@ -158,7 +158,7 @@ static bool HandItemsCompatible(uint32_t mainHandType, uint32_t offHandType, boo
 
 /// The model of its own look, whatever it looks like at the moment.
 static const CreatureModelRow* OwnBodyOf(const CGUnit_C& unit) {
-    const CreatureDisplayRow* display = CreatureLooks::FindDisplay(unit.m_unit->unitFieldNativedisplayid);
+    const CreatureDisplayRow* display = CreatureLooks::FindDisplay(unit.Fields().unitFieldNativedisplayid);
     return display ? unit.ModelOfLook(*display) : nullptr;
 }
 
@@ -510,9 +510,9 @@ void CGDressUpModelFrame::SetModel(CM2Model* model) {
         this->m_component = CCharacterComponent::AllocComponent();
         model->m_refCount++;
         ComponentData data;
-        data.preferences.m_raceID = player->m_unit->raceID;
+        data.preferences.m_raceID = player->Fields().raceID;
         data.preferences.m_sexID = player->m_player->sex;
-        data.preferences.m_classId = player->m_unit->classId;
+        data.preferences.m_classId = player->Fields().classId;
         data.preferences.m_skinID = player->m_player->skinID;
         data.preferences.m_faceId = player->m_player->faceID;
         data.preferences.m_hairStyleId = player->m_player->hairStyleID;
@@ -584,7 +584,7 @@ void CGDressUpModelFrame::SetModel(CM2Model* model) {
             memset(&this->m_offHand, 0, sizeof(this->m_offHand));
         }
 
-        this->m_isNativeDisplay = player->m_unit->unitFieldNativedisplayid == player->m_unit->unitFieldDisplayid;
+        this->m_isNativeDisplay = player->Fields().unitFieldNativedisplayid == player->Fields().unitFieldDisplayid;
         return;
     }
 

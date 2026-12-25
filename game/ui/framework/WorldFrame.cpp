@@ -206,7 +206,7 @@ static int32_t GetObjectHitTestType(CGObject_C* object) {
         case HEIR_TYPE_PLAYER: {
             CGUnit_C* unit = static_cast<CGUnit_C*>(object);
 
-            if (unit->m_unit->unitFieldHealth > 0) {
+            if (unit->Fields().unitFieldHealth > 0) {
                 return HIT_PRIORITY_ALIVE;
             }
 
@@ -451,7 +451,7 @@ BOOL CGWorldFrame::IsUnitLegalSelection(CGUnit_C* unit, uint32_t hitFilter) {
         uint32_t friends = hitFilter & HIT_TEST_FRIENDS;
 
         if (friends && !player->CanAssist(unit, false)) {
-            return (hitFilter & HIT_TEST_POSSESSED_FRIENDS) && unit->m_unit->unitFieldCharmedby && player->CanAttack(unit);
+            return (hitFilter & HIT_TEST_POSSESSED_FRIENDS) && unit->Fields().unitFieldCharmedby && player->CanAttack(unit);
         }
 
         if (!((hitFilter & HIT_TEST_PARTY) && player->IsInMyPartyOrRaid(unit)) && !((hitFilter & HIT_TEST_RAID) && player->IsInMyParty(unit)) && !(friends && player->CanAssist(unit, false)) && !((hitFilter & HIT_TEST_ENEMIES) && player->CanAttack(unit))) {
@@ -460,7 +460,7 @@ BOOL CGWorldFrame::IsUnitLegalSelection(CGUnit_C* unit, uint32_t hitFilter) {
     }
 
     if (hitFilter & HIT_TEST_LIFE_STATE_MASK) {
-        if (unit->m_unit->unitFieldHealth > 0 ? !(hitFilter & HIT_TEST_LIVE) : !(hitFilter & HIT_TEST_DEAD)) {
+        if (unit->Fields().unitFieldHealth > 0 ? !(hitFilter & HIT_TEST_LIVE) : !(hitFilter & HIT_TEST_DEAD)) {
             return 0;
         }
     }
@@ -473,7 +473,7 @@ BOOL CGWorldFrame::IsUnitLegalSelection(CGUnit_C* unit, uint32_t hitFilter) {
         return 1;
     }
 
-    bool restricted = unit->m_unit->unitFieldFlags & UNIT_FLAGS::UNIT_FLAG_IMMUNE_TO_PC;
+    bool restricted = unit->Fields().unitFieldFlags & UNIT_FLAGS::UNIT_FLAG_IMMUNE_TO_PC;
 
     if (restricted) {
         SpellRec spell;
@@ -590,7 +590,7 @@ uint32_t CGWorldFrame::GetHitTestFilterFlags(int32_t unknown1) const {
     CGUnit_C* mover = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(CGUnit_C::s_activeMover, TYPE_UNIT, __FILE__, __LINE__));
 
     if (mover && mover->CanAutoInteract() && !CGGameUI::m_cursorItemType) {
-        uint32_t moveFlags = mover->m_movement->m_flags;
+        uint32_t moveFlags = mover->State().m_movement->m_flags;
         flags = HIT_TEST_GROUND;
 
         if ((moveFlags & MOVEMENTFLAG_WATERWALKING) && !(moveFlags & MOVEMENTFLAG_SWIMMING)) {
@@ -615,7 +615,7 @@ void __stdcall CGWorldFrame::CursorTrackUnit(CGUnit_C* unit) {
     if (((player->m_combatModeFlags & CGPlayer_C::COMBAT_MODE_FLAGS::COMBAT_MODE_FAR_SIGHT) && player->GetTransportGUID() != player->GetFarSightGuid()) || !player->VehicleAllowsInteraction()) {
         CGUnit_C* possessed = player->GetPossessedUnit();
 
-        if (unit->m_unit->unitFieldHealth > 0 && possessed && possessed->CanAttackNow(unit)) {
+        if (unit->Fields().unitFieldHealth > 0 && possessed && possessed->CanAttackNow(unit)) {
             CursorSetMode(ATTACK_CURSOR);
         } else {
             CursorResetMode();
@@ -626,8 +626,8 @@ void __stdcall CGWorldFrame::CursorTrackUnit(CGUnit_C* unit) {
 
     float distance = player->GetDistanceToPos(unit->GetPosition());
 
-    if (player->CanInteractNow(unit) && unit->m_unit->unitNpcFlags) {
-        float reach = unit->m_unit->unitFieldCombatreach + NPC_INTERACT_DISTANCE;
+    if (player->CanInteractNow(unit) && unit->Fields().unitNpcFlags) {
+        float reach = unit->Fields().unitFieldCombatreach + NPC_INTERACT_DISTANCE;
         int32_t unable = reach * reach < distance;
         int32_t mode = unit->GetCursorOverride(unable);
 
@@ -643,7 +643,7 @@ void __stdcall CGWorldFrame::CursorTrackUnit(CGUnit_C* unit) {
             return;
         }
 
-        uint32_t npcFlags = unit->m_unit->unitNpcFlags;
+        uint32_t npcFlags = unit->Fields().unitNpcFlags;
 
         if (npcFlags & UNIT_NPC_FLAGS::UNIT_NPC_FLAG_REPAIR) {
             CursorSetMode(unable ? REPAIRNPC_ERROR_CURSOR : REPAIRNPC_CURSOR);
@@ -688,7 +688,7 @@ void __stdcall CGWorldFrame::CursorTrackUnit(CGUnit_C* unit) {
         return;
     }
 
-    if ((unit->m_unit->unitFieldFlags & UNIT_FLAGS::UNIT_FLAG_SKINNABLE) && CGSpellBook::GetSkinningSpell(unit) && !((unit->m_obj->m_type & TYPE_PLAYER) && player->CanAssist(unit, false))) {
+    if ((unit->Fields().unitFieldFlags & UNIT_FLAGS::UNIT_FLAG_SKINNABLE) && CGSpellBook::GetSkinningSpell(unit) && !((unit->m_obj->m_type & TYPE_PLAYER) && player->CanAssist(unit, false))) {
         float minRange;
         float maxRange;
         Spell_C::GetSpellRange(player, CGSpellBook::GetSkinningSpell(unit), &minRange, &maxRange, unit);
@@ -726,7 +726,7 @@ void __stdcall CGWorldFrame::CursorTrackUnit(CGUnit_C* unit) {
         }
     }
 
-    if (!player->CanAttackNow(unit) || (player->m_unit->unitFieldFlags & UNIT_FLAGS::UNIT_FLAG_PACIFIED) || !CGGameUI::m_hasControl) {
+    if (!player->CanAttackNow(unit) || (player->Fields().unitFieldFlags & UNIT_FLAGS::UNIT_FLAG_PACIFIED) || !CGGameUI::m_hasControl) {
         CursorResetMode();
         return;
     }
@@ -867,8 +867,8 @@ void CGWorldFrame::SetPlayerFadeCameraValue(uint8_t value) {
         return;
     }
 
-    if ((unit->m_vehicle && unit->m_vehicle->m_vehicleRec) || (unit->IsSeatedInVehicle())) {
-        unit = unit->m_vehiclePassenger ? unit->m_vehiclePassenger->GetStoredRootVehicleUnit() : unit->FindRootVehicle(nullptr);
+    if ((unit->State().m_vehicle && unit->State().m_vehicle->m_vehicleRec) || (unit->IsSeatedInVehicle())) {
+        unit = unit->State().m_vehiclePassenger ? unit->State().m_vehiclePassenger->GetStoredRootVehicleUnit() : unit->FindRootVehicle(nullptr);
 
         if (!unit) {
             return;
@@ -1503,7 +1503,7 @@ void CGWorldFrame::UpdateDayNight(float deltaSec) {
         info->playerPos = player->GetPosition();
     }
 
-    if (player && (player->m_unit->unitFieldFlags & UNIT_FLAGS::UNIT_FLAG_ON_TAXI) && (player->m_player->playerFlags & PLAYER_FLAGS::PLAYER_FLAG_TAXI_BENCHMARK)) {
+    if (player && (player->Fields().unitFieldFlags & UNIT_FLAGS::UNIT_FLAG_ON_TAXI) && (player->m_player->playerFlags & PLAYER_FLAGS::PLAYER_FLAG_TAXI_BENCHMARK)) {
         info->timeOfDay = 0;
         info->dayProgression = 0.5f;
         info->day = 0.0f;
@@ -2145,7 +2145,7 @@ void CGWorldFrame::OnMouseModeRelative() {
 void CGWorldFrame::PerformDefaultAction(MOUSEBUTTON button) {
     CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
 
-    if (!player || player->m_unit->unitFieldCharmedby) {
+    if (!player || player->Fields().unitFieldCharmedby) {
         CWorldClickEvent evt;
         evt.segment.start = C3Vector(0.0f, 0.0f, 0.0f);
         evt.button = button;

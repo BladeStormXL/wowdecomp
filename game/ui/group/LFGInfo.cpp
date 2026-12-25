@@ -3348,7 +3348,7 @@ static int32_t Script_LFGTeleport(lua_State* L) {
         return 1;
     }
 
-    if (player->m_movement->m_flags & MOVEMENTFLAG_FALLING) {
+    if (player->State().m_movement->m_flags & MOVEMENTFLAG_FALLING) {
         CGGameUI::DisplayError(ERR_NOT_WHILE_FALLING);
         lua_pushboolean(L, 0);
         return 1;

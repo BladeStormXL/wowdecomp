@@ -121,7 +121,7 @@ BOOL CVehiclePassenger_C::IsWaitingForVehicleTransitionAnimThrowEvent(uint32_t e
     return (flags & VEHICLE_PASSENGER_FLAGS::VEHICLE_PASSENGER_FLAG_WAITING_FOR_TRANSITION_ANIM)
         && !(flags & VEHICLE_PASSENGER_FLAGS::VEHICLE_PASSENGER_FLAG_TRANSITION_ANIM_WAIT_TIMED)
         && !(flags & VEHICLE_PASSENGER_FLAGS::VEHICLE_PASSENGER_FLAG_TRANSITION_ANIM_ENTERING)
-        && (index == '0' || static_cast<uint8_t>(this->m_unit->m_movement->m_transportSeat) == index - '0' - 1);
+        && (index == '0' || static_cast<uint8_t>(this->m_unit->State().m_movement->m_transportSeat) == index - '0' - 1);
 }
 
 float CVehiclePassenger_C::GetLockedWorldFacing() const {
@@ -178,7 +178,7 @@ CVehicle_C* CVehiclePassenger_C::GetVehicle() const {
     }
 
     if (unit) {
-        return unit->m_vehicle;
+        return unit->State().m_vehicle;
     }
 
     return nullptr;
@@ -196,7 +196,7 @@ void CVehiclePassenger_C::AddPendingRescueTransition(WOWGUID passengerGuid, WOWG
 
 void CVehiclePassenger_C::OnVehicleTransitionAnimEnd(CGUnit_C* unit, BOOL& keepListening, TSGrowableArray<CVehiclePassenger_C*>& passengers) {
     keepListening = 0;
-    CVehiclePassenger_C* passenger = unit->m_vehiclePassenger;
+    CVehiclePassenger_C* passenger = unit->State().m_vehiclePassenger;
 
     if (passenger && !(passenger->m_flags & VEHICLE_PASSENGER_FLAGS::VEHICLE_PASSENGER_FLAG_UNKNOWN_31)) {
         passengers.New(passenger);
@@ -255,14 +255,14 @@ void CVehiclePassenger_C::StoreRootVehicle(WOWGUID guid) {
         guid = this->m_unit->m_obj->m_guid;
     }
 
-    CVehicle_C* vehicle = this->m_unit->m_vehicle;
+    CVehicle_C* vehicle = this->m_unit->State().m_vehicle;
 
     if (!vehicle) {
         return;
     }
 
     for (CPassenger* passenger = vehicle->m_passengers.Head(); passenger; passenger = vehicle->m_passengers.Next(passenger)) {
-        CVehiclePassenger_C* vehiclePassenger = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(*passenger->m_ownerGuid, TYPE_UNIT, __FILE__, __LINE__))->m_vehiclePassenger;
+        CVehiclePassenger_C* vehiclePassenger = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(*passenger->m_ownerGuid, TYPE_UNIT, __FILE__, __LINE__))->State().m_vehiclePassenger;
 
         if (vehiclePassenger) {
             vehiclePassenger->StoreRootVehicle(guid);
@@ -351,7 +351,7 @@ void CVehiclePassenger_C::ComputeSeatOffset(const VehicleSeatRec* seat, CM2Model
 int32_t CVehiclePassenger_C::ChooseSeatExitAnim(uint32_t unusedSelectionMask, uint32_t* anim) const {
     uint32_t state = this->m_state;
 
-    if (state != TRANSITION_STATE::STATE_RIDING && this->m_unit->m_unit->unitFieldHealth > 0) {
+    if (state != TRANSITION_STATE::STATE_RIDING && this->m_unit->Fields().unitFieldHealth > 0) {
         return 0;
     }
 
@@ -462,14 +462,14 @@ void CVehiclePassenger_C::StartMirroringVehicleAnims() {
 
     CGUnit_C* vehicleUnit = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(this->m_transitionVehicleGuid, TYPE_UNIT, __FILE__, __LINE__));
 
-    if (!vehicleUnit || !vehicleUnit->m_vehicle) {
+    if (!vehicleUnit || !vehicleUnit->State().m_vehicle) {
         return;
     }
 
-    vehicleUnit->m_vehicle->OnPassengerStartMirroringAnims(this->m_transitionSeat);
+    vehicleUnit->State().m_vehicle->OnPassengerStartMirroringAnims(this->m_transitionSeat);
     this->m_flags |= VEHICLE_PASSENGER_FLAGS::VEHICLE_PASSENGER_FLAG_MIRRORING_VEHICLE_ANIMS;
 
-    if (this->m_unit->m_unit->unitFieldHealth <= 0) {
+    if (this->m_unit->Fields().unitFieldHealth <= 0) {
         return;
     }
 
@@ -604,8 +604,8 @@ void CVehiclePassenger_C::Uninit() {
         if (this->m_seat < MAX_VEHICLE_SEATS) {
             CGUnit_C* vehicleUnit = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(this->m_vehicleGuid, TYPE_UNIT, __FILE__, __LINE__));
 
-            if (vehicleUnit && vehicleUnit->m_vehicle) {
-                vehicleUnit->m_vehicle->OnPassengerStopMirroringAnims(this->m_seat);
+            if (vehicleUnit && vehicleUnit->State().m_vehicle) {
+                vehicleUnit->State().m_vehicle->OnPassengerStopMirroringAnims(this->m_seat);
             }
         }
     }
@@ -664,7 +664,7 @@ void CVehiclePassenger_C::OnAnimEnd(uint32_t anim) {
 }
 
 int32_t CVehiclePassenger_C::PickHighPriorityAnimation(int32_t unusedSelectionMask, uint32_t* anim) const {
-    if ((this->m_state == TRANSITION_STATE::STATE_NONE || this->m_state == TRANSITION_STATE::STATE_RIDING) && this->m_unit->m_unit->unitFieldHealth > 0) {
+    if ((this->m_state == TRANSITION_STATE::STATE_NONE || this->m_state == TRANSITION_STATE::STATE_RIDING) && this->m_unit->Fields().unitFieldHealth > 0) {
         return 0;
     }
 
@@ -711,7 +711,7 @@ C3Vector CVehiclePassenger_C::ComputeInterpolatedUnitPosition() const {
 }
 
 int32_t CVehiclePassenger_C::OverridesModelAnimation() const {
-    return (this->m_flags & VEHICLE_PASSENGER_FLAGS::VEHICLE_PASSENGER_FLAG_MIRRORING_VEHICLE_ANIMS) && this->m_unit->m_unit->unitFieldHealth > 0;
+    return (this->m_flags & VEHICLE_PASSENGER_FLAGS::VEHICLE_PASSENGER_FLAG_MIRRORING_VEHICLE_ANIMS) && this->m_unit->Fields().unitFieldHealth > 0;
 }
 
 void CVehiclePassenger_C::StartAddingPendingRescueTransitions() {
@@ -750,7 +750,7 @@ void CVehiclePassenger_C::OnSetActiveMover(CGUnit_C* unit) {
     const VehicleRec* vehicleRec = nullptr;
 
     if (unit) {
-        vehicleRec = unit->m_vehicle ? unit->m_vehicle->m_vehicleRec : nullptr;
+        vehicleRec = unit->State().m_vehicle ? unit->State().m_vehicle->m_vehicleRec : nullptr;
         FrameScript_SignalEvent(SCRIPT_EVENT_VEHICLE_UPDATE, nullptr);
 
         if (vehicleRec) {
@@ -772,8 +772,8 @@ void CVehiclePassenger_C::StopWaitingForVehicleTransitionAnim() {
     this->m_flags &= ~VEHICLE_PASSENGER_FLAGS::VEHICLE_PASSENGER_FLAG_WAITING_FOR_TRANSITION_ANIM;
     CGUnit_C* unit = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(this->m_transitionAnimVehicleGuid, TYPE_UNIT, __FILE__, __LINE__));
 
-    if (unit && unit->m_vehicle) {
-        unit->m_vehicle->UninstallBoneAnimListener(this->m_unit->m_obj->m_guid);
+    if (unit && unit->State().m_vehicle) {
+        unit->State().m_vehicle->UninstallBoneAnimListener(this->m_unit->m_obj->m_guid);
     }
 
     if (this->m_vehicleAnimDeferredSpline) {
@@ -811,9 +811,9 @@ void CVehiclePassenger_C::Init(CGUnit_C* unit) {
 
     if (transport.IsVehicle() || transport.IsPlayer()) {
         CGUnit_C* vehicle = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(transport, TYPE_UNIT, __FILE__, __LINE__));
-        uint8_t seat = unit->m_movement->m_transportSeat;
+        uint8_t seat = unit->State().m_movement->m_transportSeat;
         unit->VehiclePassengerOnUpdateTransport(transport, seat, 1);
-        CVehiclePassenger_C* passenger = unit->m_vehiclePassenger;
+        CVehiclePassenger_C* passenger = unit->State().m_vehiclePassenger;
 
         if (passenger) {
             passenger->SetState(TRANSITION_STATE::STATE_RIDING, vehicle, seat, passenger->m_seatRec, FrameTime::s_curTimeMs, transport);
@@ -876,8 +876,8 @@ void CVehiclePassenger_C::ExecutePendingRescueTransitions() {
         VehiclePassengerRescueTransition& transition = CVehiclePassenger_C::s_rescueTransitions->m_data[i];
         CGUnit_C* unit = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(transition.m_passengerGuid, TYPE_UNIT, __FILE__, __LINE__));
 
-        if (unit && unit->m_vehiclePassenger) {
-            unit->m_vehiclePassenger->BeginTransition(transition.m_vehicleGuid, transition.m_seat, transition.m_instant);
+        if (unit && unit->State().m_vehiclePassenger) {
+            unit->State().m_vehiclePassenger->BeginTransition(transition.m_vehicleGuid, transition.m_seat, transition.m_instant);
         }
     }
 
@@ -973,8 +973,8 @@ void CVehiclePassenger_C::SetState(TRANSITION_STATE state, CGUnit_C* vehicle, ui
         if (this->m_seat < MAX_VEHICLE_SEATS) {
             CGUnit_C* vehicleUnit = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(this->m_vehicleGuid, TYPE_UNIT, __FILE__, __LINE__));
 
-            if (vehicleUnit && vehicleUnit->m_vehicle) {
-                vehicleUnit->m_vehicle->OnPassengerStopMirroringAnims(this->m_seat);
+            if (vehicleUnit && vehicleUnit->State().m_vehicle) {
+                vehicleUnit->State().m_vehicle->OnPassengerStopMirroringAnims(this->m_seat);
             }
         }
 
@@ -983,11 +983,11 @@ void CVehiclePassenger_C::SetState(TRANSITION_STATE state, CGUnit_C* vehicle, ui
 
     if (this->m_state == TRANSITION_STATE::STATE_RIDING && this->m_boneAnimGuid) {
         CGUnit_C* boneUnit = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(this->m_boneAnimGuid, TYPE_UNIT, __FILE__, __LINE__));
-        CVehicle_C* boneVehicle = boneUnit ? boneUnit->m_vehicle : nullptr;
+        CVehicle_C* boneVehicle = boneUnit ? boneUnit->State().m_vehicle : nullptr;
 
         if (boneVehicle) {
-            if (vehicle && vehicle->m_vehicle) {
-                VehicleSeatRec* oldSeat = vehicle->m_vehicle->GetVehicleSeatRec(this->m_seat);
+            if (vehicle && vehicle->State().m_vehicle) {
+                VehicleSeatRec* oldSeat = vehicle->State().m_vehicle->GetVehicleSeatRec(this->m_seat);
 
                 if (oldSeat && (oldSeat->m_flags & VEHICLE_SEAT_FLAGS::VEHICLE_SEAT_FLAG_HAS_VEHICLE_RIDE_ANIM)) {
                     boneVehicle->RemoveBoneAnimListener(oldSeat->m_vehicleEnterAnimBone, this->m_unit->m_obj->m_guid);
@@ -1018,7 +1018,7 @@ void CVehiclePassenger_C::SetState(TRANSITION_STATE state, CGUnit_C* vehicle, ui
                     float facing = this->m_unit->GetSmoothFacing();
                     this->m_smoothFacing = facing;
                     this->m_startFacing = facing;
-                    this->m_startTargetFacing = this->m_unit->m_facing->m_smoothTarget.m_value;
+                    this->m_startTargetFacing = this->m_unit->State().m_facing->m_smoothTarget.m_value;
                     break;
                 }
 
@@ -1065,32 +1065,32 @@ void CVehiclePassenger_C::SetState(TRANSITION_STATE state, CGUnit_C* vehicle, ui
             model->DetachFromParent();
         }
 
-        C3Vector normal = this->m_unit->m_movement->GetGroundNormal();
+        C3Vector normal = this->m_unit->State().m_movement->GetGroundNormal();
         float scale = this->m_unit->GetTrueScale();
         float facing = this->m_unit->GetFacing();
         model->SetWorldTransform(this->m_unit->GetPosition(), facing, scale, normal, CM2Model::USE_MODEL_ALIGNMENT);
     }
 
     if (model) {
-        uint32_t ignoreParentEmissive = !(this->m_unit->m_unit->unitFieldFlags & UNIT_FLAGS::UNIT_FLAG_UNINTERACTIBLE) && (!seatRec || !(seatRec->m_flags & VEHICLE_SEAT_FLAGS::VEHICLE_SEAT_FLAG_PASSENGER_NOT_SELECTABLE)) && state;
+        uint32_t ignoreParentEmissive = !(this->m_unit->Fields().unitFieldFlags & UNIT_FLAGS::UNIT_FLAG_UNINTERACTIBLE) && (!seatRec || !(seatRec->m_flags & VEHICLE_SEAT_FLAGS::VEHICLE_SEAT_FLAG_PASSENGER_NOT_SELECTABLE)) && state;
         model->m_runtimeFlags ^= (model->m_runtimeFlags ^ (ignoreParentEmissive << M2_BITS::M2_BIT_IGNORE_PARENT_EMISSIVE)) & M2_FLAGS::M2_IGNORE_PARENT_EMISSIVE;
     }
 
     this->m_startTime = time;
 
-    if (this->m_unit->m_unit->unitFieldHealth > 0) {
+    if (this->m_unit->Fields().unitFieldHealth > 0) {
         this->m_unit->ResetKeyBoneSequences();
     } else if (this->m_state != TRANSITION_STATE::STATE_EXITING && (state == TRANSITION_STATE::STATE_EXITING || !state)) {
         this->m_unit->OnDeathAnimate();
     }
 
-    if (this->m_state == TRANSITION_STATE::STATE_EXITING && !state && this->m_unit->m_unit->unitFieldHealth > 0) {
+    if (this->m_state == TRANSITION_STATE::STATE_EXITING && !state && this->m_unit->Fields().unitFieldHealth > 0) {
         uint32_t anim;
 
         if (seatRec) {
             anim = seatRec->m_exitAnimEnd;
 
-            if (anim == ANIM_JUMP_END && (this->m_unit->m_movement->m_flags & MOVEMENTFLAG_HORIZONTAL_MOVE_MASK)) {
+            if (anim == ANIM_JUMP_END && (this->m_unit->State().m_movement->m_flags & MOVEMENTFLAG_HORIZONTAL_MOVE_MASK)) {
                 anim = ANIM_JUMP_LAND_RUN;
             }
         } else {
@@ -1129,7 +1129,7 @@ void CVehiclePassenger_C::SetState(TRANSITION_STATE state, CGUnit_C* vehicle, ui
         this->m_flags &= ~VEHICLE_PASSENGER_FLAGS::VEHICLE_PASSENGER_FLAG_HIDDEN_BY_SEAT;
     }
 
-    if (this->m_state && this->m_unit->m_unit->unitFieldHealth > 0) {
+    if (this->m_state && this->m_unit->Fields().unitFieldHealth > 0) {
         if (!keepAnimFlags) {
             this->m_flags &= ~VEHICLE_PASSENGER_FLAGS::VEHICLE_PASSENGER_FLAG_ANIM_START_DONE_MASK;
         }
@@ -1145,7 +1145,7 @@ void CVehiclePassenger_C::SetState(TRANSITION_STATE state, CGUnit_C* vehicle, ui
     WOWGUID guid = sliderUnit->m_obj->m_guid;
 
     if (CGUnit_C::s_activeMover == guid || ((sliderUnit = vehicle) != nullptr && CGUnit_C::s_activeMover == vehicle->m_obj->m_guid)) {
-        CGUnit_C::UpdateVehicleUISliders(sliderUnit, sliderUnit->m_vehicle ? sliderUnit->m_vehicle->m_vehicleRec : nullptr);
+        CGUnit_C::UpdateVehicleUISliders(sliderUnit, sliderUnit->State().m_vehicle ? sliderUnit->State().m_vehicle->m_vehicleRec : nullptr);
     }
 
     CGCamera* camera = CGWorldFrame::GetActiveCamera();
@@ -1161,7 +1161,7 @@ void CVehiclePassenger_C::SetState(TRANSITION_STATE state, CGUnit_C* vehicle, ui
     }
 
     this->m_flags &= ~VEHICLE_PASSENGER_FLAGS::VEHICLE_PASSENGER_FLAG_END_VALUES_COMPUTED;
-    CVehicle_C* vehicleObject = vehicle ? vehicle->m_vehicle : nullptr;
+    CVehicle_C* vehicleObject = vehicle ? vehicle->State().m_vehicle : nullptr;
 
     if (this->m_state == TRANSITION_STATE::STATE_RIDING
         && vehicleObject
@@ -1188,7 +1188,7 @@ void CVehiclePassenger_C::SetState(TRANSITION_STATE state, CGUnit_C* vehicle, ui
 }
 
 void CVehiclePassenger_C::ComputeModelTransform(C44Matrix& matrix, CM2Model*& model, CGUnit_C* vehicle, const VehicleSeatRec* seat, uint32_t attachment, float facing) {
-    CVehiclePassenger_C* vehiclePassenger = vehicle->m_vehiclePassenger;
+    CVehiclePassenger_C* vehiclePassenger = vehicle->State().m_vehiclePassenger;
     float vehicleFacing = vehiclePassenger ? vehiclePassenger->GetLockedWorldFacing() : vehicle->GetFacing();
 
     if (this->m_flags & VEHICLE_PASSENGER_FLAGS::VEHICLE_PASSENGER_FLAG_WORLD_FACING_LOCKED) {
@@ -1249,7 +1249,7 @@ void CVehiclePassenger_C::ComputeModelTransform(C44Matrix& matrix, CM2Model*& mo
 
     C44Matrix world;
     C3Vector position;
-    vehiclePassenger = vehicle->m_vehiclePassenger;
+    vehiclePassenger = vehicle->State().m_vehiclePassenger;
 
     if (vehiclePassenger && vehiclePassenger->m_state && vehiclePassenger->m_state != TRANSITION_STATE::STATE_RIDING) {
         CM2Model* vehicleModel = model;
@@ -1262,7 +1262,7 @@ void CVehiclePassenger_C::ComputeModelTransform(C44Matrix& matrix, CM2Model*& mo
     world.d0 = position.x;
     world.d1 = position.y;
     world.d2 = position.z;
-    vehiclePassenger = vehicle->m_vehiclePassenger;
+    vehiclePassenger = vehicle->State().m_vehiclePassenger;
     world.RotateAroundZ(vehiclePassenger && vehiclePassenger->m_state && vehiclePassenger->m_state != TRANSITION_STATE::STATE_RIDING ? vehiclePassenger->m_smoothFacing : vehicleFacing);
     matrix *= world;
     model = nullptr;
@@ -1280,7 +1280,7 @@ void CVehiclePassenger_C::ComputeSeatPos(CGUnit_C* vehicle, CM2Model* model, Veh
     if ((this->m_flags & VEHICLE_PASSENGER_FLAGS::VEHICLE_PASSENGER_FLAG_SEAT_OFFSET_COMPUTED)
         && (this->m_flags & VEHICLE_PASSENGER_FLAGS::VEHICLE_PASSENGER_FLAG_HAS_PASSENGER_ATTACHMENT)) {
         C44Matrix matrix;
-        float facing = (this->m_state == TRANSITION_STATE::STATE_EXIT_DELAY || this->m_state == TRANSITION_STATE::STATE_EXITING) ? this->m_startTargetFacing : this->m_unit->m_facing->m_smoothTarget.m_value;
+        float facing = (this->m_state == TRANSITION_STATE::STATE_EXIT_DELAY || this->m_state == TRANSITION_STATE::STATE_EXITING) ? this->m_startTargetFacing : this->m_unit->State().m_facing->m_smoothTarget.m_value;
         this->ComputeModelTransform(matrix, model, vehicle, seat, attachment, facing);
         position.x = matrix.d0;
         position.y = matrix.d1;
@@ -1297,7 +1297,7 @@ void CVehiclePassenger_C::ComputeSeatPos(CGUnit_C* vehicle, CM2Model* model, Veh
 
     if (model->HasAttachment(attachment)) {
         position *= model->GetAttachmentWorldTransform(attachment);
-        CVehiclePassenger_C* vehiclePassenger = vehicle->m_vehiclePassenger;
+        CVehiclePassenger_C* vehiclePassenger = vehicle->State().m_vehiclePassenger;
 
         if (!vehiclePassenger || !vehiclePassenger->m_state || vehiclePassenger->m_state == TRANSITION_STATE::STATE_RIDING) {
             C44Matrix animated = model->GetAnimatedWorldTransform();
@@ -1324,7 +1324,7 @@ void CVehiclePassenger_C::ComputeSeatPos(CGUnit_C* vehicle, CM2Model* model, Veh
             }
         }
     } else {
-        CVehiclePassenger_C* vehiclePassenger = vehicle->m_vehiclePassenger;
+        CVehiclePassenger_C* vehiclePassenger = vehicle->State().m_vehiclePassenger;
 
         if (vehiclePassenger && vehiclePassenger->m_state && vehiclePassenger->m_state != TRANSITION_STATE::STATE_RIDING) {
             position *= model->GetAnimatedWorldTransform();
@@ -1448,7 +1448,7 @@ void CVehiclePassenger_C::ComputeEndPos(CGUnit_C* vehicle, VehicleSeatRec* seat,
 
 void CVehiclePassenger_C::OnReloadUI() {
     CGUnit_C* player = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
-    CVehiclePassenger_C* passenger = player->m_vehiclePassenger;
+    CVehiclePassenger_C* passenger = player->State().m_vehiclePassenger;
 
     if (!passenger || !passenger->m_state) {
         return;
@@ -1462,13 +1462,13 @@ void CVehiclePassenger_C::OnReloadUI() {
         return;
     }
 
-    VehicleRec* vehicleRec = vehicle->m_vehicle ? vehicle->m_vehicle->m_vehicleRec : nullptr;
+    VehicleRec* vehicleRec = vehicle->State().m_vehicle ? vehicle->State().m_vehicle->m_vehicleRec : nullptr;
 
     if (!vehicleRec) {
         return;
     }
 
-    uint8_t seat = player->m_movement->m_transportSeat;
+    uint8_t seat = player->State().m_movement->m_transportSeat;
 
     if (seat >= 8) {
         return;
@@ -1480,7 +1480,7 @@ void CVehiclePassenger_C::OnReloadUI() {
         return;
     }
 
-    int32_t state = player->m_vehiclePassenger->m_state;
+    int32_t state = player->State().m_vehiclePassenger->m_state;
 
     if (state <= TRANSITION_STATE::STATE_NONE) {
         return;
@@ -1685,8 +1685,8 @@ void CVehiclePassenger_C::ComputeEndValues(CGUnit_C* vehicle, VehicleSeatRec* se
 
     this->m_arcScale = arcScale;
 
-    if (this->m_unit->m_vehicleCamera) {
-        this->m_unit->m_vehicleCamera->OnPassengerTransitionMotionBegin(time, CMath::fint_(duration * 1000.0f));
+    if (this->m_unit->State().m_vehicleCamera) {
+        this->m_unit->State().m_vehicleCamera->OnPassengerTransitionMotionBegin(time, CMath::fint_(duration * 1000.0f));
     }
 
     this->UpdateBlend(time, seatRec);
@@ -1722,7 +1722,7 @@ void CVehiclePassenger_C::UpdateModel() {
             model->DetachFromParent();
         }
 
-        C3Vector normal = this->m_unit->m_movement->GetGroundNormal();
+        C3Vector normal = this->m_unit->State().m_movement->GetGroundNormal();
         float scale = this->m_unit->GetTrueScale();
         float facing = this->m_unit->GetFacing();
         model->SetWorldTransform(this->m_unit->GetPosition(), facing, scale, normal, CM2Model::USE_MODEL_ALIGNMENT);
@@ -1750,7 +1750,7 @@ void CVehiclePassenger_C::UpdateModel() {
         position = this->m_unit->GetPosition();
         facing = this->m_unit->GetFacing();
         scale = this->m_unit->GetTrueScale();
-        up = this->m_unit->m_movement->GetGroundNormal();
+        up = this->m_unit->State().m_movement->GetGroundNormal();
         parent = nullptr;
         attachment = MODEL_ATTACHMENT_ID::ATTACH_SHIELD;
     } else if (this->IsInTransitionMotion()) {
@@ -1791,7 +1791,7 @@ void CVehiclePassenger_C::UpdateModel() {
 
         if (vehicleModel && vehicleModel->IsLoaded(0, 0)) {
             attachment = static_cast<uint32_t>(seatRec->m_attachmentID) >= 22 ? MODEL_ATTACHMENT_ID::ATTACH_NONE : s_seatAttachments[seatRec->m_attachmentID];
-            this->ComputeModelTransform(matrix, vehicleModel, vehicle, seatRec, attachment, this->m_unit->m_facing->m_smoothTarget.m_value);
+            this->ComputeModelTransform(matrix, vehicleModel, vehicle, seatRec, attachment, this->m_unit->State().m_facing->m_smoothTarget.m_value);
             parent = vehicleModel;
             useMatrix = 1;
         } else {
@@ -1898,8 +1898,8 @@ int32_t CVehiclePassenger_C::PostSetState(CGUnit_C* vehicle, VehicleSeatRec* sea
 
     this->m_prevState = this->m_state;
 
-    if (vehicle && vehicle->m_vehicle) {
-        vehicle->m_vehicle->UpdateFreeSeatMask();
+    if (vehicle && vehicle->State().m_vehicle) {
+        vehicle->State().m_vehicle->UpdateFreeSeatMask();
     }
 
     return this->m_state || (this->m_flags & VEHICLE_PASSENGER_FLAGS::VEHICLE_PASSENGER_FLAG_WAITING_FOR_TRANSITION_ANIM);
@@ -1962,8 +1962,8 @@ int32_t CVehiclePassenger_C::UpdateState(CGUnit_C* vehicle, VehicleSeatRec* seat
 void CVehiclePassenger_C::OnUpdateTransport(WOWGUID transport, uint8_t seat, CGUnit_C* vehicle, BOOL deferred) {
     if (transport) {
         if (vehicle) {
-            this->m_vehicleRec = vehicle->m_vehicle ? vehicle->m_vehicle->m_vehicleRec : nullptr;
-            this->m_seatRec = vehicle->m_vehicle ? vehicle->m_vehicle->GetVehicleSeatRec(seat) : nullptr;
+            this->m_vehicleRec = vehicle->State().m_vehicle ? vehicle->State().m_vehicle->m_vehicleRec : nullptr;
+            this->m_seatRec = vehicle->State().m_vehicle ? vehicle->State().m_vehicle->GetVehicleSeatRec(seat) : nullptr;
         } else {
             this->m_vehicleRec = nullptr;
             this->m_seatRec = nullptr;

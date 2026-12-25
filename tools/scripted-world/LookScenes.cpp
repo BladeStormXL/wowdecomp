@@ -394,33 +394,33 @@ static KeptFade FadeKeptBy(const CGObject_C* object) {
 
 static Kept KeptBy(const CGUnit_C* unit) {
     Kept kept = {};
-    kept.display = unit->m_appearance->m_displayInfo ? unit->m_appearance->m_displayInfo->id : 0;
-    kept.extra = unit->m_appearance->m_displayInfoExtra ? unit->m_appearance->m_displayInfoExtra->id : 0;
-    kept.modelData = unit->m_appearance->m_modelData ? unit->m_appearance->m_modelData->id : 0;
-    kept.sound = unit->m_appearance->m_soundData ? unit->m_appearance->m_soundData->m_ID : 0;
-    kept.soundOverride = unit->m_appearance->m_soundDataOverride ? unit->m_appearance->m_soundDataOverride->m_ID : 0;
-    kept.blood = unit->m_appearance->m_bloodRec ? unit->m_appearance->m_bloodRec->m_ID : 0;
-    kept.displayId = unit->m_appearance->m_displayId;
-    kept.critter = unit->m_appearance->m_critterDisplayCreatureId;
-    kept.modelScale = unit->m_appearance->m_modelScale;
-    kept.formHeldBack = unit->m_appearance->m_shapeshiftSuppressed;
-    kept.sheath = static_cast<int32_t>(unit->m_appearance->m_sheatheState);
-    kept.sheathBefore = static_cast<int32_t>(unit->m_appearance->m_previousSheatheState);
-    kept.ranged = unit->m_appearance->m_rangedWeaponModel;
-    kept.ammo = unit->m_appearance->m_ammoModel;
-    kept.ammoDisplay = unit->m_appearance->m_ammoDisplayId;
-    kept.component = unit->m_appearance->m_characterComponent;
+    kept.display = unit->State().m_appearance->m_displayInfo ? unit->State().m_appearance->m_displayInfo->id : 0;
+    kept.extra = unit->State().m_appearance->m_displayInfoExtra ? unit->State().m_appearance->m_displayInfoExtra->id : 0;
+    kept.modelData = unit->State().m_appearance->m_modelData ? unit->State().m_appearance->m_modelData->id : 0;
+    kept.sound = unit->State().m_appearance->m_soundData ? unit->State().m_appearance->m_soundData->m_ID : 0;
+    kept.soundOverride = unit->State().m_appearance->m_soundDataOverride ? unit->State().m_appearance->m_soundDataOverride->m_ID : 0;
+    kept.blood = unit->State().m_appearance->m_bloodRec ? unit->State().m_appearance->m_bloodRec->m_ID : 0;
+    kept.displayId = unit->State().m_appearance->m_displayId;
+    kept.critter = unit->State().m_appearance->m_critterDisplayCreatureId;
+    kept.modelScale = unit->State().m_appearance->m_modelScale;
+    kept.formHeldBack = unit->State().m_appearance->m_shapeshiftSuppressed;
+    kept.sheath = static_cast<int32_t>(unit->State().m_appearance->m_sheatheState);
+    kept.sheathBefore = static_cast<int32_t>(unit->State().m_appearance->m_previousSheatheState);
+    kept.ranged = unit->State().m_appearance->m_rangedWeaponModel;
+    kept.ammo = unit->State().m_appearance->m_ammoModel;
+    kept.ammoDisplay = unit->State().m_appearance->m_ammoDisplayId;
+    kept.component = unit->State().m_appearance->m_characterComponent;
     const UnitMount& mount = unit->Mount();
     kept.mountDisplay = mount.m_displayId;
     kept.mountModel = mount.m_model;
     // The scale of the last mount stays in a unit on foot, and is read only under a mount.
-    kept.mountScale = mount.m_model ? unit->m_mountScale : 0.0f;
+    kept.mountScale = mount.m_model ? unit->State().m_mountScale : 0.0f;
     kept.mountAppears = mount.m_transitionObject != nullptr;
     kept.mountSpell = mount.m_transitionSpellId;
     kept.mountAnim = mount.m_animBehaviorId;
     kept.fadesByItself = unit->m_fade->m_proceduralFadeStart != 0;
     kept.skipsMountAlpha = unit->m_fade->m_skipMountAlpha;
-    const UnitTint* tint = unit->m_tint;
+    const UnitTint* tint = unit->State().m_tint;
     kept.flash = tint != nullptr;
     kept.flashColor = tint ? (static_cast<uint32_t>(tint->m_flashColor.a) << 24 | static_cast<uint32_t>(tint->m_flashColor.r) << 16 | static_cast<uint32_t>(tint->m_flashColor.g) << 8 | tint->m_flashColor.b) : 0;
     kept.flashDelay = tint ? tint->m_flashDelay : 0;
@@ -562,7 +562,7 @@ static void Appears(uint64_t guid, bool running) {
 static int32_t MountNeeded(CGUnit_C* unit, bool inRange) {
     uint64_t guid = unit->m_obj->m_guid.m_guid;
 
-    if (unit->m_unit->unitFieldMountdisplayid || s_sits.count(guid)) {
+    if (unit->Fields().unitFieldMountdisplayid || s_sits.count(guid)) {
         s_onFoot.erase(guid);
         return 1;
     }
@@ -650,9 +650,9 @@ static void CheckBoxes() {
     CheckFades();
     CheckSits();
     // Every unit has what decides how it looks, from its first frame to its last.
-    CheckBoxesOf(Ecs::BOX_APPEARANCE, "appearance", [](CGUnit_C* unit) -> void* { return unit->m_appearance; }, [](CGUnit_C*, bool) { return 1; });
-    CheckBoxesOf(Ecs::BOX_MOUNT, "mount", [](CGUnit_C* unit) -> void* { return unit->m_mount; }, MountNeeded);
-    CheckBoxesOf(Ecs::BOX_TINT, "tint", [](CGUnit_C* unit) -> void* { return unit->m_tint; }, FlashNeeded);
+    CheckBoxesOf(Ecs::BOX_APPEARANCE, "appearance", [](CGUnit_C* unit) -> void* { return unit->State().m_appearance; }, [](CGUnit_C*, bool) { return 1; });
+    CheckBoxesOf(Ecs::BOX_MOUNT, "mount", [](CGUnit_C* unit) -> void* { return unit->State().m_mount; }, MountNeeded);
+    CheckBoxesOf(Ecs::BOX_TINT, "tint", [](CGUnit_C* unit) -> void* { return unit->State().m_tint; }, FlashNeeded);
 }
 
 // What must hold once the character has left the world: nothing of any object is left. Only a fault is written.

@@ -899,7 +899,7 @@ void CGObject_C::SetBlock(int32_t i, uint32_t data) {
             STORM_ASSERT(static_cast<uint32_t>(i) < ContainerFields::TotalFields());
             break;
         case HEIR_TYPE_UNIT:
-            STORM_ASSERT(static_cast<uint32_t>(i) < CGUnit::TotalFields());
+            STORM_ASSERT(static_cast<uint32_t>(i) < UnitFields::TotalFields());
             break;
         case HEIR_TYPE_PLAYER:
             STORM_ASSERT(static_cast<uint32_t>(i) < CGPlayer::TotalFields());
@@ -1502,8 +1502,8 @@ void CGObject_C::PlaySpellVisualKit(const PlaySpellVisuaKitData& data) {
             objectPosition = this->GetRawPosition();
             transport.m_guid = this->GetTransportGUID();
 
-            if ((this->m_obj->m_type & TYPE_UNIT) && (static_cast<CGUnit_C*>(this)->m_movement->m_flags & MOVEMENTFLAG_HOVER)) {
-                objectPosition.z -= static_cast<CGUnit_C*>(this)->m_unit->unitFieldHoverheight;
+            if ((this->m_obj->m_type & TYPE_UNIT) && (static_cast<CGUnit_C*>(this)->State().m_movement->m_flags & MOVEMENTFLAG_HOVER)) {
+                objectPosition.z -= static_cast<CGUnit_C*>(this)->Fields().unitFieldHoverheight;
             }
         }
 
@@ -1635,8 +1635,8 @@ attachments:
                 objectPosition = this->GetRawPosition();
                 transport.m_guid = this->GetTransportGUID();
 
-                if ((this->m_obj->m_type & TYPE_UNIT) && (static_cast<CGUnit_C*>(this)->m_movement->m_flags & MOVEMENTFLAG_HOVER)) {
-                    objectPosition.z -= static_cast<CGUnit_C*>(this)->m_unit->unitFieldHoverheight;
+                if ((this->m_obj->m_type & TYPE_UNIT) && (static_cast<CGUnit_C*>(this)->State().m_movement->m_flags & MOVEMENTFLAG_HOVER)) {
+                    objectPosition.z -= static_cast<CGUnit_C*>(this)->Fields().unitFieldHoverheight;
                 }
             }
 

@@ -47,14 +47,14 @@ const CGUnitVirtualItem* CGUnit_C::GetParryingItem(bool offhand) const {
 }
 
 int32_t CGUnit_C::GetUnitSize() const {
-    STORM_ASSERT(m_appearance->m_displayInfo);
+    STORM_ASSERT(State().m_appearance->m_displayInfo);
 
-    STORM_ASSERT(m_appearance->m_modelData);
+    STORM_ASSERT(State().m_appearance->m_modelData);
 
-    int32_t size = this->m_appearance->m_displayInfo->sizeClass;
+    int32_t size = this->State().m_appearance->m_displayInfo->sizeClass;
 
     if (size == -1) {
-        size = this->m_appearance->m_modelData->sizeClass;
+        size = this->State().m_appearance->m_modelData->sizeClass;
     }
 
     STORM_ASSERT(size >= MONSTERSIZECLASS_SMALL);
@@ -88,7 +88,7 @@ void CGUnit_C::HandleEnvironmentDamage(ENVIRONMENTAL_DAMAGE_TYPE type, int32_t d
 }
 
 const CGUnitVirtualItem* CGUnit_C::GetAttackingWeapon(COMBATHAND hand, bool requireLoadedModel) const {
-    if (!this->m_appearance->m_sheatheState) {
+    if (!this->State().m_appearance->m_sheatheState) {
         return nullptr;
     }
 
@@ -134,11 +134,11 @@ void CGUnit_C::StopAttack() {
     message.Put(static_cast<uint32_t>(CMSG_ATTACK_STOP));
     message.Finalize();
     ClientServices::Send2(&message);
-    this->m_stopAttackSent = 1;
+    this->State().m_fight.m_stopAttackSent = 1;
 }
 
 void CGUnit_C::PlayVictimRound(const ATTACKROUNDINFO& info) {
-    if (this->m_unit->unitDynamicFlags & UNIT_DYNAMIC_FLAGS::UNIT_DYNFLAG_LOOTABLE) {
+    if (this->Fields().unitDynamicFlags & UNIT_DYNAMIC_FLAGS::UNIT_DYNFLAG_LOOTABLE) {
         return;
     }
 
@@ -193,7 +193,7 @@ void CGUnit_C::PlayVictimRound(const ATTACKROUNDINFO& info) {
 }
 
 void CGUnit_C::PlayRangedItemPull() {
-    CM2Model* ranged = this->m_appearance->m_rangedWeaponModel;
+    CM2Model* ranged = this->State().m_appearance->m_rangedWeaponModel;
 
     if (!ranged || !ranged->IsLoaded(0, 0) || !ranged->HasSequence(ANIM_ITEM_BOWPULL)) {
         return;
@@ -206,7 +206,7 @@ void CGUnit_C::PlayRangedItemPull() {
     M2BoneSequenceInfo info;
     info.m_sequenceId = INVALID_ANIMATION;
 
-    if (this->m_splitBone == KEY_BONE_SPINE_LOW) {
+    if (this->State().m_animation.m_splitBone == KEY_BONE_SPINE_LOW) {
         this->m_worldModel->GetBoneSequenceInfo(KEY_BONE_SPINE_LOW, info);
 
         if (info.m_sequenceId == INVALID_ANIMATION) {
@@ -229,8 +229,8 @@ void CGUnit_C::PlayRangedItemPull() {
 
     M2SequenceInfo sequence;
     sequence.Clear();
-    this->m_appearance->m_rangedWeaponModel->GetSequenceInfo(ANIM_ITEM_BOWPULL, 0, sequence);
-    this->m_appearance->m_rangedWeaponModel->SetBoneSequence(M2_KEY_BONE_NONE, ANIM_ITEM_BOWPULL, 0, 0, static_cast<float>(static_cast<int32_t>(sequence.m_duration)) / remaining, 1, 1);
+    this->State().m_appearance->m_rangedWeaponModel->GetSequenceInfo(ANIM_ITEM_BOWPULL, 0, sequence);
+    this->State().m_appearance->m_rangedWeaponModel->SetBoneSequence(M2_KEY_BONE_NONE, ANIM_ITEM_BOWPULL, 0, 0, static_cast<float>(static_cast<int32_t>(sequence.m_duration)) / remaining, 1, 1);
 }
 
 void CGUnit_C::OnDeathAnimate() {
@@ -290,11 +290,11 @@ void CGUnit_C::ShowBloodSpurt(const WOWGUID& attacker, int32_t large) {
 }
 
 void CGUnit_C::ShakeCameraOnHit() {
-    if (this->m_unit->unitFieldPetnumber) {
+    if (this->Fields().unitFieldPetnumber) {
         return;
     }
 
-    const CreatureModelRow* stockModel = CreatureLooks::Stock(this->m_appearance->m_displayInfo, this->m_appearance->m_modelData);
+    const CreatureModelRow* stockModel = CreatureLooks::Stock(this->State().m_appearance->m_displayInfo, this->State().m_appearance->m_modelData);
     int32_t shakeId = stockModel ? stockModel->deathThudShakeSize : 0;
 
     if (shakeId) {
@@ -389,14 +389,14 @@ void ATTACKROUNDINFO::Unpack(CDataStore& msg) {
 }
 
 void CGUnit_C::PlayCombatSpellMissEffects(uint32_t reason, const WOWGUID& source) {
-    if ((this->m_unit->unitFieldFlags2 & UNIT_FLAGS2::UNIT_FLAG2_FEIGN_DEATH) || this->GetClientStandState() == UNIT_DEAD) {
+    if ((this->Fields().unitFieldFlags2 & UNIT_FLAGS2::UNIT_FLAG2_FEIGN_DEATH) || this->GetClientStandState() == UNIT_DEAD) {
         return;
     }
 
     CGUnit_C* attacker = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(source, TYPE_UNIT, __FILE__, __LINE__));
     const CGUnitVirtualItem* weapon = nullptr;
 
-    if (attacker && attacker->m_appearance->m_sheatheState) {
+    if (attacker && attacker->State().m_appearance->m_sheatheState) {
         const CGUnitVirtualItem* item = attacker->GetVirtualItem(VIRTUAL_MONSTER_SLOT_MAINHAND, false);
         weapon = item && item->m_classID == ITEM_CLASS::ITEM_CLASS_WEAPON ? item : nullptr;
     }
@@ -558,21 +558,21 @@ void CGUnit_C::PlayVictimWorldFeedback(const ATTACKROUNDINFO& info) {
 const ATTACKROUNDINFO CGUnit_C::s_noAttackRound;
 
 ATTACKROUNDINFO& CGUnit_C::MakeAttackRound() {
-    if (!this->m_attackRound) {
-        this->m_attackRound = new UnitCombatRound();
+    if (!this->State().m_attackRound) {
+        this->State().m_attackRound = new UnitCombatRound();
 
         if (this->m_entity) {
-            bool attached = Ecs::BoxAttach(this->m_entity, Ecs::BOX_COMBAT_ROUND, this->m_attackRound);
+            bool attached = Ecs::BoxAttach(this->m_entity, Ecs::BOX_COMBAT_ROUND, this->State().m_attackRound);
             STORM_ASSERT(attached);
             static_cast<void>(attached);
         }
     }
 
-    return this->m_attackRound->m_round;
+    return this->State().m_attackRound->m_round;
 }
 
 void CGUnit_C::ReleaseAttackRoundIfOver() {
-    UnitCombatRound* round = this->m_attackRound;
+    UnitCombatRound* round = this->State().m_attackRound;
 
     if (!round || round->m_held || round->m_round.attacker.m_guid || round->m_round.victim.m_guid) {
         return;
@@ -584,7 +584,7 @@ void CGUnit_C::ReleaseAttackRoundIfOver() {
         delete round;
     }
 
-    this->m_attackRound = nullptr;
+    this->State().m_attackRound = nullptr;
 }
 
 // Keeps the round of a unit where it is while a function reads it in place: what the function calls plays sounds,
@@ -593,7 +593,7 @@ struct AttackRoundHold {
     CGUnit_C* m_unit;
     UnitCombatRound* m_round;
 
-    explicit AttackRoundHold(CGUnit_C* unit) : m_unit(unit), m_round(unit->m_attackRound) {
+    explicit AttackRoundHold(CGUnit_C* unit) : m_unit(unit), m_round(unit->State().m_attackRound) {
         if (this->m_round) {
             this->m_round->m_held++;
         }
@@ -649,26 +649,26 @@ void CGUnit_C::HandleCombatAnimEvent(uint32_t eventId, uint32_t data, const C3Ve
         case M2_EVENT_ID::PlayCustomAttackSound_AH1:
         case M2_EVENT_ID::PlayCustomAttackSound_AH2:
         case M2_EVENT_ID::PlayCustomAttackSound_AH3:
-            if (round.damage && attacker && attacker->m_appearance->m_soundData) {
+            if (round.damage && attacker && attacker->State().m_appearance->m_soundData) {
                 SE2SoundKitProperties properties;
                 properties.ResetToDefaults();
                 properties.m_group = SI2_SOUND_GROUP_IMPACT;
 
                 switch (eventId) {
                     case M2_EVENT_ID::PlayCustomAttackSound_AH0:
-                        SI2::PlaySoundKit(attacker->m_appearance->m_soundData->m_customAttack[0], position, nullptr, &properties, 0, nullptr, 1, 0);
+                        SI2::PlaySoundKit(attacker->State().m_appearance->m_soundData->m_customAttack[0], position, nullptr, &properties, 0, nullptr, 1, 0);
                         break;
 
                     case M2_EVENT_ID::PlayCustomAttackSound_AH1:
-                        SI2::PlaySoundKit(attacker->m_appearance->m_soundData->m_customAttack[1], position, nullptr, &properties, 0, nullptr, 1, 0);
+                        SI2::PlaySoundKit(attacker->State().m_appearance->m_soundData->m_customAttack[1], position, nullptr, &properties, 0, nullptr, 1, 0);
                         break;
 
                     case M2_EVENT_ID::PlayCustomAttackSound_AH2:
-                        SI2::PlaySoundKit(attacker->m_appearance->m_soundData->m_customAttack[2], position, nullptr, &properties, 0, nullptr, 1, 0);
+                        SI2::PlaySoundKit(attacker->State().m_appearance->m_soundData->m_customAttack[2], position, nullptr, &properties, 0, nullptr, 1, 0);
                         break;
 
                     case M2_EVENT_ID::PlayCustomAttackSound_AH3:
-                        SI2::PlaySoundKit(attacker->m_appearance->m_soundData->m_customAttack[3], position, nullptr, &properties, 0, nullptr, 1, 0);
+                        SI2::PlaySoundKit(attacker->State().m_appearance->m_soundData->m_customAttack[3], position, nullptr, &properties, 0, nullptr, 1, 0);
                         break;
                 }
 
@@ -728,14 +728,14 @@ void CGUnit_C::HandleCombatAnimEvent(uint32_t eventId, uint32_t data, const C3Ve
             if (this->IsActivePlayer()) {
                 SpellRec spell;
 
-                if (!g_spellDB.GetRecord(this->m_castSpellId, &spell) || !(spell.m_attributes & SPELL_ATTR0::SPELL_ATTR0_USES_RANGED_SLOT)) {
+                if (!g_spellDB.GetRecord(this->State().m_spells.m_castSpellId, &spell) || !(spell.m_attributes & SPELL_ATTR0::SPELL_ATTR0_USES_RANGED_SLOT)) {
                     if (!g_spellDB.GetRecord(Spell_C_GetAutoRepeatingSpell(), &spell) || !(spell.m_attributes & SPELL_ATTR0::SPELL_ATTR0_USES_RANGED_SLOT)) {
                         return;
                     }
                 }
             }
 
-            if (this->m_movement->m_flags & MOVEMENTFLAG_LOCOMOTION_MASK) {
+            if (this->State().m_movement->m_flags & MOVEMENTFLAG_LOCOMOTION_MASK) {
                 return;
             }
 
@@ -743,12 +743,12 @@ void CGUnit_C::HandleCombatAnimEvent(uint32_t eventId, uint32_t data, const C3Ve
             const CGUnitVirtualItem* item = this->GetVirtualItem(VIRTUAL_MONSTER_SLOT_RANGED, false);
 
             if (!item || item->m_classID != ITEM_CLASS::ITEM_CLASS_WEAPON || (item->m_subclassID != ITEM_SUBCLASS_WEAPON::ITEM_SUBCLASS_WEAPON_GUN && item->m_subclassID != ITEM_SUBCLASS_WEAPON::ITEM_SUBCLASS_WEAPON_CROSSBOW)) {
-                if (this->m_appearance->m_ammoModel && !this->m_appearance->m_ammoModel->m_attachParent) {
-                    this->m_appearance->m_ammoModel->AttachToParent(this->m_worldModel, MODEL_ATTACHMENT_ID::ATTACH_HANDARROW, nullptr, 0);
+                if (this->State().m_appearance->m_ammoModel && !this->State().m_appearance->m_ammoModel->m_attachParent) {
+                    this->State().m_appearance->m_ammoModel->AttachToParent(this->m_worldModel, MODEL_ATTACHMENT_ID::ATTACH_HANDARROW, nullptr, 0);
                 }
             }
 
-            this->m_animFlags |= UNIT_ANIM_FLAGS::UNIT_ANIM_FLAG_RANGED_WEAPON_LOADED;
+            this->State().m_animation.m_animFlags |= UNIT_ANIM_FLAGS::UNIT_ANIM_FLAG_RANGED_WEAPON_LOADED;
             return;
         }
 
@@ -759,26 +759,26 @@ void CGUnit_C::HandleCombatAnimEvent(uint32_t eventId, uint32_t data, const C3Ve
             return;
 
         case M2_EVENT_ID::CombatDefense_CPP: {
-            if (!target || (target->m_unit->unitFieldFlags2 & UNIT_FLAGS2::UNIT_FLAG2_FEIGN_DEATH) || target->GetClientStandState() == UNIT_DEAD) {
+            if (!target || (target->Fields().unitFieldFlags2 & UNIT_FLAGS2::UNIT_FLAG2_FEIGN_DEATH) || target->GetClientStandState() == UNIT_DEAD) {
                 return;
             }
 
             VICTIMSTATES victimState = round.victimState;
 
             if (victimState == VS_PARRY) {
-                if (!target->m_stats || !(target->m_stats->m_typeFlags & CREATURE_TYPE_FLAGS::CREATURE_TYPE_FLAG_NO_DODGE_PARRY_BLOCK_ANIMS)) {
+                if (!target->State().m_stats || !(target->State().m_stats->m_typeFlags & CREATURE_TYPE_FLAGS::CREATURE_TYPE_FLAG_NO_DODGE_PARRY_BLOCK_ANIMS)) {
                     target->PlayParryAnimation();
                 }
 
                 round.hitInfo &= ~HIT_INFO_FLAGS::HIT_INFO_FLAG_AFFECTS_VICTIM;
             } else if (victimState == VS_DODGE || victimState == VS_DEFLECT) {
-                if (!target->m_stats || !(target->m_stats->m_typeFlags & CREATURE_TYPE_FLAGS::CREATURE_TYPE_FLAG_NO_DODGE_PARRY_BLOCK_ANIMS)) {
+                if (!target->State().m_stats || !(target->State().m_stats->m_typeFlags & CREATURE_TYPE_FLAGS::CREATURE_TYPE_FLAG_NO_DODGE_PARRY_BLOCK_ANIMS)) {
                     target->PlayBaseAnimation(ANIM_DODGE, ANIM_PLAY_FLAGS::PLAY_NONE);
                 }
 
                 round.hitInfo &= ~HIT_INFO_FLAGS::HIT_INFO_FLAG_AFFECTS_VICTIM;
             } else if (round.blocked) {
-                if (!target->m_stats || !(target->m_stats->m_typeFlags & CREATURE_TYPE_FLAGS::CREATURE_TYPE_FLAG_NO_DODGE_PARRY_BLOCK_ANIMS)) {
+                if (!target->State().m_stats || !(target->State().m_stats->m_typeFlags & CREATURE_TYPE_FLAGS::CREATURE_TYPE_FLAG_NO_DODGE_PARRY_BLOCK_ANIMS)) {
                     target->PlayBaseAnimation(ANIM_SHIELD_BLOCK, ANIM_PLAY_FLAGS::PLAY_NONE);
                 }
 
@@ -794,9 +794,9 @@ void CGUnit_C::HandleCombatAnimEvent(uint32_t eventId, uint32_t data, const C3Ve
 }
 
 void CGUnit_C::OnAttackStop(uint64_t previousTarget, int32_t nowDead) {
-    this->m_combat.m_attacking = WOWGUID{ 0 };
-    this->m_combat.m_attackSent = 0;
-    this->m_stopAttackSent = 0;
+    this->State().m_fight.m_combat.m_attacking = WOWGUID{ 0 };
+    this->State().m_fight.m_combat.m_attackSent = 0;
+    this->State().m_fight.m_stopAttackSent = 0;
     this->ClearAttackRound();
 
     if (!previousTarget || !nowDead) {
@@ -806,10 +806,10 @@ void CGUnit_C::OnAttackStop(uint64_t previousTarget, int32_t nowDead) {
     CGUnit_C* unit = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(WOWGUID{ previousTarget }, TYPE_UNIT, __FILE__, __LINE__));
 
     if (unit) {
-        this->m_clientFlags |= UNIT_CLIENT_FLAGS::UNIT_CLIENT_FLAG_SCRIPTED_FACING;
+        this->State().m_clientFlags |= UNIT_CLIENT_FLAGS::UNIT_CLIENT_FLAG_SCRIPTED_FACING;
         C3Vector targetPosition = unit->GetPosition();
         C3Vector position = this->GetPosition();
-        this->m_facing->m_scriptedFacing = CalculateFacingTo(&position, &targetPosition);
+        this->State().m_facing->m_scriptedFacing = CalculateFacingTo(&position, &targetPosition);
     }
 }
 
@@ -828,7 +828,7 @@ int32_t Packet_Group_29(void* param, NETMESSAGE msgId, uint32_t time, CDataStore
                 return 0;
             }
 
-            unit->m_combat.m_attackSent = 0;
+            unit->State().m_fight.m_combat.m_attackSent = 0;
             unit->SetAttacking(victim);
 
             if (!unit->IsActivePlayer()) {
@@ -883,11 +883,11 @@ int32_t Packet_Group_29(void* param, NETMESSAGE msgId, uint32_t time, CDataStore
             CGUnit_C* attacker = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(info.attacker, TYPE_UNIT, __FILE__, __LINE__));
 
             if (attacker) {
-                if (attacker->m_appearance->m_sheatheState != WEAPONMODE_NORMALMODE) {
+                if (attacker->State().m_appearance->m_sheatheState != WEAPONMODE_NORMALMODE) {
                     attacker->SetSheatheState(WEAPONMODE_NORMALMODE, TRUE, FALSE);
                 }
 
-                attacker->m_combat.m_attackSent = 0;
+                attacker->State().m_fight.m_combat.m_attackSent = 0;
                 attacker->ClearAttackRound();
                 attacker->MakeAttackRound() = info;
                 CGUnit_C* victim = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(info.victim, TYPE_UNIT, __FILE__, __LINE__));

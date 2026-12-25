@@ -211,7 +211,7 @@ WOWGUID CGBattlefieldInfo::GetArenaOpponentPet(uint32_t index) {
     CGUnit_C* unit = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(CGBattlefieldInfo::m_arenaOpponents[index], TYPE_UNIT, __FILE__, __LINE__));
 
     if (unit) {
-        CGUnitData* data = unit->m_unit;
+        CGUnitData* data = &unit->Fields();
         return data->unitFieldCharm ? data->unitFieldCharm : data->unitFieldSummon;
     }
 
@@ -326,7 +326,7 @@ void CGBattlefieldInfo::OnArenaUnitDestroyed(const WOWGUID& guid) {
             CGUnit_C* unit = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(opponent, TYPE_UNIT, __FILE__, __LINE__));
 
             if (unit) {
-                const WOWGUID& pet = unit->m_unit->unitFieldCharm.m_guid ? unit->m_unit->unitFieldCharm : unit->m_unit->unitFieldSummon;
+                const WOWGUID& pet = unit->Fields().unitFieldCharm.m_guid ? unit->Fields().unitFieldCharm : unit->Fields().unitFieldSummon;
 
                 if (pet == guid) {
                     SStrPrintf(token, sizeof(token), "arenapet%d", i + 1);
@@ -1414,7 +1414,7 @@ void CGBattlefieldInfo::OnArenaUnitOutOfRange(const WOWGUID& guid) {
             CGUnit_C* unit = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(opponent, TYPE_UNIT, __FILE__, __LINE__));
 
             if (unit) {
-                CGUnitData* data = unit->m_unit;
+                CGUnitData* data = &unit->Fields();
                 const WOWGUID& pet = data->unitFieldCharm ? data->unitFieldCharm : data->unitFieldSummon;
 
                 if (pet == guid) {
@@ -1664,7 +1664,7 @@ void CGBattlefieldInfo::RequestBattlegroundInstanceInfo(uint32_t index) {
     msg.Put(static_cast<uint8_t>(1));
     uint8_t flag;
 
-    if (player->m_unit->unitFieldLevel >= player->m_player->m_playerFieldMaxLevel) {
+    if (player->Fields().unitFieldLevel >= player->m_player->m_playerFieldMaxLevel) {
         flag = 0;
     } else {
         flag = (player->m_player->playerFlags & PLAYER_FLAGS::PLAYER_FLAG_NO_XP_GAIN) != 0;
@@ -2381,7 +2381,7 @@ static int32_t Script_GetBattlefieldInfo(lua_State* L) {
     lua_pushnumber(L, rec->m_maxGroupSize);
     int32_t bracket;
 
-    if (CGBattlefieldInfo::GetBracketForLevel(player->m_unit->unitFieldLevel, rec, &bracket)) {
+    if (CGBattlefieldInfo::GetBracketForLevel(player->Fields().unitFieldLevel, rec, &bracket)) {
         lua_pushnumber(L, 1.0);
     } else {
         lua_pushnil(L);
@@ -2424,7 +2424,7 @@ static int32_t Script_GetBattlegroundInfo(lua_State* L) {
     lua_pushstring(L, rec->m_name);
     int32_t bracket;
 
-    if (CGBattlefieldInfo::GetBracketForLevel(player->m_unit->unitFieldLevel, rec, &bracket)) {
+    if (CGBattlefieldInfo::GetBracketForLevel(player->Fields().unitFieldLevel, rec, &bracket)) {
         lua_pushnumber(L, 1.0);
     } else {
         lua_pushnil(L);
@@ -2617,7 +2617,7 @@ static int32_t Script_GetBattlefieldVehicleInfo(lua_State* L) {
     lua_pushnumber(L, x);
     lua_pushnumber(L, y);
     lua_pushstring(L, unit->GetUnitName(nullptr, true));
-    lua_pushboolean(L, (unit->m_unit->unitFieldFlags & UNIT_FLAGS::UNIT_FLAG_POSSESSED) != 0);
+    lua_pushboolean(L, (unit->Fields().unitFieldFlags & UNIT_FLAGS::UNIT_FLAG_POSSESSED) != 0);
 
     if (hasType) {
         lua_pushstring(L, s_vehicleTypes[vehicle->m_uiLocomotionType]);
@@ -2653,7 +2653,7 @@ static int32_t Script_AcceptBattlefieldPort(lua_State* L) {
     CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
 
     if (player && accept && !IsCurrentMapArena()) {
-        if (player->m_unit->unitFieldFlags & UNIT_FLAGS::UNIT_FLAG_PET_IN_COMBAT) {
+        if (player->Fields().unitFieldFlags & UNIT_FLAGS::UNIT_FLAG_PET_IN_COMBAT) {
             CGGameUI::DisplayError(ERR_NOT_IN_COMBAT);
             lua_pushnil(L);
             return 1;
@@ -2665,7 +2665,7 @@ static int32_t Script_AcceptBattlefieldPort(lua_State* L) {
             return 1;
         }
 
-        if (player->m_movement->m_flags & MOVEMENTFLAG_FALLING) {
+        if (player->State().m_movement->m_flags & MOVEMENTFLAG_FALLING) {
             CGGameUI::DisplayError(ERR_NOT_WHILE_FALLING);
             lua_pushnil(L);
             return 1;

@@ -628,7 +628,7 @@ static void OnRightClick(CGObject_C& object) {
 
     Corpse corpse = Corpse::From(&object);
 
-    if ((player->Mount().m_displayId <= 0 || (player->m_clientFlags & UNIT_CLIENT_FLAGS::UNIT_CLIENT_FLAG_DISMOUNT_PENDING)) && corpse.Fields().IsLootable()) {
+    if ((player->Mount().m_displayId <= 0 || (player->State().m_clientFlags & UNIT_CLIENT_FLAGS::UNIT_CLIENT_FLAG_DISMOUNT_PENDING)) && corpse.Fields().IsLootable()) {
         if (player->m_obj->m_guid != CGUnit_C::s_activeMover) {
             return;
         }

@@ -230,7 +230,7 @@ void CGCalendar::EnterWorld() {
         }
 
         if (rec->m_faction >= 0) {
-            FactionTemplateRec* faction = g_factionTemplateDB.GetRecord(player->m_unit->unitFieldFactiontemplate);
+            FactionTemplateRec* faction = g_factionTemplateDB.GetRecord(player->Fields().unitFieldFactiontemplate);
             int32_t group = (faction->m_factionGroup & FACTION_GROUP_MASK_HORDE) ? 0 : ((faction->m_factionGroup & FACTION_GROUP_MASK_ALLIANCE) ? 1 : -1);
 
             if (group != rec->m_faction) {
@@ -260,7 +260,7 @@ void CGCalendar::EnterWorld() {
         }
 
         if (rec->m_faction >= 0) {
-            FactionTemplateRec* faction = g_factionTemplateDB.GetRecord(player->m_unit->unitFieldFactiontemplate);
+            FactionTemplateRec* faction = g_factionTemplateDB.GetRecord(player->Fields().unitFieldFactiontemplate);
             int32_t group = (faction->m_factionGroup & FACTION_GROUP_MASK_HORDE) ? 0 : ((faction->m_factionGroup & FACTION_GROUP_MASK_ALLIANCE) ? 1 : -1);
 
             if (group != rec->m_faction) {
@@ -1984,7 +1984,7 @@ void CGCalendar::CreatePlayerEvent() {
     }
 
     void* mem = SMemAlloc(sizeof(CGCalendarEvent), __FILE__, __LINE__, 0);
-    CGCalendar::m_curEvent = mem ? new (mem) CGCalendarEvent(player->m_obj->m_guid, player->m_unit->unitFieldLevel, 0) : nullptr;
+    CGCalendar::m_curEvent = mem ? new (mem) CGCalendarEvent(player->m_obj->m_guid, player->Fields().unitFieldLevel, 0) : nullptr;
     CGCalendar::m_selectedEvent.m_eventID = 0;
     CGCalendar::m_selectedEvent.m_startTime = 0;
     CGCalendar::m_selectedEvent.m_endTime = 0;
@@ -2038,7 +2038,7 @@ void CGCalendar::CreateGuildEvent() {
     }
 
     void* mem = SMemAlloc(sizeof(CGCalendarEvent), __FILE__, __LINE__, 0);
-    CGCalendar::m_curEvent = mem ? new (mem) CGCalendarEvent(player->m_obj->m_guid, player->m_unit->unitFieldLevel, 2) : nullptr;
+    CGCalendar::m_curEvent = mem ? new (mem) CGCalendarEvent(player->m_obj->m_guid, player->Fields().unitFieldLevel, 2) : nullptr;
     CGCalendar::m_selectedEvent.m_eventID = 0;
     CGCalendar::m_selectedEvent.m_startTime = 0;
     CGCalendar::m_selectedEvent.m_endTime = 0;

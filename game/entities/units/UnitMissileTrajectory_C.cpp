@@ -254,13 +254,13 @@ void CGUnit_C::StopMissileTrajectoryTargeting() {
 }
 
 void CGUnit_C::UpdateMissileTrajectory() {
-    if (!this->m_missileTrajectoryCastId || !this->m_missileTrajectoryStart || this->m_missileTrajectoryReleased) {
+    if (!this->State().m_trajectory.m_missileTrajectoryCastId || !this->State().m_trajectory.m_missileTrajectoryStart || this->State().m_trajectory.m_missileTrajectoryReleased) {
         return;
     }
 
-    int32_t spellId = this->m_missileTrajectorySpell;
+    int32_t spellId = this->State().m_trajectory.m_missileTrajectorySpell;
 
-    if (static_cast<int32_t>(FrameTime::s_curTimeMs - this->m_missileTrajectoryEnd - this->m_missileTrajectoryCastId) < 0) {
+    if (static_cast<int32_t>(FrameTime::s_curTimeMs - this->State().m_trajectory.m_missileTrajectoryEnd - this->State().m_trajectory.m_missileTrajectoryCastId) < 0) {
         return;
     }
 
@@ -274,7 +274,7 @@ void CGUnit_C::UpdateMissileTrajectory() {
     const SpellVisualRec* visual = this->GetAppropriateSpellVisual(&spell, visualRec, 0, 0);
     SpellVisualKitRec* kit = g_spellVisualKitDB.GetRecord(visual ? visual->m_castKit : 0);
     WOWGUID guid = this->m_obj->m_guid;
-    PendingSpellCast* cast = GetPendingSpellCast(this->m_castCount, this->m_castSpellId, guid);
+    PendingSpellCast* cast = GetPendingSpellCast(this->State().m_spells.m_castCount, this->State().m_spells.m_castSpellId, guid);
 
     if (cast && !cast->m_isTrajectoryCast && visual && visual->m_hasMissile && kit && kit->m_animID > 0 && !(visual->m_flags & SPELL_VISUAL_FLAG_FIRE_ALL_MISSILES_INSTANTLY)) {
         cast->m_data.m_targetFlags |= SPELL_TARGET_TYPE::TARGET_FLAG_DEST_LOCATION;
@@ -283,7 +283,7 @@ void CGUnit_C::UpdateMissileTrajectory() {
         cast->m_data.m_missileSpeed = 1.0f;
         TSStackArray<CGUnit_C*> targets(static_cast<CGUnit_C**>(alloca(0)), 0, 0);
         Spell_C_PlayMissileTrajectoryCastVisuals(this, cast, &spell, visual, kit, &targets, 1.0f);
-        this->m_missileTrajectoryReleased = cast->m_data.m_castCount;
+        this->State().m_trajectory.m_missileTrajectoryReleased = cast->m_data.m_castCount;
         cast->m_isTrajectoryCast = 1;
     } else {
         this->SendFinalMissileTrajectoryUpdate();
@@ -306,7 +306,7 @@ void CGUnit_C::UpdateMissileTrajectoryTargeting() {
         return;
     }
 
-    VehicleRec* vehicleRec = unit->m_vehicle ? unit->m_vehicle->m_vehicleRec : nullptr;
+    VehicleRec* vehicleRec = unit->State().m_vehicle ? unit->State().m_vehicle->m_vehicleRec : nullptr;
 
     if (!vehicleRec || !(vehicleRec->m_flags & VehicleRec::FLAGS::TRAJECTORY_MASK)) {
         return;
@@ -317,8 +317,8 @@ void CGUnit_C::UpdateMissileTrajectoryTargeting() {
     SpellRec spell;
     int32_t castSpell;
 
-    if (unit->m_castSpellId) {
-        castSpell = unit->m_castSpellId;
+    if (unit->State().m_spells.m_castSpellId) {
+        castSpell = unit->State().m_spells.m_castSpellId;
     } else if (Spell_C_GetDelayedTrajectoryCast()) {
         castSpell = Spell_C_GetDelayedTrajectoryCast()->m_data.m_spellId;
     } else {
@@ -533,7 +533,7 @@ void CGUnit_C::RenderMissileTrajectoryTargetingTexture() {
     }
 
     float facing = unit->GetFacing();
-    VehicleRec* vehicle = unit->m_vehicle ? unit->m_vehicle->m_vehicleRec : nullptr;
+    VehicleRec* vehicle = unit->State().m_vehicle ? unit->State().m_vehicle->m_vehicleRec : nullptr;
 
     if (!vehicle) {
         return;
@@ -770,7 +770,7 @@ float CMissileCollision::ComputeUnitRank(CGUnit_C* unit) {
     } else {
         int32_t mode = this->m_missile->m_flags & SPELL_MISSILE_FLAG_CREATURE_COLLISION_MASK;
 
-        if (!mode || !unit->m_stats || !(unit->m_stats->m_typeFlags & CREATURE_TYPE_FLAGS::CREATURE_TYPE_FLAG_COLLIDE_WITH_MISSILES)) {
+        if (!mode || !unit->State().m_stats || !(unit->State().m_stats->m_typeFlags & CREATURE_TYPE_FLAGS::CREATURE_TYPE_FLAG_COLLIDE_WITH_MISSILES)) {
             return -1.0f;
         }
 
@@ -783,14 +783,14 @@ float CMissileCollision::ComputeUnitRank(CGUnit_C* unit) {
         }
     }
 
-    float speed = unit->m_movement->m_runSpeed;
+    float speed = unit->State().m_movement->m_runSpeed;
 
-    if (unit->m_movement->m_swimSpeed > speed) {
-        speed = unit->m_movement->m_swimSpeed;
+    if (unit->State().m_movement->m_swimSpeed > speed) {
+        speed = unit->State().m_movement->m_swimSpeed;
     }
 
-    if (unit->m_movement->m_flightSpeed > speed) {
-        speed = unit->m_movement->m_flightSpeed;
+    if (unit->State().m_movement->m_flightSpeed > speed) {
+        speed = unit->State().m_movement->m_flightSpeed;
     }
 
     CAaSphere sphere;
@@ -912,7 +912,7 @@ int32_t CMissileCollision::MaybeAddUnitToWorkingList(WOWGUID guid, void* param) 
         return 1;
     }
 
-    CGUnit_C* root = unit->m_vehiclePassenger ? unit->m_vehiclePassenger->GetStoredRootVehicleUnit() : unit->FindRootVehicle(nullptr);
+    CGUnit_C* root = unit->State().m_vehiclePassenger ? unit->State().m_vehiclePassenger->GetStoredRootVehicleUnit() : unit->FindRootVehicle(nullptr);
 
     if (root == s_unitRankExclude) {
         return 1;
@@ -1011,7 +1011,7 @@ int32_t CGUnit_C::ComputeMissileTrajectory(const SpellRec* spell, float* pitch, 
         return 0;
     }
 
-    VehicleRec* vehicleRec = this->m_vehicle ? this->m_vehicle->m_vehicleRec : nullptr;
+    VehicleRec* vehicleRec = this->State().m_vehicle ? this->State().m_vehicle->m_vehicleRec : nullptr;
 
     if (vehicleRec && (vehicleRec->m_flags & VehicleRec::FLAGS::USE_UNIT_PITCH)) {
         *pitch = this->GetPitch();
@@ -1041,7 +1041,7 @@ int32_t CGUnit_C::ComputeMissileTrajectory(const SpellRec* spell, float* pitch, 
         this->OverrideMissileFirePos(launch, spell);
     }
 
-    float facing = this->m_vehiclePassenger ? this->m_vehiclePassenger->GetLockedWorldFacing() : this->GetFacing();
+    float facing = this->State().m_vehiclePassenger ? this->State().m_vehiclePassenger->GetLockedWorldFacing() : this->GetFacing();
     float yaw;
     uint32_t bits;
 
@@ -1077,13 +1077,13 @@ int32_t CGUnit_C::ComputeMissileTrajectory(const SpellRec* spell, float* pitch, 
     velocity.y = cosPitch * sin(yaw);
     velocity.z = sin(*pitch);
 
-    CGUnit_C* root = this->m_vehiclePassenger ? this->m_vehiclePassenger->GetStoredRootVehicleUnit() : this->FindRootVehicle(nullptr);
+    CGUnit_C* root = this->State().m_vehiclePassenger ? this->State().m_vehiclePassenger->GetStoredRootVehicleUnit() : this->FindRootVehicle(nullptr);
 
     if (!root) {
         root = this;
     }
 
-    if (!(this->m_movement->m_flags & MOVEMENTFLAG_SWIMMING_OR_FLYING_MASK) && model && (model->m_runtimeFlags & M2_FLAGS::M2_WORLD_TRANSFORM_VALID)) {
+    if (!(this->State().m_movement->m_flags & MOVEMENTFLAG_SWIMMING_OR_FLYING_MASK) && model && (model->m_runtimeFlags & M2_FLAGS::M2_WORLD_TRANSFORM_VALID)) {
         C44Matrix transform = model->GetAnimatedWorldTransform();
 
         if (transform.c2 < 1.0f) {
@@ -1125,7 +1125,7 @@ int32_t CGUnit_C::ComputeMissileTrajectory(const SpellRec* spell, float* pitch, 
         center.z = 1.0f;
     }
 
-    C3Vector normal = root->m_movement->GetGroundNormal();
+    C3Vector normal = root->State().m_movement->GetGroundNormal();
     C3Vector up;
     up.x = normal.x * center.z;
     up.y = normal.y * center.z;
@@ -1233,7 +1233,7 @@ int32_t CGUnit_C::ComputeMissileTrajectory(const SpellRec* spell, float* pitch, 
 void CGUnit_C::SendFinalMissileTrajectoryUpdate() {
     SpellRec spell;
 
-    if (!g_spellDB.GetRecord(this->m_missileTrajectorySpell, &spell)) {
+    if (!g_spellDB.GetRecord(this->State().m_trajectory.m_missileTrajectorySpell, &spell)) {
         return;
     }
 
@@ -1276,14 +1276,14 @@ void CGUnit_C::SendFinalMissileTrajectoryUpdate() {
     }
 
     WOWGUID guid = this->m_obj->m_guid;
-    PendingSpellCast* cast = GetPendingSpellCast(this->m_castCount, this->m_castSpellId, guid);
+    PendingSpellCast* cast = GetPendingSpellCast(this->State().m_spells.m_castCount, this->State().m_spells.m_castSpellId, guid);
 
     if (cast) {
         cast->m_data.m_targetFlags |= SPELL_TARGET_TYPE::TARGET_FLAG_DEST_LOCATION;
         cast->m_data.m_destPos = impact;
         cast->m_isTrajectoryCast = 1;
 
-        if (this->m_missileTrajectoryReleased) {
+        if (this->State().m_trajectory.m_missileTrajectoryReleased) {
             this->CorrectTrajectoryOfPendingMissiles(cast->m_data.m_castCount, &impact, pitch, speed, arrival);
         } else {
             cast->m_data.m_elevation = pitch;

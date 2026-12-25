@@ -361,14 +361,14 @@ static int32_t Script_OfferPetition(lua_State* L) {
 
     int32_t minLevel = petition->m_allowedMinLevel;
 
-    if (minLevel > 0 && target->m_unit->unitFieldLevel < minLevel) {
+    if (minLevel > 0 && target->Fields().unitFieldLevel < minLevel) {
         CGGameUI::DisplayError(ERR_ARENA_TEAM_TARGET_TOO_LOW_S, target->GetUnitName(nullptr, 1));
         return 0;
     }
 
     int32_t maxLevel = petition->m_allowedMaxLevel;
 
-    if (maxLevel > 0 && target->m_unit->unitFieldLevel > maxLevel) {
+    if (maxLevel > 0 && target->Fields().unitFieldLevel > maxLevel) {
         CGGameUI::DisplayError(ERR_ARENA_TEAM_TARGET_TOO_HIGH_S, target->GetUnitName(nullptr, 1));
         return 0;
     }

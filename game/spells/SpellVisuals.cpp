@@ -58,7 +58,7 @@ LightningObject::LightningObject() : refCount(1) {
 
 C3Vector LightningObject::GetCasterPosition(CGUnit_C* unit, uint32_t attachment, const C3Vector& offset, int32_t raw) {
     CM2Model* model = unit->m_worldModel;
-    C3Vector base = unit->m_vehiclePassenger ? unit->GetModelPosition() : unit->GetPosition();
+    C3Vector base = unit->State().m_vehiclePassenger ? unit->GetModelPosition() : unit->GetPosition();
     C3Vector position;
     position.x = base.x;
     position.y = base.y;
@@ -74,7 +74,7 @@ C3Vector LightningObject::GetCasterPosition(CGUnit_C* unit, uint32_t attachment,
         }
 
         if (offset.x != 0.0f || offset.y != 0.0f || offset.z != 0.0f) {
-            C3Vector transformed = offset * (unit->m_vehiclePassenger ? unit->GetModelMatrix() : unit->GetMatrix());
+            C3Vector transformed = offset * (unit->State().m_vehiclePassenger ? unit->GetModelMatrix() : unit->GetMatrix());
             position.x = transformed.x;
             position.y = transformed.y;
             position.z = unit->m_scale * unit->m_height * 0.75f + transformed.z;
@@ -86,7 +86,7 @@ C3Vector LightningObject::GetCasterPosition(CGUnit_C* unit, uint32_t attachment,
 
 C3Vector LightningObject::GetImpactPosition(CGUnit_C* unit, uint32_t spellId) {
     CM2Model* model = unit->m_worldModel;
-    C3Vector position = unit->m_vehiclePassenger ? unit->GetModelPosition() : unit->GetPosition();
+    C3Vector position = unit->State().m_vehiclePassenger ? unit->GetModelPosition() : unit->GetPosition();
     position.z = unit->GetStandHeight() * 0.75f + position.z;
     SpellRec spell;
 
@@ -120,7 +120,7 @@ C3Vector LightningObject::GetImpactPosition(CGUnit_C* unit, uint32_t spellId) {
     }
 
     if (visual->m_missileImpactOffset[0] != 0.0f || visual->m_missileImpactOffset[1] != 0.0f || visual->m_missileImpactOffset[2] != 0.0f) {
-        C44Matrix matrix = unit->m_vehiclePassenger ? unit->GetModelMatrix() : unit->GetMatrix();
+        C44Matrix matrix = unit->State().m_vehiclePassenger ? unit->GetModelMatrix() : unit->GetMatrix();
         matrix.d0 = 0.0f;
         matrix.d1 = 0.0f;
         matrix.d2 = 0.0f;
@@ -438,7 +438,7 @@ MountTransitionObject* SpellVisualsStartMountTransition(CGUnit_C* unit) {
 
     transition->m_flags = MountTransitionObject::TRANSITION_FLAGS::TRANSITION_NONE;
     transition->m_unitGuid = unit->m_obj->m_guid;
-    transition->m_groundNormal = unit->m_movement->GetGroundNormal();
+    transition->m_groundNormal = unit->State().m_movement->GetGroundNormal();
     transition->m_startTime = OsGetAsyncTimeMs();
     transition->m_eventPivot.x = 0.0f;
     transition->m_eventPivot.y = 0.0f;
@@ -523,7 +523,7 @@ void LightningObject::CreateFromSpell(CGObject_C* caster, CEffect* effect, uint3
 
         if (useLocation) {
             CGUnit_C* unit = static_cast<CGUnit_C*>(caster);
-            C44Matrix matrix = unit->m_vehiclePassenger ? unit->GetModelMatrix() : unit->GetMatrix();
+            C44Matrix matrix = unit->State().m_vehiclePassenger ? unit->GetModelMatrix() : unit->GetMatrix();
             matrix.d0 = 0.0f;
             matrix.d1 = 0.0f;
             matrix.d2 = 0.0f;
@@ -997,7 +997,7 @@ bool MountTransitionObject::Tick() {
         }
     }
 
-    C3Vector normal = unit->m_movement->GetGroundNormal();
+    C3Vector normal = unit->State().m_movement->GetGroundNormal();
 
     if (t <= this->m_jumpEnd) {
         if (t > this->m_jumpStart) {
@@ -1022,7 +1022,7 @@ bool MountTransitionObject::Tick() {
             box.b = bottom;
             box.t = top;
             float distance = 1.0f;
-            unit->m_movement->GetGroundNormal();
+            unit->State().m_movement->GetGroundNormal();
 
             if (World::Intersect(top, bottom, &hit, &distance, WORLD_QUERY_WMO_COLLISION | WORLD_QUERY_TERRAIN, nullptr)) {
                 this->m_flags |= MountTransitionObject::TRANSITION_FLAGS::TRANSITION_GROUND_HIT;

@@ -1494,7 +1494,7 @@ int32_t Items::UseItem(Item item, const WOWGUID& target, bool confirmed) {
         CGUnit_C* vehicle = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(transport, TYPE_UNIT, __FILE__, __LINE__));
 
         if (vehicle) {
-            VehicleSeatRec* seat = vehicle->GetVehicleSeatRec(player->m_movement->m_transportSeat);
+            VehicleSeatRec* seat = vehicle->GetVehicleSeatRec(player->State().m_movement->m_transportSeat);
 
             if (seat && !(seat->m_flags & VEHICLE_SEAT_FLAGS::VEHICLE_SEAT_FLAG_CAN_ATTACK)) {
                 CGGameUI::DisplayError(ERR_CLIENT_LOCKED_OUT);
@@ -1572,17 +1572,17 @@ int32_t Items::UseItem(Item item, const WOWGUID& target, bool confirmed) {
             return 0;
         }
 
-        if ((player->m_unit->unitFieldFlags & UNIT_FLAGS::UNIT_FLAG_FLEEING) && ((spell.m_attributesExE & SPELL_ATTR5::SPELL_ATTR5_ALLOW_WHILE_FLEEING) || Spell_C_CancelsFear(player, &spell, nullptr))) {
+        if ((player->Fields().unitFieldFlags & UNIT_FLAGS::UNIT_FLAG_FLEEING) && ((spell.m_attributesExE & SPELL_ATTR5::SPELL_ATTR5_ALLOW_WHILE_FLEEING) || Spell_C_CancelsFear(player, &spell, nullptr))) {
             allowed = 1;
         }
 
-        if ((player->m_unit->unitFieldFlags & UNIT_FLAGS::UNIT_FLAG_CONFUSED) && ((spell.m_attributesExE & SPELL_ATTR5::SPELL_ATTR5_ALLOW_WHILE_CONFUSED) || Spell_C_CancelsConfuse(player, &spell, nullptr))) {
+        if ((player->Fields().unitFieldFlags & UNIT_FLAGS::UNIT_FLAG_CONFUSED) && ((spell.m_attributesExE & SPELL_ATTR5::SPELL_ATTR5_ALLOW_WHILE_CONFUSED) || Spell_C_CancelsConfuse(player, &spell, nullptr))) {
             allowed = 1;
         }
 
         int32_t charmAllowed = player->IsCharmed() && Spell_C_CancelsCharm(player, &spell, nullptr) ? 1 : allowed;
 
-        if ((!(player->m_unit->unitFieldFlags & UNIT_FLAGS::UNIT_FLAG_ON_TAXI) || !(spell.m_attributes & SPELL_ATTR0::SPELL_ATTR0_ALLOW_WHILE_MOUNTED)) && !charmAllowed) {
+        if ((!(player->Fields().unitFieldFlags & UNIT_FLAGS::UNIT_FLAG_ON_TAXI) || !(spell.m_attributes & SPELL_ATTR0::SPELL_ATTR0_ALLOW_WHILE_MOUNTED)) && !charmAllowed) {
             CGGameUI::DisplayError(ERR_CLIENT_LOCKED_OUT);
             return 0;
         }

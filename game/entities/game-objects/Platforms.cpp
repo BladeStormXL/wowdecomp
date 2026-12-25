@@ -206,7 +206,7 @@ namespace Platform {
             }
 
             if (guid.IsVehicle() || guid.IsPlayer()) {
-                CVehicle_C* vehicle = static_cast<CGUnit_C*>(carried)->m_vehicle;
+                CVehicle_C* vehicle = static_cast<CGUnit_C*>(carried)->State().m_vehicle;
 
                 if (vehicle && vehicle->m_vehicleRec) {
                     vehicle->BuildWorldMatrix(&matrix);

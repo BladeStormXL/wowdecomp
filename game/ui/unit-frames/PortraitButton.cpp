@@ -117,11 +117,11 @@ void PortraitInitialize() {
 }
 
 static BOOL IsPortraitDrawable(CGUnit_C* unit) {
-    if (unit->m_clientFlags & UNIT_CLIENT_FLAGS::UNIT_CLIENT_FLAG_COMPONENT_INITIALIZATION_PENDING) {
+    if (unit->State().m_clientFlags & UNIT_CLIENT_FLAGS::UNIT_CLIENT_FLAG_COMPONENT_INITIALIZATION_PENDING) {
         return 0;
     }
 
-    if (unit->m_appearance->m_characterComponent && (!unit->m_appearance->m_characterComponent->RenderPrep(0) || (unit->m_appearance->m_characterComponent->m_flags & CCharacterComponent::FLAGS::GEOSETS_DIRTY))) {
+    if (unit->State().m_appearance->m_characterComponent && (!unit->State().m_appearance->m_characterComponent->RenderPrep(0) || (unit->State().m_appearance->m_characterComponent->m_flags & CCharacterComponent::FLAGS::GEOSETS_DIRTY))) {
         return 0;
     }
 
@@ -183,7 +183,7 @@ void UpdatePendingPortraits() {
             continue;
         }
 
-        if ((unit->m_clientFlags & UNIT_CLIENT_FLAGS::UNIT_CLIENT_FLAG_COMPONENT_INITIALIZATION_PENDING) && !unit->InitializeComponent()) {
+        if ((unit->State().m_clientFlags & UNIT_CLIENT_FLAGS::UNIT_CLIENT_FLAG_COMPONENT_INITIALIZATION_PENDING) && !unit->InitializeComponent()) {
             continue;
         }
 

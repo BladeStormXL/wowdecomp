@@ -232,7 +232,7 @@ static std::string NameOf(uint64_t guid) {
 static std::string ThreatsOf(CGUnit_C* unit) {
     std::string text;
 
-    for (UnitThreat* entry = unit->m_threats ? unit->m_threats->m_list.m_fulllist.Head() : nullptr; entry; entry = unit->m_threats->m_list.m_fulllist.Next(entry)) {
+    for (UnitThreat* entry = unit->State().m_threats ? unit->State().m_threats->m_list.m_fulllist.Head() : nullptr; entry; entry = unit->State().m_threats->m_list.m_fulllist.Next(entry)) {
         char one[96];
         snprintf(one, sizeof(one), " [%s status %u, %u%%, %d]", NameOf(entry->m_key.m_guid.m_guid).c_str(), entry->m_status, entry->m_percent, entry->m_threat);
         text += one;
@@ -270,11 +270,11 @@ static const char* const SOUND_NAMES[5] = { "the greeting", "the cry", "the orde
 
 // One of the five sounds a unit holds.
 static SI2SoundHandle* SoundOf(CGUnit_C* unit, uint32_t index) {
-    if (!unit->m_sound) {
+    if (!unit->State().m_sound) {
         return nullptr;
     }
 
-    SI2SoundHandle* const sounds[5] = { &unit->m_sound->m_npcInteract, &unit->m_sound->m_npc, &unit->m_sound->m_ai, &unit->m_sound->m_reaction, &unit->m_sound->m_loop };
+    SI2SoundHandle* const sounds[5] = { &unit->State().m_sound->m_npcInteract, &unit->State().m_sound->m_npc, &unit->State().m_sound->m_ai, &unit->State().m_sound->m_reaction, &unit->State().m_sound->m_loop };
     return sounds[index];
 }
 
@@ -362,14 +362,14 @@ static void CheckBoxesOf(Ecs::Box box, const char* name, const std::function<voi
 }
 
 static void CheckBoxesNow() {
-    CheckBoxesOf(Ecs::BOX_THREAT, "threat", [](CGUnit_C* unit) -> void* { return unit->m_threats; },
-        [](CGUnit_C* unit) { return unit->m_threats && (unit->m_threats->m_highest.m_guid || unit->m_threats->m_list.m_fulllist.Head()); });
+    CheckBoxesOf(Ecs::BOX_THREAT, "threat", [](CGUnit_C* unit) -> void* { return unit->State().m_threats; },
+        [](CGUnit_C* unit) { return unit->State().m_threats && (unit->State().m_threats->m_highest.m_guid || unit->State().m_threats->m_list.m_fulllist.Head()); });
 }
 
 static void CheckBoxesOfRound() {
-    CheckBoxesOf(Ecs::BOX_COMBAT_ROUND, "round", [](CGUnit_C* unit) -> void* { return unit->m_attackRound; },
-        [](CGUnit_C* unit) { return unit->m_attackRound && (unit->m_attackRound->m_round.attacker.m_guid || unit->m_attackRound->m_round.victim.m_guid); });
-    EachUnit([](CGUnit_C* unit, bool) { Fault(!unit->m_attackRound || !unit->m_attackRound->m_held, "no function holds the round of %s between two frames", NameOf(unit->m_obj->m_guid.m_guid).c_str()); });
+    CheckBoxesOf(Ecs::BOX_COMBAT_ROUND, "round", [](CGUnit_C* unit) -> void* { return unit->State().m_attackRound; },
+        [](CGUnit_C* unit) { return unit->State().m_attackRound && (unit->State().m_attackRound->m_round.attacker.m_guid || unit->State().m_attackRound->m_round.victim.m_guid); });
+    EachUnit([](CGUnit_C* unit, bool) { Fault(!unit->State().m_attackRound || !unit->State().m_attackRound->m_held, "no function holds the round of %s between two frames", NameOf(unit->m_obj->m_guid.m_guid).c_str()); });
 }
 
 // A sound ends by the clock of the sound card, and its box goes at the next frame its unit is drawn: a box found
@@ -377,13 +377,13 @@ static void CheckBoxesOfRound() {
 static void CheckBoxesOfSound() {
     static std::map<uint64_t, void*> s_silent;
     std::map<uint64_t, void*> silent;
-    CheckBoxesOf(Ecs::BOX_SOUND, "sound", [](CGUnit_C* unit) -> void* { return unit->m_sound; }, nullptr);
+    CheckBoxesOf(Ecs::BOX_SOUND, "sound", [](CGUnit_C* unit) -> void* { return unit->State().m_sound; }, nullptr);
     EachUnit([&](CGUnit_C* unit, bool inRange) {
-        if (unit->m_sound && unit->m_sound->IsSilent() && inRange) {
+        if (unit->State().m_sound && unit->State().m_sound->IsSilent() && inRange) {
             uint64_t guid = unit->m_obj->m_guid.m_guid;
             auto before = s_silent.find(guid);
-            Fault(before == s_silent.end() || before->second != unit->m_sound, "%s: its box of sound goes once it holds no sound", NameOf(guid).c_str());
-            silent[guid] = unit->m_sound;
+            Fault(before == s_silent.end() || before->second != unit->State().m_sound, "%s: its box of sound goes once it holds no sound", NameOf(guid).c_str());
+            silent[guid] = unit->State().m_sound;
         }
     });
     s_silent = silent;
@@ -394,13 +394,13 @@ static void CheckBoxesOfSound() {
 static void CheckBoxesOfEffects() {
     static std::map<uint64_t, void*> s_empty;
     std::map<uint64_t, void*> empty;
-    CheckBoxesOf(Ecs::BOX_EFFECTS, "effects", [](CGUnit_C* unit) -> void* { return unit->m_effects; }, nullptr);
+    CheckBoxesOf(Ecs::BOX_EFFECTS, "effects", [](CGUnit_C* unit) -> void* { return unit->State().m_effects; }, nullptr);
     EachUnit([&](CGUnit_C* unit, bool inRange) {
-        if (unit->m_effects && unit->m_effects->HoldsNone() && inRange) {
+        if (unit->State().m_effects && unit->State().m_effects->HoldsNone() && inRange) {
             uint64_t guid = unit->m_obj->m_guid.m_guid;
             auto before = s_empty.find(guid);
-            Fault(before == s_empty.end() || before->second != unit->m_effects, "%s: its box of effects goes once it holds none", NameOf(guid).c_str());
-            empty[guid] = unit->m_effects;
+            Fault(before == s_empty.end() || before->second != unit->State().m_effects, "%s: its box of effects goes once it holds none", NameOf(guid).c_str());
+            empty[guid] = unit->State().m_effects;
         }
     });
     s_empty = empty;
@@ -500,10 +500,10 @@ static void Show() {
                     }
                 }
 
-                if (const CVehicle_C* vehicle = unit->m_vehicle) {
+                if (const CVehicle_C* vehicle = unit->State().m_vehicle) {
                     std::string riders;
 
-                    for (CPassenger* passenger = unit->m_vehicle->m_passengers.Head(); passenger; passenger = unit->m_vehicle->m_passengers.Next(passenger)) {
+                    for (CPassenger* passenger = unit->State().m_vehicle->m_passengers.Head(); passenger; passenger = unit->State().m_vehicle->m_passengers.Next(passenger)) {
                         riders += " [" + NameOf(passenger->m_ownerGuid ? passenger->m_ownerGuid->m_guid : 0) + "]";
                     }
 
@@ -511,7 +511,7 @@ static void Show() {
                         vehicle->m_unit == unit ? "itself" : "ANOTHER", riders.empty() ? " nobody" : riders.c_str());
                 }
 
-                if (const CVehiclePassenger_C* passenger = unit->m_vehiclePassenger) {
+                if (const CVehiclePassenger_C* passenger = unit->State().m_vehiclePassenger) {
                     Trace("  %s%s is a passenger: of %s seat %u, on its way to %s seat %u, state %d, its unit %s", NameOf(guid).c_str(), where, NameOf(passenger->m_vehicleGuid.m_guid).c_str(), passenger->m_seat,
                         NameOf(passenger->m_transitionVehicleGuid.m_guid).c_str(), passenger->m_transitionSeat, static_cast<int32_t>(passenger->m_state), passenger->m_unit == unit ? "itself" : "ANOTHER");
                 }
@@ -546,8 +546,8 @@ static void CheckBoxes() {
     CheckBoxesOfRound();
     CheckBoxesOfSound();
     CheckBoxesOfEffects();
-    CheckBoxesOf(Ecs::BOX_VEHICLE, "vehicle", [](CGUnit_C* unit) -> void* { return unit->m_vehicle; }, [](CGUnit_C* unit) { return unit->m_vehicle != nullptr; });
-    CheckBoxesOf(Ecs::BOX_PASSENGER, "passenger", [](CGUnit_C* unit) -> void* { return unit->m_vehiclePassenger; }, [](CGUnit_C* unit) { return unit->m_vehiclePassenger != nullptr; });
+    CheckBoxesOf(Ecs::BOX_VEHICLE, "vehicle", [](CGUnit_C* unit) -> void* { return unit->State().m_vehicle; }, [](CGUnit_C* unit) { return unit->State().m_vehicle != nullptr; });
+    CheckBoxesOf(Ecs::BOX_PASSENGER, "passenger", [](CGUnit_C* unit) -> void* { return unit->State().m_vehiclePassenger; }, [](CGUnit_C* unit) { return unit->State().m_vehiclePassenger != nullptr; });
 }
 
 static void TellNewUnits();

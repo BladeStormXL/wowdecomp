@@ -162,7 +162,7 @@ void CGNamePlateFrame::HideCastBar() {
 }
 
 static int32_t GetAdjustedLevel(CGPlayer_C* player, CGUnit_C* unit) {
-    int32_t level = static_cast<int32_t>(unit->m_unit->unitFieldLevel);
+    int32_t level = static_cast<int32_t>(unit->Fields().unitFieldLevel);
 
     if (level <= 0 || !player) {
         return level;
@@ -327,7 +327,7 @@ void CGNamePlateFrame::UpdateColorDisplay(CGUnit_C* unit) {
     CGUnit_C* player = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
 
     if (g_ShowClassColorInNameplateCVar->m_intValue && (unit->m_obj->m_type & TYPE_PLAYER) && unit->IsHatedTowards(player)) {
-        this->m_healthBarColor = s_classColors[unit->m_unit->classId];
+        this->m_healthBarColor = s_classColors[unit->Fields().classId];
     } else if (unit->IsHatedTowards(player)) {
         this->m_healthBarColor = s_hostileColor;
     } else if (unit->m_obj->m_type & TYPE_PLAYER) {
@@ -350,7 +350,7 @@ void CGNamePlateFrame::UpdateLevelDisplay(CGUnit_C* unit) {
 
     int32_t level = GetAdjustedLevel(player, unit);
 
-    if (unit->IsBossMob() || ((unit->UnitReaction(player) > UNIT_REACTION_HOSTILE || !CGPlayer_C::UnitIsTrivial(unit)) && unit->IsHatedTowards(player) && static_cast<int32_t>(player->m_unit->unitFieldLevel) <= level - 10)) {
+    if (unit->IsBossMob() || ((unit->UnitReaction(player) > UNIT_REACTION_HOSTILE || !CGPlayer_C::UnitIsTrivial(unit)) && unit->IsHatedTowards(player) && static_cast<int32_t>(player->Fields().unitFieldLevel) <= level - 10)) {
         this->m_levelText->m_shown = 0;
         this->m_levelText->HideThis();
         this->m_targetingFrameSkull->m_shown = 1;
@@ -366,7 +366,7 @@ void CGNamePlateFrame::UpdateLevelDisplay(CGUnit_C* unit) {
         return;
     }
 
-    this->m_levelText->SetVertexColor(*GetDifficultyColor(level, player->m_unit->unitFieldLevel));
+    this->m_levelText->SetVertexColor(*GetDifficultyColor(level, player->Fields().unitFieldLevel));
 
     char text[32];
     SStrPrintf(text, sizeof(text), "%d", level);

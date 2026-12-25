@@ -104,7 +104,7 @@ VehicleSeatRec* CVehicle_C::GetVehicleSeatRec(uint8_t seat) const {
 }
 
 BOOL CVehicle_C::IsSuppressingCameraPitchWhileMouseAiming() const {
-    if (!(this->m_unit->m_movement->m_flags & (MOVEMENTFLAG_SWIMMING | MOVEMENTFLAG_FLYING)) && this->m_vehicleRec && (this->m_vehicleRec->m_flags & VehicleRec::FLAGS::MOUSE_AIM_CAMERA_PITCH_MASK) == VehicleRec::FLAGS::ALLOW_CAMERA_PITCH_INPUT) {
+    if (!(this->m_unit->State().m_movement->m_flags & (MOVEMENTFLAG_SWIMMING | MOVEMENTFLAG_FLYING)) && this->m_vehicleRec && (this->m_vehicleRec->m_flags & VehicleRec::FLAGS::MOUSE_AIM_CAMERA_PITCH_MASK) == VehicleRec::FLAGS::ALLOW_CAMERA_PITCH_INPUT) {
         return 1;
     }
 
@@ -127,7 +127,7 @@ BOOL CVehicle_C::HasHighPriorityCastingAnim() const {
     if (this->m_vehicleRec && (this->m_vehicleRec->m_flags & VehicleRec::FLAGS::HIGH_PRIORITY_CASTING_ANIMATION)) {
         CGUnit_C* unit = this->m_unit;
 
-        if ((unit->m_animFlags & UNIT_ANIM_FLAGS::UNIT_ANIM_FLAG_CASTING) || unit->m_specialIdleAnim != -1) {
+        if ((unit->State().m_animation.m_animFlags & UNIT_ANIM_FLAGS::UNIT_ANIM_FLAG_CASTING) || unit->State().m_animation.m_specialIdleAnim != -1) {
             return 1;
         }
     }
@@ -146,7 +146,7 @@ BOOL CVehicle_C::HasHighPriorityAnim() const {
 
     CGUnit_C* unit = this->m_unit;
 
-    if (!(unit->m_animFlags & UNIT_ANIM_FLAGS::UNIT_ANIM_FLAG_CASTING) && unit->m_specialIdleAnim == -1) {
+    if (!(unit->State().m_animation.m_animFlags & UNIT_ANIM_FLAGS::UNIT_ANIM_FLAG_CASTING) && unit->State().m_animation.m_specialIdleAnim == -1) {
         return 0;
     }
 
@@ -176,7 +176,7 @@ int32_t CVehicle_C::GetVirtualSeatCount() const {
 
     for (CPassenger* passenger = const_cast<CVehicle_C*>(this)->m_passengers.Head(); passenger; passenger = const_cast<CVehicle_C*>(this)->m_passengers.Next(passenger)) {
         CGUnit_C* unit = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(*passenger->m_ownerGuid, TYPE_UNIT, __FILE__, __LINE__));
-        CVehicle_C* vehicle = unit->m_vehicle;
+        CVehicle_C* vehicle = unit->State().m_vehicle;
 
         if (vehicle && vehicle->m_vehicleRec && !(unit->m_obj->m_type & TYPE_PLAYER)) {
             count += vehicle->GetVirtualSeatCount() - 1;
@@ -195,17 +195,17 @@ int32_t CVehicle_C::GetVehicleAndSeatFromVirtualSeatsRemaining(int32_t& remainin
 
     for (CPassenger* passenger = const_cast<CVehicle_C*>(this)->m_passengers.Head(); passenger; passenger = const_cast<CVehicle_C*>(this)->m_passengers.Next(passenger)) {
         CGUnit_C* unit = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(*passenger->m_ownerGuid, TYPE_UNIT, __FILE__, __LINE__));
-        CVehicle_C* unitVehicle = unit->m_vehicle;
+        CVehicle_C* unitVehicle = unit->State().m_vehicle;
 
         // The seat comes from a packet: a passenger in a seat a vehicle does not have is left out.
-        if (unitVehicle && unitVehicle->m_vehicleRec && !(unit->m_obj->m_type & TYPE_PLAYER) && static_cast<uint8_t>(unit->m_movement->m_transportSeat) < MAX_VEHICLE_SEATS) {
-            seatUnits[static_cast<uint8_t>(unit->m_movement->m_transportSeat)] = unit;
+        if (unitVehicle && unitVehicle->m_vehicleRec && !(unit->m_obj->m_type & TYPE_PLAYER) && static_cast<uint8_t>(unit->State().m_movement->m_transportSeat) < MAX_VEHICLE_SEATS) {
+            seatUnits[static_cast<uint8_t>(unit->State().m_movement->m_transportSeat)] = unit;
         }
     }
 
     for (uint32_t i = 0; i < MAX_VEHICLE_SEATS; i++) {
         if (seatUnits[i]) {
-            if (seatUnits[i]->m_vehicle->GetVehicleAndSeatFromVirtualSeatsRemaining(remaining, vehicle, seat)) {
+            if (seatUnits[i]->State().m_vehicle->GetVehicleAndSeatFromVirtualSeatsRemaining(remaining, vehicle, seat)) {
                 return 1;
             }
         } else if (this->m_vehicleRec->m_seatID[i] > 0) {
@@ -226,7 +226,7 @@ CGUnit_C* CVehicle_C::FindPassengerUnit(uint8_t seat) {
     for (CPassenger* passenger = this->m_passengers.Head(); passenger; passenger = this->m_passengers.Next(passenger)) {
         CGUnit_C* unit = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(*passenger->m_ownerGuid, TYPE_UNIT, __FILE__, __LINE__));
 
-        if (static_cast<uint8_t>(unit->m_movement->m_transportSeat) == seat) {
+        if (static_cast<uint8_t>(unit->State().m_movement->m_transportSeat) == seat) {
             return unit;
         }
     }
@@ -288,7 +288,7 @@ void CVehicle_C::BuildWorldMatrix(const C44Matrix* parent) {
         WOWGUID guid = *passenger->m_ownerGuid;
 
         if (guid.IsVehicle() || guid.IsPlayer()) {
-            CVehicle_C* vehicle = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(guid, TYPE_UNIT, __FILE__, __LINE__))->m_vehicle;
+            CVehicle_C* vehicle = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(guid, TYPE_UNIT, __FILE__, __LINE__))->State().m_vehicle;
 
             if (vehicle && vehicle->m_vehicleRec) {
                 vehicle->BuildWorldMatrix(matrix);
@@ -310,7 +310,7 @@ void CVehicle_C::UpdateLargestPassengerBoundsRadius() {
 
             if (model && model->IsLoaded(0, 0)) {
                 float radius = model->GetBoundingSphere().r;
-                CVehicle_C* unitVehicle = unit->m_vehicle;
+                CVehicle_C* unitVehicle = unit->State().m_vehicle;
 
                 if (unitVehicle && unitVehicle->m_vehicleRec) {
                     radius = radius + unitVehicle->m_largestPassengerBoundsRadius + unitVehicle->m_largestPassengerBoundsRadius;
@@ -327,7 +327,7 @@ void CVehicle_C::UpdateLargestPassengerBoundsRadius() {
         }
 
         CGUnit_C* unit = vehicle->m_unit;
-        CVehiclePassenger_C* vehiclePassenger = unit->m_vehiclePassenger;
+        CVehiclePassenger_C* vehiclePassenger = unit->State().m_vehiclePassenger;
 
         if (!vehiclePassenger || vehiclePassenger->m_state != CVehiclePassenger_C::TRANSITION_STATE::STATE_RIDING) {
             break;
@@ -339,7 +339,7 @@ void CVehicle_C::UpdateLargestPassengerBoundsRadius() {
             break;
         }
 
-        CVehicle_C* transportVehicle = transport->m_vehicle;
+        CVehicle_C* transportVehicle = transport->State().m_vehicle;
 
         if (!transportVehicle || !transportVehicle->m_vehicleRec) {
             break;
@@ -362,7 +362,7 @@ void CVehicle_C::UpdateFreeSeatMask() {
         CGUnit_C* unit = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(*passenger->m_ownerGuid, TYPE_UNIT, __FILE__, __LINE__));
 
         if (unit) {
-            occupied |= 1 << static_cast<uint8_t>(unit->m_movement->m_transportSeat);
+            occupied |= 1 << static_cast<uint8_t>(unit->State().m_movement->m_transportSeat);
         }
     }
 
@@ -495,8 +495,8 @@ void CVehicleHeap::Delete(CVehicle_C* vehicle) {
 CVehicle_C* CVehicle_C::FindVehicleToPlayBoneAnim() {
     CGUnit_C* unit = this->m_unit;
 
-    while (unit->m_vehiclePassenger && unit->m_vehiclePassenger->OverridesModelAnimation()) {
-        CGUnit_C* vehicleUnit = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(unit->m_vehiclePassenger->m_transitionVehicleGuid, TYPE_UNIT, __FILE__, __LINE__));
+    while (unit->State().m_vehiclePassenger && unit->State().m_vehiclePassenger->OverridesModelAnimation()) {
+        CGUnit_C* vehicleUnit = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(unit->State().m_vehiclePassenger->m_transitionVehicleGuid, TYPE_UNIT, __FILE__, __LINE__));
 
         if (!vehicleUnit) {
             break;
@@ -505,15 +505,15 @@ CVehicle_C* CVehicle_C::FindVehicleToPlayBoneAnim() {
         unit = vehicleUnit;
     }
 
-    return unit->m_vehicle ? unit->m_vehicle : this;
+    return unit->State().m_vehicle ? unit->State().m_vehicle : this;
 }
 
 void CVehicle_C::StartMirroringAnimsToPassengers() {
     for (CPassenger* passenger = this->m_passengers.Head(); passenger; passenger = this->m_passengers.Next(passenger)) {
         CGUnit_C* unit = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(*passenger->m_ownerGuid, TYPE_UNIT, __FILE__, __LINE__));
 
-        if (unit && unit->m_vehiclePassenger && unit->m_vehiclePassenger->OverridesModelAnimation()) {
-            unit->m_vehiclePassenger->StartMirroringVehicleAnims();
+        if (unit && unit->State().m_vehiclePassenger && unit->State().m_vehiclePassenger->OverridesModelAnimation()) {
+            unit->State().m_vehiclePassenger->StartMirroringVehicleAnims();
         }
     }
 }
@@ -554,8 +554,8 @@ void CVehicle_C::HandleBoneAnimGrabEvent(uint32_t boneId, uint32_t eventId) {
 
         CGUnit_C* unit = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(listener.m_guid, TYPE_UNIT, __FILE__, __LINE__));
 
-        if (unit && unit->m_vehiclePassenger && unit->m_vehiclePassenger->IsWaitingForVehicleTransitionAnimGrabEvent(eventId)) {
-            unit->m_vehiclePassenger->StopWaitingForVehicleTransitionAnim();
+        if (unit && unit->State().m_vehiclePassenger && unit->State().m_vehiclePassenger->IsWaitingForVehicleTransitionAnimGrabEvent(eventId)) {
+            unit->State().m_vehiclePassenger->StopWaitingForVehicleTransitionAnim();
             listener.m_guid = WOWGUID();
         }
     }
@@ -575,8 +575,8 @@ void CVehicle_C::HandleBoneAnimThrowEvent(uint32_t boneId, uint32_t eventId) {
 
         CGUnit_C* unit = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(listener.m_guid, TYPE_UNIT, __FILE__, __LINE__));
 
-        if (unit && unit->m_vehiclePassenger && unit->m_vehiclePassenger->IsWaitingForVehicleTransitionAnimThrowEvent(eventId)) {
-            unit->m_vehiclePassenger->StopWaitingForVehicleTransitionAnim();
+        if (unit && unit->State().m_vehiclePassenger && unit->State().m_vehiclePassenger->IsWaitingForVehicleTransitionAnimThrowEvent(eventId)) {
+            unit->State().m_vehiclePassenger->StopWaitingForVehicleTransitionAnim();
             listener.m_guid = WOWGUID();
         }
     }
@@ -586,7 +586,7 @@ void CVehicle_C::EnterWorld() {
     CGUnit_C::UpdateVehicleUISliders(nullptr, nullptr);
     CGUnit_C* player = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
 
-    if (player && player->m_vehicle && player->m_vehicle->m_vehicleRec) {
+    if (player && player->State().m_vehicle && player->State().m_vehicle->m_vehicleRec) {
         player->SignalPlayerGainsVehicleDataEvent();
     }
 }
@@ -710,9 +710,9 @@ void CVehicle_C::RemoveAllPassengersLocally() {
             movement->TryStartFallingLocal();
         }
 
-        unit->m_clientFlags |= UNIT_CLIENT_FLAGS::UNIT_CLIENT_FLAG_ALLOW_VEHICLE_TRANSITION;
+        unit->State().m_clientFlags |= UNIT_CLIENT_FLAGS::UNIT_CLIENT_FLAG_ALLOW_VEHICLE_TRANSITION;
         movement->ForceSetTransport(WOWGUID{ 0 }, 0xFF, 1);
-        unit->m_clientFlags &= ~UNIT_CLIENT_FLAGS::UNIT_CLIENT_FLAG_ALLOW_VEHICLE_TRANSITION;
+        unit->State().m_clientFlags &= ~UNIT_CLIENT_FLAGS::UNIT_CLIENT_FLAG_ALLOW_VEHICLE_TRANSITION;
         passenger = next;
     }
 }

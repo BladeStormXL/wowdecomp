@@ -252,17 +252,17 @@ CGUnit_C* GetVehicleUnitPtr() {
         return nullptr;
     }
 
-    if (!mover->m_vehiclePassenger || mover->m_vehiclePassenger->m_state != CVehiclePassenger_C::TRANSITION_STATE::STATE_RIDING) {
+    if (!mover->State().m_vehiclePassenger || mover->State().m_vehiclePassenger->m_state != CVehiclePassenger_C::TRANSITION_STATE::STATE_RIDING) {
         return mover;
     }
 
     CGUnit_C* vehicle = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(WOWGUID{ mover->GetTransportGUID() }, TYPE_UNIT, __FILE__, __LINE__));
 
-    if (!vehicle || !vehicle->m_vehicle) {
+    if (!vehicle || !vehicle->State().m_vehicle) {
         return mover;
     }
 
-    VehicleSeatRec* seat = vehicle->m_vehicle->GetVehicleSeatRec(mover->m_movement->m_transportSeat);
+    VehicleSeatRec* seat = vehicle->State().m_vehicle->GetVehicleSeatRec(mover->State().m_movement->m_transportSeat);
 
     if (!seat || !(seat->m_flags & VEHICLE_SEAT_FLAGS::VEHICLE_SEAT_FLAG_CAN_CONTROL)) {
         return mover;
@@ -272,11 +272,11 @@ CGUnit_C* GetVehicleUnitPtr() {
 }
 
 BOOL __stdcall CGInputControl::CanControl(CGUnit_C* unit) {
-    if (!unit || unit->m_unit->unitFieldHealth <= 0) {
+    if (!unit || unit->Fields().unitFieldHealth <= 0) {
         return 0;
     }
 
-    CMoveSpline* spline = unit->m_movement->m_spline;
+    CMoveSpline* spline = unit->State().m_movement->m_spline;
 
     if (spline && !(spline->flags & SPLINEFLAG_NO_SPLINE)) {
         return 0;
@@ -295,17 +295,17 @@ int32_t CGInputControl::CameraCanTurnPlayer() const {
     CGCamera* camera = CGWorldFrame::GetActiveCamera();
 
     if (!(((mover->m_obj->m_type >> 4) & 1) && static_cast<CGPlayer_C*>(mover)->IsCommentatorUberOrInArena())) {
-        if (mover->m_unit->unitFieldHealth <= 0) {
+        if (mover->Fields().unitFieldHealth <= 0) {
             return 0;
         }
 
-        CMoveSpline* spline = mover->m_movement->m_spline;
+        CMoveSpline* spline = mover->State().m_movement->m_spline;
 
         if (spline && !(spline->flags & SPLINEFLAG_NO_SPLINE)) {
             return 0;
         }
 
-        if ((mover->m_unit->unitFieldFlags & UNIT_FLAGS::UNIT_FLAG_STUNNED) || mover->IsAlteredFormTransitionPreventingMovement() || (mover->GetClientStandState() != UNIT_STANDING)) {
+        if ((mover->Fields().unitFieldFlags & UNIT_FLAGS::UNIT_FLAG_STUNNED) || mover->IsAlteredFormTransitionPreventingMovement() || (mover->GetClientStandState() != UNIT_STANDING)) {
             return 0;
         }
 
@@ -328,7 +328,7 @@ void CGInputControl::SendUIVehicleAngleUpdate(float angle) {
         return;
     }
 
-    VehicleRec* rec = mover->m_vehicle ? mover->m_vehicle->m_vehicleRec : nullptr;
+    VehicleRec* rec = mover->State().m_vehicle ? mover->State().m_vehicle->m_vehicleRec : nullptr;
 
     if (!rec) {
         return;
@@ -360,7 +360,7 @@ BOOL CGInputControl::IsVehicleSeatFlagSet(uint32_t flags) const {
 
     CGUnit_C* player = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
 
-    if (!player || !player->m_vehiclePassenger || player->m_vehiclePassenger->m_state != CVehiclePassenger_C::TRANSITION_STATE::STATE_RIDING) {
+    if (!player || !player->State().m_vehiclePassenger || player->State().m_vehiclePassenger->m_state != CVehiclePassenger_C::TRANSITION_STATE::STATE_RIDING) {
         return 0;
     }
 
@@ -374,7 +374,7 @@ BOOL CGInputControl::IsVehicleSeatFlagSet(uint32_t flags) const {
         return 0;
     }
 
-    VehicleSeatRec* seat = vehicle->GetVehicleSeatRec(player->m_movement->m_transportSeat);
+    VehicleSeatRec* seat = vehicle->GetVehicleSeatRec(player->State().m_movement->m_transportSeat);
 
     return seat && (seat->m_flags & flags);
 }
@@ -404,11 +404,11 @@ void CGInputControl::SetMouselookOverrideBinding(const char* key, const char* bi
 }
 
 BOOL __stdcall CGInputControl::CanTurn(CGUnit_C* unit) {
-    return CGInputControl::CanControl(unit) && !(unit->m_unit->unitFieldFlags & UNIT_FLAGS::UNIT_FLAG_STUNNED) && !unit->IsVehiclePreventingTurning();
+    return CGInputControl::CanControl(unit) && !(unit->Fields().unitFieldFlags & UNIT_FLAGS::UNIT_FLAG_STUNNED) && !unit->IsVehiclePreventingTurning();
 }
 
 BOOL CGInputControl::CanSyncFreeLookFacing(CGUnit_C* unit) const {
-    return CGInputControl::CanControl(unit) && !(unit->m_unit->unitFieldFlags & UNIT_FLAGS::UNIT_FLAG_STUNNED) && !unit->IsVehiclePreventingTurning() && (this->m_flags & INPUT_PLAYER_LOOK_MASK) && (unit->GetClientStandState() == UNIT_STANDING);
+    return CGInputControl::CanControl(unit) && !(unit->Fields().unitFieldFlags & UNIT_FLAGS::UNIT_FLAG_STUNNED) && !unit->IsVehiclePreventingTurning() && (this->m_flags & INPUT_PLAYER_LOOK_MASK) && (unit->GetClientStandState() == UNIT_STANDING);
 }
 
 BOOL CGInputControl::IsMouseDragMoving() const {
@@ -434,21 +434,21 @@ int32_t CGInputControl::CameraCanPitchPlayer() {
         return 1;
     }
 
-    if (mover->m_unit->unitFieldHealth <= 0) {
+    if (mover->Fields().unitFieldHealth <= 0) {
         return 0;
     }
 
-    CMoveSpline* spline = mover->m_movement->m_spline;
+    CMoveSpline* spline = mover->State().m_movement->m_spline;
 
     if (spline && !(spline->flags & SPLINEFLAG_NO_SPLINE)) {
         return 0;
     }
 
-    if (mover->IsAlteredFormTransitionPreventingMovement() || (mover->m_unit->unitFieldFlags & UNIT_FLAGS::UNIT_FLAG_STUNNED) || (mover->GetClientStandState() != UNIT_STANDING)) {
+    if (mover->IsAlteredFormTransitionPreventingMovement() || (mover->Fields().unitFieldFlags & UNIT_FLAGS::UNIT_FLAG_STUNNED) || (mover->GetClientStandState() != UNIT_STANDING)) {
         return 0;
     }
 
-    CMovement_C* movement = mover->m_movement;
+    CMovement_C* movement = mover->State().m_movement;
 
     if ((movement->m_moveFlags2 & MOVEFLAG2_ALWAYS_ALLOW_PITCHING) && !(movement->m_flags & MOVEMENTFLAG_SWIMMING_OR_FLYING_MASK)) {
         VehicleRec* rec = mover->GetVehicleRec();
@@ -478,7 +478,7 @@ BOOL __stdcall CGInputControl::CanMove(CGUnit_C* unit) {
         return 0;
     }
 
-    return unit->m_unit->unitFieldHealth > 0 && !(unit->m_movement->m_flags & (MOVEMENTFLAG_ONTRANSPORT | MOVEMENTFLAG_ROOT | MOVEMENTFLAG_PENDING_ROOT)) && unit->m_unit->standState != UNIT_DEAD && !unit->HasVehicleTransport();
+    return unit->Fields().unitFieldHealth > 0 && !(unit->State().m_movement->m_flags & (MOVEMENTFLAG_ONTRANSPORT | MOVEMENTFLAG_ROOT | MOVEMENTFLAG_PENDING_ROOT)) && unit->Fields().standState != UNIT_DEAD && !unit->HasVehicleTransport();
 }
 
 void __stdcall ScaleMouseDeltaByFov(float* dx, float* dy) {
@@ -550,7 +550,7 @@ void CGInputControl::OnUpdate(float elapsed) {
         }
     }
 
-    if (mover->m_movement->m_flags & MOVEMENTFLAG_PITCH_MASK) {
+    if (mover->State().m_movement->m_flags & MOVEMENTFLAG_PITCH_MASK) {
         CGInputControl::SendUIVehicleAngleUpdate(mover->GetPitch());
     }
 }
@@ -575,7 +575,7 @@ void CGInputControl::OnMouseMoveRel(const CMouseEvent& evt) {
     this->m_dragAccumY = std::fabs(y) + this->m_dragAccumY;
     BOOL canSync = this->CanSyncFreeLookFacing(mover);
 
-    if (canSync && mover && mover->m_vehicle && mover->m_vehicle->m_vehicleRec && mover->m_vehicle->IsSuppressingCameraPitchWhileMouseAiming()) {
+    if (canSync && mover && mover->State().m_vehicle && mover->State().m_vehicle->m_vehicleRec && mover->State().m_vehicle->IsSuppressingCameraPitchWhileMouseAiming()) {
         allowPitch = 0;
     }
 
@@ -615,11 +615,11 @@ void CGInputControl::CameraTurnPlayer(uint32_t time, float facing) {
         return;
     }
 
-    if (mover->m_vehicleCamera) {
+    if (mover->State().m_vehicleCamera) {
         mover->ConvertVehicleCameraRelativeFacingToTransportRelativeFacing(facing);
     }
 
-    if (mover->m_movement->m_moveFlags2 & MOVEFLAG2_FULL_SPEED_TURNING) {
+    if (mover->State().m_movement->m_moveFlags2 & MOVEFLAG2_FULL_SPEED_TURNING) {
         if (!this->m_facingOverrideActive || this->m_facingOverride != facing) {
             mover->OnTurnToAngleLocal(time, facing);
             this->m_facingOverride = facing;
@@ -633,10 +633,10 @@ void CGInputControl::CameraTurnPlayer(uint32_t time, float facing) {
         }
     } else {
         mover->OnSetRawFacingLocal(time, facing);
-        CVehiclePassenger_C* passenger = mover->m_vehiclePassenger;
+        CVehiclePassenger_C* passenger = mover->State().m_vehiclePassenger;
 
-        if (passenger && mover->m_vehicleCamera && mover->m_vehicleCamera->IsTransitioningFacing()) {
-            passenger->LockWorldFacingNextFrame(mover->m_movement->GetFacing(facing));
+        if (passenger && mover->State().m_vehicleCamera && mover->State().m_vehicleCamera->IsTransitioningFacing()) {
+            passenger->LockWorldFacingNextFrame(mover->State().m_movement->GetFacing(facing));
         }
     }
 
@@ -644,7 +644,7 @@ void CGInputControl::CameraTurnPlayer(uint32_t time, float facing) {
 }
 
 void CGInputControl::SetPlayerPitch(CGUnit_C* unit, uint32_t time, float pitch) {
-    VehicleRec* rec = unit->m_vehicle ? unit->m_vehicle->m_vehicleRec : nullptr;
+    VehicleRec* rec = unit->State().m_vehicle ? unit->State().m_vehicle->m_vehicleRec : nullptr;
 
     if (rec) {
         float min;
@@ -665,7 +665,7 @@ void CGInputControl::SetPlayerPitch(CGUnit_C* unit, uint32_t time, float pitch) 
         }
     }
 
-    if (unit->m_movement->m_moveFlags2 & MOVEFLAG2_FULL_SPEED_PITCHING) {
+    if (unit->State().m_movement->m_moveFlags2 & MOVEFLAG2_FULL_SPEED_PITCHING) {
         if (!this->m_vehicleAimValid || this->m_vehicleAim != pitch) {
             unit->OnPitchToAngleLocal(time, pitch);
             this->m_vehicleAim = pitch;
@@ -701,8 +701,8 @@ void CGInputControl::CameraPitchPlayer(uint32_t time, float pitch) {
 
     float value = -pitch;
 
-    if (mover->m_vehicle && mover->m_vehicle->m_vehicleRec) {
-        value = mover->m_vehicle->m_vehicleRec->m_mouseLookOffsetPitch - pitch;
+    if (mover->State().m_vehicle && mover->State().m_vehicle->m_vehicleRec) {
+        value = mover->State().m_vehicle->m_vehicleRec->m_mouseLookOffsetPitch - pitch;
     }
 
     this->SetPlayerPitch(mover, time, value);
@@ -724,7 +724,7 @@ void CheckToCancelCurrentChannelSpell() {
     }
 
     Spell_C_CancelCastingSpellByMovement();
-    int32_t channelSpell = player->m_unit->unitChannelSpell;
+    int32_t channelSpell = player->Fields().unitChannelSpell;
 
     if (!channelSpell) {
         return;
@@ -874,7 +874,7 @@ void CGInputControl::Reset() {
 }
 
 void CGInputControl::AscendDescendPlayer(uint32_t time, CGUnit_C* unit) {
-    CMovement_C* movement = unit->m_movement;
+    CMovement_C* movement = unit->State().m_movement;
     uint32_t moveFlags = movement->m_flags;
 
     if (!(moveFlags & MOVEMENTFLAG_SWIMMING_OR_FLYING_MASK)) {
@@ -923,12 +923,12 @@ void CGInputControl::AscendDescendPlayer(uint32_t time, CGUnit_C* unit) {
     }
 
     if (direction > 0) {
-        if (!(this->m_flags & INPUT_ASCEND_DESCEND_PLAYER_SENT) || (unit->m_movement->m_flags & MOVEMENTFLAG_DESCENDING)) {
+        if (!(this->m_flags & INPUT_ASCEND_DESCEND_PLAYER_SENT) || (unit->State().m_movement->m_flags & MOVEMENTFLAG_DESCENDING)) {
             unit->OnAscendDescendStartLocal(time, 1);
             this->m_flags |= INPUT_ASCEND_DESCEND_PLAYER_SENT;
         }
     } else {
-        if (!(this->m_flags & INPUT_ASCEND_DESCEND_PLAYER_SENT) || (unit->m_movement->m_flags & MOVEMENTFLAG_ASCENDING)) {
+        if (!(this->m_flags & INPUT_ASCEND_DESCEND_PLAYER_SENT) || (unit->State().m_movement->m_flags & MOVEMENTFLAG_ASCENDING)) {
             unit->OnAscendDescendStartLocal(time, 0);
             this->m_flags |= INPUT_ASCEND_DESCEND_PLAYER_SENT;
         }
@@ -938,7 +938,7 @@ void CGInputControl::AscendDescendPlayer(uint32_t time, CGUnit_C* unit) {
 void CGInputControl::MovePlayer(uint32_t now, CGUnit_C* player) {
     int32_t direction = 0;
 
-    if ((player->m_unit->unitFieldFlags2 & UNIT_FLAGS2::UNIT_FLAG2_FORCE_MOVEMENT) || player->IsVehicleCurrentlyUnstoppable()) {
+    if ((player->Fields().unitFieldFlags2 & UNIT_FLAGS2::UNIT_FLAG2_FORCE_MOVEMENT) || player->IsVehicleCurrentlyUnstoppable()) {
         direction = 1;
     } else {
         uint32_t flags = this->m_flags;
@@ -983,12 +983,12 @@ void CGInputControl::MovePlayer(uint32_t now, CGUnit_C* player) {
     }
 
     if (direction > 0) {
-        if (!(this->m_flags & INPUT_MOVE_PLAYER_SENT) || (player->m_movement->m_flags & MOVEMENTFLAG_BACKWARD)) {
+        if (!(this->m_flags & INPUT_MOVE_PLAYER_SENT) || (player->State().m_movement->m_flags & MOVEMENTFLAG_BACKWARD)) {
             player->OnMoveStartLocal(now, 1);
             this->m_flags |= INPUT_MOVE_PLAYER_SENT;
         }
     } else {
-        if (!(this->m_flags & INPUT_MOVE_PLAYER_SENT) || (player->m_movement->m_flags & MOVEMENTFLAG_FORWARD)) {
+        if (!(this->m_flags & INPUT_MOVE_PLAYER_SENT) || (player->State().m_movement->m_flags & MOVEMENTFLAG_FORWARD)) {
             player->OnMoveStartLocal(now, 0);
             this->m_flags |= INPUT_MOVE_PLAYER_SENT;
         }
@@ -1136,7 +1136,7 @@ void CGInputControl::UpdatePlayer(uint32_t time, BOOL canControl) {
         }
 
         if (this->m_flags & INPUT_MOVE_PLAYER_SENT) {
-            if (!mover->m_movement->IsSplineMover()) {
+            if (!mover->State().m_movement->IsSplineMover()) {
                 mover->OnMoveStopLocal(time);
             }
 
@@ -1144,7 +1144,7 @@ void CGInputControl::UpdatePlayer(uint32_t time, BOOL canControl) {
         }
 
         if (this->m_flags & INPUT_STRAFE_PLAYER_SENT) {
-            if (!mover->m_movement->IsSplineMover()) {
+            if (!mover->State().m_movement->IsSplineMover()) {
                 mover->OnStrafeStopLocal(time);
             }
 
@@ -1156,7 +1156,7 @@ void CGInputControl::UpdatePlayer(uint32_t time, BOOL canControl) {
         }
 
         if (this->m_flags & INPUT_ASCEND_DESCEND_PLAYER_SENT) {
-            if (!mover->m_movement->IsSplineMover()) {
+            if (!mover->State().m_movement->IsSplineMover()) {
                 mover->OnAscendDescendStopLocal(time);
             }
 
@@ -1167,12 +1167,12 @@ void CGInputControl::UpdatePlayer(uint32_t time, BOOL canControl) {
     if (canTurn) {
         this->TurnPlayer(time, mover);
 
-        if ((mover->m_movement->m_flags & MOVEMENTFLAG_SWIMMING_OR_FLYING_MASK) || (mover->m_movement->m_moveFlags2 & MOVEFLAG2_ALWAYS_ALLOW_PITCHING)) {
+        if ((mover->State().m_movement->m_flags & MOVEMENTFLAG_SWIMMING_OR_FLYING_MASK) || (mover->State().m_movement->m_moveFlags2 & MOVEFLAG2_ALWAYS_ALLOW_PITCHING)) {
             this->PitchPlayer(time, mover);
         }
     } else {
         if (this->m_flags & INPUT_TURN_PLAYER_SENT) {
-            if (!mover->m_movement->IsSplineMover()) {
+            if (!mover->State().m_movement->IsSplineMover()) {
                 mover->OnTurnStopLocal(time);
             }
 
@@ -1180,7 +1180,7 @@ void CGInputControl::UpdatePlayer(uint32_t time, BOOL canControl) {
         }
 
         if (this->m_flags & INPUT_PITCH_PLAYER_SENT) {
-            if (!mover->m_movement->IsSplineMover() && (mover->m_movement->m_flags & MOVEMENTFLAG_SWIMMING_OR_FLYING_MASK)) {
+            if (!mover->State().m_movement->IsSplineMover() && (mover->State().m_movement->m_flags & MOVEMENTFLAG_SWIMMING_OR_FLYING_MASK)) {
                 mover->OnPitchStopLocal(time);
             }
 
@@ -1266,13 +1266,13 @@ static int32_t Script_JumpOrAscendStart(lua_State* L) {
 
     input->ToggleControlBit(INPUT_ASCEND_PLAYER_KEY, 1, CSimpleTop::GetEventTime(), 0);
 
-    if (mover->m_movement->m_flags & MOVEMENTFLAG_SWIMMING_OR_FLYING_MASK) {
+    if (mover->State().m_movement->m_flags & MOVEMENTFLAG_SWIMMING_OR_FLYING_MASK) {
         return 0;
     }
 
     CheckToCancelCurrentChannelSpell();
 
-    if (mover->m_unit->unitFieldHealth <= 0 || mover->IsOnSpline() || mover->IsAlteredFormTransitionPreventingMovement() || !mover->CanMove() || mover->AnimSuppressesMovement()) {
+    if (mover->Fields().unitFieldHealth <= 0 || mover->IsOnSpline() || mover->IsAlteredFormTransitionPreventingMovement() || !mover->CanMove() || mover->AnimSuppressesMovement()) {
         return 0;
     }
 
@@ -1330,7 +1330,7 @@ static int32_t Script_ToggleRun(lua_State* L) {
 
     uint32_t time = CSimpleTop::GetEventTime();
 
-    if (mover->m_unit->unitFieldHealth > 0 && !mover->m_movement->IsSplineMover() && !mover->IsAlteredFormTransitionPreventingMovement() && mover->CanMove()) {
+    if (mover->Fields().unitFieldHealth > 0 && !mover->State().m_movement->IsSplineMover() && !mover->IsAlteredFormTransitionPreventingMovement() && mover->CanMove()) {
         mover->ToggleRunModeLocal(time);
     }
 
@@ -1723,7 +1723,7 @@ static int32_t Script_MoveAndSteerStop(lua_State* L) {
 
 static int32_t Script_IsVehicleAimAngleAdjustable(lua_State* L) {
     CGUnit_C* unit = GetVehicleUnitPtr();
-    VehicleRec* rec = unit && unit->m_vehicle ? unit->m_vehicle->m_vehicleRec : nullptr;
+    VehicleRec* rec = unit && unit->State().m_vehicle ? unit->State().m_vehicle->m_vehicleRec : nullptr;
 
     if (rec && (rec->m_flags & VehicleRec::FLAGS::ADJUSTABLE_AIM_ANGLE)) {
         lua_pushnumber(L, 1.0);
@@ -1736,7 +1736,7 @@ static int32_t Script_IsVehicleAimAngleAdjustable(lua_State* L) {
 
 static int32_t Script_IsVehicleAimPowerAdjustable(lua_State* L) {
     CGUnit_C* unit = GetVehicleUnitPtr();
-    VehicleRec* rec = unit && unit->m_vehicle ? unit->m_vehicle->m_vehicleRec : nullptr;
+    VehicleRec* rec = unit && unit->State().m_vehicle ? unit->State().m_vehicle->m_vehicleRec : nullptr;
 
     if (rec && (rec->m_flags & VehicleRec::FLAGS::ADJUSTABLE_AIM_POWER)) {
         lua_pushnumber(L, 1.0);
@@ -1770,7 +1770,7 @@ static int32_t Script_VehicleAimGetNormAngle(lua_State* L) {
         return 1;
     }
 
-    VehicleRec* rec = unit->m_vehicle ? unit->m_vehicle->m_vehicleRec : nullptr;
+    VehicleRec* rec = unit->State().m_vehicle ? unit->State().m_vehicle->m_vehicleRec : nullptr;
     float pitchMin;
     float pitchMax;
 
@@ -1794,7 +1794,7 @@ static int32_t Script_VehicleAimRequestAngle(lua_State* L) {
     CGUnit_C* unit = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(CGUnit_C::s_activeMover, TYPE_UNIT, __FILE__, __LINE__));
 
     if (unit) {
-        VehicleRec* rec = unit->m_vehicle ? unit->m_vehicle->m_vehicleRec : nullptr;
+        VehicleRec* rec = unit->State().m_vehicle ? unit->State().m_vehicle->m_vehicleRec : nullptr;
 
         if (rec && (rec->m_flags & VehicleRec::FLAGS::ADJUSTABLE_AIM_ANGLE) && lua_isnumber(L, 1)) {
             inputControl->SetPlayerPitch(unit, time, static_cast<float>(lua_tonumber(L, 1)));
@@ -1813,7 +1813,7 @@ static int32_t Script_VehicleAimRequestNormAngle(lua_State* L) {
         return 0;
     }
 
-    VehicleRec* rec = unit->m_vehicle ? unit->m_vehicle->m_vehicleRec : nullptr;
+    VehicleRec* rec = unit->State().m_vehicle ? unit->State().m_vehicle->m_vehicleRec : nullptr;
 
     if (!rec || !(rec->m_flags & VehicleRec::FLAGS::ADJUSTABLE_AIM_ANGLE)) {
         return 0;

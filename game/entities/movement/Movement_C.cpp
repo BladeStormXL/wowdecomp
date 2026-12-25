@@ -108,8 +108,8 @@ void MovementNotifyTransportUnitRemoved(WOWGUID passenger, WOWGUID transport, ui
     if (transport.IsVehicle() || transport.IsPlayer()) {
         CGUnit_C* unit = (CGUnit_C*)ClntObjMgrObjectPtr(transport, TYPE_UNIT, __FILE__, __LINE__);
 
-        if (unit && unit->m_vehicle) {
-            unit->m_vehicle->UpdateFreeSeatMask();
+        if (unit && unit->State().m_vehicle) {
+            unit->State().m_vehicle->UpdateFreeSeatMask();
         }
     }
 }

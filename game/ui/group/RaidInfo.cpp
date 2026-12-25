@@ -319,7 +319,7 @@ BOOL CGRaidInfo::IsPetInRaid(const WOWGUID& guid, int32_t* index) {
         bool match;
 
         if (player) {
-            const WOWGUID& pet = player->m_unit->unitFieldCharm ? player->m_unit->unitFieldCharm : player->m_unit->unitFieldSummon;
+            const WOWGUID& pet = player->Fields().unitFieldCharm ? player->Fields().unitFieldCharm : player->Fields().unitFieldSummon;
             match = pet == guid;
         } else {
             match = (member->m_stats.m_flags & CGPartyMemberState::MEMBER_FLAG_CONNECTED) && member->m_stats.m_pet.m_guid == guid;
@@ -778,7 +778,7 @@ void CGRaidInfo::UpdateRoster(const WOWGUID* guids, const uint32_t* subgroups, c
             continue;
         }
 
-        const WOWGUID& petGuid = unit->m_unit->unitFieldCharm.m_guid ? unit->m_unit->unitFieldCharm : unit->m_unit->unitFieldSummon;
+        const WOWGUID& petGuid = unit->Fields().unitFieldCharm.m_guid ? unit->Fields().unitFieldCharm : unit->Fields().unitFieldSummon;
 
         if (petGuid) {
             CGUnit_C* pet = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(petGuid, TYPE_UNIT, __FILE__, __LINE__));
@@ -798,7 +798,7 @@ void CGRaidInfo::UpdateRoster(const WOWGUID* guids, const uint32_t* subgroups, c
 
         if (unit) {
             unit->RegisterScript(CGUnit_C::SCRIPT_REGISTRATION_RAID);
-            const WOWGUID& petGuid = unit->m_unit->unitFieldCharm.m_guid ? unit->m_unit->unitFieldCharm : unit->m_unit->unitFieldSummon;
+            const WOWGUID& petGuid = unit->Fields().unitFieldCharm.m_guid ? unit->Fields().unitFieldCharm : unit->Fields().unitFieldSummon;
             CGUnit_C* pet = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(petGuid, TYPE_UNIT, __FILE__, __LINE__));
 
             if (pet) {
@@ -902,7 +902,7 @@ BOOL CGRaidInfo::IsPlayerOrPetInRaid(const WOWGUID& guid) {
         CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(member->m_guid, TYPE_PLAYER, __FILE__, __LINE__));
 
         if (player) {
-            CGUnitData* unit = player->m_unit;
+            CGUnitData* unit = &player->Fields();
             const WOWGUID& pet = unit->unitFieldCharm ? unit->unitFieldCharm : unit->unitFieldSummon;
 
             if (pet == guid) {
@@ -1276,7 +1276,7 @@ static int32_t Script_ConvertToRaid(lua_State* L) {
     if (CGPartyInfo::m_members[0] && CGPartyInfo::m_leader == ClntObjMgrGetActivePlayer()) {
         CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
 
-        if (player && static_cast<int32_t>(player->m_unit->unitFieldLevel) >= 10) {
+        if (player && static_cast<int32_t>(player->Fields().unitFieldLevel) >= 10) {
             CDataStore msg;
             msg.Put(static_cast<uint32_t>(CMSG_GROUP_RAID_CONVERT));
             msg.Finalize();
@@ -1456,7 +1456,7 @@ static int32_t Script_GetRaidRosterInfo(lua_State* L) {
     CGUnit_C* unit = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(member->m_guid, TYPE_UNIT, __FILE__, __LINE__));
 
     if (unit) {
-        lua_pushnumber(L, static_cast<int32_t>(unit->m_unit->unitFieldLevel));
+        lua_pushnumber(L, static_cast<int32_t>(unit->Fields().unitFieldLevel));
     } else if (member->m_stats.m_flags & CGPartyMemberState::MEMBER_FLAG_CONNECTED) {
         lua_pushnumber(L, member->m_stats.m_level);
     } else {
@@ -1493,7 +1493,7 @@ static int32_t Script_GetRaidRosterInfo(lua_State* L) {
     bool dead;
 
     if (unit) {
-        dead = unit->m_unit->unitFieldHealth <= 0;
+        dead = unit->Fields().unitFieldHealth <= 0;
     } else {
         dead = (member->m_stats.m_flags & CGPartyMemberState::MEMBER_FLAG_DEAD) && (member->m_stats.m_flags & CGPartyMemberState::MEMBER_FLAG_CONNECTED);
     }

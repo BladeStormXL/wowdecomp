@@ -41,11 +41,11 @@ int32_t CGCharacterModelBase::s_objectType;
 CDataAllocator CGCharacterModelBase::s_characterModelBaseHeap(sizeof(CGCharacterModelBase), 5);
 
 static BOOL IsUnitDrawable(CGUnit_C* unit) {
-    if (unit->m_clientFlags & UNIT_CLIENT_FLAGS::UNIT_CLIENT_FLAG_COMPONENT_INITIALIZATION_PENDING) {
+    if (unit->State().m_clientFlags & UNIT_CLIENT_FLAGS::UNIT_CLIENT_FLAG_COMPONENT_INITIALIZATION_PENDING) {
         return 0;
     }
 
-    if (unit->m_appearance->m_characterComponent && !unit->m_appearance->m_characterComponent->RenderPrep(0)) {
+    if (unit->State().m_appearance->m_characterComponent && !unit->State().m_appearance->m_characterComponent->RenderPrep(0)) {
         return 0;
     }
 

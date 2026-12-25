@@ -40,7 +40,7 @@ void CDrawBowString::DrawBowString(CM2Model* model, const CM2Lighting* lighting,
     C3Vector bottom = model->GetEventPosition(M2_EVENT_ID::WeaponBottom_WTB);
     C3Vector hand(0.0f, 0.0f, 0.0f);
 
-    if (unit && (unit->m_animFlags & UNIT_ANIM_FLAGS::UNIT_ANIM_FLAG_RANGED_WEAPON_LOADED)) {
+    if (unit && (unit->State().m_animation.m_animFlags & UNIT_ANIM_FLAGS::UNIT_ANIM_FLAG_RANGED_WEAPON_LOADED)) {
         if (unit->m_worldModel->HasAttachment(MODEL_ATTACHMENT_ID::ATTACH_HANDARROW)) {
             hand = unit->m_worldModel->GetAttachmentPosition(MODEL_ATTACHMENT_ID::ATTACH_HANDARROW);
         } else if (unit->m_worldModel->HasAttachment(MODEL_ATTACHMENT_ID::ATTACH_HANDR)) {

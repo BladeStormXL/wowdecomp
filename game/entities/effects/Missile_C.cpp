@@ -547,7 +547,7 @@ void CMissile::UpdateImpactPos() {
         position = this->m_attachOffset;
         position.z = target->m_height * target->m_scale * 0.75f + position.z;
 
-        if ((target->m_obj->m_type & TYPE_UNIT) && static_cast<CGUnit_C*>(target)->m_vehiclePassenger && model && (model->m_runtimeFlags & M2_FLAGS::M2_WORLD_TRANSFORM_VALID)) {
+        if ((target->m_obj->m_type & TYPE_UNIT) && static_cast<CGUnit_C*>(target)->State().m_vehiclePassenger && model && (model->m_runtimeFlags & M2_FLAGS::M2_WORLD_TRANSFORM_VALID)) {
             position *= model->GetAnimatedWorldTransform();
         } else {
             position *= target->GetMatrix();
@@ -586,7 +586,7 @@ void CMissile::UpdateImpactPos() {
     }
 
     if (target->m_obj->m_type & TYPE_UNIT) {
-        CMovement_C* movement = static_cast<CGUnit_C*>(target)->m_movement;
+        CMovement_C* movement = static_cast<CGUnit_C*>(target)->State().m_movement;
         C3Vector toTarget(position.x - this->m_position.x, position.y - this->m_position.y, position.z - this->m_position.z);
         float speed = movement->m_currentSpeed;
         C3Vector velocity(movement->m_moveDir.x * speed, movement->m_moveDir.y * speed, speed * movement->m_moveDir.z);
@@ -1191,7 +1191,7 @@ void CMissile::InitializeTrajectory() {
     if ((this->m_flags & MISSILE_FLAGS::MISSILE_FLAG_LOCAL_COLLISION_DETECTION) && (spellMissileRec->m_flags & SPELL_MISSILE_FLAG_UNIT_COLLISION_MASK)) {
         CGUnit_C* caster = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(this->m_caster, TYPE_UNIT, __FILE__, __LINE__));
         this->m_missileCollision = CMissileCollision::Alloc();
-        CGUnit_C* root = caster && caster->m_vehiclePassenger && caster->m_vehiclePassenger->m_transitionVehicleGuid ? caster->m_vehiclePassenger->GetStoredRootVehicleUnit() : caster;
+        CGUnit_C* root = caster && caster->State().m_vehiclePassenger && caster->State().m_vehiclePassenger->m_transitionVehicleGuid ? caster->State().m_vehiclePassenger->GetStoredRootVehicleUnit() : caster;
         C3Vector end = this->TransformPositionByTransport();
         this->m_missileCollision->Init(&this->m_launchPos, &end, pitch, speed, spellMissileRec, root);
     }
@@ -1260,7 +1260,7 @@ void CMissile::HitTargetAreaEffect(const SpellRec* spell, const SpellVisualRec* 
                 unit->PlaySpellVisualKit(data);
             }
 
-            if (stateKit && unit->m_unit->unitFieldHealth > 0 && unit->HasAuraBySpellId(spell->m_ID) && (!(stateKit->m_flags & SpellVisualKitRec::KIT_FLAGS::REQUIRES_ACTIVE_SPELL_EFFECT) || unit->HasAuraActive(spell->m_ID))) {
+            if (stateKit && unit->Fields().unitFieldHealth > 0 && unit->HasAuraBySpellId(spell->m_ID) && (!(stateKit->m_flags & SpellVisualKitRec::KIT_FLAGS::REQUIRES_ACTIVE_SPELL_EFFECT) || unit->HasAuraActive(spell->m_ID))) {
                 PlaySpellVisuaKitData data(spell, stateKit, SPELL_VISUAL_KIT_STATE);
                 data.m_someGUID = this->m_caster;
                 unit->PlaySpellVisualKit(data);
@@ -1427,7 +1427,7 @@ int32_t CMissile::PossiblyHandleBounce() {
 }
 
 void CMissile::HitTarget(CGUnit_C* target, const SpellRec* spell, const SpellVisualRec* visual) {
-    if (target->m_unit->unitFieldHealth > 0) {
+    if (target->Fields().unitFieldHealth > 0) {
         if (!visual || !(visual->m_flags & SPELL_VISUAL_FLAG_NO_WOUND_ANIMATION_ON_IMPACT)) {
             target->PlayWoundAnimKit(0);
         }
@@ -1461,7 +1461,7 @@ void CMissile::HitTarget(CGUnit_C* target, const SpellRec* spell, const SpellVis
 
         SpellVisualKitRec* stateKit = g_spellVisualKitDB.GetRecord(visual->m_stateKit);
 
-        if (stateKit && target->m_unit->unitFieldHealth > 0 && target->HasAuraBySpellId(spell->m_ID) && (!(stateKit->m_flags & SpellVisualKitRec::KIT_FLAGS::REQUIRES_ACTIVE_SPELL_EFFECT) || target->HasAuraActive(spell->m_ID))) {
+        if (stateKit && target->Fields().unitFieldHealth > 0 && target->HasAuraBySpellId(spell->m_ID) && (!(stateKit->m_flags & SpellVisualKitRec::KIT_FLAGS::REQUIRES_ACTIVE_SPELL_EFFECT) || target->HasAuraActive(spell->m_ID))) {
             PlaySpellVisuaKitData data(spell, stateKit, SPELL_VISUAL_KIT_STATE);
             data.m_someGUID = this->m_caster;
             target->PlaySpellVisualKit(data);

@@ -134,9 +134,9 @@ bool AnyType::CanUse(GameObject object) {
                 return false;
             }
 
-            bool ffa = (creator->m_unit->pvpFlags & UNIT_PVP_FLAG_FFA) && (!CGPartyInfo::InParty() || (!CGPartyInfo::IsMember(creator->m_obj->m_guid) && !IsGuidInMyRaid(creator->m_obj->m_guid)));
+            bool ffa = (creator->Fields().pvpFlags & UNIT_PVP_FLAG_FFA) && (!CGPartyInfo::InParty() || (!CGPartyInfo::IsMember(creator->m_obj->m_guid) && !IsGuidInMyRaid(creator->m_obj->m_guid)));
 
-            if (!(creator->m_unit->pvpFlags & UNIT_PVP_FLAG_PVP) && !creator->IsDuelingWith(player) && !ffa) {
+            if (!(creator->Fields().pvpFlags & UNIT_PVP_FLAG_PVP) && !creator->IsDuelingWith(player) && !ffa) {
                 return false;
             }
         }
@@ -268,7 +268,7 @@ bool AnyType::CanUseNow(GameObject object, GAME_ERROR_TYPE* error, float* distan
         return false;
     }
 
-    if (player->m_unit->unitFieldFlags & UNIT_FLAGS::UNIT_FLAG_STUNNED) {
+    if (player->Fields().unitFieldFlags & UNIT_FLAGS::UNIT_FLAG_STUNNED) {
         if (error) {
             int32_t mechanic;
             Spell_C_CancelsStun(player, nullptr, &mechanic);
@@ -306,7 +306,7 @@ bool AnyType::CanUseNow(GameObject object, GAME_ERROR_TYPE* error, float* distan
         }
     }
 
-    if ((player->m_unit->unitFieldFlags & UNIT_FLAGS::UNIT_FLAG_IN_COMBAT) && !GameObjects::IsUsableInCombat(object)) {
+    if ((player->Fields().unitFieldFlags & UNIT_FLAGS::UNIT_FLAG_IN_COMBAT) && !GameObjects::IsUsableInCombat(object)) {
         if (error) {
             *error = static_cast<GAME_ERROR_TYPE>(ERR_NOT_IN_COMBAT);
         }
@@ -314,7 +314,7 @@ bool AnyType::CanUseNow(GameObject object, GAME_ERROR_TYPE* error, float* distan
         return false;
     }
 
-    if ((player->m_unit->unitFieldFlags & UNIT_FLAGS::UNIT_FLAG_IMMUNE) && !GameObjects::IsUsableWhileImmune(object)) {
+    if ((player->Fields().unitFieldFlags & UNIT_FLAGS::UNIT_FLAG_IMMUNE) && !GameObjects::IsUsableWhileImmune(object)) {
         if (error) {
             *error = static_cast<GAME_ERROR_TYPE>(ERR_USE_CANT_IMMUNE);
         }
@@ -560,7 +560,7 @@ namespace Chair {
         }
 
         CGUnit_C* player = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
-        uint8_t standState = player->m_unit->standState;
+        uint8_t standState = player->Fields().standState;
 
         if (standState < UNIT_FIRSTCHAIRSIT || standState > UNIT_LASTCHAIRSIT) {
             return true;
@@ -596,7 +596,7 @@ namespace Chair {
 
         CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
 
-        if (player->m_unit->unitFieldDisplayid == player->m_unit->unitFieldNativedisplayid && !player->IsShapeShifted()) {
+        if (player->Fields().unitFieldDisplayid == player->Fields().unitFieldNativedisplayid && !player->IsShapeShifted()) {
             return true;
         }
 
@@ -638,7 +638,7 @@ namespace Text {
 namespace FishingNode {
     static bool CanUse(GameObject object) {
         CGUnit_C* player = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
-        return player && player->m_unit->unitFieldChannelObject == object.Guid() && AnyType::CanUse(object);
+        return player && player->Fields().unitFieldChannelObject == object.Guid() && AnyType::CanUse(object);
     }
 }
 
@@ -728,7 +728,7 @@ namespace MeetingStone {
             return false;
         }
 
-        if (!IsLevelRight(object, player->m_unit->unitFieldLevel)) {
+        if (!IsLevelRight(object, player->Fields().unitFieldLevel)) {
             CGGameUI::DisplayError(ERR_MEETING_STONE_INVALID_LEVEL);
             return false;
         }
@@ -742,7 +742,7 @@ namespace MeetingStone {
         CGUnit_C* target = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(CGGameUI::m_lockedTarget, TYPE_UNIT, __FILE__, __LINE__));
 
         if (target) {
-            level = target->m_unit->unitFieldLevel;
+            level = target->Fields().unitFieldLevel;
         } else {
             WOWGUID guid = CGGameUI::m_lockedTarget;
             CGPartyMemberState* stats = CGPartyInfo::GetRemoteStats(guid);

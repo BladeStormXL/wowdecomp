@@ -304,9 +304,9 @@ static void SetMemberData(WOWGUID guid, MEMBERINFO* member, CGPlayer_C* player, 
                     continue;
                 }
 
-                VehicleRec* vehicleRec = vehicle->m_vehicle ? vehicle->m_vehicle->m_vehicleRec : nullptr;
+                VehicleRec* vehicleRec = vehicle->State().m_vehicle ? vehicle->State().m_vehicle->m_vehicleRec : nullptr;
                 bool shown = vehicleRec && (vehicleRec->m_flags & VehicleRec::FLAGS::BATTLEFIELD_VEHICLE);
-                CGUnitData* unitData = vehicle->m_unit;
+                CGUnitData* unitData = &vehicle->Fields();
 
                 if (unitData->unitFieldFlags & UNIT_FLAGS::UNIT_FLAG_POSSESSED) {
                     const WOWGUID& controller = unitData->unitFieldCharmedby ? unitData->unitFieldCharmedby : unitData->unitFieldCreatedby;
@@ -323,7 +323,7 @@ static void SetMemberData(WOWGUID guid, MEMBERINFO* member, CGPlayer_C* player, 
         dx = dx - unit->GetPosition().x;
         dy = dy - unit->GetPosition().y;
         position = unit->GetPosition();
-        member->m_class = unit->m_unit->classId;
+        member->m_class = unit->Fields().classId;
     } else {
         if (guid == player->m_obj->m_guid) {
             member->m_offMap = 0;
@@ -364,7 +364,7 @@ static void SetMemberData(WOWGUID guid, MEMBERINFO* member, CGPlayer_C* player, 
                 continue;
             }
 
-            VehicleRec* vehicleRec = vehicle->m_vehicle ? vehicle->m_vehicle->m_vehicleRec : nullptr;
+            VehicleRec* vehicleRec = vehicle->State().m_vehicle ? vehicle->State().m_vehicle->m_vehicleRec : nullptr;
             bool shown = vehicleRec && (vehicleRec->m_flags & VehicleRec::FLAGS::BATTLEFIELD_VEHICLE);
 
             if (vehicle->IsPossessedBy(guid) && shown) {

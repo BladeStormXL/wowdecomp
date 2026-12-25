@@ -523,7 +523,7 @@ void CGMinimapFrame::InitializeGame() {
 int32_t CGMinimapFrame::CountAvailableTrackingTypes() {
     int32_t count = 0;
     CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
-    uint32_t classMask = player ? 1 << player->m_unit->classId : 0;
+    uint32_t classMask = player ? 1 << player->Fields().classId : 0;
 
     for (uint32_t i = 0; i < sizeof(CGMinimapFrame::s_trackingTypes) / sizeof(CGMinimapFrame::s_trackingTypes[0]); i++) {
         uint32_t mask = CGMinimapFrame::s_trackingTypes[i].m_classMask;
@@ -539,7 +539,7 @@ int32_t CGMinimapFrame::CountAvailableTrackingTypes() {
 const TrackingTypeInfo* CGMinimapFrame::GetTrackingTypeByIndex(int32_t index) {
     int32_t count = 0;
     CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
-    uint32_t classMask = player ? 1 << player->m_unit->classId : 0;
+    uint32_t classMask = player ? 1 << player->Fields().classId : 0;
 
     for (uint32_t i = 0; i < sizeof(CGMinimapFrame::s_trackingTypes) / sizeof(CGMinimapFrame::s_trackingTypes[0]); i++) {
         uint32_t mask = CGMinimapFrame::s_trackingTypes[i].m_classMask;
@@ -1005,7 +1005,7 @@ void CGMinimapFrame::Render() {
         vehicleColor.a = 0xAA;
         CImVector* playerColor;
 
-        if (param.m_player->m_vehiclePassenger && param.m_player->m_vehiclePassenger->m_state) {
+        if (param.m_player->State().m_vehiclePassenger && param.m_player->State().m_vehiclePassenger->m_state) {
             playerColor = &vehicleColor;
         } else {
             playerColor = &iconColor;
@@ -1030,7 +1030,7 @@ void CGMinimapFrame::Render() {
             }
 
             WOWGUID playerGuid = param.m_player->m_obj->m_guid;
-            CGUnitData* unitData = vehicle->m_unit;
+            CGUnitData* unitData = &vehicle->Fields();
 
             if (unitData->unitFieldFlags & UNIT_FLAGS::UNIT_FLAG_POSSESSED) {
                 const WOWGUID& controller = unitData->unitFieldCharmedby ? unitData->unitFieldCharmedby : unitData->unitFieldCreatedby;
@@ -1041,7 +1041,7 @@ void CGMinimapFrame::Render() {
                 }
             }
 
-            VehicleRec* vehicleRec = vehicle->m_vehicle ? vehicle->m_vehicle->m_vehicleRec : nullptr;
+            VehicleRec* vehicleRec = vehicle->State().m_vehicle ? vehicle->State().m_vehicle->m_vehicleRec : nullptr;
 
             if (!vehicleRec || !(vehicleRec->m_flags & VehicleRec::FLAGS::BATTLEFIELD_VEHICLE)) {
                 continue;
@@ -1051,11 +1051,11 @@ void CGMinimapFrame::Render() {
 
             switch (vehicleRec->m_uiLocomotionType) {
                 case VEHICLE_UI_LOCOMOTION_DRIVE:
-                    list = (vehicle->m_unit->unitFieldFlags & UNIT_FLAGS::UNIT_FLAG_POSSESSED) ? &s_objInfo[MINIMAP_VEHICLE_GROUND_OCCUPIED] : &s_objInfo[MINIMAP_VEHICLE_GROUND_UNOCCUPIED];
+                    list = (vehicle->Fields().unitFieldFlags & UNIT_FLAGS::UNIT_FLAG_POSSESSED) ? &s_objInfo[MINIMAP_VEHICLE_GROUND_OCCUPIED] : &s_objInfo[MINIMAP_VEHICLE_GROUND_UNOCCUPIED];
                     break;
 
                 case VEHICLE_UI_LOCOMOTION_FLY:
-                    list = (vehicle->m_unit->unitFieldFlags & UNIT_FLAGS::UNIT_FLAG_POSSESSED) ? &s_objInfo[MINIMAP_VEHICLE_AIR_OCCUPIED] : &s_objInfo[MINIMAP_VEHICLE_AIR_UNOCCUPIED];
+                    list = (vehicle->Fields().unitFieldFlags & UNIT_FLAGS::UNIT_FLAG_POSSESSED) ? &s_objInfo[MINIMAP_VEHICLE_AIR_OCCUPIED] : &s_objInfo[MINIMAP_VEHICLE_AIR_UNOCCUPIED];
                     break;
 
                 case VEHICLE_UI_LOCOMOTION_AIRSHIP_HORDE:
@@ -1266,12 +1266,12 @@ int32_t CGMinimapFrame::ObjectEnumProc(WOWGUID guid, void* param) {
         }
 
         CGUnit_C* unit = static_cast<CGUnit_C*>(object);
-        const WOWGUID& controller = unit->m_unit->unitFieldCharmedby ? unit->m_unit->unitFieldCharmedby : unit->m_unit->unitFieldSummonedby;
+        const WOWGUID& controller = unit->Fields().unitFieldCharmedby ? unit->Fields().unitFieldCharmedby : unit->Fields().unitFieldSummonedby;
 
         if (controller == ClntObjMgrGetActivePlayer()) {
             type = MINIMAP_PET;
         } else {
-            if (unit->m_unit->unitFieldHealth <= 0 && !unit->CanInteractWhileDead()) {
+            if (unit->Fields().unitFieldHealth <= 0 && !unit->CanInteractWhileDead()) {
                 return 1;
             }
 

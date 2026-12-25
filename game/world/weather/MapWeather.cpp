@@ -579,7 +579,7 @@ void Weather::Update() {
         if (player) {
             C3Vector delta(this->m_playerVelocityX, this->m_playerVelocityY, 0.0f);
 
-            if (CMath::sqrt_(delta.y * delta.y + delta.x * delta.x) < 1.0f || (player->m_unit->unitFieldFlags & UNIT_FLAGS::UNIT_FLAG_ON_TAXI)) {
+            if (CMath::sqrt_(delta.y * delta.y + delta.x * delta.x) < 1.0f || (player->Fields().unitFieldFlags & UNIT_FLAGS::UNIT_FLAG_ON_TAXI)) {
                 this->m_facing = player->GetFacing();
             } else {
                 delta.Normalize();
@@ -591,7 +591,7 @@ void Weather::Update() {
                 }
             }
 
-            this->m_onTaxi = (player->m_unit->unitFieldFlags & UNIT_FLAGS::UNIT_FLAG_ON_TAXI) != 0;
+            this->m_onTaxi = (player->Fields().unitFieldFlags & UNIT_FLAGS::UNIT_FLAG_ON_TAXI) != 0;
             C3Vector position = player->GetPosition();
             this->m_positionX = position.x;
             this->m_positionY = position.y;
@@ -600,7 +600,7 @@ void Weather::Update() {
             Weather* weather = World::s_weather;
 
             if (weather->m_transportVelocityX * weather->m_transportVelocityX + weather->m_transportVelocityY * weather->m_transportVelocityY + weather->m_transportVelocityZ * weather->m_transportVelocityZ <= 2.0f) {
-                this->m_speed = player->m_movement->m_currentSpeed;
+                this->m_speed = player->State().m_movement->m_currentSpeed;
             } else {
                 this->m_speed = CMath::sqrt_(this->m_transportVelocityX * this->m_transportVelocityX + this->m_transportVelocityY * this->m_transportVelocityY);
             }
@@ -805,7 +805,7 @@ void Weather::UpdatePosDeltas() {
 
         if (player) {
             playerPos = player->GetPosition();
-            playerVelocity = player->m_movement->m_moveDir * player->m_movement->m_currentSpeed;
+            playerVelocity = player->State().m_movement->m_moveDir * player->State().m_movement->m_currentSpeed;
 
             if (player->GetTransportGUID()) {
                 CGObject_C* transport = ClntObjMgrObjectPtr(WOWGUID{ player->GetTransportGUID() }, TYPE_OBJECT, __FILE__, __LINE__);
@@ -1926,7 +1926,7 @@ void Snow::UpdatePackets() {
         if (active) {
             CGUnit_C* player = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(active, TYPE_PLAYER, __FILE__, __LINE__));
 
-            if (player && player->m_movement->m_spline && !(player->m_movement->m_spline->flags & SPLINEFLAG_NO_SPLINE)) {
+            if (player && player->State().m_movement->m_spline && !(player->State().m_movement->m_spline->flags & SPLINEFLAG_NO_SPLINE)) {
                 C3Spline_CatmullRom* spline = player->GetSpline();
 
                 if (spline && spline->pointCount > 2) {

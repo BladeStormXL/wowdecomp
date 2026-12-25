@@ -494,7 +494,7 @@ const char* CombatLogEntry::ResolveName(PendingCombatLogData* data, const char**
 
             CGUnit_C* unit = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(data->m_guid, TYPE_UNIT, __FILE__, __LINE__));
 
-            if (unit ? record->m_timestamp == unit->m_unit->unitFieldPetNameTimestamp : !pending) {
+            if (unit ? record->m_timestamp == unit->Fields().unitFieldPetNameTimestamp : !pending) {
                 name = record->m_name;
                 break;
             }
@@ -561,9 +561,9 @@ const char* CombatLogEntry::GetObjectName(const WOWGUID& guid, uint32_t mask, co
             if (!unit) {
                 data->m_type = PendingCombatLogData::NAME_SOURCE::NAME_SOURCE_CREATURE;
                 data->m_id = guid.GetEntry();
-            } else if (unit->m_unit->unitFieldPetnumber) {
+            } else if (unit->Fields().unitFieldPetnumber) {
                 data->m_type = PendingCombatLogData::NAME_SOURCE::NAME_SOURCE_PET;
-                data->m_id = unit->m_unit->unitFieldPetnumber;
+                data->m_id = unit->Fields().unitFieldPetnumber;
             } else {
                 data->m_id = unit->m_obj->m_entryID;
                 data->m_type = PendingCombatLogData::NAME_SOURCE::NAME_SOURCE_CREATURE;
@@ -662,7 +662,7 @@ uint32_t GetCombatLogFlags(const WOWGUID& guid) {
                 flags = type == WOWGUID_TYPE_PET ? COMBATLOG_OBJECT::COMBATLOG_OBJECT_TYPE_PET : COMBATLOG_OBJECT::COMBATLOG_OBJECT_TYPE_NPC;
             }
         } else {
-            const WOWGUID& controller = unit->m_unit->unitFieldCharmedby.m_guid ? unit->m_unit->unitFieldCharmedby : unit->m_unit->unitFieldSummonedby;
+            const WOWGUID& controller = unit->Fields().unitFieldCharmedby.m_guid ? unit->Fields().unitFieldCharmedby : unit->Fields().unitFieldSummonedby;
             flags = controller.m_guid ? COMBATLOG_OBJECT::COMBATLOG_OBJECT_TYPE_PET : COMBATLOG_OBJECT::COMBATLOG_OBJECT_TYPE_GUARDIAN;
         }
     } else {
@@ -1734,7 +1734,7 @@ void UnitCombatLogEnergize(const WOWGUID& casterGuid, const WOWGUID& targetGuid,
 }
 
 void UnitCombatLogAuraAddedOrRemoved(CGUnit_C* unit, AuraData* aura, const SpellRec* spell, uint8_t harmful, int32_t added) {
-    if (unit->m_unit->unitFieldHealth <= 0 && !added) {
+    if (unit->Fields().unitFieldHealth <= 0 && !added) {
         return;
     }
 
@@ -2611,7 +2611,7 @@ void UnitCombatLogUnitDead(CGUnit_C* unit) {
     } else {
         SpellRec spell;
 
-        if (!g_spellDB.GetRecord(unit->m_unit->unitCreatedBySpell, &spell) && spell.m_effect[0] == SPELL_EFFECT_SUMMON) {
+        if (!g_spellDB.GetRecord(unit->Fields().unitCreatedBySpell, &spell) && spell.m_effect[0] == SPELL_EFFECT_SUMMON) {
             SummonPropertiesRec* summon = g_summonPropertiesDB.GetRecord(spell.m_effectMiscValueB[0]);
 
             if (summon && static_cast<uint32_t>(summon->m_slot - SUMMON_SLOT_TOTEM_1) <= (SUMMON_SLOT_TOTEM_4 - SUMMON_SLOT_TOTEM_1)) {

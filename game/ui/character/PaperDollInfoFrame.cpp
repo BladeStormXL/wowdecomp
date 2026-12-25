@@ -290,7 +290,7 @@ static void BuyItemInBag(WOWGUID merchant, const MerchantItem* item, uint32_t co
 void CGCharacterInfo::PickupInventoryItem(int32_t slot) {
     CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
 
-    if (!player || (!CGGameUI::m_hasControl && !(player->m_unit->unitFieldFlags & UNIT_FLAGS::UNIT_FLAG_ON_TAXI))) {
+    if (!player || (!CGGameUI::m_hasControl && !(player->Fields().unitFieldFlags & UNIT_FLAGS::UNIT_FLAG_ON_TAXI))) {
         return;
     }
 
@@ -551,7 +551,7 @@ bool CGCharacterInfo::CanEquipItemInSlot(const ItemStats_C* stats, uint32_t slot
         return false;
     }
 
-    if (stats->m_requiredLevel > 1 && static_cast<int32_t>(stats->m_requiredLevel) > player->m_unit->unitFieldLevel) {
+    if (stats->m_requiredLevel > 1 && static_cast<int32_t>(stats->m_requiredLevel) > player->Fields().unitFieldLevel) {
         return false;
     }
 
@@ -571,7 +571,7 @@ bool CGCharacterInfo::CanEquipItemInSlot(const ItemStats_C* stats, uint32_t slot
         for (int32_t i = 0; i < g_chrRacesDB.GetNumRecords(); i++) {
             ChrRacesRec* race = g_chrRacesDB.GetRecordByIndex(i);
 
-            if (race && !(race->m_flags & ChrRacesRec::RACE_FLAGS::NON_PLAYABLE) && ((1 << (race->m_ID - 1)) & stats->m_allowableRace) && player->m_unit->raceID != race->m_ID) {
+            if (race && !(race->m_flags & ChrRacesRec::RACE_FLAGS::NON_PLAYABLE) && ((1 << (race->m_ID - 1)) & stats->m_allowableRace) && player->Fields().raceID != race->m_ID) {
                 return false;
             }
         }
@@ -579,7 +579,7 @@ bool CGCharacterInfo::CanEquipItemInSlot(const ItemStats_C* stats, uint32_t slot
         for (int32_t i = 0; i < g_chrClassesDB.GetNumRecords(); i++) {
             ChrClassesRec* chrClass = g_chrClassesDB.GetRecordByIndex(i);
 
-            if (chrClass && ((1 << (chrClass->m_ID - 1)) & stats->m_allowableClass) && player->m_unit->classId != chrClass->m_ID) {
+            if (chrClass && ((1 << (chrClass->m_ID - 1)) & stats->m_allowableClass) && player->Fields().classId != chrClass->m_ID) {
                 return false;
             }
         }
@@ -614,7 +614,7 @@ bool CGCharacterInfo::CanEquipItemInSlot(const ItemStats_C* stats, uint32_t slot
         for (int32_t i = 0; i < g_chrRacesDB.GetNumRecords(); i++) {
             ChrRacesRec* race = g_chrRacesDB.GetRecordByIndex(i);
 
-            if (race && !(race->m_flags & ChrRacesRec::RACE_FLAGS::NON_PLAYABLE) && ((1 << (race->m_ID - 1)) & stats->m_allowableRace) && player->m_unit->raceID == race->m_ID) {
+            if (race && !(race->m_flags & ChrRacesRec::RACE_FLAGS::NON_PLAYABLE) && ((1 << (race->m_ID - 1)) & stats->m_allowableRace) && player->Fields().raceID == race->m_ID) {
                 allowed = 1;
             }
         }
@@ -630,7 +630,7 @@ bool CGCharacterInfo::CanEquipItemInSlot(const ItemStats_C* stats, uint32_t slot
         for (int32_t i = 0; i < g_chrClassesDB.GetNumRecords(); i++) {
             ChrClassesRec* chrClass = g_chrClassesDB.GetRecordByIndex(i);
 
-            if (chrClass && ((1 << (chrClass->m_ID - 1)) & stats->m_allowableClass) && player->m_unit->classId == chrClass->m_ID) {
+            if (chrClass && ((1 << (chrClass->m_ID - 1)) & stats->m_allowableClass) && player->Fields().classId == chrClass->m_ID) {
                 allowed = 1;
             }
         }
@@ -1345,7 +1345,7 @@ static int32_t Script_GetInventoryItemsForSlot(lua_State* L) {
     }
 
     CGBag_C* inventory = player->GetBag();
-    ChrClassesRec* chrClass = g_chrClassesDB.GetRecord(player->m_unit->classId);
+    ChrClassesRec* chrClass = g_chrClassesDB.GetRecord(player->Fields().classId);
 
     if (!chrClass) {
         return 0;

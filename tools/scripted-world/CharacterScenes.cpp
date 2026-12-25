@@ -125,7 +125,7 @@ static Thing MakeCorpse(uint32_t low, const Thing& person, float x, float y) {
 
 static const CCharacterComponent* ComponentOf(uint64_t guid) {
     const CGUnit_C* unit = static_cast<const CGUnit_C*>(ClntObjMgrObjectPtr(WOWGUID{ guid }, TYPE_UNIT, __FILE__, __LINE__));
-    return unit ? unit->m_appearance->m_characterComponent : nullptr;
+    return unit ? unit->State().m_appearance->m_characterComponent : nullptr;
 }
 
 static bool IsDressed(const Thing& person) {
@@ -416,7 +416,7 @@ bool s_skinWasFirst = false;
 /// Gives the dead a look and a colour of hair. The pictures of its new skin are read already, and what else the look needs has to
 /// wait for many others: a skin that is shown as soon as it is made is then seen on the old look.
 void Become(const std::vector<GivenChoice>& choices, uint32_t hairColor) {
-    CCharacterComponent* component = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(WOWGUID{ s_dead.guid }, TYPE_UNIT, __FILE__, __LINE__))->m_appearance->m_characterComponent;
+    CCharacterComponent* component = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(WOWGUID{ s_dead.guid }, TYPE_UNIT, __FILE__, __LINE__))->State().m_appearance->m_characterComponent;
     CharacterValues values = CharacterChoices::ValuesOf(component->m_data.preferences);
     values.hairColor = hairColor;
     const CharacterLook look = CharacterLooks::Choose(*component->GetNewerModel(), values, choices);

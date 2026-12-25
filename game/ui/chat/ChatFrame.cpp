@@ -1066,7 +1066,7 @@ void CGChat::AddChatMessage(const char* text, int32_t type, const char* senderNa
     if (type == CHAT_MSG_SAY || type == CHAT_MSG_YELL || type == CHAT_MSG_PARTY || type == CHAT_MSG_PARTY_LEADER) {
         CGUnit_C* unit = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(senderGuid, TYPE_UNIT, __FILE__, __LINE__));
 
-        if (unit && !(unit->m_unit->unitFieldFlags & UNIT_FLAGS::UNIT_FLAG_PREVENT_EMOTES_FROM_CHAT_TEXT)) {
+        if (unit && !(unit->Fields().unitFieldFlags & UNIT_FLAGS::UNIT_FLAG_PREVENT_EMOTES_FROM_CHAT_TEXT)) {
             char token[32];
 
             for (int32_t i = 1;;) {
@@ -1142,7 +1142,7 @@ emoteDone:
             CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
 
             if (player && questLevel == -1) {
-                questLevel = player->m_unit->unitFieldLevel;
+                questLevel = player->Fields().unitFieldLevel;
             }
 
             const char* color = CGTooltip::GetQuestDifficultyColorString(questLevel);
@@ -5471,7 +5471,7 @@ void CGChat::LogHonorGain(CGUnit_C* unit, const WOWGUID& victim, int32_t rank, i
     }
 
     char token[64];
-    FactionTemplateRec* faction = g_factionTemplateDB.GetRecord(target->m_unit->unitFieldFactiontemplate);
+    FactionTemplateRec* faction = g_factionTemplateDB.GetRecord(target->Fields().unitFieldFactiontemplate);
 
     if (faction) {
         int32_t side = (faction->m_factionGroup & FACTION_GROUP_MASK_HORDE) ? 0 : ((faction->m_factionGroup & FACTION_GROUP_MASK_ALLIANCE) ? 1 : -1);

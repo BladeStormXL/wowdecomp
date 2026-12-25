@@ -726,8 +726,8 @@ void CEffect::ClearItemVisualEffect() {
         CGUnit_C* unit = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(this->m_sourceGuid, TYPE_UNIT, __FILE__, __LINE__));
 
         if (unit) {
-            if (unit->m_appearance->m_characterComponent) {
-                unit->m_appearance->m_characterComponent->RemoveItem(static_cast<ITEM_SLOT>(this->m_itemSlot));
+            if (unit->State().m_appearance->m_characterComponent) {
+                unit->State().m_appearance->m_characterComponent->RemoveItem(static_cast<ITEM_SLOT>(this->m_itemSlot));
                 unit->RefreshComponentItem(this->m_itemSlot);
                 CGGameUI::UnitModelUpdate(this->m_sourceGuid, UI_MODEL_UPDATE_ALL);
             }
@@ -1270,8 +1270,8 @@ void CEffect::EffectUpdate() {
             if (this->m_flags & EFFECT_FLAGS::EFFECT_FOLLOW_SOURCE_POSITION) {
                 this->m_position = unit->GetRawPosition();
 
-                if (unit->m_movement->m_flags & MOVEMENTFLAG_HOVER) {
-                    this->m_position.z -= unit->m_unit->unitFieldHoverheight;
+                if (unit->State().m_movement->m_flags & MOVEMENTFLAG_HOVER) {
+                    this->m_position.z -= unit->Fields().unitFieldHoverheight;
                 }
 
                 this->m_transportGuid.m_guid = unit->GetTransportGUID();
@@ -1617,7 +1617,7 @@ void CEffect::ApplyItemVisual() {
     bool canEquip = unit->CanEquipItemsInThisForm() && (unit->m_obj->m_type & TYPE_PLAYER);
 
     if ((firstSlot || canEquip) && g_itemDisplayInfoDB.GetRecord(this->m_displayId, &rec)) {
-        CCharacterComponent* component = unit->m_appearance->m_characterComponent;
+        CCharacterComponent* component = unit->State().m_appearance->m_characterComponent;
 
         if (component) {
             component->RemoveItem(static_cast<ITEM_SLOT>(this->m_itemSlot));

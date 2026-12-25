@@ -62,7 +62,7 @@ uint32_t s_objTotalSize[NUM_CLIENT_OBJECT_TYPES] = {
     sizeof(CGObject_C) + sizeof(CGObjectData) + CGObject::TotalFieldsSaved() * sizeof(uint32_t),
     sizeof(CGObject_C) + sizeof(ItemFields) + ItemFields::TotalFieldsSaved() * sizeof(uint32_t),
     sizeof(CGObject_C) + sizeof(ContainerFields) + ContainerFields::TotalFieldsSaved() * sizeof(uint32_t),
-    sizeof(CGUnit_C) + sizeof(CGObjectData) + sizeof(CGUnitData) + CGUnit::TotalFieldsSaved() * sizeof(uint32_t),
+    sizeof(CGObject_C) + sizeof(UnitFields) + UnitFields::TotalFieldsSaved() * sizeof(uint32_t),
     sizeof(CGPlayer_C) + sizeof(CGObjectData) + sizeof(CGUnitData) + sizeof(CGPlayerData) + CGPlayer::TotalRemoteFieldsSaved() * sizeof(uint32_t),
     sizeof(CGObject_C) + sizeof(GameObjectFields) + GameObjectFields::TotalFieldsSaved() * sizeof(uint32_t),
     sizeof(CGObject_C) + sizeof(DynamicObjectFields) + DynamicObjectFields::TotalFieldsSaved() * sizeof(uint32_t),
@@ -106,8 +106,8 @@ static uint32_t TypeDescriptorToMirrorOffset(OBJECT_TYPE_ID typeId, uint32_t dat
         }
 
         case ID_UNIT: {
-            STORM_ASSERT(dataOffset < CGUnit::GetDataSize());
-            return CGUnit::DescriptorToMirrorOffset(dataOffset, size, 0, 0);
+            STORM_ASSERT(dataOffset < UnitFields::GetDataSize());
+            return UnitFields::DescriptorToMirrorOffset(dataOffset, size, 0);
         }
 
         case ID_PLAYER: {
@@ -154,12 +154,12 @@ static void GetSavedFieldRange(OBJECT_TYPE_ID typeId, bool local, uint32_t* firs
 
         case ID_UNIT: {
             *first = CGObject::TotalFieldsSaved();
-            *end = CGUnit::TotalFieldsSaved();
+            *end = UnitFields::TotalFieldsSaved();
             break;
         }
 
         case ID_PLAYER: {
-            *first = CGUnit::TotalFieldsSaved();
+            *first = UnitFields::TotalFieldsSaved();
             *end = local ? CGPlayer::TotalFieldsSaved() : CGPlayer::TotalRemoteFieldsSaved();
             break;
         }
@@ -632,7 +632,7 @@ static uint32_t ObjDescriptorToMirrorOffset(OBJECT_TYPE_ID typeId, int32_t local
 
         case ID_UNIT: {
             if (offset >= 0x18) {
-                return CGUnit::DescriptorToMirrorOffset(offset, size, local, 0x18);
+                return UnitFields::DescriptorToMirrorOffset(offset, size, 0x18);
             }
 
             break;
@@ -697,10 +697,7 @@ static void SetupObjectStorage(CGObject_C* object, OBJECT_TYPE_ID typeId, WOWGUI
         }
 
         case ID_UNIT: {
-            uint32_t size = sizeof(CGObjectData) + sizeof(CGUnitData);
-            uint32_t* storage = reinterpret_cast<uint32_t*>(base + sizeof(CGUnit_C));
-            static_cast<CGUnit_C*>(object)->SetStorage(storage, reinterpret_cast<uint32_t*>(base + sizeof(CGUnit_C) + size));
-            memset(storage, 0, size);
+            SetupFieldsBehind(object, sizeof(UnitFields));
             break;
         }
 
@@ -1548,7 +1545,7 @@ static int32_t Packet_SMSG_DESTROY_OBJECT(void* param, NETMESSAGE msgId, uint32_
         return 1;
     }
 
-    if (death && (object->m_obj->m_type & TYPE_UNIT) && static_cast<CGUnit_C*>(object)->m_unit->unitFieldHealth > 0) {
+    if (death && (object->m_obj->m_type & TYPE_UNIT) && static_cast<CGUnit_C*>(object)->Fields().unitFieldHealth > 0) {
         static_cast<CGUnit_C*>(object)->OnDeath();
     }
 

@@ -148,9 +148,9 @@ static void CheckBoxes() {
 
         if (needed) {
             CGUnit_C* unit = static_cast<CGUnit_C*>(object);
-            Fault(facing == unit->m_facing, "the facing of %s is the box of its entity", name.c_str());
-            Fault(movement == unit->m_movement, "the movement of %s is the box of its entity", name.c_str());
-            Fault(unit->m_movement && unit->m_movement->m_unit == unit, "the movement of %s names it", name.c_str());
+            Fault(facing == unit->State().m_facing, "the facing of %s is the box of its entity", name.c_str());
+            Fault(movement == unit->State().m_movement, "the movement of %s is the box of its entity", name.c_str());
+            Fault(unit->State().m_movement && unit->State().m_movement->m_unit == unit, "the movement of %s names it", name.c_str());
         }
     });
     Fault(Ecs::BoxCount(Ecs::BOX_MOVEMENT) == units, "%u boxes of movement for %u units", Ecs::BoxCount(Ecs::BOX_MOVEMENT), units);
@@ -292,11 +292,11 @@ static void ShowObject(const char* name, CGObject_C* object) {
     }
 
     CGUnit_C* unit = static_cast<CGUnit_C*>(object);
-    const CMovement_C* movement = unit->m_movement;
+    const CMovement_C* movement = unit->State().m_movement;
     Trace("    moves: flags %08X %04X seat %u speed %08X fall %u from %08X anchor %08X %08X %08X %08X pitch %08X path %s, queued %s, smooth %08X shown %08X, health %u", movement->m_flags, movement->m_moveFlags2,
         movement->m_transportSeat, Bits(movement->m_currentSpeed), movement->m_fallTimeMs, Bits(movement->m_fallStartZ), Bits(movement->m_anchorPos.x), Bits(movement->m_anchorPos.y), Bits(movement->m_anchorPos.z),
         Bits(movement->m_anchorFacing), Bits(movement->m_pitch), movement->m_spline ? "yes" : "no", movement->m_moveQueue.Head() ? "yes" : "no", Bits(unit->GetSmoothFacing()), Bits(unit->GetRenderFacing()),
-        unit->m_unit->unitFieldHealth);
+        unit->Fields().unitFieldHealth);
 }
 
 static void Show() {
@@ -1452,7 +1452,7 @@ static void Timed(Script& script, uint32_t count) {
 
         for (const Thing& mover : s_movers) {
             CGUnit_C* unit = UnitOf(mover.guid);
-            moving += unit && unit->m_movement->m_spline ? 1 : 0;
+            moving += unit && unit->State().m_movement->m_spline ? 1 : 0;
         }
 
         Check(moving == count, "%u of the %u units are on their path", moving, count);

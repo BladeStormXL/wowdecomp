@@ -207,7 +207,7 @@ static void CheckBoxes() {
         CGUnit_C* unit = static_cast<CGUnit_C*>(object);
         void* box = Ecs::BoxOf(unit->m_entity, Ecs::BOX_NAME_PLATE);
 
-        if (box != unit->m_namePlate || (box && (!inRange || !unit->GetNamePlateFrame()))) {
+        if (box != unit->State().m_namePlate || (box && (!inRange || !unit->GetNamePlateFrame()))) {
             Check(false, "the plate of a unit %s is the one of its entity", inRange ? "in range" : "out of range");
         }
 
