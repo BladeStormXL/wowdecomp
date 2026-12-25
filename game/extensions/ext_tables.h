@@ -719,7 +719,7 @@ typedef struct ext_xml_api {
      *
      * 1, or 0: another moment, a widget that is dead or of another kind, a template that is missing or that is being
      * loaded, itself or by way of another; or a script error stopped the load, told to the error handler of the
-     * interface unless the memory ran out, and what was loaded until then stays. Every template is free again after it.
+     * interface unless the memory ran out, and what was loaded until then stays. The templates it took are free after it.
      *
      * A template stays as it is while it is loaded, by this function or otherwise. When a file of the client defines in
      * that time one of the name of a template of an addon, the new one takes its place once the load of the old one is
