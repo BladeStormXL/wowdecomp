@@ -150,8 +150,7 @@ class CGTooltip : public CSimpleFrame {
     uint32_t unused_033C;
     WOWGUID m_itemGuid;
     WOWGUID m_corpseGuid;
-    uint32_t m_corpseOwnerGuid;
-    uint32_t unused_0354;
+    WOWGUID m_corpseOwnerGuid;
     WOWGUID m_healthGuid;
     int32_t m_itemId;
     int32_t m_spellId;

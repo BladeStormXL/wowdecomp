@@ -2171,8 +2171,8 @@ void CGTooltip::SetCorpse(const WOWGUID& guid) {
     }
 
     this->m_corpseGuid = guid;
-    *reinterpret_cast<WOWGUID*>(&this->m_corpseOwnerGuid) = corpse.Fields().m_corpseFieldOwner;
-    NameCache* name = g_nameDBCache.GetRecord(reinterpret_cast<WOWGUID*>(&this->m_corpseOwnerGuid)->m_guid, *reinterpret_cast<WOWGUID*>(&this->m_corpseOwnerGuid), TooltipCorpseCallback, this, true);
+    this->m_corpseOwnerGuid = corpse.Fields().m_corpseFieldOwner;
+    NameCache* name = g_nameDBCache.GetRecord(this->m_corpseOwnerGuid.m_guid, this->m_corpseOwnerGuid, TooltipCorpseCallback, this, true);
 
     if (name) {
         char line[1024];
