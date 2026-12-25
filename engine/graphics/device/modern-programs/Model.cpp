@@ -552,6 +552,8 @@ constexpr float NEUTRAL_TWICE = 0.5f;
 constexpr float NEAREST_BRIGHTNESS = 1.0e-3f;
 /// Of an edge fade and of the edge of a glow: 0 to the power 0 is no number.
 constexpr float SMALLEST_POWER = 1.0e-6f;
+/// A dome of mist, which fades where it turns its edge to the eye.
+constexpr uint16_t MIST_SHADER = 0x8021;
 /// The places of the fogs of these colours in the scene block. They are there when the others leave room, and one that
 /// draws nothing.
 constexpr uint32_t WHITE_FOG = MAX_FOGS - 1;
@@ -1001,8 +1003,12 @@ bool FillModelMaterial(const ModelMaterial& material, const ModelQuality& qualit
     return Give(block, to);
 }
 
+ModelEdgeFade DefaultEdgeFade(uint16_t shader) {
+    return shader == MIST_SHADER ? ModelEdgeFade{ 0.72f, 0.385f, 1.22f } : ModelEdgeFade{};
+}
+
 bool FillModelEdgeFade(const ModelMaterial& material, std::span<std::byte> to) {
-    const ModelEdgeFade& fade = material.edgeFade;
+    const ModelEdgeFade fade = material.edgeFade.value_or(DefaultEdgeFade(material.shader));
     EdgeFadeBlock block;
 
     // The program guards what divides itself, not the power.
