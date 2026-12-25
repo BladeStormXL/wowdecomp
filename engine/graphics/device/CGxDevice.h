@@ -38,6 +38,7 @@ class CGxTex;
 class CImVector;
 class BuildingRenderer;
 class ModelRenderer;
+class FileParticleRenderer;
 class GroundRenderer;
 class WorldRenderer;
 
@@ -274,6 +275,8 @@ class CGxDevice {
     virtual BuildingRenderer* Buildings();
     /// What draws the newer models with the programs of the player's files (ModelRenderer.h), as World.
     virtual ModelRenderer* Models();
+    /// What draws the particles of the newer models with the programs of the player's files (FileParticleRenderer.h), as World.
+    virtual FileParticleRenderer* FileParticles();
     /**
      * How the textures of the world are sampled where our own programs draw them: the player's setting, in place of the flags
      * each texture was made with.

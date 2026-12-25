@@ -7,6 +7,7 @@
 #include "engine/graphics/device/vulkan/CGxDeviceVulkan.h"
 #include "engine/graphics/device/Gx.h"
 #include "engine/graphics/device/vulkan/BuildingRendererVulkan.h"
+#include "engine/graphics/device/vulkan/FileParticleRendererVulkan.h"
 #include "engine/graphics/device/vulkan/ModelRendererVulkan.h"
 #include "engine/graphics/device/vulkan/GameFile.h"
 #include "engine/graphics/device/vulkan/GroundRendererVulkan.h"
@@ -27,7 +28,7 @@ CGxDevice* CreateCGxDeviceVulkan() {
     return new (mem) CGxDeviceVulkan();
 }
 
-CGxDeviceVulkan::CGxDeviceVulkan() : m_translated(std::make_shared<GxVk::TranslatedPrograms>(GxVk::ReadGameFile, "Cache\\Vulkan\\Programs")), m_world(std::make_unique<WorldRendererVulkan>(*this)), m_ground(std::make_unique<GroundRendererVulkan>(*this)), m_buildings(std::make_unique<BuildingRendererVulkan>(*this)), m_models(std::make_unique<ModelRendererVulkan>(*this)) {
+CGxDeviceVulkan::CGxDeviceVulkan() : m_translated(std::make_shared<GxVk::TranslatedPrograms>(GxVk::ReadGameFile, "Cache\\Vulkan\\Programs")), m_world(std::make_unique<WorldRendererVulkan>(*this)), m_ground(std::make_unique<GroundRendererVulkan>(*this)), m_buildings(std::make_unique<BuildingRendererVulkan>(*this)), m_models(std::make_unique<ModelRendererVulkan>(*this)), m_fileParticles(std::make_unique<FileParticleRendererVulkan>(*this)) {
     this->m_caps.m_colorFormat = GxCF_argb;
     this->m_caps.m_buffering = 1;
     this->DeviceCreatePools();
@@ -269,6 +270,7 @@ int32_t CGxDeviceVulkan::ICreateDevice(const CGxFormat& format) {
     this->m_ground->Create();
     this->m_buildings->Create();
     this->m_models->Create();
+    this->m_fileParticles->Create();
     this->m_createStage = CreateStage_World;
     this->ISyncPipelines();
 
@@ -305,6 +307,7 @@ void CGxDeviceVulkan::IDestroyDevice() {
     }
 
     if (stage >= CreateStage_World) {
+        this->m_fileParticles->Destroy();
         this->m_models->Destroy();
         this->m_buildings->Destroy();
         this->m_ground->Destroy();
@@ -711,6 +714,7 @@ void CGxDeviceVulkan::ScenePresent() {
         this->m_ground->Update();
         this->m_buildings->Update();
         this->m_models->Update();
+        this->m_fileParticles->Update();
         int32_t scrShotClick = this->m_scrShotClick;
 
         CGxDevice::ScenePresent();
@@ -754,6 +758,10 @@ BuildingRenderer* CGxDeviceVulkan::Buildings() {
 
 ModelRenderer* CGxDeviceVulkan::Models() {
     return this->m_models.get();
+}
+
+FileParticleRenderer* CGxDeviceVulkan::FileParticles() {
+    return this->m_fileParticles.get();
 }
 
 void CGxDeviceVulkan::WorldFilterSet(EGxTexFilter filter, uint32_t maxAnisotropy) {
