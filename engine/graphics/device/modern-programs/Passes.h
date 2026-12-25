@@ -46,7 +46,8 @@ enum class LightImageFormat : uint8_t {
  * flat picture of its neutral value stands for it (PictureDescription::neutral), so the programs of the colours stay as
  * they are, or the caller chooses those that do not read it (the qualities of Ground.h, Building.h and Model.h).
  *
- * The names of the first ones are those of the newer client's settings, from memory: a guess. The others are ours.
+ * The names of ssao, shadowTextureSize, shadowSoft and shadowBlendCascades are those of the newer client's settings, from
+ * memory: a guess. The others are ours.
  */
 struct PassSettings {
     /// The occlusion of the corners. 0: none. 1 to 3: more points read around each pixel, 4: as 3, with more of them where
@@ -57,8 +58,15 @@ struct PassSettings {
     /// How many maps of the sun the mask reads, 0 to MAX_SHADOW_MAPS. 0: no shadow of the sun, and no map is read. The
     /// newer client's shadow settings give the number and the size of the maps; nothing here makes them.
     uint32_t shadowMaps = MAX_SHADOW_MAPS;
+    /// How many texels a map is wide and high, held between SMALLEST_SHADOW_MAP and LARGEST_SHADOW_MAP (SunMaps.h).
+    uint32_t shadowTextureSize = 2048;
+    /// The mask reads 32 points of a map around each place, spread wider in the near maps, where it reads 5 without.
+    /// The batches that read the maps themselves always read 5.
+    bool shadowSoft = true;
     /// Where two maps meet, the mask mixes them over the last twentieth of the nearer one.
     bool shadowBlendCascades = true;
+    /// The maps hold depths of 16 bits, half the bytes of the 32 they hold without. Ours.
+    bool shadowDepth16 = false;
     /// The picture of the local lights.
     bool localLights = true;
     LightImageFormat lightFormat = LightImageFormat::Float16;

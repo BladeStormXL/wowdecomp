@@ -14,10 +14,15 @@ constexpr float SHORTEST_COSINE_FALL = 1.0e-4f;
 
 /// Row @p i of a block for a place in view space that goes back to the ground, then through @p next.
 Row RowFromView(const Matrix& view, const Matrix& next, uint32_t i) {
-    // The view turns and moves: what brings a place back is its other side.
-    const auto along = [&](uint32_t axis) { return At(view, 0, axis) * At(next, 0, i) + At(view, 1, axis) * At(next, 1, i) + At(view, 2, axis) * At(next, 2, i); };
-    const Row row = { along(0), along(1), along(2), 0.0f };
-    return { row.x, row.y, row.z, At(next, MATRIX_MOVE_ROW, i) - At(view, MATRIX_MOVE_ROW, 0) * row.x - At(view, MATRIX_MOVE_ROW, 1) * row.y - At(view, MATRIX_MOVE_ROW, 2) * row.z };
+    // The view turns and moves: what brings a place back is its other side. The move is a difference of two numbers that
+    // grow with the distance of the eye from the origin: it is made with more digits than the floats have.
+    const auto at = [](const Matrix& matrix, uint32_t row, uint32_t column) { return static_cast<double>(At(matrix, row, column)); };
+    const auto along = [&](uint32_t axis) { return at(view, 0, axis) * at(next, 0, i) + at(view, 1, axis) * at(next, 1, i) + at(view, 2, axis) * at(next, 2, i); };
+    const double x = along(0);
+    const double y = along(1);
+    const double z = along(2);
+    const double move = at(next, MATRIX_MOVE_ROW, i) - at(view, MATRIX_MOVE_ROW, 0) * x - at(view, MATRIX_MOVE_ROW, 1) * y - at(view, MATRIX_MOVE_ROW, 2) * z;
+    return { static_cast<float>(x), static_cast<float>(y), static_cast<float>(z), static_cast<float>(move) };
 }
 
 } // namespace
@@ -163,7 +168,7 @@ bool FillSunShadows(const SceneFrame& frame, const SunShadows& shadows, std::spa
         ShadowMapRows& map = block.maps[i];
 
         for (uint32_t row = 0; row < MATRIX_SIDE; row++) {
-            map.toMap[row] = RowFromView(frame.frame.groundToView, shadows.maps[i].toMap, row);
+            map.toMap[row] = shadows.maps[i].fromView ? BlockRow(shadows.maps[i].viewToMap, row) : RowFromView(frame.frame.groundToView, shadows.maps[i].toMap, row);
         }
 
         map.part = { 0.0f, 0.0f, 1.0f, 1.0f };
