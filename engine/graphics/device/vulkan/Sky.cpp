@@ -28,7 +28,7 @@ constexpr VkDeviceSize Aligned(VkDeviceSize bytes) {
 }
 
 bool SameShape(const Modern::SkyShape& a, const Modern::SkyShape& b) {
-    return a.domeSegments == b.domeSegments && a.cloudSegments == b.cloudSegments && a.eye == b.eye && a.cloudReach == b.cloudReach;
+    return a.domeSegments == b.domeSegments && a.cloudSegments == b.cloudSegments && a.eye == b.eye;
 }
 
 } // namespace
@@ -423,7 +423,7 @@ bool Sky::FillStep(const SkyPass& pass, const Modern::SkyStep& step, const Moder
     if (isPlanet) {
         isFilled = Modern::FillSkyPlanetVertices(planet, step.alpha, light.linear, to);
     } else if (isClouds) {
-        isFilled = Modern::FillSkyCloudVertices(shape, light, picture.meshes.cloudAlphas, picture.cloudDrift, to);
+        isFilled = Modern::FillSkyCloudVertices(shape, light, picture.cloudRings, picture.cloudDrift, to);
     } else if (step.part == Modern::SkyPart::FogBand) {
         isFilled = Modern::FillSkyBandColours(shape, light, step.alpha, to);
     } else {

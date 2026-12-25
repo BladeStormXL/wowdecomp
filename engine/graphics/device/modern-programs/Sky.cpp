@@ -136,7 +136,7 @@ Vector3 OnSphere(float eye, float turn, float around) {
 
 bool IsSound(const SkyShape& shape) {
     const auto segments = [](uint32_t count) { return count >= 3 && count <= SKY_MOST_SEGMENTS; };
-    return segments(shape.domeSegments) && segments(shape.cloudSegments) && shape.eye >= 0.0f && shape.eye <= SKY_HIGHEST_EYE && std::isfinite(shape.cloudReach);
+    return segments(shape.domeSegments) && segments(shape.cloudSegments) && shape.eye >= 0.0f && shape.eye <= SKY_HIGHEST_EYE;
 }
 
 /// Whether heights go down the sphere: from its top on, each a number and greater than the one before, none past the bottom.
@@ -476,10 +476,10 @@ bool MakeSkyClouds(const SkyShape& shape, std::span<const float> heights, std::s
     return true;
 }
 
-bool FillSkyCloudVertices(const SkyShape& shape, const SkyLight& light, std::span<const float> alphas, Vector2 drift, std::span<std::byte> to) {
-    const bool shares = std::all_of(alphas.begin(), alphas.end(), [](float alpha) { return alpha >= 0.0f && alpha <= 1.0f; });
+bool FillSkyCloudVertices(const SkyShape& shape, const SkyLight& light, std::span<const SkyCloudRing> rings, Vector2 drift, std::span<std::byte> to) {
+    const bool sound = std::all_of(rings.begin(), rings.end(), [](const SkyCloudRing& ring) { return ring.alpha >= 0.0f && ring.alpha <= 1.0f && std::isfinite(ring.reach); });
 
-    if (!IsSound(shape) || alphas.size() < 2 || alphas.size() > SKY_MOST_CLOUD_ROWS || !shares) {
+    if (!IsSound(shape) || rings.size() < 2 || rings.size() > SKY_MOST_CLOUD_ROWS || !sound) {
         return false;
     }
 
@@ -490,15 +490,15 @@ bool FillSkyCloudVertices(const SkyShape& shape, const SkyLight& light, std::spa
 
     static_assert(sizeof(Vertex) == SKY_CLOUD_VERTEX_BYTES);
 
-    const uint32_t rows = static_cast<uint32_t>(alphas.size());
+    const uint32_t rows = static_cast<uint32_t>(rings.size());
     std::array<Vertex, SkyCloudVertices({ .cloudSegments = SKY_MOST_SEGMENTS }, SKY_MOST_CLOUD_ROWS)> vertices;
     const float density = Share(light.cloudDensity);
     const Vector3 colour = BeforeRaised(light.cloudColour, light.linear);
 
     const auto vertex = [&](uint32_t row, float around) {
-        const float reach = shape.cloudReach * static_cast<float>(row) / static_cast<float>(rows - 1);
+        const SkyCloudRing& ring = rings[row];
         const float phi = around * HALF_TURN;
-        return Vertex{ ColourOf(colour, alphas[row] * density), { std::sin(phi) * reach + 0.5f + drift.x, std::cos(phi) * reach + 0.5f + drift.y } };
+        return Vertex{ ColourOf(colour, ring.alpha * density), { std::sin(phi) * ring.reach + 0.5f + drift.x, std::cos(phi) * ring.reach + 0.5f + drift.y } };
     };
 
     vertices[0] = vertex(0, 0.0f);

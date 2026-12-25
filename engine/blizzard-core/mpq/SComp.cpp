@@ -59,6 +59,12 @@ int32_t System_SComp::RLEZeroDecompress(void* dest, uint32_t* destSize, const vo
     }
 
     uint32_t remaining = (input[0] << 24) | (input[1] << 16) | (input[2] << 8) | input[3];
+
+    // The size comes from the file: it may be more than the room there is.
+    if (remaining > *destSize) {
+        return 0;
+    }
+
     *destSize = remaining;
     input += 4;
 
@@ -73,6 +79,11 @@ int32_t System_SComp::RLEZeroDecompress(void* dest, uint32_t* destSize, const vo
         } else {
             count = (control & 0x7F) + 1;
             count = count >= remaining ? remaining : count;
+
+            if (count > static_cast<size_t>(end - input)) {
+                return 0;
+            }
+
             memcpy(output, input, count);
             input += count;
         }
@@ -236,12 +247,20 @@ int32_t System_SComp::LzmaDecompress(void* dest, uint32_t* destSize, const void*
 
 unsigned int System_SComp::PkwareBufferRead(void* param, unsigned char** buffer) {
     PkwareBuffer* pkware = static_cast<PkwareBuffer*>(param);
+    const uint32_t size = pkware->m_inputSize;
     *buffer = const_cast<unsigned char*>(pkware->m_input);
-    return pkware->m_inputSize;
+    // All of it is given at once: when more is asked for, the data was cut short.
+    pkware->m_inputSize = 0;
+    return size;
 }
 
 int System_SComp::PkwareBufferWrite(void* param, unsigned char* data, unsigned int size) {
     PkwareBuffer* pkware = static_cast<PkwareBuffer*>(param);
+
+    if (size > pkware->m_outputSize - pkware->m_outputPos) {
+        return 1;
+    }
+
     memcpy(pkware->m_output + pkware->m_outputPos, data, size);
     pkware->m_outputPos += size;
     return 0;

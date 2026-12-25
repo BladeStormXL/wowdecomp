@@ -16,6 +16,7 @@
 #include "engine/storm/storm.h"
 #include "engine/math/C44Matrix.h"
 #include "engine/math/geometry/CAaSphere.h"
+#include "game/entities/appearance/CharacterChoices.h"
 #include "game/entities/appearance/CharacterComponent.h"
 #include "game/app/Client.h"
 #include "game/data/cache/DBCacheInstances.h"
@@ -400,6 +401,32 @@ void CCharacterSelection::EnumerateCharactersCallback(CHARACTER_INFO& info, void
     LoadAddOnEnableState(info.name);
 }
 
+/// Another body: the character is made again, and stands as it stood.
+static void RemakeSelected(CCharacterComponent& component) {
+    for (uint32_t i = 0; i < CCharacterSelection::s_characterList.Count(); i++) {
+        CharacterSelectionDisplay& display = CCharacterSelection::s_characterList[i];
+
+        if (display.m_component != &component) {
+            continue;
+        }
+
+        if (component.m_data.model2->m_attachParent) {
+            component.m_data.model2->DetachFromParent();
+        }
+
+        CCharacterComponent::FreeComponent(display.m_component);
+        display.m_component = nullptr;
+
+        if (static_cast<int32_t>(i) == CCharacterSelection::s_selectionIndex) {
+            const float facing = CCharacterSelection::s_charFacing;
+            CCharacterSelection::ShowCharacter();
+            CharacterSelectionDisplay::SetCharacterFacing(facing);
+        }
+
+        return;
+    }
+}
+
 void CCharacterSelection::ShowCharacter() {
     if (CCharacterSelection::s_selectionIndex < 0 || CCharacterSelection::s_selectionIndex >= static_cast<int32_t>(CCharacterSelection::s_characterList.Count())) {
         return;
@@ -424,14 +451,6 @@ void CCharacterSelection::ShowCharacter() {
     if (!CCharacterSelection::s_characterList[CCharacterSelection::s_selectionIndex].m_component) {
         newComponent = 1;
 
-        const CreatureModelRow* playerRec = GetModelDataRec(CCharacterSelection::s_characterList[CCharacterSelection::s_selectionIndex].m_characterInfo.raceID, CCharacterSelection::s_characterList[CCharacterSelection::s_selectionIndex].m_characterInfo.sexID);
-
-        if (!playerRec || !playerRec->modelName) {
-            return;
-        }
-
-        CCharacterSelection::s_characterList[CCharacterSelection::s_selectionIndex].m_component = CCharacterComponent::AllocComponent();
-
         CHARACTER_INFO& info = CCharacterSelection::s_characterList[CCharacterSelection::s_selectionIndex].m_characterInfo;
         data.preferences.m_raceID = info.raceID;
         data.preferences.m_sexID = info.sexID;
@@ -441,7 +460,17 @@ void CCharacterSelection::ShowCharacter() {
         data.preferences.m_hairStyleId = info.hairStyleID;
         data.preferences.m_hairColorId = info.hairColorID;
         data.preferences.m_facialHairId = info.facialHairStyleID;
+        data.subject = { CharacterSubject::Kind::Itself, info.guid.m_guid, nullptr, &RemakeSelected };
+
+        const CreatureModelRow* playerRec = CharacterChoices::BodyOf(data.subject.guid, data.preferences, GetModelDataRec(info.raceID, info.sexID));
+
+        if (!playerRec || !playerRec->modelName) {
+            return;
+        }
+
+        CCharacterSelection::s_characterList[CCharacterSelection::s_selectionIndex].m_component = CCharacterComponent::AllocComponent();
         data.model2 = CCharacterSelection::m_modelFrame->GetScene()->CreateModel(playerRec->modelName, 0);
+        data.body = playerRec;
         data.flags |= ComponentData::DATA_FLAGS::HIGH_RESOLUTION;
 
         CCharacterSelection::s_characterList[CCharacterSelection::s_selectionIndex].m_component->Init(&data, nullptr);

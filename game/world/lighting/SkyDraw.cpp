@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <span>
 #include "engine/console/ConsoleVar.h"
 #include "engine/console/Types.h"
 #include "engine/graphics/device/CGxDevice.h"
@@ -31,7 +32,9 @@ CVar* s_dither;
 
 /// The sphere of the sky as the day and night code has it: the horizon is at a quarter of the way down, and the whole picture of the
 /// clouds is seen once.
-constexpr ModernPrograms::SkyShape SHAPE = { 24, 16, 0.70710678f, 0.5f };
+constexpr ModernPrograms::SkyShape SHAPE = { 24, 16, 0.70710678f };
+/// How far from its middle the picture of the clouds is read at their last height, in repeats of it: all of it is seen, once.
+constexpr float CLOUD_REACH = 0.5f;
 /// The weight over which a sky box is alone.
 constexpr float WHOLE_BOX = 0.99f;
 /// How far the sun and the moons are from the eye, in yards, and from which height on they are whole.
@@ -45,6 +48,7 @@ struct ViewSky {
     SkyPicture picture;
     /// Those of SkyInputs::boxes.
     std::array<DayNight::DNOverrideSky*, ModernPrograms::MAX_SKY_BOXES> boxes = {};
+    std::array<ModernPrograms::SkyCloudRing, ModernPrograms::SKY_MOST_CLOUD_ROWS> cloudRings = {};
 };
 
 ViewSky s_view;
@@ -292,7 +296,14 @@ bool SkyDraw::Open() {
     picture.meshes.shape = SHAPE;
     std::ranges::copy(DayNight::DomeHeights(), picture.meshes.domeHeights.begin());
     picture.meshes.cloudHeights = DayNight::CloudHeights();
-    picture.meshes.cloudAlphas = DayNight::CloudAlphas();
+    const std::span<const float> alphas = DayNight::CloudAlphas();
+    const uint32_t rows = static_cast<uint32_t>(std::min(alphas.size(), s_view.cloudRings.size()));
+
+    for (uint32_t row = 0; row < rows; row++) {
+        s_view.cloudRings[row] = { alphas[row], CLOUD_REACH * static_cast<float>(row) / static_cast<float>(rows - 1) };
+    }
+
+    picture.cloudRings = std::span<const ModernPrograms::SkyCloudRing>(s_view.cloudRings).first(rows);
     return Renderer()->Prepare(picture);
 }
 

@@ -3,6 +3,7 @@
 #include <string>
 #include <vector>
 #include "engine/formats/tables/Table.h"
+#include "game/data/tables/CharacterRows.h"
 #include "game/data/tables/CreatureRows.h"
 #include "game/data/tables/GroundEffectRows.h"
 #include "game/data/tables/LightRows.h"
@@ -43,6 +44,29 @@ extern Formats::Table<GroundEffectDoodadRow> g_groundEffectDoodadTable;
 extern Formats::Table<CreatureModelRow> g_creatureModelTable;
 extern Formats::Table<CreatureDisplayRow> g_creatureDisplayTable;
 extern Formats::Table<CreatureDisplayGeosetRow> g_creatureDisplayGeosetTable;
+/// The creatures made like the character of a player, of both kinds of file.
+extern Formats::Table<CreatureExtraRow> g_creatureExtraTable;
+/// The looks of characters, from newer files alone: empty without them. CharacterLooks.h follows them.
+extern Formats::Table<CharacterModelRow> g_characterModelTable;
+extern Formats::Table<CharacterRaceModelRow> g_characterRaceModelTable;
+extern Formats::Table<CharacterLayerRow> g_characterLayerTable;
+extern Formats::Table<CharacterLayoutRow> g_characterLayoutTable;
+extern Formats::Table<CharacterRectangleRow> g_characterRectangleTable;
+extern Formats::Table<CharacterOptionRow> g_characterOptionTable;
+extern Formats::Table<CharacterChoiceRow> g_characterChoiceTable;
+extern Formats::Table<CharacterElementRow> g_characterElementTable;
+extern Formats::Table<CharacterGeosetRow> g_characterGeosetTable;
+extern Formats::Table<CharacterMaterialRow> g_characterMaterialTable;
+extern Formats::Table<CharacterRequirementRow> g_characterRequirementTable;
+extern Formats::Table<CharacterRequiredChoiceRow> g_characterRequiredChoiceTable;
+extern Formats::Table<CharacterConversionRow> g_characterConversionTable;
+extern Formats::Table<CharacterBoneSetRow> g_characterBoneSetTable;
+extern Formats::Table<CharacterSkinnedModelRow> g_characterSkinnedModelTable;
+extern Formats::Table<CharacterBodyRow> g_characterBodyTable;
+extern Formats::Table<CharacterItemGeosetRow> g_characterItemGeosetTable;
+extern Formats::Table<CreatureChoiceRow> g_creatureChoiceTable;
+extern Formats::Table<HelmetGeosetRow> g_helmetGeosetTable;
+extern Formats::Table<TextureFileRow> g_textureFileTable;
 /// The newer visuals of spells, where the data has their newer files: empty without them. Each holds the rows of its
 /// newer file alone, and the 3.3.5 files of the same names stay with the records the client reads them into.
 /// NewerVisuals.h says how they are played. The two tables of sounds are those a newer visual names its sounds in.

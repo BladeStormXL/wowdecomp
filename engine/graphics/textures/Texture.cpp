@@ -1306,6 +1306,11 @@ uint32_t TextureReplacements() {
     return s_replacements;
 }
 
+void TextureClose(HTEXTURE texture) {
+    // The handle is the address of the counted object.
+    static_cast<CHandleObject*>(static_cast<void*>(texture))->Release();
+}
+
 uint32_t TextureLackedLevels(HTEXTURE texture) {
     const CTexture* object = reinterpret_cast<const CTexture*>(texture);
     return object && object->m_gxTex ? object->m_gxTex->m_droppedLevels : 0;

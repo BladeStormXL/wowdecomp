@@ -14,8 +14,6 @@ struct SkyMeshes {
     std::array<float, ModernPrograms::SKY_DOME_HEIGHTS> domeHeights = {};
     /// As for MakeSkyClouds: none for a sky without clouds.
     std::span<const float> cloudHeights;
-    /// As for FillSkyCloudVertices.
-    std::span<const float> cloudAlphas;
 };
 
 /** The sky of a view. It is read during the call alone. */
@@ -30,7 +28,8 @@ struct SkyPicture {
     /// One layer each, in the order of the inputs.
     std::array<CGxTex*, ModernPrograms::MAX_SKY_PLANETS> planets = {};
     CGxTex* clouds = nullptr;
-    /// As for FillSkyCloudVertices.
+    /// As for FillSkyCloudVertices: one for each height of the clouds, and how far their picture has moved.
+    std::span<const ModernPrograms::SkyCloudRing> cloudRings;
     ModernPrograms::Vector2 cloudDrift;
 };
 

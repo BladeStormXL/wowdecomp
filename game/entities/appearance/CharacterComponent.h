@@ -2,6 +2,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <memory>
 #include <windows.h>
 #include "game/data/records/CharSectionsRec.h"
 #include "engine/graphics/images/Types.h"
@@ -23,6 +24,9 @@ struct CreatureDisplayRow;
 struct CreatureModelRow;
 struct CVar;
 class ItemDisplayInfoRec;
+struct CharacterModelRow;
+struct CharacterParts;
+struct NewerCharacter;
 struct st_race;
 
 struct CharacterBaseVariation {
@@ -206,9 +210,15 @@ class CCharacterComponent {
         return this->m_flags & TEXTURES_DIRTY;
     }
 
-    HTEXTURE GetBaseTexture() const { // (inferred)
-        return this->m_baseTexture;
-    }
+    /** The skin of the character. */
+    HTEXTURE GetBaseTexture() const;
+    /**
+     * What the choices of the character ask of who draws its model, beside its meshes and textures.
+     *
+     * @param version    another number each time the answer changes; 0 with null
+     * @return           null for a 3.3.5 model, and until the choices are made
+     */
+    const CharacterParts* GetParts(uint32_t& version) const;
 
     TSLink<CCharacterComponent> m_link;
     uint32_t m_flags;
@@ -234,9 +244,62 @@ class CCharacterComponent {
     int32_t UpdateItemDisplay(COMPONENT_SECTIONS section, const ItemDisplayInfoRec* displayRec, int32_t priority);
     CComponentRequest* m_componentRequest;
 
+    /// Of a model of the newer files; null for one of the 3.3.5 files.
+    std::unique_ptr<NewerCharacter> m_newer;
+
+    /** Finds out whether the model is one of the newer files, and starts with it. */
+    bool InitNewer();
+    /**
+     * Shows a mesh of an item. On a newer model it takes the place of those of its group, and a model that does not
+     * have it stays as it is.
+     */
+    void WearGeoset(int32_t geoset);
+    /** Whether an item shows a mesh on this model. */
+    bool CanWear(int32_t geoset) const;
+    /** Shows the meshes of what the character wears. */
+    void DressGeosets();
+    /** Shows the meshes of the look of a newer model, which is read and has chosen it. */
+    void ShowNewerGeosets();
+    /** Has the look taken again at the next GoOnNewer: one of the values changed. */
+    void ChangeNewer();
+    /** Takes the look of the present values, and opens its textures of one picture. */
+    void ChooseNewer();
+    /** Whether the textures of one picture and the files that pose the bones are all read. */
+    bool FilesLoaded(bool wait);
+    /** Asks for the textures of several pictures, with the armour on the skin. */
+    void AskNewerSheets();
+    /**
+     * Goes on with the look of a newer model. All it needs is read and put together first, then the model gets its
+     * meshes, its textures and the poses of its bones at once: it is never seen with a part of its next look.
+     *
+     * @param room    the bytes the card may still be given in this frame, less those of the look when it is shown. A look
+     *                that is ready waits for the next frame when none are left. Null: waits for the files and shows it now
+     * @return        true when the model shows it all
+     */
+    bool GoOnNewer(int64_t* room);
+
     public:
     CCharacterComponent();
     ~CCharacterComponent();
+
+    /** Says whose choices the character follows from now on (CharacterChoices.h). */
+    void Follow(const CharacterSubject& subject);
+    /** Has the character take the choices of its subject, in the coming frames. What it shows stays until then. */
+    void FollowChoices();
+    /** Whether the choices ask for another body, and its model is read. */
+    bool IsNextBodyRead() const;
+    /** Whether the file of its present body is damaged, for the first time: another one has to be found for it. */
+    bool FindsBodyDamaged();
+    /** Keeps the present body when the file of the next one is damaged, and takes the choices with it. */
+    void LeaveDamagedBody();
+    /** The newer model of the character. Null: it has a 3.3.5 one. */
+    const CharacterModelRow* GetNewerModel() const;
+    /** The list of choices the character shows whole, as CharacterChoices::RevisionOf says it. */
+    uint32_t GetShownRevision() const;
+    /** What the character wears. 0: nothing. */
+    uint32_t GetItemDisplay(ITEM_SLOT slot) const {
+        return this->m_itemDisplayID[slot];
+    }
     void AddCape();
     void AddHelm(int32_t itemVisual);
     void AddItem(ITEM_SLOT itemSlot, const ItemDisplayInfoRec* displayRec, int32_t itemVisual);
@@ -339,6 +402,9 @@ class CCharacterComponent {
     void UpdateItemTU(ITEM_SLOT itemSlot, const ItemDisplayInfoRec* displayRec, bool apply);
     bool VariationsLoaded(BOOL wait);
 };
+
+/** Packs four rows of four pixels, 16 byte aligned, in one block of DXT1. */
+void CompressBlockSSE(const uint8_t* src, uint32_t stride, uint32_t* out);
 
 bool ComponentVarHandler(CVar* var, const char* oldValue, const char* value, void* arg);
 

@@ -20,6 +20,8 @@ class CACHEENTRY : public TSHashObject<CACHEENTRY, HASHKEY_NONE> {
     int32_t m_refCount;
     uint32_t m_memHandle;
     BLPHeader* m_data;
+    /// The same bytes, once somebody else has them too (TextureCacheShareFile): the last one frees them.
+    std::shared_ptr<void> m_shared;
     /// Of the whole file, as it is in memory.
     uint32_t m_size;
     bool m_loadFailed;
@@ -115,6 +117,23 @@ void* TextureCacheGetMip(HTEXTURECACHE handle, uint32_t mipLevel) {
     }
 
     return reinterpret_cast<uint8_t*>(entry->m_data) + entry->m_data->mipOffsets[mipLevel];
+}
+
+std::shared_ptr<void> TextureCacheShareFile(HTEXTURECACHE handle, uint32_t& size) {
+    if (!handle || handle->m_loadFailed || handle->m_asyncObject || !handle->m_data) {
+        return nullptr;
+    }
+
+    if (!handle->m_shared) {
+        handle->m_shared = std::shared_ptr<void>(handle->m_data, [](void* data) { SMemFree(data, __FILE__, __LINE__, 0); });
+    }
+
+    size = handle->m_size;
+    return handle->m_shared;
+}
+
+const char* TextureCacheGetFileName(HTEXTURECACHE handle) {
+    return handle->m_fileName;
 }
 
 BlpPalPixel* TextureCacheGetPal(HTEXTURECACHE handle) {
@@ -268,7 +287,7 @@ CACHEENTRY::~CACHEENTRY() {
         this->m_asyncObject = nullptr;
     }
 
-    if (this->m_data && freeData) {
+    if (this->m_data && freeData && !this->m_shared) {
         SMemFree(this->m_data, __FILE__, __LINE__, 0);
     }
 

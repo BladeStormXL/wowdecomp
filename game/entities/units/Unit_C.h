@@ -78,7 +78,6 @@ class ChrRacesRec;
 class NameCache;
 struct SpellCastTargetPoint;
 class PendingSpellCastData;
-class CreatureDisplayInfoExtraRec;
 struct CreatureDisplayRow;
 struct CreatureModelRow;
 class CreatureSoundDataRec;
@@ -490,7 +489,6 @@ class CGUnit_C : public CGObject_C, public CGUnit {
     void StartMountTransition(const MountTransitionObject* transition, CEffect* effect);
     void StopMountTransition();
     bool IsStandStateSplitBody() const;
-    const char* GetDisplayBakeName() const;
     const char* GetPortraitTextureName() const;
     uint32_t GetPortraitDisplayId();
     void SetAnimEventPosition(const C3Vector* position);
@@ -819,6 +817,10 @@ class CGUnit_C : public CGObject_C, public CGUnit {
     /// Sees whether the model the unit loaded can be drawn here, and takes its look again when the look means another
     /// model now. False when that is not known yet.
     bool SettleLook();
+    /// The look the unit asks CreatureLooks for: the one of its shape, else the one its data names.
+    int32_t GetLookId() const;
+    /// The model of a look, for this unit: the choices of a player may put another body in its place.
+    const CreatureModelRow* ModelOfLook(const CreatureDisplayRow& display) const;
     void MountTransitionSetCharacterTransform(float elapsed);
     void UpdateMountTransitionModel();
     int32_t DisplayInfoNeedsUpdate();
