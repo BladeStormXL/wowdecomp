@@ -209,6 +209,22 @@ uint32_t RunFogChecks();
 uint32_t RunFogFolderChecks(const std::filesystem::path& folder, const Validator& validator);
 
 /**
+ * The checks of the sky: what is planned for a frame, the meshes no file holds, the places of what the blocks hold, the
+ * records, and what its models are given.
+ *
+ * @return the number of failed checks, each printed
+ */
+uint32_t RunSkyChecks();
+
+/**
+ * With a player's files: every program the sky names is in the folder, translates for its stage, is valid, reads what its
+ * record gives and no other register.
+ *
+ * @return the number of failed checks, each printed
+ */
+uint32_t RunSkyFolderChecks(const std::filesystem::path& folder, const Validator& validator);
+
+/**
  * The checks on small programs written in the test and compiled when it runs: what the layout has no place for is
  * refused, and a translated program reads the record of its draw, at the bytes of the layout, from the binding of
  * its stage.

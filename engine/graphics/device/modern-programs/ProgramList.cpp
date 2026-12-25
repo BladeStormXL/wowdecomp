@@ -9,6 +9,7 @@
 #include "engine/graphics/device/modern-programs/Model.h"
 #include "engine/graphics/device/modern-programs/Passes.h"
 #include "engine/graphics/device/modern-programs/ScreenFog.h"
+#include "engine/graphics/device/modern-programs/Sky.h"
 #include "engine/graphics/device/modern-programs/SunMaps.h"
 
 namespace ModernPrograms {
@@ -179,13 +180,14 @@ static_assert(FieldCount<ModelKind>() == 13 && FieldCount<ModelQuality>() == 10)
 static_assert(FieldCount<SceneWays>() == 2 && FieldCount<SunCasterKind>() == 5);
 static_assert(FieldCount<PassSettings>() == 14);
 static_assert(FieldCount<FogSettings>() == 11 && FieldCount<FogInputs>() == 6 && FieldCount<FogBody>() == 27);
+static_assert(FieldCount<SkySettings>() == 8 && FieldCount<SkyInputs>() == 8 && FieldCount<SkyBox>() == 4 && FieldCount<SkyPlanet>() == 7);
 
 // A switch that leaves a value out is an error here, whatever the warnings of the build are.
 #pragma clang diagnostic push
 #pragma clang diagnostic error "-Wswitch"
 
 [[maybe_unused]] constexpr void EveryValueIsWalked(GroundMix mix, BuildingBlend buildingBlend, LightSource lights, ModelNumbering numbering, ModelBlend modelBlend, ModelVertices vertices,
-    SunCasterPlaces places, SunCasterCover cover, FogScreenFilter filter, FogBlend fogBlend, LightImageFormat lightFormat) {
+    SunCasterPlaces places, SunCasterCover cover, FogScreenFilter filter, FogBlend fogBlend, LightImageFormat lightFormat, SkyPart skyPart) {
     switch (mix) {
         case GroundMix::Over:
         case GroundMix::Weights:
@@ -268,6 +270,17 @@ static_assert(FieldCount<FogSettings>() == 11 && FieldCount<FogInputs>() == 6 &&
     switch (lightFormat) {
         case LightImageFormat::Float16:
         case LightImageFormat::Packed:
+            break;
+    }
+
+    switch (skyPart) {
+        case SkyPart::Dome:
+        case SkyPart::Stars:
+        case SkyPart::Planet:
+        case SkyPart::Clouds:
+        case SkyPart::Box:
+        case SkyPart::CelestialBox:
+        case SkyPart::FogBand:
             break;
     }
 }
@@ -606,6 +619,19 @@ void WalkFog(Gathering& to) {
     }
 }
 
+/// The sky: its parts that are no model. Its models are batches like any other, walked with them.
+void WalkSky(Gathering& to) {
+    for (const SkyPart part : { SkyPart::Dome, SkyPart::Stars, SkyPart::Planet, SkyPart::Clouds, SkyPart::Box, SkyPart::CelestialBox, SkyPart::FogBand }) {
+        for (const bool layered : { false, true }) {
+            const ProgramPair programs = SkyPrograms(part, layered);
+
+            if (!programs.vertex.container.empty()) {
+                to.Add(programs, Bones::None);
+            }
+        }
+    }
+}
+
 // ---------------------------------------------------------------------------------------------------------------
 // The lists
 // ---------------------------------------------------------------------------------------------------------------
@@ -652,6 +678,7 @@ struct Lists {
         WalkSunCasters(gathering);
         WalkPasses(gathering);
         WalkFog(gathering);
+        WalkSky(gathering);
 
         for (size_t form = 0; form < std::size(FORMS); form++) {
             for (const bool bonesApart : { false, true }) {
