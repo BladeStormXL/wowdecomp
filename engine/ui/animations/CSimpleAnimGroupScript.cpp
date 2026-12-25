@@ -345,6 +345,10 @@ static int32_t Script_CreateAnimation(lua_State* L) {
 
     XMLNode* inheritNode = nullptr;
 
+    // Counted before the template is held, so that the template is released first. Without a template nothing is
+    // loaded, and what a script makes meanwhile is a load of its own.
+    LoadListener::Outermost load(lua_type(L, 4) == LUA_TSTRING);
+
     if (lua_type(L, 4) == LUA_TSTRING) {
         const char* inherits = lua_tolstring(L, 4, nullptr);
         const char* taint;
@@ -406,6 +410,7 @@ static int32_t Script_CreateAnimation(lua_State* L) {
     if (inheritNode) {
         CStatus status;
         LoadListener::Life life(anim);
+        load.Of(anim);
 
         if (LoadListener::Level(anim, inheritNode, &status)) {
             anim->PostLoadXML(inheritNode, &status);

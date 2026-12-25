@@ -50,6 +50,8 @@ CSimpleFrame* FrameXML_CreateFrame(XMLNode* node, CSimpleFrame* parent, CStatus*
 int32_t FrameXML_CreateFrames(const char* tocFile, const char* wrapper, MD5_CTX* md5, CStatus* status);
 void FrameXML_FreeHashNodes();
 int32_t FrameXML_GetDebugLevel();
+/** The taint of the template `node` is of, when it is one that is being loaded; false for any other node. */
+bool FrameXML_BusyNodeTaint(const XMLNode* node, const char*& taint);
 int32_t FrameXML_GuessNumFiles(const char* toc);
 XMLTree* FrameXML_LoadXML(const char* filename, MD5_CTX* md5, CStatus* status);
 int32_t FrameXML_ProcessFile(const char* filename, const char* wrapper, MD5_CTX* md5, CStatus* status);
