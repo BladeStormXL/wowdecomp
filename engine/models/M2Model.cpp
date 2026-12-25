@@ -4717,6 +4717,10 @@ void CM2Model::CallSequenceCallback(M2ModelCallback* entry) {
     const uint32_t boneId = entry->m_boneId;
     const uint16_t boneIndex = this->FindBone(boneId);
 
+    if (boneIndex >= this->GetBoneCount()) {
+        return;
+    }
+
     M2ModelBone* bone = &this->m_bones[boneIndex];
     uint16_t sequenceIdx = bone->sequence.m_sequenceIndex;
     uint32_t startTime = bone->sequence.m_startTime;
