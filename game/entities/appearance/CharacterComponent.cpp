@@ -2,6 +2,7 @@
 #include <chrono>
 #include <cstddef>
 #include "engine/base/Profile.h"
+#include "game/data/tables/CreatureLooks.h"
 #include "game/data/Types.h"
 #include <cstdint>
 #include <cmath>
@@ -384,18 +385,23 @@ void CCharacterComponent::ComponentOpenFingers(CM2Model* model, COMP_HAND_SLOT h
     }
 }
 
-void CCharacterComponent::ApplyMonsterGeosets(CM2Model* model, const CreatureDisplayInfoRec* displayRec) {
-    if (!model || !displayRec || !displayRec->m_creatureGeosetData) {
+void CCharacterComponent::ApplyMonsterGeosets(CM2Model* model, const CreatureDisplayRow* displayRec) {
+    if (!model || !displayRec) {
         return;
     }
 
-    for (uint32_t group = CHARACTER_GEOSET_ID::BEARD_BASE, shift = 0; group < CHARACTER_GEOSET_ID::PANTS_BASE; group += CHARACTER_GEOSET_ID::GROUP_SIZE, shift += 4) {
-        uint32_t geoset = (displayRec->m_creatureGeosetData >> shift) & 0xF;
+    // A look of the 3.3.5 file names eight groups, a look of the newer file as many as its table has rows for it.
+    CreatureGeoset geosets[CreatureLooks::GEOSETS];
+    const uint32_t count = CreatureLooks::Geosets(*displayRec, geosets);
 
-        if (geoset) {
-            model->SetGeometryVisible(group, group + CHARACTER_GEOSET_ID::LAST_VARIANT, 0);
-            model->SetGeometryVisible(group + geoset, group + geoset, 1);
-        }
+    if (!count) {
+        return;
+    }
+
+    for (uint32_t i = 0; i < count; i++) {
+        const uint32_t group = (geosets[i].index + 1) * CHARACTER_GEOSET_ID::GROUP_SIZE;
+        model->SetGeometryVisible(group, group + CHARACTER_GEOSET_ID::LAST_VARIANT, 0);
+        model->SetGeometryVisible(group + geosets[i].mesh, group + geosets[i].mesh, 1);
     }
 
     model->OptimizeVisibleGeometry();
@@ -4843,6 +4849,13 @@ int32_t CCharacterComponent::Update(const void* data, void* param) {
     for (CCharacterComponent* component = CCharacterComponent::s_updateList.Head(); component;) {
         CCharacterComponent* next = CCharacterComponent::s_updateList.Next(component);
 
+        // A component that was never given its model has nothing to prepare.
+        if (!component->m_data.model2) {
+            component->m_link.Unlink();
+            component = next;
+            continue;
+        }
+
         if (component->m_componentRequest) {
             if (hasContext && (component->m_componentRequest->m_flags & CComponentRequest::REQUEST_FLAGS::FINISHED)) {
                 component->ProcessFinishedRequest();
@@ -5012,23 +5025,19 @@ bool CCharacterComponent::SkinNpc(const char* debug) {
     return true;
 }
 
-void CCharacterComponent::ReplaceMonsterSkin(CM2Model* model, const CreatureDisplayInfoRec* displayRec, const CreatureModelDataRec* modelRec) {
+void CCharacterComponent::ReplaceMonsterSkin(CM2Model* model, const CreatureDisplayRow* displayRec, const CreatureModelRow* modelRec) {
     if (!model || !displayRec || !modelRec) {
         return;
     }
 
     CStatus status;
     char path[260];
-    strcpy(path, modelRec->m_ModelName);
-
-    char* fileName = strrchr(path, '\\');
-    fileName = fileName ? fileName + 1 : path;
-
     CGxTexFlags flags(GxTex_LinearMipLinear, 1, 1, 0, 0, 0, 1);
 
+    // A model has three textures a look can replace. A look of the newer file may name a fourth, which no texture of
+    // a model stands for here: it is not asked for.
     for (uint32_t i = 0; i < 3; i++) {
-        if (*displayRec->m_textureVariation[i]) {
-            strcpy(fileName, displayRec->m_textureVariation[i]);
+        if (CreatureLooks::TexturePath(*displayRec, *modelRec, i, path, sizeof(path))) {
             HTEXTURE texture = TextureCreate(path, flags, &status, 0);
 
             if (texture) {
@@ -5038,7 +5047,9 @@ void CCharacterComponent::ReplaceMonsterSkin(CM2Model* model, const CreatureDisp
         }
     }
 
-    ReplaceParticleColor(displayRec->m_particleColorID, model);
+    // The colours of the particles are a row of a 3.3.5 table: the 3.3.5 row of the look names it.
+    const CreatureDisplayRow* stockDisplay = CreatureLooks::Stock(displayRec);
+    ReplaceParticleColor(stockDisplay ? stockDisplay->particleColorId : 0, model);
 }
 
 void CCharacterComponent::AddCape() {

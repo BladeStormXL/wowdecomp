@@ -6,8 +6,8 @@
 class CCharacterComponent;
 class CM2Model;
 class CreatureDisplayInfoExtraRec;
-class CreatureDisplayInfoRec;
-class CreatureModelDataRec;
+struct CreatureDisplayRow;
+struct CreatureModelRow;
 class CreatureSoundDataRec;
 class UnitBloodLevelsRec;
 
@@ -17,9 +17,9 @@ class UnitBloodLevelsRec;
  * component to the unit, which frees it or hands it on before the box goes: the box frees nothing but itself.
  */
 struct UnitAppearance {
-    const CreatureDisplayInfoRec* m_displayInfo = nullptr;
+    const CreatureDisplayRow* m_displayInfo = nullptr;
     const CreatureDisplayInfoExtraRec* m_displayInfoExtra = nullptr;
-    const CreatureModelDataRec* m_modelData = nullptr;
+    const CreatureModelRow* m_modelData = nullptr;
     const CreatureSoundDataRec* m_soundData = nullptr;
     const CreatureSoundDataRec* m_soundDataOverride = nullptr;
     const UnitBloodLevelsRec* m_bloodRec = nullptr;

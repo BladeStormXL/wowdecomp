@@ -3,15 +3,17 @@
 #include <string>
 #include <vector>
 #include "engine/formats/tables/Table.h"
+#include "game/data/tables/CreatureRows.h"
 #include "game/data/tables/GroundEffectRows.h"
 #include "game/data/tables/LightRows.h"
 #include "game/data/tables/LiquidRows.h"
+#include "game/data/tables/SpellVisualRows.h"
 
 /**
  * The tables the client reads from its 3.3.5 file (.dbc) and from a newer file (.db2) together, as rows of one type.
  *
  * When a newer file is present its data are used (TableRules.h): for an id both files have the row of the newer file
- * wins, column by column, and what the newer file has no column for is taken from the row of the 3.3.5 file. A row
+ * wins, as its file has it, and the row of the 3.3.5 file is kept apart, whole. Neither is filled from the other. A row
  * only one file has is the row of that file. The rows of the newer files come first, then those the 3.3.5 file alone
  * has. A newer file whose layout is not the one its row type was written for is left out, with one line in the console
  * that names the table and both layout numbers; so is a damaged one. Without any newer file a table holds the rows of
@@ -35,6 +37,26 @@ extern Formats::Table<LiquidObjectRow> g_liquidObjectTable;
 extern Formats::Table<LiquidMaterialRow> g_liquidMaterialTable;
 extern Formats::Table<GroundEffectTextureRow> g_groundEffectTextureTable;
 extern Formats::Table<GroundEffectDoodadRow> g_groundEffectDoodadTable;
+/// The creatures: the models and the looks of the 3.3.5 files, and those of the newer files where the data has them,
+/// each row as its file has it. CreatureLooks.h says which row an id means. The groups of meshes have a newer file
+/// alone.
+extern Formats::Table<CreatureModelRow> g_creatureModelTable;
+extern Formats::Table<CreatureDisplayRow> g_creatureDisplayTable;
+extern Formats::Table<CreatureDisplayGeosetRow> g_creatureDisplayGeosetTable;
+/// The newer visuals of spells, where the data has their newer files: empty without them. Each holds the rows of its
+/// newer file alone, and the 3.3.5 files of the same names stay with the records the client reads them into.
+/// NewerVisuals.h says how they are played. The two tables of sounds are those a newer visual names its sounds in.
+extern Formats::Table<SpellVisualRow> g_spellVisualTable;
+extern Formats::Table<SpellVisualKitRow> g_spellVisualKitTable;
+extern Formats::Table<SpellVisualKitModelAttachRow> g_spellVisualKitModelAttachTable;
+extern Formats::Table<SpellVisualEffectNameRow> g_spellVisualEffectNameTable;
+extern Formats::Table<SpellVisualEventRow> g_spellVisualEventTable;
+extern Formats::Table<SpellVisualKitEffectRow> g_spellVisualKitEffectTable;
+extern Formats::Table<SpellVisualMissileRow> g_spellVisualMissileTable;
+extern Formats::Table<SpellVisualAnimRow> g_spellVisualAnimTable;
+extern Formats::Table<SpellProceduralEffectRow> g_spellProceduralEffectTable;
+extern Formats::Table<SoundKitRow> g_soundKitTable;
+extern Formats::Table<SoundKitEntryRow> g_soundKitEntryTable;
 
 namespace ClientTables {
 

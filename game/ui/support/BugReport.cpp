@@ -1,3 +1,4 @@
+#include "game/data/tables/CreatureLooks.h"
 #include "game/ui/support/BugReport.h"
 #include <algorithm>
 #include <chrono>
@@ -359,14 +360,14 @@ static void ReportFile(FILE* file, const char* name, const char* stockMd5 = null
 }
 
 static const char* DisplayModelName(int32_t displayId) {
-    CreatureDisplayInfoRec* display = g_creatureDisplayInfoDB.GetRecord(displayId);
+    const CreatureDisplayRow* display = CreatureLooks::FindDisplay(displayId);
 
     if (!display) {
         return nullptr;
     }
 
-    CreatureModelDataRec* model = g_creatureModelDataDB.GetRecord(display->m_modelID);
-    return model ? model->m_ModelName : nullptr;
+    const CreatureModelRow* model = CreatureLooks::ModelOf(*display);
+    return model ? model->modelName : nullptr;
 }
 
 static void ReportUnit(FILE* file, const char* label, WOWGUID guid) {

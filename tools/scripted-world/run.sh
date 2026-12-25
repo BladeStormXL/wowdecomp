@@ -24,8 +24,12 @@ usage() {
   --copy    a file or a folder copied into the run folder, next to the program, under its own name: a DLL the client
             loads from its folder, and the folder that goes with it. What an earlier run copied is removed first.
             A name the script or the client makes there itself is refused.
-  arguments -scene <name> (1 to 5, messages, auras, aura-copies, aura-load, plates, plate-load, way-out, memory, unread; default 1),
-            -pace 0 (frames as fast as they come), -clock real, -stay <ms>, -helm 0 (the character is bare-headed), -hair <style> (its hair style), -hour <0 to 23> (noon without it),
+  arguments -scene <name> (1 to 5, messages, auras, aura-copies, aura-load, plates, plate-load, rare, rare-effects,
+            looks-1 to looks-4, moves-1 to moves-4, moves-load, way-out, memory, unread,
+            creature-rows with -part <n>/<of> [-from <id>] [-to <id>] [-without <id>,<id>...] [-stay <ms>], creature-looks with -displays <id>,<id>... [-hold <ms>] [-newer-alone 1] [-map <id> -spot <x>,<y>,<z>] [-ends-newer <id>,...] [-ends-stock <id>,...] [-weapon-kit 1] [-comes-back 1] [-ahead <yards>] [-apart <yards>],
+            spell-visuals with -part <n>/<of> [-frames <n>], spell-visual-show with -spells <id>,<id>... -moment <cast|missile|impact|state|area|channel> [-hold <ms>] [-at <the seconds of --at>], spell-visual-cases, spell-visual-rules; default 1),
+            -pace 0 (frames as fast as they come), -clock real, -stay <ms>,
+            -helm 0 (scenes 1 to 5: the character is bare-headed), -hair <style> (its hair style), -hour <0 to 23> (noon without it),
             -looks <displays> (scene 1: creatures of these displays, numbers between commas, stand beside the character),
             -drop <auras|moves|values|destroy> (the server keeps these messages back: the scene must fail).
             An argument or a value the program does not know fails the run.

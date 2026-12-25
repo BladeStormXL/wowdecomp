@@ -1,3 +1,4 @@
+#include "game/data/tables/CreatureLooks.h"
 #include "game/entities/players/Player_C.h"
 #include "game/data/db/tables.h"
 #include "game/data/Types.h"
@@ -955,7 +956,7 @@ uint32_t GetDisplayIdFromRaceAndGender(uint32_t race, uint32_t sex) {
     }
 }
 
-CreatureModelDataRec* GetModelDataRec(uint32_t race, uint32_t sex) {
+const CreatureModelRow* GetModelDataRec(uint32_t race, uint32_t sex) {
     STORM_ASSERT_FATAL(sex < UNITSEX_LAST);
 
     uint32_t displayID = GetDisplayIdFromRaceAndGender(race, sex);
@@ -964,16 +965,16 @@ CreatureModelDataRec* GetModelDataRec(uint32_t race, uint32_t sex) {
         return nullptr;
     }
 
-    CreatureDisplayInfoRec* displayRec = g_creatureDisplayInfoDB.GetRecord(displayID);
+    const CreatureDisplayRow* displayRec = CreatureLooks::FindDisplay(displayID);
 
     if (!displayRec) {
         DebugLog("Error, unknown displayInfo %d specified for player race %d sex %d!", displayID, race, sex);
     }
 
-    CreatureModelDataRec* modelRec = g_creatureModelDataDB.GetRecord(displayRec->m_modelID);
+    const CreatureModelRow* modelRec = CreatureLooks::ModelOf(*displayRec);
 
     if (!modelRec) {
-        DebugLog("Error, unknown model record %d specified for player race %d sex %d!", displayRec->m_modelID, race, sex);
+        DebugLog("Error, unknown model record %d specified for player race %d sex %d!", displayRec->modelId, race, sex);
     }
 
     return modelRec;
@@ -984,7 +985,7 @@ bool CGPlayer_C::VehicleAllowsInteraction() const {
         return true;
     }
 
-    CGUnit_C* transport = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(this->m_movementData.GetTransportGUID(), TYPE_UNIT, __FILE__, __LINE__));
+    CGUnit_C* transport = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(this->m_movement->GetTransportGUID(), TYPE_UNIT, __FILE__, __LINE__));
 
     if (!transport) {
         return true;
@@ -994,7 +995,7 @@ bool CGPlayer_C::VehicleAllowsInteraction() const {
         return false;
     }
 
-    VehicleSeatRec* seat = transport->m_vehicle->GetVehicleSeatRec(static_cast<uint8_t>(this->m_movementData.m_transportSeat));
+    VehicleSeatRec* seat = transport->m_vehicle->GetVehicleSeatRec(static_cast<uint8_t>(this->m_movement->m_transportSeat));
     return seat && (seat->m_flags & VEHICLE_SEAT_FLAGS::VEHICLE_SEAT_FLAG_ALLOWS_INTERACTION);
 }
 
@@ -2641,7 +2642,7 @@ void CGPlayer_C::UpdateActiveMoverDisplay(uint32_t time) {
     }
 
     if ((this->m_movement->m_flags & MOVEMENTFLAG_SWIMMING_OR_FLYING_MASK) || (this->m_movement->m_moveFlags2 & MOVEFLAG2_ALWAYS_ALLOW_PITCHING)) {
-        if (CGInputControl::GetActive()->CameraCanTurnPlayer() || !(this->m_movementData.m_flags & MOVEMENTFLAG_PITCH_MASK)) {
+        if (CGInputControl::GetActive()->CameraCanTurnPlayer() || !(this->m_movement->m_flags & MOVEMENTFLAG_PITCH_MASK)) {
             this->OnSetPitchLocal(time, ClampPitch(this->GetPitch() + offset * 4.0f));
         }
     }
@@ -2668,7 +2669,7 @@ static int32_t AuraVisionUpdateHandler(WOWGUID guid, void* param) {
 }
 
 void CGPlayer_C::PostInitActivePlayer() {
-    this->m_movementData.m_flags |= MOVEMENTFLAG_ONTRANSPORT;
+    this->m_movement->m_flags |= MOVEMENTFLAG_ONTRANSPORT;
     this->SetActiveMirrorHandlers();
     SI2::InitVocalErrorSounds(this->m_unit->raceID, this->m_player->sex);
     CGSpellBook::ClearSpells();
@@ -3659,7 +3660,7 @@ int32_t Packet_SMSG_TIME_SYNC_REQ(void* param, NETMESSAGE msgId, uint32_t time, 
     CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
 
     if (player) {
-        player->m_movementData.OnTimeSyncRequest(OsGetAsyncTimeMs(), counter);
+        player->m_movement->OnTimeSyncRequest(OsGetAsyncTimeMs(), counter);
     }
 
     return 1;
@@ -7636,7 +7637,7 @@ void CGPlayer_C::MeleeModeEnter(const WOWGUID& target) {
         CGUnit_C* vehicle = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(transport, TYPE_UNIT, __FILE__, __LINE__));
         VehicleSeatRec* seat;
 
-        if (!vehicle || !(seat = vehicle->GetVehicleSeatRec(this->m_movementData.m_transportSeat)) || !(seat->m_flags & VEHICLE_SEAT_FLAGS::VEHICLE_SEAT_FLAG_CAN_ATTACK)) {
+        if (!vehicle || !(seat = vehicle->GetVehicleSeatRec(this->m_movement->m_transportSeat)) || !(seat->m_flags & VEHICLE_SEAT_FLAGS::VEHICLE_SEAT_FLAG_CAN_ATTACK)) {
             return;
         }
     }
@@ -7729,7 +7730,7 @@ int32_t CGPlayer_C::AutoCombatModeEventHandler(const void* data, void* param) {
             player->m_combatModeFlags |= CGPlayer_C::COMBAT_MODE_FLAGS::COMBAT_MODE_AUTO_RANGED;
         }
 
-        C3Vector direction = player->m_movementData.GetDirection();
+        C3Vector direction = player->m_movement->GetDirection();
 
         if (direction.y * toTarget.y + direction.z * toTarget.z + direction.x * toTarget.x > 0.0f && !(player->m_movement->m_flags & (MOVEMENTFLAG_MOVE_MASK | MOVEMENTFLAG_TURN_MASK)) && maxRange * maxRange > distanceSq && Spell_C::CastSpell(CGSpellBook::m_autoRangedSpell, nullptr, target->m_obj->m_guid, false)) {
             Spell_C_ClearLastAutoRangedCombatError();
@@ -10228,8 +10229,8 @@ int32_t __stdcall CGPlayer_C::CanSummonFriend(WOWGUID guid) {
 }
 
 int32_t CGPlayer_C::UpdateMountedCollisionBox(float mountHeight, BOOL force) {
-    CreatureDisplayInfoRec* displayInfo = g_creatureDisplayInfoDB.GetRecord(this->m_unit->unitFieldNativedisplayid);
-    CreatureModelDataRec* modelData = displayInfo ? g_creatureModelDataDB.GetRecord(displayInfo->m_modelID) : nullptr;
+    const CreatureDisplayRow* displayInfo = CreatureLooks::FindDisplay(this->m_unit->unitFieldNativedisplayid);
+    const CreatureModelRow* modelData = displayInfo ? CreatureLooks::ModelOf(*displayInfo) : nullptr;
 
     if (!modelData) {
         SErrDisplayAppFatalMessage("", "", 0);
@@ -10237,33 +10238,33 @@ int32_t CGPlayer_C::UpdateMountedCollisionBox(float mountHeight, BOOL force) {
 
     float modelScale;
     float scale = this->GetScaledModelScale(displayInfo, modelData, &modelScale);
-    float height = this->m_mountScale * mountHeight + modelData->m_collisionHeight * 0.5f;
+    float height = this->m_mountScale * mountHeight + modelData->collisionHeight * 0.5f;
 
-    if (height <= modelData->m_collisionHeight) {
-        height = modelData->m_collisionHeight;
+    if (height <= modelData->collisionHeight) {
+        height = modelData->collisionHeight;
     } else if (!force && this->IsActivePlayer()) {
         C3Vector position = this->GetPosition();
         CAaBox box(position);
-        box.b.z = this->m_movementData.m_collisionHeight + box.b.z;
+        box.b.z = this->m_movement->m_collisionHeight + box.b.z;
         box.t.z = height * scale + box.t.z;
-        box.b.x = box.b.x - this->m_movementData.m_collisionRadius;
-        box.t.x = box.t.x + this->m_movementData.m_collisionRadius;
-        box.b.y = box.b.y - this->m_movementData.m_collisionRadius;
-        box.t.y = box.t.y + this->m_movementData.m_collisionRadius;
+        box.b.x = box.b.x - this->m_movement->m_collisionRadius;
+        box.t.x = box.t.x + this->m_movement->m_collisionRadius;
+        box.b.y = box.b.y - this->m_movement->m_collisionRadius;
+        box.t.y = box.t.y + this->m_movement->m_collisionRadius;
 
-        if (this->m_movementData.CollisionBoxDoesntFit(box)) {
+        if (this->m_movement->CollisionBoxDoesntFit(box)) {
             return 0;
         }
     }
 
-    this->m_movementData.SetCollisionBox(this->m_movementData.m_collisionRadius + this->m_movementData.m_collisionRadius, height, scale, modelScale, force);
+    this->m_movement->SetCollisionBox(this->m_movement->m_collisionRadius + this->m_movement->m_collisionRadius, height, scale, modelScale, force);
 
     return 1;
 }
 
 int32_t CGPlayer_C::UpdateUnitCollisionBox(int32_t skipFitCheck, BOOL force) {
-    CreatureDisplayInfoRec* displayInfo = g_creatureDisplayInfoDB.GetRecord(this->m_unit->unitFieldNativedisplayid);
-    CreatureModelDataRec* modelData = displayInfo ? g_creatureModelDataDB.GetRecord(displayInfo->m_modelID) : nullptr;
+    const CreatureDisplayRow* displayInfo = CreatureLooks::FindDisplay(this->m_unit->unitFieldNativedisplayid);
+    const CreatureModelRow* modelData = displayInfo ? CreatureLooks::ModelOf(*displayInfo) : nullptr;
 
     if (!modelData) {
         SErrDisplayAppFatalMessage("", "", 0);
@@ -10272,8 +10273,8 @@ int32_t CGPlayer_C::UpdateUnitCollisionBox(int32_t skipFitCheck, BOOL force) {
     float modelScale;
     float scale = this->GetScaledModelScale(displayInfo, modelData, &modelScale);
 
-    if (fabsf(modelData->m_collisionWidth) < 0.00000095367432f || fabsf(modelData->m_collisionHeight) < 0.00000095367432f) {
-        SysMsgPrintf(SYSMSG_ERROR, SYSMSG_FILTER_MODELS, "NOCOLLISIONBOX|%s", modelData->m_ModelName);
+    if (fabsf(modelData->collisionWidth) < 0.00000095367432f || fabsf(modelData->collisionHeight) < 0.00000095367432f) {
+        SysMsgPrintf(SYSMSG_ERROR, SYSMSG_FILTER_MODELS, "NOCOLLISIONBOX|%s", modelData->modelName);
         return 1;
     }
 
@@ -10282,15 +10283,15 @@ int32_t CGPlayer_C::UpdateUnitCollisionBox(int32_t skipFitCheck, BOOL force) {
         return 1;
     }
 
-    if (modelData->m_collisionWidth + 0.00000011920929f < 0.4167f) {
-        SysMsgPrintf(SYSMSG_ERROR, SYSMSG_FILTER_WORLD, "CreatureModelData record %d (%s) collision width is too small.", displayInfo->m_modelID, modelData->m_ModelName);
+    if (modelData->collisionWidth + 0.00000011920929f < 0.4167f) {
+        SysMsgPrintf(SYSMSG_ERROR, SYSMSG_FILTER_WORLD, "CreatureModelData record %d (%s) collision width is too small.", displayInfo->modelId, modelData->modelName);
     }
 
-    if (!skipFitCheck && this->IsActivePlayer() && this->m_movementData.CollisionBoxDoesntFit(modelData->m_collisionWidth, modelData->m_collisionHeight, scale)) {
+    if (!skipFitCheck && this->IsActivePlayer() && this->m_movement->CollisionBoxDoesntFit(modelData->collisionWidth, modelData->collisionHeight, scale)) {
         return 0;
     }
 
-    this->m_movementData.SetCollisionBox(modelData->m_collisionWidth, modelData->m_collisionHeight, scale, modelScale, force);
+    this->m_movement->SetCollisionBox(modelData->collisionWidth, modelData->collisionHeight, scale, modelScale, force);
     return 1;
 }
 
@@ -13415,7 +13416,7 @@ void CGPlayer_C::FillPartyMemberState(CGPartyMemberState* state) {
 
     CGUnit_C* transport = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(WOWGUID{ this->GetTransportGUID() }, TYPE_UNIT, __FILE__, __LINE__));
     VehicleRec* vehicle = transport && transport->m_vehicle ? transport->m_vehicle->m_vehicleRec : nullptr;
-    uint8_t seat = this->m_movementData.m_transportSeat;
+    uint8_t seat = this->m_movement->m_transportSeat;
 
     if (vehicle && seat < MAX_VEHICLE_SEATS) {
         state->m_vehicleSeatId = vehicle->m_seatID[seat];

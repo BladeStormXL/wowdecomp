@@ -69,6 +69,9 @@ namespace Ecs {
         BOX_MOUNT,      // what a unit keeps of its mount, until it is on foot again
         BOX_APPEARANCE, // the records of the display of a unit, its parts and its weapons: every unit has one, from its birth
         BOX_FADE,       // how opaque an object is and where its fade goes: every object has one, from its birth
+        BOX_FACING,     // the way a unit is shown to face, which follows the way it faces: every unit has one, from its birth
+        BOX_MOVEMENT,   // how a unit moves: where it is, its flags, its speeds, its path and its queue; every unit has one, from its birth
+        BOX_NEWER_VISUALS, // what the newer spell visuals of a unit have still to do
         NUM_BOXES
     };
 
@@ -124,6 +127,31 @@ namespace Ecs {
     void ModelSet(uint64_t entity, void* model);
     /** The model last noted for the entity, null when it has none or when there is no such entity. */
     void* ModelOf(uint64_t entity);
+
+    // ---- The place of an object: where it is, the way it faces, its scale, what carries it.
+
+    /**
+     * Writes the place of every object in range that has one (every kind but items and containers), read or not, from
+     * what the client answers (Client::transform): position, facing, scale and transport as the object itself gives
+     * them at the call. The client calls it at the two moments of a frame where the places are settled:
+     *   - the end of movement, once transports, units and the events of the active mover are done, before the systems of
+     *     AfterMove;
+     *   - the end of the world update, once passengers are placed on their seats and the smooth facing of the visible
+     *     units is done, before the systems of Update.
+     * So the copy is right at AfterMove, and from Update to the end of the frame. At BeforeCamera it is the one of
+     * AfterMove, unless an extension that reads the places there had them written again: a passenger on its way in or
+     * out and the facing of a unit that turns may differ. At BeginFrame and at
+     * AfterNetwork it may be one step late: a message of the server (a teleport, a new path, a transport, a scale) or a
+     * key moved the object after the last write, and the movement of this frame has not run. The last four phases do
+     * not run while nothing is painted: the copy is then the one of AfterMove. An object out of range keeps the place
+     * it had when it left; one that is not complete yet has none (zeros).
+     */
+    void PublishTransforms();
+    /**
+     * The place last written for the entity: nothing is worked out. Null when there is no such entity or when its kind
+     * has no place. For the systems of the client and for checks; the object itself never reads it.
+     */
+    const ext_transform* TransformOf(uint64_t entity);
 
     // ---- The world of the game: from the object manager of a map to its end.
 
@@ -217,7 +245,7 @@ namespace Ecs {
     /** A line of the client about the DLL or its tables, in the log of the client. */
     void ExtensionHostLog(int32_t level, const char* text);
     /**
-     * Loads WarcraftXL.dll from the folder of the executable, by its full path, and starts it. Absent: nothing, not
+     * Loads WarcraftXL64.dll from the folder of the executable, by its full path, and starts it. Absent: nothing, not
      * a line. Not loadable, without ext_host_start or refusing to start: one line in the log of the client, and
      * nothing of it stays.
      */

@@ -22,7 +22,10 @@ class CGCorpse_C : public CGObject_C, public CGCorpse {
     BOOL ShouldFadeout() override;
     float GetTrueScale() const override;
     BOOL CanHighlight() const override;
+    C3Vector GetPosition() const override;
+    C3Vector GetRawPosition() const override;
     float GetFacing() const override;
+    uint64_t GetTransportGUID() const override;
     void ModelLoaded(CM2Model* model) override;
     void Disable() override;
     void Reenable() override;

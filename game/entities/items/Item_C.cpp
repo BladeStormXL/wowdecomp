@@ -1446,7 +1446,7 @@ int32_t CGItem_C::UseItem(WOWGUID* target, int32_t confirmed) {
         CGUnit_C* vehicle = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(transport, TYPE_UNIT, __FILE__, __LINE__));
 
         if (vehicle) {
-            VehicleSeatRec* seat = vehicle->GetVehicleSeatRec(player->m_movementData.m_transportSeat);
+            VehicleSeatRec* seat = vehicle->GetVehicleSeatRec(player->m_movement->m_transportSeat);
 
             if (seat && !(seat->m_flags & VEHICLE_SEAT_FLAGS::VEHICLE_SEAT_FLAG_CAN_ATTACK)) {
                 CGGameUI::DisplayError(ERR_CLIENT_LOCKED_OUT);

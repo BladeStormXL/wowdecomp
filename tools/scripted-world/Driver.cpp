@@ -13,13 +13,15 @@
 #include "engine/event/Event.h"
 #include "engine/ui/script/FrameScript.h"
 #include "third-party/lua-5.1/src/lua.h"
+#include "engine/models/M2Model.h"
+#include "engine/models/M2Shared.h"
 #include "game/app/Client.h"
 // The entity host is not in every client this tool is built on: without it, an "entity" is an object of the manager.
 #if __has_include("game/ecs/Ecs.h")
 #include "game/ecs/Ecs.h"
 #define SCRIPTED_WORLD_HAS_ECS 1
 #endif
-#include "game/data/records/CreatureDisplayInfoRec.h"
+#include "game/data/tables/CreatureLooks.h"
 #include "game/entities/manager/ObjectMgrClient.h"
 #include "game/entities/objects/Object_C.h"
 #include "game/entities/game-objects/GameObject_C.h"
@@ -476,8 +478,32 @@ uint32_t ClientModelDisplay(uint64_t guid) {
         return 0;
     }
 
-    const CreatureDisplayInfoRec* display = static_cast<CGUnit_C*>(object)->m_appearance->m_displayInfo;
-    return display ? static_cast<uint32_t>(display->m_ID) : 0;
+    const CreatureDisplayRow* display = static_cast<CGUnit_C*>(object)->m_appearance->m_displayInfo;
+    return display ? display->id : 0;
+}
+
+// The file of the model a unit holds, as the model names it. Empty without a model.
+std::string ClientModelFile(uint64_t guid) {
+    CGObject_C* object = FindObject(guid);
+
+    if (!object || (object->m_typeId != ID_UNIT && object->m_typeId != ID_PLAYER)) {
+        return {};
+    }
+
+    const CM2Model* model = static_cast<CGUnit_C*>(object)->m_worldModel;
+    return model && model->m_shared ? model->m_shared->m_fileName : "";
+}
+
+// Whether the model a unit holds, and what hangs on it, is read from the disk.
+bool ClientModelLoaded(uint64_t guid) {
+    CGObject_C* object = FindObject(guid);
+
+    if (!object || (object->m_typeId != ID_UNIT && object->m_typeId != ID_PLAYER)) {
+        return false;
+    }
+
+    CM2Model* model = static_cast<CGUnit_C*>(object)->m_worldModel;
+    return model && model->IsLoaded(0, 1);
 }
 
 int32_t ClientDisplayState(uint64_t guid) {

@@ -139,7 +139,7 @@ int32_t CVehicleCamera_C::ConvertSmoothFacingFromRawToWorld(float& facing, CGObj
 
     if (relativeTo->m_obj->m_type & TYPE_UNIT) {
         CGObject_C* transport = ClntObjMgrObjectPtr(WOWGUID{ relativeTo->GetTransportGUID() }, TYPE_OBJECT, __FILE__, __LINE__);
-        float smoothFacing = static_cast<CGUnit_C*>(relativeTo)->m_smoothTarget.m_value;
+        float smoothFacing = static_cast<CGUnit_C*>(relativeTo)->m_facing->m_smoothTarget.m_value;
         ConvertSmoothFacingFromRawToWorld(smoothFacing, transport);
         facing = smoothFacing + facing;
     } else {
@@ -292,7 +292,7 @@ int32_t CVehicleCamera_C::ConvertSmoothFacingFromWorldToRaw(float& facing, CGObj
 
     if (relativeTo->m_obj->m_type & TYPE_UNIT) {
         CGObject_C* transport = ClntObjMgrObjectPtr(WOWGUID{ relativeTo->GetTransportGUID() }, TYPE_OBJECT, __FILE__, __LINE__);
-        float smoothFacing = static_cast<CGUnit_C*>(relativeTo)->m_smoothTarget.m_value;
+        float smoothFacing = static_cast<CGUnit_C*>(relativeTo)->m_facing->m_smoothTarget.m_value;
         ConvertSmoothFacingFromRawToWorld(smoothFacing, transport);
         facing = facing - smoothFacing;
     } else {
@@ -424,7 +424,7 @@ C3Vector CVehicleCamera_C::ComputeEndWorldPosition(CGUnit_C* target) {
             raw = unit->GetRawPosition();
         }
 
-        float targetFacing = unit->m_smoothTarget.m_value;
+        float targetFacing = unit->m_facing->m_smoothTarget.m_value;
         CGUnit_C* next = nullptr;
 
         if (this->m_nextCameraGuid && unit->GetTransportGUID() == this->m_nextCameraGuid.m_guid) {
@@ -635,7 +635,7 @@ void CVehicleCamera_C::UpdateFacing(CGUnit_C* target, uint32_t time, float progr
     } else {
         CGUnit_C* unit = target ? target : this->m_unit;
         unit->UpdateSmoothFacing(nullptr);
-        targetFacing = unit->m_smoothTarget.m_value;
+        targetFacing = unit->m_facing->m_smoothTarget.m_value;
         relative.m_guid = unit->GetTransportGUID();
     }
 
@@ -1116,7 +1116,7 @@ CVehicleCamera_C* CVehicleCamera_C::Create(CGUnit_C* unit, uint32_t time) {
     float facing = unit->GetSmoothFacing();
     camera->m_startFacing = facing;
     camera->m_worldFacing = facing;
-    camera->m_facing = unit->m_smoothTarget.m_value;
+    camera->m_facing = unit->m_facing->m_smoothTarget.m_value;
     camera->m_targetFacing = facing;
     camera->m_collideFraction = 1.0f;
     camera->m_collideVelocity = 0.0f;

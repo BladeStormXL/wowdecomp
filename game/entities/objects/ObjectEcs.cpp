@@ -6,6 +6,7 @@
 #include "game/entities/manager/ObjectMgrClient.h"
 #include "game/entities/objects/Object_C.h"
 #include "game/entities/objects/ObjectFade.h"
+#include "game/entities/effects/NewerVisualsBox.h"
 #include "game/entities/units/UnitAuras.h"
 #include "game/entities/units/UnitCast.h"
 #include "game/entities/units/UnitCombatRound.h"
@@ -175,8 +176,21 @@ static void FreeBox(uint32_t box, void* data) {
             delete static_cast<ObjectFade*>(data);
             break;
         }
+        case Ecs::BOX_NEWER_VISUALS: {
+            delete static_cast<RunningNewerVisuals*>(data);
+            break;
+        }
         case Ecs::BOX_TINT: {
             delete static_cast<UnitTint*>(data);
+            break;
+        }
+        case Ecs::BOX_FACING: {
+            delete static_cast<UnitFacing*>(data);
+            break;
+        }
+        case Ecs::BOX_MOVEMENT: {
+            // The unit took it out of the list of movers, off its transport and off its path in its destructor.
+            delete static_cast<CMovement_C*>(data);
             break;
         }
         case Ecs::BOX_COMBAT_ROUND: {

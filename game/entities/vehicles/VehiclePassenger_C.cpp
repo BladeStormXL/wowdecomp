@@ -121,7 +121,7 @@ BOOL CVehiclePassenger_C::IsWaitingForVehicleTransitionAnimThrowEvent(uint32_t e
     return (flags & VEHICLE_PASSENGER_FLAGS::VEHICLE_PASSENGER_FLAG_WAITING_FOR_TRANSITION_ANIM)
         && !(flags & VEHICLE_PASSENGER_FLAGS::VEHICLE_PASSENGER_FLAG_TRANSITION_ANIM_WAIT_TIMED)
         && !(flags & VEHICLE_PASSENGER_FLAGS::VEHICLE_PASSENGER_FLAG_TRANSITION_ANIM_ENTERING)
-        && (index == '0' || static_cast<uint8_t>(this->m_unit->m_movementData.m_transportSeat) == index - '0' - 1);
+        && (index == '0' || static_cast<uint8_t>(this->m_unit->m_movement->m_transportSeat) == index - '0' - 1);
 }
 
 float CVehiclePassenger_C::GetLockedWorldFacing() const {
@@ -811,7 +811,7 @@ void CVehiclePassenger_C::Init(CGUnit_C* unit) {
 
     if (transport.IsVehicle() || transport.IsPlayer()) {
         CGUnit_C* vehicle = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(transport, TYPE_UNIT, __FILE__, __LINE__));
-        uint8_t seat = unit->m_movementData.m_transportSeat;
+        uint8_t seat = unit->m_movement->m_transportSeat;
         unit->VehiclePassengerOnUpdateTransport(transport, seat, 1);
         CVehiclePassenger_C* passenger = unit->m_vehiclePassenger;
 
@@ -1018,7 +1018,7 @@ void CVehiclePassenger_C::SetState(TRANSITION_STATE state, CGUnit_C* vehicle, ui
                     float facing = this->m_unit->GetSmoothFacing();
                     this->m_smoothFacing = facing;
                     this->m_startFacing = facing;
-                    this->m_startTargetFacing = this->m_unit->m_smoothTarget.m_value;
+                    this->m_startTargetFacing = this->m_unit->m_facing->m_smoothTarget.m_value;
                     break;
                 }
 
@@ -1280,7 +1280,7 @@ void CVehiclePassenger_C::ComputeSeatPos(CGUnit_C* vehicle, CM2Model* model, Veh
     if ((this->m_flags & VEHICLE_PASSENGER_FLAGS::VEHICLE_PASSENGER_FLAG_SEAT_OFFSET_COMPUTED)
         && (this->m_flags & VEHICLE_PASSENGER_FLAGS::VEHICLE_PASSENGER_FLAG_HAS_PASSENGER_ATTACHMENT)) {
         C44Matrix matrix;
-        float facing = (this->m_state == TRANSITION_STATE::STATE_EXIT_DELAY || this->m_state == TRANSITION_STATE::STATE_EXITING) ? this->m_startTargetFacing : this->m_unit->m_smoothTarget.m_value;
+        float facing = (this->m_state == TRANSITION_STATE::STATE_EXIT_DELAY || this->m_state == TRANSITION_STATE::STATE_EXITING) ? this->m_startTargetFacing : this->m_unit->m_facing->m_smoothTarget.m_value;
         this->ComputeModelTransform(matrix, model, vehicle, seat, attachment, facing);
         position.x = matrix.d0;
         position.y = matrix.d1;
@@ -1468,7 +1468,7 @@ void CVehiclePassenger_C::OnReloadUI() {
         return;
     }
 
-    uint8_t seat = player->m_movementData.m_transportSeat;
+    uint8_t seat = player->m_movement->m_transportSeat;
 
     if (seat >= 8) {
         return;
@@ -1791,7 +1791,7 @@ void CVehiclePassenger_C::UpdateModel() {
 
         if (vehicleModel && vehicleModel->IsLoaded(0, 0)) {
             attachment = static_cast<uint32_t>(seatRec->m_attachmentID) >= 22 ? MODEL_ATTACHMENT_ID::ATTACH_NONE : s_seatAttachments[seatRec->m_attachmentID];
-            this->ComputeModelTransform(matrix, vehicleModel, vehicle, seatRec, attachment, this->m_unit->m_smoothTarget.m_value);
+            this->ComputeModelTransform(matrix, vehicleModel, vehicle, seatRec, attachment, this->m_unit->m_facing->m_smoothTarget.m_value);
             parent = vehicleModel;
             useMatrix = 1;
         } else {
