@@ -19,7 +19,8 @@
  * - those of the chunks the view is about to cover, on a job thread, each time the view moves by a chunk;
  * - what is missing all the same when chunks are made, by the loops of the frame (Jobs.h).
  *
- * Only chunks that do not live have squares here, those around the edge of the view: the notice takes them away.
+ * Only chunks that do not live have squares here: those around the edge of the view and, while a tile comes in, all
+ * those of it in view. The notice takes them away.
  */
 namespace TerrainSquares {
 

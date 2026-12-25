@@ -99,7 +99,7 @@ struct TerrainChunkLayerValues {
 
 /**
  * The values of a chunk, given once, when it is made. All the memory they point to is read during the notice and
- * not after it: the next notice writes over it.
+ * not after it: it is freed, or the next notice writes over it.
  */
 struct TerrainChunkValues {
     /// Small and dense from 0. It may be given again as soon as the chunk is gone.
@@ -159,7 +159,8 @@ class TerrainChunkListener {
      *
      * @param count    how many squares the chunk has: TERRAIN_NOTICE_MAX_LAYERS at most
      * @return         count * TERRAIN_SQUARE_BYTES bytes at least, or less, most simply none: nothing is then
-     *                 expanded, and the chunk is told without its squares
+     *                 expanded, and this chunk is told without its squares. That holds for the chunks memory is asked
+     *                 for alone: the others are told with theirs whatever was given before
      */
     virtual std::span<uint8_t> Squares(uint32_t count) = 0;
     /// A chunk was made. Its number is not that of any other living chunk.
