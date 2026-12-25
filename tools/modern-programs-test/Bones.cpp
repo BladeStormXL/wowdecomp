@@ -77,6 +77,8 @@ struct Shape {
     uint32_t block = MODEL_PLACES_REGISTER;
     /// The matrices before a copy are counted with the instance, not with the copy.
     bool byInstance = false;
+    /// The copy is the first instance minus the instance.
+    bool copyBackwards = false;
     /// The matrices before a copy are a sum, not a product.
     bool summed = false;
     /// One copy alone: no matrices before a copy, and the bones follow each other from a row of the block.
@@ -248,7 +250,7 @@ std::vector<uint32_t> MakeSkinned(const Shape& shape) {
     const uint32_t before = shape.previous ? address(MODEL_PREVIOUS_PLACES_REGISTER) : 0;
     const uint32_t instance = m.Do(spv::Op::OpLoad, ID_UINT, { ID_INSTANCE });
     const uint32_t firstInstance = m.Do(spv::Op::OpLoad, ID_UINT, { ID_FIRST_INSTANCE });
-    const uint32_t copy = m.Do(spv::Op::OpISub, ID_UINT, { instance, firstInstance });
+    const uint32_t copy = shape.copyBackwards ? m.Do(spv::Op::OpISub, ID_UINT, { firstInstance, instance }) : m.Do(spv::Op::OpISub, ID_UINT, { instance, firstInstance });
     const uint32_t wordsOfPlaces = m.Do(spv::Op::OpBitcast, ID_WORDS_POINTER, { places });
     const uint32_t matricesAt = m.Do(spv::Op::OpInBoundsAccessChain, ID_WORDS_ROW_POINTER, { wordsOfPlaces, m.Constant(0), m.Constant(shape.matricesRow) });
     const uint32_t matricesRow = m.Do(spv::Op::OpLoad, ID_UVEC4, { matricesAt, aligned, 16 });
@@ -801,6 +803,9 @@ void CheckPass(const Validator& validator) {
     shape = {};
     shape.byInstance = true;
     ExpectRefused(shape, "copies counted from the instance");
+    shape = {};
+    shape.copyBackwards = true;
+    ExpectRefused(shape, "copies counted backwards");
     shape = {};
     shape.summed = true;
     ExpectRefused(shape, "the matrices before a copy made by a sum");
