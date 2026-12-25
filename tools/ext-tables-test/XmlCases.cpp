@@ -117,6 +117,12 @@ static int OnSource(const char* file, const char* text, size_t size, const char*
     return s_onSource(file, text, size, other, otherSize);
 }
 
+static std::function<void(uint64_t widget, int complete)> s_onDone;
+
+static void OnDone(uint64_t widget, int complete) {
+    s_onDone(widget, complete);
+}
+
 static void SetParsed(std::function<void(const char*, ext_xml_node*)> fn) {
     s_onParsed = std::move(fn);
     s_xml.set_parsed(OnParsed);
@@ -136,6 +142,7 @@ static void SetNothing() {
     s_xml.set_parsed(nullptr);
     s_xml.set_element(nullptr);
     s_xml.set_source(nullptr);
+    s_xml.set_done(nullptr);
 }
 
 // A node and all under it: Name{key=value}'text'(children).
@@ -1506,6 +1513,720 @@ static void ThreadCases() {
     }
 }
 
+// ---- The taint of a level
+
+static int RunWith(uint64_t taint, const std::function<void()>& fn) {
+    return s_xml.run_with(taint, [](void* data) { (*static_cast<const std::function<void()>*>(data))(); }, const_cast<std::function<void()>*>(&fn));
+}
+
+// What a number stands for, as the taint a function runs with under it.
+static std::string TaintName(uint64_t number) {
+    if (!number || number == EXT_XML_CLEAN) {
+        return number ? "clean" : "0";
+    }
+
+    std::string name = "refused";
+    RunWith(number, [&] { name = lua_tainted ? lua_tainted : "none"; });
+    return name;
+}
+
+// Notes the taint of each level as "widget : element = taint", at BEFORE; at AFTER it must be the same number.
+static void NoteTaints() {
+    static std::vector<uint64_t> s_levels;
+    s_levels.clear();
+    SetElement([](uint32_t moment, uint64_t widget, const ext_xml_node* node) {
+        if (moment == EXT_XML_WHOLE) {
+            CHECK(s_xml.level_taint(widget) == 0);
+            return;
+        }
+
+        Taint found = TaintNow();
+        uint64_t number = s_xml.level_taint(widget);
+        CHECK(SameTaint(found, TaintNow()) && number == s_xml.level_taint(widget));
+
+        if (moment == EXT_XML_BEFORE) {
+            const char* name = s_widgets.name(widget);
+            const char* element = s_xml.attribute(node, "name");
+            s_seen.push_back(std::string(name ? name : "-") + " : " + (element ? element : "-") + " = " + TaintName(number));
+            s_levels.push_back(number);
+        } else {
+            CHECK(!s_levels.empty() && s_levels.back() == number);
+            s_levels.pop_back();
+        }
+    });
+}
+
+static void WriteGlobal(const char* name, const char* value) {
+    lua_State* L = FrameScript_GetContext();
+    s_lua.push_lstring(L, value, strlen(value));
+    s_lua.set_field(L, LUA_GLOBALSINDEX, name);
+}
+
+// "1 nil" for a global the code of the client wrote, "nil Addon" for one of an addon.
+static std::string Secure(const char* name) {
+    Run(std::string("local secure, by = issecurevariable('") + name + "'); X_R = tostring(secure) .. ' ' .. tostring(by)");
+    return String("X_R");
+}
+
+static void TaintCases() {
+    Case("xml: the taint of a level, in files and in what scripts make");
+    {
+        LoadUi("<Frame name=\"XtCleanF\" virtual=\"true\"/><Texture name=\"XtCleanT\" virtual=\"true\"/>");
+        LoadUi("<Frame name=\"XtAddonF\" virtual=\"true\"/><Texture name=\"XtAddonT\" virtual=\"true\"/>"
+               "<Frame name=\"XtNestF\" virtual=\"true\"><Frames><Frame name=\"$parentIn\" inherits=\"XtCleanF\"><Layers><Layer><Texture name=\"$parentTex\" inherits=\"XtCleanT\"/></Layer></Layers></Frame></Frames></Frame>", "AddonT");
+        NoteTaints();
+        // The file of an addon.
+        LoadUi("<Frame name=\"XtA\"><Layers><Layer><Texture name=\"XtATex\"/></Layer></Layers><Frames><Frame name=\"XtAIn\"/></Frames></Frame>", "AddonA");
+        CHECK(Expect(Seen(), "XtA : XtA = AddonA\nXtATex : XtATex = AddonA\nXtAIn : XtAIn = AddonA\n"));
+        // The templates of an addon in a file of the client: on a frame and on a texture.
+        LoadUi("<Frame name=\"XtB\" inherits=\"XtAddonF\"><Layers><Layer><Texture name=\"XtBTex\" inherits=\"XtAddonT\"/></Layer></Layers></Frame>");
+        CHECK(Expect(Seen(), "XtB : XtB = clean\nXtB : XtAddonF = AddonT\nXtBTex : XtBTex = clean\nXtBTex : XtAddonT = AddonT\n"));
+        // The templates of the client in the file of an addon: the client loads the one of a frame with no taint in
+        // place, and leaves the one of the file for a texture.
+        LoadUi("<Frame name=\"XtC\" inherits=\"XtCleanF\"><Layers><Layer><Texture name=\"XtCTex\" inherits=\"XtCleanT\"/></Layer></Layers></Frame>", "AddonA");
+        CHECK(Expect(Seen(), "XtC : XtC = AddonA\nXtC : XtCleanF = clean\nXtCTex : XtCTex = AddonA\nXtCTex : XtCleanT = AddonA\n"));
+        // The template of another addon.
+        LoadUi("<Frame name=\"XtC2\" inherits=\"XtAddonF\"><Layers><Layer><Texture name=\"XtC2Tex\" inherits=\"XtAddonT\"/></Layer></Layers></Frame>", "AddonA");
+        CHECK(Expect(Seen(), "XtC2 : XtC2 = AddonA\nXtC2 : XtAddonF = AddonT\nXtC2Tex : XtC2Tex = AddonA\nXtC2Tex : XtAddonT = AddonT\n"));
+
+        // CreateFrame called by an addon: the template of the client is loaded with no taint in place all the same,
+        // and what the client itself writes in that level is clean.
+        LoadUi("<Frame name=\"XtKidF\" virtual=\"true\"><Frames><Frame name=\"$parentKid\"/></Frames></Frame>");
+        Run("X_T = CreateFrame('Frame', 'XtD', nil, 'XtCleanF'); X_AFTERWARDS = ClientTaint()", "AddonS");
+        CHECK(Expect(Seen(), "XtD : XtD = AddonS\nXtD : XtCleanF = clean\n") && String("X_AFTERWARDS") == "AddonS");
+        Run("CreateFrame('Frame', 'XtDK', nil, 'XtKidF')", "AddonS");
+        CHECK(Expect(Seen(), "XtDK : XtDK = AddonS\nXtDK : XtKidF = clean\nXtDKKid : $parentKid = clean\n") && Secure("XtDK") == "nil AddonS" && Secure("XtDKKid") == "1 nil");
+        Run("CreateFrame('Frame', 'XtD2', nil, 'XtAddonF')", "AddonS");
+        CHECK(Expect(Seen(), "XtD2 : XtD2 = AddonS\nXtD2 : XtAddonF = AddonT\n"));
+        Run("CreateFrame('Frame', 'XtD3')", "AddonS");
+        CHECK(Expect(Seen(), "XtD3 : XtD3 = AddonS\n"));
+        // And by the client.
+        Run("CreateFrame('Frame', 'XtE', nil, 'XtCleanF'); CreateFrame('Frame', 'XtE2', nil, 'XtAddonF'); X_AFTERWARDS = ClientTaint()");
+        CHECK(Expect(Seen(), "XtE : XtE = clean\nXtE : XtCleanF = clean\nXtE2 : XtE2 = clean\nXtE2 : XtAddonF = AddonT\n") && String("X_AFTERWARDS") == "none");
+        // The other objects a script makes have the level of their template alone.
+        Run("X_F:CreateTexture('XtF', 'ARTWORK', 'XtCleanT'); X_F:CreateTexture('XtF2', 'ARTWORK', 'XtAddonT')", "AddonS");
+        Run("X_F:CreateTexture('XtG', 'ARTWORK', 'XtCleanT'); X_F:CreateTexture('XtG2', 'ARTWORK', 'XtAddonT')");
+        CHECK(Expect(Seen(), "XtF : XtCleanT = AddonS\nXtF2 : XtAddonT = AddonT\nXtG : XtCleanT = clean\nXtG2 : XtAddonT = AddonT\n"));
+
+        // Nested loads: the frame inside a template of an addon is of that addon, its own template of the client is
+        // loaded with none, and the texture inside is of what is in place there.
+        LoadUi("<Frame name=\"XtN\" inherits=\"XtNestF\"/>");
+        CHECK(Expect(Seen(), "XtN : XtN = clean\nXtN : XtNestF = AddonT\nXtNIn : $parentIn = AddonT\nXtNIn : XtCleanF = clean\nXtNInTex : $parentTex = AddonT\nXtNInTex : XtCleanT = AddonT\n"));
+        Run("CreateFrame('Frame', 'XtN2', nil, 'XtNestF')", "AddonS");
+        CHECK(Expect(Seen(), "XtN2 : XtN2 = AddonS\nXtN2 : XtNestF = AddonT\nXtN2In : $parentIn = AddonT\nXtN2In : XtCleanF = clean\nXtN2InTex : $parentTex = AddonT\nXtN2InTex : XtCleanT = AddonT\n"));
+        SetNothing();
+
+        // A level loaded by load_template: the same rule.
+        std::string levels;
+        SetElement([&](uint32_t moment, uint64_t widget, const ext_xml_node* node) {
+            const char* element = s_xml.attribute(node, "name");
+
+            if (moment == EXT_XML_BEFORE) {
+                levels += std::string(element) + "=" + TaintName(s_xml.level_taint(widget)) + " ";
+            }
+
+            if (moment == EXT_XML_AFTER && !strcmp(element, "XtCleanT")) {
+                uint64_t outer = s_xml.level_taint(widget);
+                CHECK(s_xml.load_template(widget, "XtAddonT") == 1 && s_xml.load_template(widget, "XTexT") == 1);
+                // The level of the function is the one it was told of, after the ones it loaded.
+                CHECK(s_xml.level_taint(widget) == outer);
+            }
+        });
+        Run("X_F:CreateTexture(nil, 'ARTWORK', 'XtCleanT')", "AddonS");
+        Run("X_F:CreateTexture(nil, 'ARTWORK', 'XtCleanT')");
+        SetNothing();
+        CHECK(Expect(levels, "XtCleanT=AddonS XtAddonT=AddonT XTexT=AddonS XtCleanT=clean XtAddonT=AddonT XTexT=clean "));
+        CHECK(Number("ERRS") == -12345);
+    }
+
+    Case("xml: one number for a taint, across the end of a script context too");
+    {
+        std::vector<uint64_t> numbers;
+        SetElement([&](uint32_t moment, uint64_t widget, const ext_xml_node*) {
+            if (moment == EXT_XML_BEFORE) {
+                numbers.push_back(s_xml.level_taint(widget));
+            }
+        });
+        // The same name at another address is the same taint.
+        std::string copy = "AddonT";
+        LoadUi("<Frame/>", "AddonT");
+        LoadUi("<Frame/>", copy.c_str());
+        LoadUi("<Frame/>", "AddonA");
+        LoadUi("<Frame/>");
+        Run("CreateFrame('Frame', 'XtNumber')", "AddonU");
+        CHECK(numbers.size() == 5 && numbers[0] == numbers[1] && numbers[0] != numbers[2] && numbers[3] == EXT_XML_CLEAN && numbers[4] != numbers[0] && numbers[4] != numbers[2]);
+        uint64_t frame = WidgetOfGlobal("XtNumber");
+        const char* first = nullptr;
+        const char* second = nullptr;
+        int ran = 0;
+
+        for (uint64_t number : numbers) {
+            // No number of a taint is the one for none, 0, or the number of a widget; none is an address.
+            CHECK(number && (number == EXT_XML_CLEAN || number == numbers[3] || number > 0xFFFFFF) && number != frame && !s_widgets.alive(number));
+        }
+
+        SetElement([&](uint32_t moment, uint64_t widget, const ext_xml_node*) {
+            if (moment == EXT_XML_BEFORE && !ran++) {
+                CHECK(RunWith(numbers[0], [&] { first = lua_tainted; }) == 1);
+                // The context closes: the addresses the client had for the names are no longer used.
+                ExtensionTables::XmlContextClosed();
+                CHECK(RunWith(numbers[0], [&] { second = lua_tainted; }) == 1);
+                CHECK(s_xml.level_taint(widget) == numbers[2] && TaintName(numbers[4]) == "AddonU");
+            }
+        });
+        LoadUi("<Frame/>", "AddonA");
+        SetNothing();
+        CHECK(ran == 1 && first == copy.c_str() && second && second != first && !strcmp(second, "AddonT"));
+        // The same numbers afterwards.
+        numbers.resize(3);
+        SetElement([&](uint32_t moment, uint64_t widget, const ext_xml_node*) {
+            if (moment == EXT_XML_BEFORE) {
+                numbers.push_back(s_xml.level_taint(widget));
+            }
+        });
+        LoadUi("<Frame/>", "AddonA");
+        LoadUi("<Frame/>", "AddonT");
+        SetNothing();
+        CHECK(numbers.size() == 5 && numbers[3] == numbers[2] && numbers[4] == numbers[0]);
+    }
+
+    Case("xml: the taint of a level asked at a wrong moment, for a wrong widget");
+    {
+        uint64_t other = WidgetOfGlobal("X_F");
+        uint64_t frame = 0;
+        uint64_t number = 0;
+        int inner = 0;
+        int wholes = 0;
+        SetElement([&](uint32_t moment, uint64_t widget, const ext_xml_node*) {
+            CHECK(!s_xml.level_taint(other) && !s_xml.level_taint(0) && !s_xml.level_taint(widget + 1) && !s_xml.level_taint(EXT_XML_CLEAN));
+            std::thread([&] { CHECK(!s_xml.level_taint(widget) && !RunWith(EXT_XML_CLEAN, [] { CHECK(false); })); }).join();
+
+            if (moment == EXT_XML_WHOLE) {
+                wholes++;
+                CHECK(!s_xml.level_taint(widget));
+            } else if (!frame) {
+                frame = widget;
+                number = s_xml.level_taint(widget);
+            } else if (widget != frame) {
+                // The moment of an outer object while the one of an inner one runs.
+                inner++;
+                CHECK(!s_xml.level_taint(frame) && s_xml.level_taint(widget) == number);
+            }
+        });
+        LoadUi("<Frame><Layers><Layer><Texture/></Layer></Layers></Frame>", "AddonA");
+        CHECK(inner == 2 && wholes == 2 && TaintName(number) == "refused");
+        SetNothing();
+        // In the other functions, and in none.
+        int asked = 0;
+        SetParsed([&](const char*, ext_xml_node*) { asked += !s_xml.level_taint(frame) && !RunWith(number, [] { CHECK(false); }) && !RunWith(EXT_XML_CLEAN, [] { CHECK(false); }); });
+        SetSource([&](const char*, const char*, size_t, const char**, size_t*) { asked += !s_xml.level_taint(frame) && !RunWith(number, [] { CHECK(false); }); return 0; });
+        s_onDone = [&](uint64_t widget, int) { asked += !s_xml.level_taint(widget) && !s_xml.level_taint(frame) && !s_xml.load_template(widget, "XTexT"); };
+        s_xml.set_done(OnDone);
+        LoadUi("<Script file=\"Plain.lua\"/><Frame/>", "AddonA");
+        SetNothing();
+        CHECK(asked == 3 && !s_xml.level_taint(frame) && !RunWith(number, [] { CHECK(false); }) && !RunWith(EXT_XML_CLEAN, [] { CHECK(false); }));
+    }
+
+    Case("xml: a function run with the taint of a level, and what it writes");
+    {
+        Run("function XT_SAY() X_SAID = ClientTaint() end");
+        Run("X_OF_R = 'r'", "AddonR");
+        uint64_t say = KeepGlobal("XT_SAY");
+        uint64_t template_ = 0;
+        uint64_t file = 0;
+        int wholes = 0;
+        int refused = 0;
+        std::string inside;
+        SetElement([&](uint32_t moment, uint64_t widget, const ext_xml_node* node) {
+            lua_State* L = FrameScript_GetContext();
+            CHECK(!lua_tainted);
+
+            if (moment != EXT_XML_WHOLE) {
+                (s_xml.attribute(node, "virtual") ? template_ : file) = s_xml.level_taint(widget);
+                return;
+            }
+
+            // The level is over: the number still is good, here and at the end of the load.
+            wholes++;
+            Taint found = TaintNow();
+            int top = lua_gettop(L);
+            lua_Protected* calls = luaD_protected;
+            CHECK(RunWith(template_, [&] {
+                inside = lua_tainted ? lua_tainted : "none";
+                CHECK(lua_taintexpected == 1 && !lua_taintedclosure && G(L)->GCthreshold == MAX_LUMEM);
+                WriteGlobal("X_W_TEMPLATE", "w");
+                // A function of a script it calls runs with that taint.
+                CHECK(s_lua.call_function(say, nullptr, nullptr) == 1);
+                // What is left on the stack goes.
+                lua_pushstring(L, "left");
+                lua_pushstring(L, "left");
+            }) == 1);
+            CHECK(SameTaint(found, TaintNow()) && lua_gettop(L) == top && luaD_protected == calls && inside == "AddonT" && String("X_SAID") == "AddonT");
+            CHECK(RunWith(file, [&] { WriteGlobal("X_W_FILE", "w"); inside = lua_tainted ? lua_tainted : "none"; }) == 1 && inside == "AddonA" && !lua_tainted);
+            // The number for none: the taint in place, which here is none, and what is read can taint from there on.
+            CHECK(RunWith(EXT_XML_CLEAN, [&] {
+                CHECK(!lua_tainted && lua_taintexpected == 1);
+                WriteGlobal("X_W_CLEAN", "w");
+                CHECK(s_lua.get_global(L, "X_OF_R") == LUA_TSTRING);
+                inside = lua_tainted ? lua_tainted : "none";
+                WriteGlobal("X_W_RISEN", "w");
+            }) == 1 && inside == "AddonR" && !lua_tainted && lua_gettop(L) == top);
+            // Under a number too: the taint of the value read takes the place of the one of the number.
+            CHECK(RunWith(file, [&] {
+                CHECK(s_lua.get_global(L, "X_OF_R") == LUA_TSTRING);
+                inside = lua_tainted;
+                WriteGlobal("X_W_OTHER", "w");
+            }) == 1 && inside == "AddonR" && !lua_tainted);
+            // One inside the other: no number takes a taint away, and each puts back the one it found.
+            CHECK(RunWith(template_, [&] {
+                const char* outer = lua_tainted;
+                CHECK(RunWith(EXT_XML_CLEAN, [&] { CHECK(lua_tainted == outer && lua_taintexpected == 2); WriteGlobal("X_W_NESTED", "w"); }) == 1 && lua_tainted == outer && lua_taintexpected == 1);
+                CHECK(RunWith(file, [&] { CHECK(!strcmp(lua_tainted, "AddonA")); }) == 1 && lua_tainted == outer);
+                CHECK(!RunWith(0, [] { CHECK(false); }) && lua_tainted == outer);
+            }) == 1 && !lua_tainted && !lua_taintexpected);
+
+            // Numbers the client never gave.
+            for (uint64_t number : { uint64_t(0), uint64_t(2), uint64_t(3), widget, template_ + 1, template_ - 1, template_ + (uint64_t(1) << 24), template_ ^ (uint64_t(1) << 40), template_ | 0xFFFFFF, ~uint64_t(0) }) {
+                refused += !RunWith(number, [] { CHECK(false); });
+            }
+
+            CHECK(!s_xml.run_with(template_, nullptr, nullptr) && SameTaint(found, TaintNow()));
+        });
+        LoadUi("<Frame name=\"XtRunF\" virtual=\"true\"/>", "AddonT");
+        LoadUi("<Frame name=\"XtRun\" inherits=\"XtRunF\"/>", "AddonA");
+        SetNothing();
+        s_lua.drop_function(say);
+        CHECK(wholes == 1 && refused == 10 && TaintName(template_) == "refused");
+        printf("    template %s, file %s, none %s, risen %s, nested %s, said %s\n", Secure("X_W_TEMPLATE").c_str(), Secure("X_W_FILE").c_str(), Secure("X_W_CLEAN").c_str(), Secure("X_W_RISEN").c_str(), Secure("X_W_NESTED").c_str(), Secure("X_SAID").c_str());
+        CHECK(Secure("X_W_TEMPLATE") == "nil AddonT" && Secure("X_W_FILE") == "nil AddonA" && Secure("X_W_CLEAN") == "1 nil" && Secure("X_W_RISEN") == "nil AddonR" && Secure("X_W_NESTED") == "nil AddonT" && Secure("X_SAID") == "nil AddonT" && Secure("X_W_OTHER") == "nil AddonR");
+        CHECK(Number("ERRS") == -12345);
+    }
+
+    Case("xml: a script error inside a function run with a taint");
+    {
+        lua_State* L = FrameScript_GetContext();
+        uint64_t number = 0;
+        int moments = 0;
+        int after = 0;
+        ClearLog();
+        SetElement([&](uint32_t moment, uint64_t widget, const ext_xml_node*) {
+            moments++;
+            CHECK(!lua_tainted && !lua_taintexpected);
+
+            if (moment == EXT_XML_BEFORE) {
+                number = s_xml.level_taint(widget);
+                // Caught where the DLL must catch it: the function goes on.
+                Taint found = TaintNow();
+                int top = lua_gettop(L);
+                int result = 0;
+                CHECK(RunWith(number, [&] {
+                    lua_getglobal(L, "error");
+                    // The error leaves a run inside this one, which had values of its own on the stack.
+                    result = s_lua.protect(L, 0, [](void* state, void*) {
+                        lua_State* inner = static_cast<lua_State*>(state);
+                        lua_pushstring(inner, "left");
+                        lua_pushstring(inner, "left");
+                        RunWith(EXT_XML_CLEAN, [inner] { lua_pushstring(inner, "left"); luaL_error(inner, "caught inside"); });
+                        return 0;
+                    }, nullptr);
+                    CHECK(lua_gettop(L) == top + 2 && !strcmp(lua_tainted, "AddonA") && lua_taintexpected == 1);
+                }) == 1 && result == -1 && SameTaint(found, TaintNow()) && lua_gettop(L) == top);
+            } else if (moment == EXT_XML_AFTER) {
+                // Left: it leaves the function of set_element too.
+                RunWith(number, [&] {
+                    lua_pushstring(L, "left");
+                    RunWith(EXT_XML_CLEAN, [&] { lua_pushstring(L, "left"); luaL_error(L, "out of the run"); });
+                    CHECK(false);
+                });
+                CHECK(false);
+            } else {
+                // The next one finds all as it was, and runs.
+                CHECK(RunWith(number, [&] { after += !strcmp(lua_tainted, "AddonA") && lua_taintexpected == 1; }) == 1);
+            }
+        });
+        int top = lua_gettop(L);
+        lua_Protected* calls = luaD_protected;
+        // LoadFile looks at the taint of the file after the load.
+        LoadUi("<Frame name=\"XtErr\"><Scripts><OnLoad>X_TAINT = ClientTaint()</OnLoad></Scripts></Frame>", "AddonA");
+        SetNothing();
+        PrintLog("xml: ");
+        CHECK(moments == 3 && after == 1 && lua_gettop(L) == top && luaD_protected == calls && String("X_TAINT") == "AddonA" && Secure("XtErr") == "nil AddonA");
+        CHECK(Logged("xml: a script error left the function of set_element: ") == 1 && Logged("out of the run") == 1 && !ExtensionTables::g_xmlCall && !ExtensionTables::AsideActive());
+        CHECK(Number("ERRS") == -12345);
+
+        // Raised on a coroutine that runs, from a script the function called.
+        Run("function XT_RAISE() error('raised by a script') end", "AddonR");
+        uint64_t raise = KeepGlobal("XT_RAISE");
+        ClearLog();
+        SetElement([&](uint32_t moment, uint64_t widget, const ext_xml_node*) {
+            if (moment == EXT_XML_BEFORE) {
+                RunWith(s_xml.level_taint(widget), [&] {
+                    // The error of a kept function is caught by its call: 0, and the taint of the run is back.
+                    const char* inside = lua_tainted;
+                    CHECK(s_lua.call_function(raise, nullptr, nullptr) == 0 && lua_tainted == inside);
+                    luaL_error(s_outer, "out of the run on a coroutine");
+                });
+            }
+        });
+        Run("X_R = select(2, coroutine.resume(coroutine.create(function() XmlOuter(); local f = CreateFrame('Frame', 'XtCo'); return type(f) .. ClientTaint() end)))", "AddonA");
+        SetNothing();
+        s_lua.drop_function(raise);
+        CHECK(String("X_R") == "tableAddonA" && Logged("out of the run on a coroutine") == 1 && Number("ERRS") == 1 && String("ERR").find("raised by a script") != std::string::npos);
+        Run("ERRS, ERR = nil, nil");
+    }
+}
+
+// ---- The end of a load
+
+static std::string s_poison = "local t = self:GetParent(); setmetatable(t, { __newindex = function() error('no key') end, __index = getmetatable(t).__index })";
+
+// Notes each end as "done name complete", the name "-" for none and "dead" for an object that is gone.
+static void NoteDone() {
+    s_onDone = [](uint64_t widget, int complete) {
+        const char* name = s_widgets.name(widget);
+        CHECK(widget && (complete == 0 || complete == 1) && (!complete || s_widgets.alive(widget)) && !lua_tainted && !lua_taintexpected);
+        s_seen.push_back(std::string("done ") + (!s_widgets.alive(widget) ? "dead" : name ? name : "-") + " " + std::to_string(complete));
+    };
+    s_xml.set_done(OnDone);
+}
+
+static void DoneCases() {
+    Case("xml: the end of each outermost load, after its OnLoad");
+    {
+        const char* file = "<Frame name=\"XdA\"><Frames><Frame name=\"XdAIn\"><Layers><Layer><Texture name=\"XdAInTex\" inherits=\"XTexU\"/></Layer></Layers><Scripts><OnLoad>XmlNote('load in')</OnLoad></Scripts></Frame></Frames>"
+                           "<Animations><AnimationGroup inherits=\"XGroupT\" name=\"XdAGroup\"/></Animations><Scripts><OnLoad>XmlNote('load XdA')</OnLoad></Scripts></Frame><Frame name=\"XdB\" inherits=\"XFrameT\"/><Frame/>";
+        NoteDone();
+        CHECK(LoadListener::g_loads && !LoadListener::g_elements);
+        LoadUi(file);
+        CHECK(Expect(Seen(), "load XdAGroupAlpha\nload XdAGroup\nload in\nload XdA\ndone XdA 1\nload XdB\ndone XdB 1\ndone - 1\n") && !lua_hostdepth);
+        // With the moments told as well: after the WHOLE of the frame and its OnLoad.
+        SetElement([](uint32_t moment, uint64_t widget, const ext_xml_node*) {
+            if (moment == EXT_XML_WHOLE && !strcmp(s_widgets.type(widget), "Frame")) {
+                s_seen.push_back(std::string("whole ") + (s_widgets.name(widget) ? s_widgets.name(widget) : "-"));
+            }
+        });
+        Run("XdA, XdAIn, XdAInTex, XdAGroup, XdAGroupAlpha, XdB, XdBTex, XdBText = nil");
+        LoadUi(file, "AddonA");
+        CHECK(Expect(Seen(), "load XdAGroupAlpha\nload XdAGroup\nwhole XdAIn\nload in\nwhole XdA\nload XdA\ndone XdA 1\nwhole XdB\nload XdB\ndone XdB 1\nwhole -\ndone - 1\n"));
+        s_xml.set_element(nullptr);
+
+        // What a script makes: a frame with a template and without one, and the other objects with one.
+        Run("X_D = CreateFrame('Frame', 'XdC', nil, 'XFrameT'); XmlNote('made')");
+        Run("CreateFrame('Button', 'XdC2'); XmlNote('made')", "AddonS");
+        CHECK(Expect(Seen(), "load XdC\ndone XdC 1\nmade\ndone XdC2 1\nmade\n"));
+        Run("X_D:CreateTexture('XdTex', 'ARTWORK', 'XTexU'); XmlNote('made'); X_D:CreateFontString('XdText', 'ARTWORK', 'XTextT'); XmlNote('made')");
+        Run("X_G = X_D:CreateAnimationGroup('XdGroup', 'XGroupT'); XmlNote('made'); X_G:CreateAnimation('Alpha', 'XdAnim', 'XAlphaT'); XmlNote('made')");
+        CHECK(Expect(Seen(), "done XdTex 1\nmade\ndone XdText 1\nmade\nload XdGroupAlpha\nload XdGroup\ndone XdGroup 1\nmade\nload XdAnim\ndone XdAnim 1\nmade\n"));
+        // Without any level there is no load.
+        Run("X_D:CreateTexture('XdTex2'); X_D:CreateFontString('XdText2'); X_D:CreateAnimationGroup('XdGroup2'):CreateAnimation('Alpha', 'XdAnim2')");
+        CHECK(Seen().empty() && !lua_hostdepth);
+
+        // What is made inside a load has no end of its own: by the OnLoad of the object, by the one of an inner one,
+        // by a function of set_element.
+        LoadUi("<Frame name=\"XdMakerT\" virtual=\"true\"><Frames><Frame><Scripts><OnLoad>CreateFrame('Frame', nil, nil, 'XtCleanF'); X_D:CreateTexture(nil, 'ARTWORK', 'XTexU')</OnLoad></Scripts></Frame></Frames>"
+               "<Scripts><OnLoad>CreateFrame('Frame', 'XdInner', nil, 'XtCleanF'); X_D:CreateTexture(nil, 'ARTWORK', 'XTexU'); X_D:CreateAnimationGroup('XdMakerGroup', 'XLoop'); XmlNote('load maker')</OnLoad></Scripts></Frame>"
+               "<Frame name=\"XdMaker\" inherits=\"XdMakerT\"/>");
+        CHECK(Expect(Seen(), "load maker\ndone XdMaker 1\n") && !lua_hostdepth);
+        int made = 0;
+        SetElement([&](uint32_t, uint64_t widget, const ext_xml_node*) {
+            if (s_widgets.name(widget) && !strcmp(s_widgets.name(widget), "XdOuter")) {
+                made++;
+                Run("CreateFrame('Frame', nil, nil, 'XtCleanF'); X_D:CreateTexture(nil, 'ARTWORK', 'XTexU')");
+            }
+        });
+        Run("CreateFrame('Frame', 'XdOuter')");
+        s_xml.set_element(nullptr);
+        CHECK(made == 3 && Expect(Seen(), "done XdOuter 1\n"));
+
+        // What the function makes is a load of its own, ended inside the call.
+        s_onDone = [](uint64_t widget, int complete) {
+            std::string name = s_widgets.name(widget) ? s_widgets.name(widget) : "-";
+            s_seen.push_back("begin " + name + " " + std::to_string(complete));
+
+            if (name == "XdFirst") {
+                CHECK(!lua_hostdepth);
+                Run("CreateFrame('Frame', 'XdSecond', nil, 'XdMakerT'); X_D:CreateTexture('XdThird', 'ARTWORK', 'XTexU')");
+            }
+
+            s_seen.push_back("end " + name);
+        };
+        Run("CreateFrame('Frame', 'XdFirst'); XmlNote('made')");
+        CHECK(Expect(Seen(), "begin XdFirst 1\nload maker\nbegin XdSecond 1\nend XdSecond\nbegin XdThird 1\nend XdThird\nend XdFirst\nmade\n"));
+        SetNothing();
+        CHECK(!LoadListener::g_loads && Number("ERRS") == -12345);
+        Run("CreateFrame('Frame', 'XdQuiet', nil, 'XFrameT')");
+        CHECK(Expect(Seen(), "load XdQuiet\n"));
+    }
+
+    Case("xml: the functions of a load in its end, and a function given or taken away meanwhile");
+    {
+        // run_with at the end, with a number of a level that is over.
+        uint64_t number = 0;
+        std::string inside;
+        SetElement([&](uint32_t moment, uint64_t widget, const ext_xml_node*) {
+            if (moment == EXT_XML_BEFORE) {
+                number = s_xml.level_taint(widget);
+            }
+        });
+        s_onDone = [&](uint64_t, int) {
+            lua_State* L = FrameScript_GetContext();
+            Taint found = TaintNow();
+            int top = lua_gettop(L);
+            CHECK(RunWith(number, [&] { inside = lua_tainted; WriteGlobal("X_W_DONE", "w"); lua_pushstring(L, "left"); }) == 1 && SameTaint(found, TaintNow()) && lua_gettop(L) == top);
+            lua_pushstring(L, "left");
+        };
+        s_xml.set_done(OnDone);
+        int top = lua_gettop(FrameScript_GetContext());
+        LoadUi("<Frame/>", "AddonA");
+        SetNothing();
+        CHECK(inside == "AddonA" && Secure("X_W_DONE") == "nil AddonA" && lua_gettop(FrameScript_GetContext()) == top);
+
+        // Taken away by its own call, and put back: the call that runs goes on to its end.
+        int calls = 0;
+        s_onDone = [&](uint64_t, int) {
+            calls++;
+            s_xml.set_done(nullptr);
+            CHECK(!LoadListener::g_loads);
+        };
+        s_xml.set_done(OnDone);
+        LoadUi("<Frame/><Frame/>");
+        CHECK(calls == 1);
+        // From another thread: nothing changes.
+        NoteDone();
+        std::thread([] { s_xml.set_done(nullptr); }).join();
+        CHECK(LoadListener::g_loads);
+        // Taken away during a load: no end is told, and nothing is left counted.
+        SetElement([&](uint32_t, uint64_t, const ext_xml_node*) { s_xml.set_done(nullptr); });
+        Run("CreateFrame('Frame', 'XdGone', nil, 'XFrameT')");
+        CHECK(Expect(Seen(), "load XdGone\n") && !lua_hostdepth);
+        // Given during a load: that load has no end, and an object made inside it from then on has one.
+        SetElement([&](uint32_t moment, uint64_t widget, const ext_xml_node*) {
+            if (moment == EXT_XML_AFTER && !strcmp(s_widgets.type(widget), "Frame") && !LoadListener::g_loads) {
+                NoteDone();
+            }
+        });
+        LoadUi("<Frame name=\"XdLate\"><Frames><Frame name=\"XdLateIn\"/></Frames></Frame><Frame name=\"XdNext\"/>");
+        SetNothing();
+        CHECK(Expect(Seen(), "done XdLateIn 1\ndone XdNext 1\n") && !lua_hostdepth);
+    }
+
+    Case("xml: the end of a load whose object is destroyed, or whose script fails");
+    {
+        NoteDone();
+        // A texture destroyed by the script of its own group; the client follows it while the moments are told.
+        SetElement([](uint32_t, uint64_t, const ext_xml_node*) {});
+        LoadUi("<Texture name=\"XdDropT\" virtual=\"true\"><Animations><AnimationGroup><Scripts><OnLoad>XDrop:SetNormalTexture(XdDead); XDrop:SetNormalTexture(XDrop:CreateTexture()); XmlNote('dropped')</OnLoad></Scripts></AnimationGroup></Animations></Texture>");
+        Run("X_MADE = 'none'; X_MADE = type(XDrop:CreateTexture('XdDead', 'ARTWORK', 'XdDropT')); XmlNote('made')");
+        CHECK(Expect(Seen(), "dropped\ndone dead 0\nmade\n") && String("X_MADE") == "nil" && !lua_hostdepth);
+        // In a file: the frame around it is whole.
+        Run("XdDead = nil");
+        LoadUi("<Frame name=\"XdKeeps\"><Layers><Layer><Texture name=\"XdDead\" inherits=\"XdDropT\"/></Layer></Layers></Frame>");
+        CHECK(Expect(Seen(), "dropped\ndone XdKeeps 1\n"));
+        s_xml.set_element(nullptr);
+
+        // An OnLoad that fails stops nothing: its error is told, the load goes on.
+        LoadUi("<Frame name=\"XdFails\"><Frames><Frame><Scripts><OnLoad>error('in the inner one')</OnLoad></Scripts></Frame></Frames><Scripts><OnLoad>XmlNote('load'); error('in the outer one')</OnLoad></Scripts></Frame>");
+        CHECK(Expect(Seen(), "load\ndone XdFails 1\n") && Number("ERRS") == 2);
+        Run("ERRS, ERR = nil, nil");
+        LoadUi("<AnimationGroup name=\"XdFailsG\" virtual=\"true\"><Scripts><OnLoad>error('in the group')</OnLoad></Scripts></AnimationGroup>");
+        Run("X_D:CreateAnimationGroup('XdFailsGroup', 'XdFailsG')");
+        CHECK(Expect(Seen(), "done XdFailsGroup 1\n") && Number("ERRS") == 1 && String("ERR").find("in the group") != std::string::npos);
+        Run("ERRS, ERR = nil, nil");
+        // A template that is not there: the script fails before any object is made, and nothing is counted after.
+        Run("X_OK = tostring(pcall(X_D.CreateTexture, X_D, nil, 'ARTWORK', 'XdNowhere')) .. tostring(pcall(X_D.CreateFontString, X_D, nil, 'ARTWORK', 'XdNowhere')) .. tostring(pcall(X_D.CreateAnimationGroup, X_D, nil, 'XdNowhere')) .. tostring(pcall(X_G.CreateAnimation, X_G, 'Alpha', nil, 'XdNowhere')) .. tostring(pcall(CreateFrame, 'Frame', nil, nil, 'XdNowhere'))");
+        CHECK(String("X_OK") == "falsefalsefalsefalsefalse" && Seen().empty() && !lua_hostdepth);
+        // An error of the function of set_element, and one the function catches in load_template: the load goes on.
+        ClearLog();
+        int asked = 0;
+        SetElement([&](uint32_t moment, uint64_t widget, const ext_xml_node*) {
+            if (moment == EXT_XML_AFTER && !strcmp(s_widgets.type(widget), "Texture") && !asked++) {
+                // The script of the first group makes the table of the texture refuse the key of the second.
+                CHECK(!s_xml.load_template(widget, "XdRaiseT") && lua_hostdepth == 2);
+                luaL_error(FrameScript_GetContext(), "out of the function");
+            }
+        });
+        LoadUi("<Texture name=\"XdRaiseT\" virtual=\"true\"><Animations><AnimationGroup><Scripts><OnLoad>" + s_poison + "</OnLoad></Scripts></AnimationGroup><AnimationGroup parentKey=\"x_key\"/></Animations></Texture>");
+        Run("X_MADE = type(X_D:CreateTexture('XdStays', 'ARTWORK', 'XTexT'))");
+        s_xml.set_element(nullptr);
+        CHECK(asked == 1 && Expect(Seen(), "done XdStays 1\n") && String("X_MADE") == "table" && Logged("xml: a script error left the function of set_element: ") == 1 && Number("ERRS") == 1 && !lua_hostdepth);
+        Run("ERRS, ERR = nil, nil");
+        SetNothing();
+    }
+
+    Case("xml: the end of a load a script error jumps over");
+    {
+        lua_State* L = FrameScript_GetContext();
+        LoadUi("<Frame name=\"XdRaiseF\" virtual=\"true\"><Frames><Frame name=\"$parentIn\"><Scripts><OnLoad>" + s_poison + "</OnLoad></Scripts></Frame><Frame parentKey=\"x_key\"/></Frames></Frame>");
+        // What makes the object, and the name it gets when it has one.
+        struct Maker { const char* call; const char* name; };
+        const Maker makers[] = {
+            { "X_D.CreateTexture, X_D, 'XdJump%d', 'ARTWORK', 'XdRaiseT'", "XdJump%d" },
+            { "X_D.CreateTexture, X_D, nil, 'ARTWORK', 'XdRaiseT'", "-" },
+            { "CreateFrame, 'Frame', 'XdJump%d', nil, 'XdRaiseF'", "XdJump%d" },
+            { "CreateFrame, 'Frame', 'XdJump%d', X_D, 'XFrameT, XdRaiseF'", "XdJump%d" },
+        };
+        // What catches the error: a script by pcall, a coroutine, a coroutine whose script catches it, the client.
+        const char* const catchers[] = {
+            "X_OK, X_E = pcall(%s)",
+            "X_OK, X_E = coroutine.resume(coroutine.create(function(f, ...) return f(...) end), %s)",
+            "X_OK, X_E = select(2, coroutine.resume(coroutine.create(function(...) return pcall(...) end), %s))",
+            "X_OK, X_E = false, 'no key'; (%s)",
+        };
+        // What the script gets of each, and what the client leaves of the taint.
+        struct Outcome {
+            std::string ok;
+            std::string error;
+            std::string handled;
+            int expected;
+        };
+
+        std::vector<Outcome> alone;
+        int made = 0;
+
+        // With nobody listening, with the ends told, with the moments told as well.
+        for (int pass = 0; pass < 3; pass++) {
+            size_t index = 0;
+
+            for (const Maker& maker : makers) {
+                for (const char* catcher : catchers) {
+                    char call[300];
+                    char name[40];
+                    char source[600];
+                    snprintf(call, sizeof(call), maker.call, ++made);
+                    snprintf(name, sizeof(name), maker.name, made);
+
+                    if (catcher == catchers[3]) {
+                        // The call itself, with its first value as the function: the error handler of the client.
+                        std::string direct = call;
+                        direct.replace(direct.find(','), 1, "(");
+                        snprintf(source, sizeof(source), "X_OK, X_E = false, 'no key'; %s)", direct.c_str());
+                    } else {
+                        snprintf(source, sizeof(source), catcher, call);
+                    }
+
+                    if (pass) {
+                        NoteDone();
+                    }
+
+                    if (pass == 2) {
+                        SetElement([](uint32_t, uint64_t, const ext_xml_node*) {});
+                    }
+
+                    Taint found = TaintNow();
+                    int top = lua_gettop(L);
+                    lua_Protected* calls = luaD_protected;
+                    Run("X_OK, X_E, ERRS, ERR = nil, nil, nil, nil");
+                    Run(source, index % 2 ? "AddonS" : nullptr);
+                    Taint left = TaintNow();
+                    // An error that jumps over a level of a template of a frame leaves the count of the client that
+                    // lets a taint rise one higher: so it is with nobody listening, and nothing more is left.
+                    TaintSet(found);
+                    Run("X_OK = tostring(X_OK); X_E = tostring(X_E); ERR = tostring(ERR)");
+                    Outcome outcome = { String("X_OK"), String("X_E"), String("ERR"), left.expected - found.expected };
+                    std::string seen = Seen();
+                    CHECK(left.tainted == found.tainted && left.closure == found.closure && lua_gettop(L) == top && luaD_protected == calls && !lua_hostdepth && !ExtensionTables::g_xmlCall && !ExtensionTables::AsideActive());
+
+                    if (!pass) {
+                        alone.push_back(outcome);
+                        printf("    %-22s %s: %s, %s, handler %s, count %+d\n", name, catcher, outcome.ok.c_str(), outcome.error.c_str(), outcome.handled.c_str(), outcome.expected);
+                        CHECK(seen.empty());
+
+                        // A script catches it by pcall. A coroutine does not: the client raises on the context, the
+                        // error passes over the coroutine and goes to the error handler.
+                        if (catcher == catchers[0]) {
+                            CHECK(outcome.ok == "false" && outcome.error.find("no key") != std::string::npos && outcome.handled == "nil");
+                        } else {
+                            CHECK(outcome.handled.find("no key") != std::string::npos && outcome.ok == (catcher == catchers[3] ? "false" : "nil"));
+                        }
+                    } else {
+                        // Once, with 0, and the script gets what it gets with nobody listening.
+                        const Outcome& same = alone[index];
+                        std::string expected = std::string("done ") + name + " 0\n";
+
+                        if (seen != expected || outcome.ok != same.ok || outcome.error != same.error || outcome.handled != same.handled || outcome.expected != same.expected) {
+                            printf("    %s: %s, %s, handler %s, count %+d\n", source, outcome.ok.c_str(), outcome.error.c_str(), outcome.handled.c_str(), outcome.expected);
+                        }
+
+                        CHECK(Expect(seen, expected) && outcome.ok == same.ok && outcome.error == same.error && outcome.handled == same.handled && outcome.expected == same.expected);
+                        Run("ERRS, ERR = nil, nil");
+                        // The next load is counted right: one end, none for what is inside.
+                        Run("CreateFrame('Frame', 'XdAfter', nil, 'XdMakerT')");
+                        CHECK(Expect(Seen(), "load maker\ndone XdAfter 1\n") && !lua_hostdepth);
+                        Run("X_D:CreateTexture('XdAfterTex', 'ARTWORK', 'XTexU')");
+                        CHECK(Expect(Seen(), "done XdAfterTex 1\n") && !lua_hostdepth && Number("ERRS") == -12345);
+                    }
+
+                    Run("ERRS, ERR = nil, nil");
+                    SetNothing();
+                    index++;
+                }
+            }
+        }
+
+        // Jumped over inside another load: the outer one goes on to its end, the inner one has none of its own.
+        NoteDone();
+        LoadUi("<Frame name=\"XdOver\"><Scripts><OnLoad>XmlNote(tostring(pcall(CreateFrame, 'Frame', nil, nil, 'XdRaiseF'))); XmlNote(tostring(pcall(X_D.CreateTexture, X_D, nil, 'ARTWORK', 'XdRaiseT')))</OnLoad></Scripts></Frame>");
+        std::string seen = Seen();
+        CHECK(seen.find("false") == 0 && seen.find("done XdOver 1\n") != std::string::npos && seen.find("done", seen.find("done") + 1) == std::string::npos && !lua_hostdepth);
+
+        // What the function does where the error is caught: scripts, a load of its own, an error of its own.
+        ClearLog();
+        s_onDone = [&](uint64_t widget, int complete) {
+            s_seen.push_back(std::string("done ") + (s_widgets.name(widget) ? s_widgets.name(widget) : "-") + " " + std::to_string(complete));
+
+            if (!complete) {
+                Run("CreateFrame('Frame', 'XdThere', nil, 'XFrameT'); X_HERE = ClientTaint()");
+                lua_pushstring(L, "left");
+                luaL_error(L, "out of the end");
+            }
+        };
+        Taint found = TaintNow();
+        Run("X_OK, X_E = pcall(CreateFrame, 'Frame', 'XdDeep', nil, 'XdRaiseF'); X_OK = tostring(X_OK); X_TAINT = ClientTaint()", "AddonS");
+        TaintSet(found);
+        CHECK(Expect(Seen(), "done XdDeep 0\nload XdThere\ndone XdThere 1\n") && String("X_OK") == "false" && String("X_E").find("no key") != std::string::npos && String("X_HERE") == "none" && String("X_TAINT") == "AddonS");
+        CHECK(Logged("xml: a script error left the function of set_done: ") == 1 && Logged("out of the end") == 1 && !lua_hostdepth && Number("ERRS") == -12345);
+        SetNothing();
+    }
+
+    Case("xml: the end of a load stopped for no memory");
+    {
+        // The memory runs out at the first level: the client fails where it makes the table of the inner frame.
+        int ends = 0;
+        int complete = -1;
+        uint64_t ended = 0;
+        uint64_t outer = 0;
+        SetElement([&](uint32_t moment, uint64_t widget, const ext_xml_node*) {
+            if (moment == EXT_XML_BEFORE && !outer) {
+                outer = widget;
+                MemoryOut();
+            }
+        });
+        s_onDone = [&](uint64_t widget, int whole) {
+            ends++;
+            ended = widget;
+            complete = whole;
+            // Still none: nothing of Lua can be made, and nothing is raised by what is asked.
+            CHECK(s_xml.level_taint(widget) == 0 && RunWith(EXT_XML_CLEAN, [] {}) == 1);
+            MemoryBack();
+        };
+        s_xml.set_done(OnDone);
+        Taint found = TaintNow();
+        int top = lua_gettop(FrameScript_GetContext());
+        Run("X_POOR = 'before'; CreateFrame('Frame', 'XdPoor', nil, 'XFrameT'); X_POOR = 'after'");
+        MemoryBack();
+        SetNothing();
+        printf("    ends %d, complete %d, the script: %s\n", ends, complete, String("X_POOR").c_str());
+        CHECK(ends == 1 && complete == 0 && ended == outer && outer && String("X_POOR") == "before" && !lua_hostdepth && TaintNow().tainted == found.tainted && lua_gettop(FrameScript_GetContext()) == top);
+        TaintSet(found);
+        Run("ERRS, ERR = nil, nil");
+        // And the client goes on.
+        NoteDone();
+        Run("CreateFrame('Frame', 'XdRich', nil, 'XFrameT')");
+        CHECK(Expect(Seen(), "load XdRich\ndone XdRich 1\n"));
+        SetNothing();
+    }
+}
+
 // ---- What it costs
 
 static void Measure(const char* name, double& best) {
@@ -1528,7 +2249,9 @@ static void CostCases() {
         WriteFile("archive.MPQ\\Interface\\Xml\\Large.xml", (text + "</Ui>").c_str());
         double none = 1e9;
         double listening = 1e9;
+        double ends = 1e9;
         int told = 0;
+        int ended = 0;
 
         // One after the other: the more frames there are, the longer one more takes.
         for (int run = 0; run < 5; run++) {
@@ -1537,11 +2260,16 @@ static void CostCases() {
             SetElement([&](uint32_t, uint64_t, const ext_xml_node*) { told++; });
             SetParsed([](const char*, ext_xml_node*) {});
             Measure("Interface\\Xml\\Large.xml", listening);
+            // The ends alone.
+            SetNothing();
+            s_onDone = [&](uint64_t, int complete) { ended += complete; };
+            s_xml.set_done(OnDone);
+            Measure("Interface\\Xml\\Large.xml", ends);
         }
 
         SetNothing();
-        printf("    no function %.2f ms, functions that listen %.2f ms, %d moments a load (best of 5)\n", none, listening, told / 5);
-        CHECK(told == 5 * 2000 * (5 + 7 + 5 + 3));
+        printf("    no function %.2f ms, functions that listen %.2f ms, %d moments a load, the ends alone %.2f ms, %d ends a load (best of 5)\n", none, listening, told / 5, ends, ended / 5);
+        CHECK(told == 5 * 2000 * (5 + 7 + 5 + 3) && ended == 5 * 2000);
     }
 }
 
@@ -1557,7 +2285,7 @@ void XmlCases() {
     FrameScript_RegisterFunction("ClientTaint", ClientTaint);
     FrameScript_RegisterFunction("GcCount", ClientGcCount);
     Run("ERRS, ERR = nil, nil");
-    CHECK(s_xml.struct_size == 152 && s_xml.version == 1);
+    CHECK(s_xml.struct_size == 176 && s_xml.version == 1 && !LoadListener::g_loads);
 
     TreeCases();
     MomentCases();
@@ -1567,6 +2295,8 @@ void XmlCases() {
     SourceCases();
     CallCases();
     ThreadCases();
+    TaintCases();
+    DoneCases();
     CostCases();
 
     SetNothing();
