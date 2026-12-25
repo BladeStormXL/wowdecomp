@@ -888,7 +888,8 @@ static bool WaitsForDraws() {
     // Those whose textures are read become fewer. Others stay with the older drawing for good, and look right there.
     constexpr double GROUND_SEC = 2.0;
     const bool ground = s_groundLeft && ClockRealSeconds() - s_groundSince < GROUND_SEC;
-    return !s_options.unready && (s_unready.plainer || s_unready.leftOut || ground || s_passes.waiting);
+    // Buildings whose programs of the player's files are on their way are drawn by the client's own programs meanwhile.
+    return !s_options.unready && (s_unready.plainer || s_unready.leftOut || ground || s_passes.waiting || s_buildings.loading);
 }
 
 /** Puts the camera where the path of -move has it on this frame. */
