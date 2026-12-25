@@ -603,10 +603,15 @@ typedef struct ext_objects_api {
 
 /* ---- "xml", version 1: the interface files while the client loads them. */
 
-/* What `set_element` tells. A level is one element loaded into the object: its own, or a template. */
+/*
+ * What `set_element` tells. A level is one element loaded into the object: its own, or a template. The function given
+ * to set_element must ignore a moment it does not know: a later client may tell more of them the same way, and
+ * `moments` says which ones a client tells.
+ */
 #define EXT_XML_BEFORE 1u /* the level is about to be loaded */
 #define EXT_XML_AFTER 2u  /* the level is loaded, what the class of the object reads of it included */
 #define EXT_XML_WHOLE 3u  /* every level is loaded; the OnLoad of the object has not run */
+#define EXT_XML_BASE 4u   /* between BEFORE and AFTER: what every region reads of the level is loaded, nothing else */
 
 /* What `level_taint` answers for a level that has no taint. Never the number of a taint. */
 #define EXT_XML_CLEAN 1u
@@ -651,12 +656,21 @@ typedef struct ext_xml_api {
      * an element, or by a script from a template; a frame a script makes has an element in every case, made of the
      * arguments of CreateFrame. `widget` is its number in "widgets", `node` the element of the level, to be read only.
      *
-     * The order, for an element that inherits a template: BEFORE of the element, BEFORE of the template, AFTER of the
-     * template, AFTER of the element, WHOLE of the element. For an object a script makes from a template with another
-     * function than CreateFrame, the level and the node are those of the template. At WHOLE the frames inside a frame
+     * The order, for an element that inherits a template: BEFORE of the element, BEFORE of the template, BASE of the
+     * template, AFTER of the template, BASE of the element, AFTER of the element, WHOLE of the element. For an object a
+     * script makes from a template with another function than CreateFrame, the level and the node are those of the
+     * template. At WHOLE the frames inside a frame
      * and the animations of a group are whole themselves and their OnLoad has run. The node is null at WHOLE of an
      * animation inside a group. The layer a frame gives to a region, and the place a button, a slider or a status bar
      * gives to its textures, are set after the WHOLE of the region.
+     *
+     * BASE is told for each level of a frame, a texture, a font string and a title region, and never for an animation
+     * group or an animation. The level has then given the object what every region reads, and no more: its size, its
+     * anchors, its place under the key of parentKey in its parent, and its animation groups, each whole. Not read
+     * yet: whether it is hidden, the strata, the layers, the frames, the Scripts and all else a frame reads, and what
+     * the class of the object reads, such as the file of a texture or the text of a font string. The templates of the
+     * level are loaded before, each with its own BEFORE, BASE and AFTER. BASE is told only by a client whose
+     * `moments` says so.
      *
      * A hidden frame that is shown at its WHOLE gets its OnShow there, before its OnLoad, and once more after it.
      *
@@ -716,8 +730,8 @@ typedef struct ext_xml_api {
 
     /*
      * Loads one more level into `widget`, a texture, a font string, an animation group or an animation: the template
-     * `name`, one name. Only in the function of set_element, at BEFORE or AFTER of this very widget and not while the
-     * function runs for another one inside it. The level has its own BEFORE and AFTER: the function is entered again
+     * `name`, one name. Only in the function of set_element, at BEFORE or AFTER of this very widget, not at BASE, and
+     * not while the function runs for another one inside it. The level has its own BEFORE and AFTER: the function is entered again
      * before this one returns. As with `inherits`, what is loaded last wins: a level writes what it says, and a few
      * values it does not say (the offset of an animation group, what an animation changes) go back to their default.
      *
@@ -744,7 +758,7 @@ typedef struct ext_xml_api {
 
     /*
      * A number that stands for the taint of the level the function of set_element is told of. Only in that function,
-     * at BEFORE or AFTER of this very widget and not while the function runs for another one inside it.
+     * at BEFORE, BASE or AFTER of this very widget and not while the function runs for another one inside it.
      *
      * The taint of a level is the one of the template, when the level is a template that has one: a template an
      * addon defined. Else it is the one that was in place where the client called the function: the one of the file
@@ -774,7 +788,7 @@ typedef struct ext_xml_api {
      * the taint in place stays, and changes the same way: in the function of set_element that is none, inside
      * another `fn` of run_with it is the one of that `fn`. So run_with never takes a taint away.
      *
-     * Only in the functions given to set_element, at any of the three moments, and to set_done, and in what they
+     * Only in the functions given to set_element, at any moment, and to set_done, and in what they
      * call. 1, or 0 with `fn` not called: a number level_taint never answered, a null `fn`, any other place.
      *
      * After `fn` the taint is the one found, and what `fn` left on the stack of the context, and of a coroutine that
@@ -819,6 +833,15 @@ typedef struct ext_xml_api {
      * `fn` runs as the three functions at the head of this table do, and level_taint answers 0 in it.
      */
     void (*set_done)(void (*fn)(uint64_t widget, int complete));
+
+    /* ---- From here on: struct_size of 184 and more. */
+
+    /*
+     * The moments this client tells the function of set_element: bit (1 << moment) for each, so 30 for BEFORE,
+     * AFTER, WHOLE and BASE. A client whose struct_size ends before this member tells BEFORE, AFTER and WHOLE and no
+     * other: read it as 14 there. It is the same from the start of the client to its end.
+     */
+    uint32_t moments;
 } ext_xml_api;
 
 /* ---- "progress", version 1: a window of the client that shows how far a job is. */
@@ -992,11 +1015,12 @@ EXT_TABLE_SIZE_IS(ext_files_api, 40);
 EXT_TABLE_SIZE_IS(ext_widgets_api, 104);
 EXT_TABLE_SIZE_IS(ext_method, 24);
 EXT_TABLE_SIZE_IS(ext_objects_api, 64);
-EXT_TABLE_SIZE_IS(ext_xml_api, 176);
+EXT_TABLE_SIZE_IS(ext_xml_api, 184);
 EXT_TABLE_PLACE_IS(ext_xml_api, load_template, 144);
 EXT_TABLE_PLACE_IS(ext_xml_api, level_taint, 152);
 EXT_TABLE_PLACE_IS(ext_xml_api, run_with, 160);
 EXT_TABLE_PLACE_IS(ext_xml_api, set_done, 168);
+EXT_TABLE_PLACE_IS(ext_xml_api, moments, 176);
 EXT_TABLE_SIZE_IS(ext_progress_desc, 40);
 EXT_TABLE_SIZE_IS(ext_progress_api, 40);
 EXT_TABLE_SIZE_IS(ext_shaders_info, 32);
