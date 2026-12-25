@@ -1465,6 +1465,7 @@ void Ground::PrepareLighting(bool first) {
     lighting.width = this->m_blockWidth;
     lighting.height = this->m_blockHeight;
     lighting.scale = view.lightingScale;
+    lighting.time = view.time;
     this->m_lightingChunks.clear();
 
     // Our own programs have the maps and the lamps themselves.
