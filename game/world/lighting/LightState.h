@@ -255,7 +255,11 @@ struct LightState {
     /// frame: DayNight::SunDirection, brought to length 1.
     C3Vector sunDirection;
 
-    /// Whether the lights of the map are rows of the newer Light table. Only then are there covers.
+    /// Whether a light of the map, a sphere or the light of the whole map, has a set of clear weather with LightData
+    /// rows: only then are there covers. It says nothing of the place: on such a map a place may be lit by lights of
+    /// the 3.3.5 bands alone, by lights with LightData rows alone, or by both. The shares of the covers that have
+    /// data tell which: their sum is 0 where the fog is the older one alone, 1 where no older light is left, and
+    /// between the two the older fog has what the sum lacks to 1.
     bool newerMap = false;
     /// Whether the camera is in a liquid that has a light of its own: the colours above are then that light alone,
     /// while the base and the covers below still tell the lights of the place.
@@ -278,10 +282,11 @@ struct LightState {
     float baseWeight = 0.0f;
 
     static constexpr uint32_t COVERS = 12;
-    /// On a map lit by the newer Light table: the spheres that cover the place, the one that covers it most first,
-    /// then the light of the whole map when the map has one in the newer table (the base light above, with the
-    /// weight 1). None on a map of the 3.3.5 table, and none where no sphere reaches on a map whose base light is
-    /// light 1 of the 3.3.5 table: `newerMap` tells the two apart.
+    /// On a map with `newerMap`: the spheres that cover the place, the one that covers it most first, then the light
+    /// of the whole map when the map has one of its own (the base light above, with the weight 1). A cover may be a
+    /// light of the 3.3.5 bands: `hasData` is then false, and its share is its own all the same. None on a map
+    /// without `newerMap`, and none where no sphere reaches on a map that has no light of the whole map, whose base
+    /// light is then light 1 of the table.
     ///
     /// The colours above are the blend of the day and night code: it starts from the base light and blends each
     /// sphere over the result so far, by the weight of the sphere. So the weights do not add up to 1, several can be

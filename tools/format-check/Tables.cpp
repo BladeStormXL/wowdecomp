@@ -46,14 +46,14 @@ struct ClassNameRow {
 template <class Each>
 void EachTable(Each&& each) {
     each(TableRules::Light());
-    each(TableRule<LightParamsRow>{});
-    each(TableRule<LightDataRow>{});
-    each(TableRule<LightSkyboxRow>{});
-    each(TableRule<LiquidTypeRow>{});
-    each(TableRule<LiquidObjectRow>{});
-    each(TableRule<LiquidMaterialRow>{});
-    each(TableRule<GroundEffectTextureRow>{});
-    each(TableRule<GroundEffectDoodadRow>{});
+    each(TableRules::NewerWins<LightParamsRow>());
+    each(TableRules::NewerWins<LightDataRow>());
+    each(TableRules::NewerWins<LightSkyboxRow>());
+    each(TableRules::NewerWins<LiquidTypeRow>());
+    each(TableRules::NewerWins<LiquidObjectRow>());
+    each(TableRules::NewerWins<LiquidMaterialRow>());
+    each(TableRules::NewerWins<GroundEffectTextureRow>());
+    each(TableRules::NewerWins<GroundEffectDoodadRow>());
 }
 
 /// The files of a table in a folder, in the order the client reads them: the 3.3.5 file, the newer file of the
@@ -264,16 +264,18 @@ void TestJoins() {
         CHECK(row && row->highlightSky == 1 && row->lightSkyboxId == 34 && row->cloudTypeId == 56 && row->glow == 0.5f && row->waterShallowAlpha == 0.25f && row->waterDeepAlpha == 1.0f);
         CHECK(row && row->oceanShallowAlpha == 0.75f && row->oceanDeepAlpha == 0.125f && row->flags == 0 && row->sunPolar == 0.0f && row->later[22] == 0);
     }
-    // Light: a row of the newer file joins only on a map the 3.3.5 file does not light.
+    // Light: a row of the newer file joins on every map, one the 3.3.5 file lights too, and wins the id both have.
     {
         const std::vector<std::byte> lights = MakeStock(15, { { 1, 0, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 12, 13, 0, 0, 0, 0, 0, 0 }, { 2, 1, 36.0f, 72.0f, 108.0f, 360.0f, 720.0f, 14, 0, 0, 0, 0, 0, 0, 0 } });
         Table<LightRow> table;
         refused.clear();
         CHECK(table.Load({ { "stock", lights }, { "modern", MakeLights({ { 100, 1 }, { 101, 2863 }, { 2, 2863 }, { 102, 2863 } }) } }, TableRules::Light(), refused) && refused.empty());
-        CHECK(table.Rows().size() == 4 && table.Find(100) == nullptr && table.Find(101) && table.Find(102) && table.Find(101)->map == 2863);
-        CHECK(table.Find(2)->map == 1 && table.Find(2)->position[1] == 72.0f && table.Find(2)->falloffEnd == 720.0f && table.Find(2)->params[0] == 14 && table.Find(1)->params[1] == 13);
-        CHECK(table.FindOf(SourceKind::Modern, 2) && table.FindOf(SourceKind::Modern, 2)->map == 2863 && table.Find(101)->position[2] == 3.0f && table.Find(101)->params[0] == 101);
-        CHECK(table.Sources().size() == 2 && table.Sources()[1].taken == 2 && table.Sources()[1].doubled == 1 && table.Sources()[1].leftOut == 1);
+        CHECK(table.Rows().size() == 5 && table.Find(100) && table.Find(100)->map == 1 && table.Find(101) && table.Find(102) && table.Find(101)->map == 2863);
+        CHECK(table.Find(2)->map == 2863 && table.Find(2)->position[1] == 2.0f && table.Find(2)->falloffEnd == 20.0f && table.Find(2)->params[0] == 2 && table.Find(1)->params[1] == 13);
+        CHECK(table.KindOf(*table.Find(2)) == SourceKind::Modern && table.KindOf(*table.Find(1)) == SourceKind::Stock);
+        CHECK(table.FindOf(SourceKind::Stock, 2) && table.FindOf(SourceKind::Stock, 2)->map == 1 && table.FindOf(SourceKind::Stock, 2)->position[1] == 72.0f && table.FindOf(SourceKind::Stock, 2)->params[0] == 14);
+        CHECK(table.Find(101)->position[2] == 3.0f && table.Find(101)->params[0] == 101);
+        CHECK(table.Sources().size() == 2 && table.Sources()[0].taken == 4 && table.Sources()[1].taken == 1 && table.Sources()[1].doubled == 1 && table.Sources()[1].leftOut == 0);
         // Without a 3.3.5 file every row joins.
         CHECK(table.Load({ { "modern", MakeLights({ { 100, 1 }, { 101, 2863 } }) } }, TableRules::Light(), refused) && table.Rows().size() == 2);
     }
@@ -335,6 +337,43 @@ bool SameMembers(const Row& a, const Row& b) {
         compare(Row::StockColumns());
     }
     return same;
+}
+
+/**
+ * The rows of the 3.3.5 file of a table against the table the client makes of all its files: a row no newer file has
+ * the id of must be as the 3.3.5 file alone gives it, and one a newer row took the id of must be kept whole beside it.
+ *
+ * @return    the rows that differ
+ */
+template <class Row>
+unsigned StockRowsChanged(const std::filesystem::path& folder, const Table<Row>& table) {
+    unsigned differ = 0;
+    if constexpr (ReadsStock<Row>) {
+        std::vector<TableSource> sources(1);
+        sources[0].file = std::string(Row::LAYOUT.name) + ".dbc";
+        Table<Row> alone;
+        std::vector<ReadReport> refused;
+        if (!ReadFile(folder / sources[0].file, sources[0].bytes) || !alone.Load(std::move(sources), {}, refused)) {
+            return 0;
+        }
+        unsigned without = 0, with = 0;
+        for (const Row& row : alone.Rows()) {
+            if (alone.Find(row.id) != &row) {
+                continue; // an earlier record of an id the file has twice: the id does not find it
+            }
+            const Row* now = table.Find(row.id);
+            if (now && table.KindOf(*now) == SourceKind::Modern) {
+                const Row* kept = table.FindOf(SourceKind::Stock, row.id);
+                with += 1;
+                differ += kept && SameMembers(row, *kept) ? 0 : 1;
+            } else {
+                without += 1;
+                differ += now && SameMembers(row, *now) ? 0 : 1;
+            }
+        }
+        std::printf("    rows of the 3.3.5 file: %u no newer file has the id of, %u a newer row took the id of and that are kept beside it; all compared with the file read alone, %u differ\n", without, with, differ);
+    }
+    return differ;
 }
 
 /// A row with members only one of two files has, element by element.
@@ -585,6 +624,7 @@ int CommandTables(const std::vector<std::string>& arguments) {
             table.Load(std::move(sources), rule, refused);
         }
         TableReport::Print(table, refused, totals);
+        totals.wrongRows += StockRowsChanged(folder, table);
     });
     TableReport::PrintTotals(totals);
 

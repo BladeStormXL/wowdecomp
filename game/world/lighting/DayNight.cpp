@@ -397,8 +397,13 @@ void DayNight::LightLoad(TSGrowableArray<LightRef>& lights, int32_t mapId) {
         }
 
         if (light->position[0] == 0.0f && light->position[1] == 0.0f && light->position[2] == 0.0f) {
+            // Of two lights of the whole map the last one of the table counts, and a row of the newer file before
+            // one of the 3.3.5 file, whose rows come after it in the table.
+            if (!hasDefault || g_lightTable.KindOf(*light) == Formats::SourceKind::Modern || g_lightTable.KindOf(*lights.m_data[0].m_rec) == Formats::SourceKind::Stock) {
+                lights.m_data[0].m_rec = light;
+            }
+
             hasDefault = 1;
-            lights.m_data[0].m_rec = light;
         } else {
             lights.m_data[index++].m_rec = light;
         }
