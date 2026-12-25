@@ -4759,6 +4759,13 @@ int32_t CCharacterComponent::Update(const void* data, void* param) {
     for (CCharacterComponent* component = CCharacterComponent::s_updateList.Head(); component;) {
         CCharacterComponent* next = CCharacterComponent::s_updateList.Next(component);
 
+        // A component that was never given its model has nothing to prepare.
+        if (!component->m_data.model2) {
+            component->m_link.Unlink();
+            component = next;
+            continue;
+        }
+
         if (component->m_componentRequest) {
             if (hasContext && (component->m_componentRequest->m_flags & CComponentRequest::REQUEST_FLAGS::FINISHED)) {
                 component->ProcessFinishedRequest();

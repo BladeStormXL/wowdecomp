@@ -30,6 +30,7 @@
 #include "game/data/cache/CreatureStats_C.h"
 #include "game/data/cache/DBCacheInstances.h"
 #include "game/data/db/DBClient.h"
+#include "game/data/tables/CreatureTables.h"
 #include "game/data/records/AnimationDataRec.h"
 #include "game/data/records/AreaGroupRec.h"
 #include "game/data/records/AreaTableRec.h"
@@ -9148,6 +9149,12 @@ void CGUnit_C::RefreshDataPointers() {
     const CreatureDisplayInfoRec* displayInfo = this->m_displayInfo;
     this->m_displayInfoExtra = g_creatureDisplayInfoExtraDB.GetRecord(displayInfo->m_extendedDisplayInfoID);
 
+    // The race and the sex of the row are indexes into the tables of the looks of characters: a row that names a
+    // race the client has no row for, or a sex it does not know, is taken as no row.
+    if (this->m_displayInfoExtra && (!g_chrRacesDB.GetRecord(this->m_displayInfoExtra->m_DisplayRaceID) || this->m_displayInfoExtra->m_DisplaySexID >= UNITSEX_NONE || this->m_displayInfoExtra->m_DisplaySexID < 0)) {
+        this->m_displayInfoExtra = nullptr;
+    }
+
     CreatureModelDataRec* modelData = g_creatureModelDataDB.GetRecord(displayInfo->m_modelID);
     this->m_modelData = modelData;
     STORM_ASSERT(m_modelData);
@@ -13094,7 +13101,6 @@ void CGUnit_C::SetLocalClientControl(bool control) {
 }
 
 int32_t CGUnit_C::InitializeExtendedDisplay(CGPlayer_C* player, BOOL hasDisplayInfo) {
-    this->m_characterComponent = CCharacterComponent::AllocComponent();
     ComponentData data;
 
     if (hasDisplayInfo) {
@@ -13148,6 +13154,8 @@ int32_t CGUnit_C::InitializeExtendedDisplay(CGPlayer_C* player, BOOL hasDisplayI
         CCharacterComponent::ValidateComponentData(&data, COMPONENT_CONTEXT_2);
     }
 
+    // Made only here: a way out above leaves the unit without a component, not with one that has no model.
+    this->m_characterComponent = CCharacterComponent::AllocComponent();
     this->m_characterComponent->Init(&data, nullptr);
     return 1;
 }
@@ -13164,9 +13172,41 @@ void CGUnit_C::ApplyComponentItemsFromEffects() {
     }
 }
 
+// The units whose look changed under them while the frame was drawn. A unit changes its model between two frames.
+static std::vector<WOWGUID> s_looksToRetake;
+
+static int32_t RetakeLooks(const void* data, void* param) {
+    std::vector<WOWGUID> units;
+    units.swap(s_looksToRetake);
+
+    for (const WOWGUID guid : units) {
+        if (CGUnit_C* unit = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(guid, TYPE_UNIT, __FILE__, __LINE__))) {
+            unit->UpdateDisplayInfo(1);
+        }
+    }
+
+    return 1;
+}
+
+static void RetakeLookLater(WOWGUID guid) {
+    static bool registered = false;
+
+    if (!registered) {
+        registered = true;
+        EventRegisterEx(EVENT_ID_POLL, &RetakeLooks, nullptr, EVENT_PRIORITY_NORMAL);
+    }
+
+    s_looksToRetake.push_back(guid);
+}
+
 int32_t CGUnit_C::InitializeComponent() {
     if (!this->m_worldModel || !this->m_worldModel->IsLoaded(0, 0)) {
         return 0;
+    }
+
+    // A newer model that took the place of a 3.3.5 one and of which nothing can be drawn: the look takes the 3.3.5 one again.
+    if (CreatureTables::FallsBack(this->m_displayInfo, this->m_modelData, *this->m_worldModel)) {
+        RetakeLookLater(this->m_obj->m_guid);
     }
 
     this->m_clientFlags &= ~UNIT_CLIENT_FLAGS::UNIT_CLIENT_FLAG_COMPONENT_INITIALIZATION_PENDING;
@@ -22675,13 +22715,14 @@ void CGUnit_C::OnReceiveMirrorImageDataFromServer(CDataStore* msg) {
             }
         }
     } else if (this->m_displayInfoExtra) {
-        this->m_characterComponent = CCharacterComponent::AllocComponent();
         const char* textureName = this->GetDisplayBakeName();
         STORM_ASSERT(textureName);
 
         if (!textureName || !*textureName) {
             return;
         }
+
+        this->m_characterComponent = CCharacterComponent::AllocComponent();
 
         const CreatureDisplayInfoExtraRec* extra = this->m_displayInfoExtra;
         data.preferences.m_raceID = extra->m_DisplayRaceID;

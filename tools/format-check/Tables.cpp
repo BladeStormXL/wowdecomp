@@ -5,6 +5,7 @@
 
 #include "tools/formats-test/Built.h"
 
+#include "game/data/tables/CreatureRows.h"
 #include "game/data/tables/GroundEffectRows.h"
 #include "game/data/tables/LightRows.h"
 #include "game/data/tables/LiquidRows.h"
@@ -54,6 +55,9 @@ void EachTable(Each&& each) {
     each(TableRules::NewerWins<LiquidMaterialRow>());
     each(TableRules::NewerWins<GroundEffectTextureRow>());
     each(TableRules::NewerWins<GroundEffectDoodadRow>());
+    each(TableRules::NewerWins<CreatureModelRow>());
+    each(TableRules::NewerWins<CreatureDisplayRow>());
+    each(TableRule<CreatureDisplayGeosetRow>{});
 }
 
 /// The files of a table in a folder, in the order the client reads them: the 3.3.5 file, the newer file of the

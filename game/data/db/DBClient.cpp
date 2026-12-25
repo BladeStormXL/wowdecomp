@@ -6,6 +6,7 @@
 #include "engine/storm/stpl.h"
 #include "game/data/records/MapDifficultyRec.h"
 #include "game/data/tables/ClientTables.h"
+#include "game/data/tables/CreatureTables.h"
 
 const char* g_localeNames[NUM_DB_LOCALES] = { "deDE", "enGB", "enUS", "esES", "frFR", "koKR", "zhCN", "zhTW", "enCN", "enTW", "esMX", "ruRU" };
 
@@ -939,8 +940,9 @@ void ClientDBInitialize() {
     }
 
     StaticDBLoadAll(&WowClientDB_Base::Load);
-    StandInForMissingModels();
     ClientTables::Load();
+    CreatureTables::Join();
+    StandInForMissingModels();
     GameTablesInitialize();
     InitResistances();
     InitTerrainTypeFlags();

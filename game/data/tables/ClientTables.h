@@ -3,6 +3,7 @@
 #include <string>
 #include <vector>
 #include "engine/formats/tables/Table.h"
+#include "game/data/tables/CreatureRows.h"
 #include "game/data/tables/GroundEffectRows.h"
 #include "game/data/tables/LightRows.h"
 #include "game/data/tables/LiquidRows.h"
@@ -35,6 +36,12 @@ extern Formats::Table<LiquidObjectRow> g_liquidObjectTable;
 extern Formats::Table<LiquidMaterialRow> g_liquidMaterialTable;
 extern Formats::Table<GroundEffectTextureRow> g_groundEffectTextureTable;
 extern Formats::Table<GroundEffectDoodadRow> g_groundEffectDoodadTable;
+/// The creatures, where the data has their newer files: the newer row wins an id both files have, filled from the
+/// 3.3.5 row where its file has no column. Empty without a newer file. CreatureTables.h says how these rows reach the
+/// rows the 3.3.5 client reads. The groups of meshes have a newer file alone.
+extern Formats::Table<CreatureModelRow> g_creatureModelTable;
+extern Formats::Table<CreatureDisplayRow> g_creatureDisplayTable;
+extern Formats::Table<CreatureDisplayGeosetRow> g_creatureDisplayGeosetTable;
 
 namespace ClientTables {
 
