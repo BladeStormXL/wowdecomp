@@ -5,7 +5,7 @@
 #include "game/data/db/DBClient.h"
 #include "game/data/cache/ItemStats.h"
 #include "game/entities/items/Bag_C.h"
-#include "game/entities/game-objects/GameObject_C.h"
+#include "game/entities/game-objects/GameObjects.h"
 #include "game/entities/items/Items.h"
 #include "game/entities/players/Player_C.h"
 #include "game/entities/units/Unit_C.h"
@@ -498,7 +498,7 @@ void CGLootInfo::SetObject(CGObject_C* object, int32_t coins, LOOT_ACQUIRE lootA
                     static_cast<CGUnit_C*>(current)->RemoveLootEffect();
                 }
             } else if (current->m_obj->m_type & TYPE_GAMEOBJECT) {
-                static_cast<CGGameObject_C*>(current)->SetDisplayState(GAMEOBJECT_DISPLAY_STATE_CLOSED);
+                GameObjects::SetDisplayState(GameObject::From(current), GAMEOBJECT_DISPLAY_STATE_CLOSED);
             } else if (current->m_obj->m_type & TYPE_ITEM) {
                 CGGameUI::UnlockItem(CGLootInfo::m_lootObj);
             }

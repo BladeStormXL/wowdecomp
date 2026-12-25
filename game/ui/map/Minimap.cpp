@@ -59,7 +59,7 @@
 #include "game/data/names/NameCache.h"
 #include "game/data/cache/DBCacheInstances.h"
 #include "game/data/records/AreaTableRec.h"
-#include "game/entities/game-objects/GameObject_C.h"
+#include "game/entities/game-objects/GameObjects.h"
 #include "engine/graphics/util/Gxu.h"
 #include "engine/graphics/device/CGxMatrixStack.h"
 #include "engine/event/CMouseEvent.h"

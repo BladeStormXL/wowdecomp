@@ -26,7 +26,7 @@
 #include "game/entities/movement/MovementGlobals.h"
 #include "game/entities/movement/CMovementStatus.h"
 #include "game/entities/movement/SplineMove.h"
-#include "game/entities/game-objects/GameObject_C.h"
+#include "game/entities/game-objects/GameObjects.h"
 #include "game/entities/movement/Movement_C.h"
 #include "game/entities/players/Player_C.h"
 #include "game/entities/units/Unit_C.h"
@@ -3744,10 +3744,10 @@ void CMovement_C::OnSetActiveMover() {
     STORM_ASSERT(globals);
 
     if (this->m_transportGUID.m_guid) {
-        CGGameObject_C* transport = static_cast<CGGameObject_C*>(ClntObjMgrObjectPtr(this->m_transportGUID, TYPE_GAMEOBJECT, __FILE__, __LINE__));
+        GameObject transport = GameObject::Find(this->m_transportGUID);
 
         if (transport) {
-            uint32_t transportTime = transport->GetBaseObject()->GetTransportUpdateTime();
+            uint32_t transportTime = GameObjects::GetTransportUpdateTime(transport);
             globals->m_transportTime2 = globals->m_transportTime;
             globals->m_transportTime = transportTime;
         }

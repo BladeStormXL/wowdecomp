@@ -23,7 +23,7 @@
 #include "game/entities/movement/MovementGlobals.h"
 #include "game/entities/movement/CMovementStatus.h"
 #include "game/entities/movement/SplineMove.h"
-#include "game/entities/game-objects/GameObject_C.h"
+#include "game/entities/game-objects/GameObjects.h"
 #include "game/entities/movement/Movement_C.h"
 #include "game/entities/players/Player_C.h"
 #include "game/entities/units/Unit_C.h"
@@ -1775,9 +1775,9 @@ void CMovement_C::PassengerMove(uint32_t time, uint32_t elapsed, float distance,
         return;
     }
 
-    CGGameObject_C* transport = static_cast<CGGameObject_C*>(ClntObjMgrObjectPtr(this->m_transportGUID, TYPE_GAMEOBJECT, __FILE__, __LINE__));
-    uint32_t eventTime = static_cast<uint32_t>(static_cast<int64_t>(moveDist / distance * static_cast<float>(elapsed) + 0.5f)) + transport->m_transportTimeOffset - elapsed + time;
-    uint32_t transportTime = transport->GetBaseObject()->GetSequenceTimeFromRealTime(eventTime);
+    GameObject transport = GameObject::Find(this->m_transportGUID);
+    uint32_t eventTime = static_cast<uint32_t>(static_cast<int64_t>(moveDist / distance * static_cast<float>(elapsed) + 0.5f)) + GameObjects::GetTransportTimeOffset(transport) - elapsed + time;
+    uint32_t transportTime = GameObjects::GetSequenceTime(transport, eventTime);
     CMovementGlobals* globals = MovementGetGlobals();
     uint32_t savedTime = globals->m_transportTime;
     globals->m_transportTime2 = savedTime;

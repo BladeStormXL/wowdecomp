@@ -38,7 +38,7 @@
 #include "game/spells/Spell_C.h"
 #include "game/data/cache/ItemStats.h"
 #include "game/entities/corpses/Corpses.h"
-#include "game/entities/game-objects/GameObject_C.h"
+#include "game/entities/game-objects/GameObjects.h"
 #include "game/entities/vehicles/Vehicle_C.h"
 #include "game/ui/input/InputControl.h"
 #include "game/data/records/CreatureTypeRec.h"
@@ -1892,7 +1892,7 @@ static int32_t Script_UnitName(lua_State* L) {
         if (type & TYPE_UNIT) {
             name = static_cast<CGUnit_C*>(object)->GetUnitName(&realm, 1);
         } else if (type & TYPE_GAMEOBJECT) {
-            name = static_cast<CGGameObject_C*>(object)->CGGameObject_C::GetObjectName();
+            name = GameObjects::GetName(GameObject::From(object));
         } else if (type & TYPE_ITEM) {
             WOWGUID none = WOWGUID();
             ItemStats_C* stats = g_itemDBCache.GetRecord(object->m_obj->m_entryID, none, nullptr, nullptr, false);
@@ -3351,11 +3351,11 @@ static int32_t Script_UnitCastingInfo(lua_State* L) {
     const char* name = spell.m_name_lang;
     const char* rank = spell.m_nameSubtext_lang;
     const char* displayName = spell.m_attributesExC & SPELL_ATTR3::SPELL_ATTR3_NO_CASTING_BAR_TEXT ? "" : spell.m_name_lang;
-    CGGameObject_C* gameObject = static_cast<CGGameObject_C*>(ClntObjMgrObjectPtr(unit->Cast().m_castingObject, TYPE_OBJECT, __FILE__, __LINE__));
+    GameObject gameObject = GameObject::Find(unit->Cast().m_castingObject);
 
-    if (gameObject && (gameObject->m_obj->m_type & TYPE_GAMEOBJECT)) {
+    if (gameObject) {
         const char* text = "";
-        LockRec* lock = gameObject->GetLockRec();
+        LockRec* lock = GameObjects::GetLockRec(gameObject);
 
         if (lock) {
             for (uint32_t i = 0; i < NUM_SPELL_EFFECTS; i++) {
@@ -3369,9 +3369,9 @@ static int32_t Script_UnitCastingInfo(lua_State* L) {
 
                         if (action >= 0) {
                             if (action <= LOCK_ACTION_UNLOCK) {
-                                text = gameObject->GetOpenText();
+                                text = GameObjects::GetOpenText(gameObject);
                             } else if (action == LOCK_ACTION_CLOSE) {
-                                text = gameObject->GetCloseText();
+                                text = GameObjects::GetCloseText(gameObject);
                             }
                         }
 

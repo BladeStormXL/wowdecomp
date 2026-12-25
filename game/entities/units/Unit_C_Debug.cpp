@@ -1,7 +1,8 @@
 #include "game/app/DebugFeatures.h"
 #include "game/entities/units/Unit_C.h"
 #include "game/entities/players/Player_C.h"
-#include "game/entities/game-objects/GameObject_C.h"
+#include "game/entities/game-objects/GameObjects.h"
+#include "game/entities/game-objects/ShipPath.h"
 #include "engine/console/ConsoleCommand.h"
 #include "engine/console/ConsoleVar.h"
 #include "engine/console/IConsole.h"
@@ -125,7 +126,7 @@ void UnitDebugCombatLogOnEnable(BOOL enable) {
 //   - Small green spheres at the path points, inside their circles (half spheres, being centered on the ground).
 //
 // Port addition: transports. A transport (boat, zeppelin) is a game object moving along its ShipPath, the TaxiPath
-// curve CGGameObject_C_Type_MapObjTransport builds (ShipPath::BuildLegs), not a unit spline. While the active player
+// curve a ship builds (ShipPath::BuildLegs), not a unit spline. While the active player
 // rides one, the legs of its path on the current map are drawn like a flying spline: green spheres at the control
 // points and a white line along the curve, sampled every 2 yards.
 
@@ -397,13 +398,13 @@ static TSGrowableArray<uint32_t> s_debugShipLegEnds; // end of each leg's sample
 static TSGrowableArray<C3Vector> s_debugShipSamples;
 
 static void RenderDebugShipPath(const WOWGUID& transportGuid) {
-    CGObject_C* object = ClntObjMgrObjectPtr(transportGuid, TYPE_GAMEOBJECT, __FILE__, __LINE__);
+    GameObject object = GameObject::Find(transportGuid);
 
     if (!object) {
         return;
     }
 
-    ShipPath* shipPath = static_cast<CGGameObject_C*>(object)->GetShipPath();
+    ShipPath* shipPath = GameObjects::GetShipPath(object);
 
     if (!shipPath || !shipPath->GetLegCount()) {
         return;
@@ -625,13 +626,6 @@ void CGUnit_C::SetDebugHitRolls(const ATTACKROUNDINFO& info) {
 // TODO: not implemented; the 0.5.3 code is not compatible with the 3.3.5 codebase.
 int32_t CGUnit_C::GetDebugStateInfo(ATTACKROUNDINFO* info) {
     return 0;
-}
-
-// Debug feature: game object debug status.
-// 0.5.3 reference: CGGameObject_C::GetDebugStatus (0x005EF930).
-// TODO: not implemented; the 0.5.3 code is not compatible with the 3.3.5 codebase.
-const char* CGGameObject_C::GetDebugStatus() const {
-    return nullptr;
 }
 
 // Debug feature: player bounding sphere display.
