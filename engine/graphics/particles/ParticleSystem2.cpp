@@ -2160,11 +2160,15 @@ void CParticleEmitter2::BuildParticleVertices(ParticleVertex& vertex, uint32_t c
         }
     });
 
-    this->m_renderedParticles = vertex.m_count / this->m_vertsPerParticle;
+    this->m_renderedParticles = this->m_vertsPerParticle ? vertex.m_count / this->m_vertsPerParticle : 0;
 }
 
-/** Particles that one draw of the emitter shows. */
+/** Particles that one draw of the emitter shows: none when the file gives them neither a head nor a tail. */
 uint32_t CParticleEmitter2::GetDrawnParticles() const {
+    if (!this->m_vertsPerParticle) {
+        return 0;
+    }
+
     uint32_t count = CParticleEmitter2::MAX_VERTICES_PER_BATCH / this->m_vertsPerParticle;
 
     return count >= this->m_liveList.Count() ? this->m_liveList.Count() : count;
@@ -2232,6 +2236,13 @@ void CParticleEmitter2::RenderParticles(const C44Matrix* frameOfReference, void*
     }
 
     uint32_t count = this->GetDrawnParticles();
+
+    if (!count) {
+        this->m_batchFlags &= ~CParticleEmitter2::BATCH_FLAGS::BATCH_FIRST_RENDER;
+        this->m_renderedParticles = 0;
+        return;
+    }
+
     EGxVertexBufferFormat format = (this->m_particle.material.flags & CParticleMat::FLAGS::LIT) ? GxVBF_PNCT : GxVBF_PCT;
 
     if (!buffer) {

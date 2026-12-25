@@ -31,6 +31,8 @@ namespace ModelFileParticles {
         uint32_t noTexture = 0;
         /// A blend the programs are not known to draw.
         uint32_t otherBlend = 0;
+        /// Emitters whose file gives their particles neither a head nor a tail, those of the stock files too: they are no elements.
+        uint32_t withoutQuads = 0;
         uint32_t particles = 0;
         /// Drawn emitters that the colours of a room light.
         uint32_t roomLit = 0;
@@ -42,6 +44,8 @@ namespace ModelFileParticles {
     void SetSetting(bool (*enabled)());
     /// For the tools: false draws no particle of a newer file.
     void SetEnabled(bool enabled);
+    /// Counts emitters that Counts::withoutQuads is about.
+    void CountWithoutQuads(uint32_t emitters);
 
     /**
      * The gravity the game moves the particles of an emitter with, from a key of the file: a number in a stock file, and in a

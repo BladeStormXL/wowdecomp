@@ -916,6 +916,7 @@ namespace {
         uint32_t additiveCount;
         uint32_t withoutProgram; // Batches that would be seen, but that nothing draws as the model is now.
         uint32_t late; // Batches a group draws, whose record was not there yet.
+        uint32_t withoutQuads; // Emitters whose particles have neither a head nor a tail.
     };
 
     /**
@@ -1138,6 +1139,11 @@ CM2Scene::~CM2Scene() {
 
 void CM2Scene::AddParticleElement(CParticleEmitter2* emitter, CM2Model* model, float depth, float alpha, int32_t split, M2ElementWriter& writer) {
     if (!emitter->HasLiveParticles() || emitter->m_particle.particleType == CParticleEmitter2::PARTICLE_TYPE::PT_MODEL) {
+        return;
+    }
+
+    if (!emitter->m_vertsPerParticle) {
+        writer.m_block.withoutQuads++;
         return;
     }
 
@@ -1388,11 +1394,17 @@ void CM2Scene::MakeElements(uint32_t& additiveCount) {
 
     uint32_t withoutProgram = 0;
     uint32_t late = 0;
+    uint32_t withoutQuads = 0;
 
     for (uint32_t i = 0; i < blocks; i++) {
         additiveCount += s_elementBlocks.m_data[i].additiveCount;
         withoutProgram += s_elementBlocks.m_data[i].withoutProgram;
         late += s_elementBlocks.m_data[i].late;
+        withoutQuads += s_elementBlocks.m_data[i].withoutQuads;
+    }
+
+    if (withoutQuads) {
+        ModelFileParticles::CountWithoutQuads(withoutQuads);
     }
 
     if (WorldRenderer* const renderer = g_theGxDevicePtr->World()) {

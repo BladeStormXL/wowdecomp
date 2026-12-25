@@ -23,6 +23,7 @@
 #include "engine/models/M2Light.h"
 #include "engine/models/M2Scene.h"
 #include "engine/models/M2Shared.h"
+#include "engine/models/ModelDraws.h"
 #include "engine/models/ModelFilePrograms.h"
 #include "engine/models/data/ModelData.h"
 
@@ -160,6 +161,28 @@ const Modern::Light* FindRoomLight(const CM2Lighting& lighting, const Modern::Li
     return &light;
 }
 
+/**
+ * The model whose file an emitter of a newer file comes from, with its textures: the one it is drawn with or, for the child of
+ * another emitter, the model that one takes its children from. Null for none.
+ */
+const CM2Model* FindModelOf(const CM2Model& model, const CParticleEmitter2& emitter) {
+    const std::span<const ModelEmitter> emitters = model.m_shared->GetDraws().emitters;
+
+    if (std::ranges::any_of(emitters, [&](const ModelEmitter& one) { return &one == emitter.m_fileEmitter; })) {
+        return &model;
+    }
+
+    for (const CParticleEmitter2* const parent : std::span(model.m_particleEmitters, emitters.size())) {
+        for (uint32_t i = 0; parent && i < parent->GetChildEmitterCount(); i++) {
+            if (parent->GetChildEmitter(i) == &emitter) {
+                return parent->m_childModel;
+            }
+        }
+    }
+
+    return nullptr;
+}
+
 /// The word of a texture of an emitter. @return false when the model has none there
 bool FindWord(WorldRenderer& world, const CM2Model& model, uint16_t number, uint32_t& word) {
     word = 0;
@@ -287,11 +310,12 @@ void StartFrame() {
     left.refused = s_counts.refused != 0;
     left.noTexture = s_counts.noTexture != 0;
     left.otherBlend = s_counts.otherBlend != 0;
+    left.withoutQuads = s_counts.withoutQuads != 0;
 
     if (s_frameOfCounts != -1 && left != s_said) {
         s_said = left;
-        CGxDevice::Log("Models: particles of the newer files: %u emitters in sight, %u drawn (%u particles), %u late; left out: %u without programs or frame, %u without a first texture, %u of another blend",
-            s_counts.emitters, s_counts.drawn, s_counts.particles, s_counts.late, s_counts.refused, s_counts.noTexture, s_counts.otherBlend);
+        CGxDevice::Log("Models: particles of the newer files: %u emitters in sight, %u drawn (%u particles), %u late; left out: %u without programs or frame, %u without a texture, %u of another blend; of all files: %u emitters with neither a head nor a tail",
+            s_counts.emitters, s_counts.drawn, s_counts.particles, s_counts.late, s_counts.refused, s_counts.noTexture, s_counts.otherBlend, s_counts.withoutQuads);
     }
 
     s_frameOfCounts = g_theGxDevicePtr->m_frameCount;
@@ -306,6 +330,11 @@ void ModelFileParticles::SetSetting(bool (*enabled)()) {
 
 void ModelFileParticles::SetEnabled(bool enabled) {
     s_enabled = enabled;
+}
+
+void ModelFileParticles::CountWithoutQuads(uint32_t emitters) {
+    StartFrame();
+    s_counts.withoutQuads += emitters;
 }
 
 float ModelFileParticles::Gravity(const ModelEmitter& emitter, float key) {
@@ -372,11 +401,12 @@ uint32_t ModelFileParticles::Write(const CM2Scene& scene, const C44Matrix& toVie
 
         FileParticleDraw draw;
         draw.threeTextures = data.textureCount == ModelEmitter::MAX_TEXTURES;
-        bool named = true;
+        const CM2Model* const source = FindModelOf(model, emitter);
+        bool named = source != nullptr;
         bool there = true;
 
         for (uint32_t i = 0; i < data.textureCount && i < draw.textures.size(); i++) {
-            named = named && FindWord(*world, model, data.textures[i], draw.textures[i]);
+            named = named && FindWord(*world, *source, data.textures[i], draw.textures[i]);
             there = there && (draw.textures[i] & GXVK_TEXTURE_NUMBER_MASK) != 0;
         }
 
@@ -390,7 +420,7 @@ uint32_t ModelFileParticles::Write(const CM2Scene& scene, const C44Matrix& toVie
             continue;
         }
 
-        const uint32_t textureFlags = model.m_shared->Model().textures[data.textures[0]].flags;
+        const uint32_t textureFlags = source->m_shared->Model().textures[data.textures[0]].flags;
         draw.blend = static_cast<Modern::ModelBlend>(data.blend);
         draw.unlit = (data.flags & ModelEmitter::F_UNLIT) != 0;
         draw.unfogged = (data.flags & ModelEmitter::F_UNFOGGED) != 0;

@@ -636,9 +636,9 @@ static void WriteResults(const Scene& scene) {
             static_cast<unsigned long long>(g_theGxDevicePtr->Models() ? g_theGxDevicePtr->Models()->Counts().bytes : 0));
     }
 
-    if (s_particles.emitters) {
-        printf("; particles: %u emitters of the newer models, %u drawn by the player's programs with %u particles, %u lit by a room, %u wait, %u without programs, %u without a texture, %u of another blend", s_particles.emitters, s_particles.drawn,
-            s_particles.particles, s_particles.roomLit, s_particles.late, s_particles.refused, s_particles.noTexture, s_particles.otherBlend);
+    if (s_particles.emitters || s_particles.withoutQuads) {
+        printf("; particles: %u emitters of the newer models, %u drawn by the player's programs with %u particles, %u lit by a room, %u wait, %u without programs, %u without a texture, %u of another blend, %u with neither a head nor a tail", s_particles.emitters, s_particles.drawn,
+            s_particles.particles, s_particles.roomLit, s_particles.late, s_particles.refused, s_particles.noTexture, s_particles.otherBlend, s_particles.withoutQuads);
     }
 
     if (s_buildings.drawn || s_buildings.loading || s_buildings.refused || s_buildings.notReady) {

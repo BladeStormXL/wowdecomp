@@ -131,7 +131,6 @@ class CParticleEmitter2 {
         C3Vector m_normalValue; // The same for all. A static in the original.
     };
 
-    /** From the space of the particles to the view. Statics in the original. */
     /** What a drawn particle was when its corners were written, for who draws it with more than the corners hold. */
     struct ParticleSource {
         float age;
@@ -142,6 +141,7 @@ class CParticleEmitter2 {
         uint16_t corners;
     };
 
+    /** From the space of the particles to the view. Statics in the original. */
     struct ParticleXform {
         C44Matrix m_particle;
         C33Matrix m_billboard; // Only set for emitters with USE_BILLBOARD_AXIS.
