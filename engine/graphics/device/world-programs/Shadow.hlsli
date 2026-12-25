@@ -46,6 +46,8 @@ static const float FITTED_PLAIN_TEXELS = 1.41421356;
 static const uint FITTED_POINTS = 16;
 static const uint FITTED_WIDE_POINTS = 32;
 static const float FITTED_WIDE_TEXELS = 5.0;
+/// Of these, the outer ones that are read first, with the one in the middle. Where they agree, all lit or all dark, so would the others.
+static const uint FITTED_OUTER_POINTS = 5;
 /// Each point of the disc is this angle further than the one before: they never fall in lines.
 static const float FITTED_GOLDEN_ANGLE = 2.39996323;
 /// The surface goes on around the point as it is at the point, and the points of the disc are read at its depth there. A surface
@@ -209,110 +211,143 @@ struct FittedMap {
     }
 };
 
-/// @param acrossScreen, downScreen  how the place in the map and the depth in yards change from a pixel to the next
-FittedMap FindFittedMap(uint slots, float3 place, float texel, float3x4 toMap, float3 acrossScreen, float3 downScreen) {
+/// How the place in the first map, from -1 to 1, and the depth in yards change from a pixel to the next.
+struct FittedSteps {
+    float3 across;
+    float3 down;
+};
+
+/// How a surface leans: the depth along the light in yards, for each yard across it, along both axes of the maps.
+///
+/// The maps have the same axes, but for one kept from frame to frame, drawn along the light of a moment ago. The two lights are
+/// 0.0003 apart, and never more than 0.01: at the end of the disc of a soft edge that moves the depth by less than 0.01 yards on
+/// a slope of one in one, which FITTED_ROUNDNESS covers.
+/// @param acrossFirst  the first row of what leads to the first map
+float2 FindLean(FittedSteps steps, float3 acrossFirst) {
+    // Two steps on the screen give two steps in the map, and what the depth does on each: the slope that gives both.
+    const float yard = length(acrossFirst);
+    const float2 first = steps.across.xy / yard;
+    const float2 second = steps.down.xy / yard;
+    const float area = first.x * second.y - first.y * second.x;
+    const float2 slope = area != 0.0 ? float2(steps.across.z * second.y - steps.down.z * first.y, steps.down.z * first.x - steps.across.z * second.x) / area : float2(0.0, 0.0);
+    return slope * (FITTED_MOST_SLOPE / max(FITTED_MOST_SLOPE, length(slope)));
+}
+
+/// @param number  of the ShadowGpu
+/// @param lean    see FindLean
+FittedMap FindFittedMap(uint number, uint index, uint slots, float3 place, float texel, float2 lean) {
+    // Read where they are: a copy of all four, to take one of them, costs more than the shadow.
+    const float3 across = GetTables().shadows.Get().at[number].toMap[index][0].xyz;
+    const float3 along = GetTables().shadows.Get().at[number].toMap[index][2].xyz;
     FittedMap map;
     map.slots = slots;
     map.place = place;
     map.texel = texel;
-    map.across = 0.5 * length(toMap[0].xyz);
-    map.along = length(toMap[2].xyz);
-    // Two steps on the screen give two steps in the map, and what the depth does on each: the slope that gives both.
-    const float2 first = acrossScreen.xy * 0.5;
-    const float2 second = downScreen.xy * 0.5;
-    const float area = first.x * second.y - first.y * second.x;
-    const float2 slope = area != 0.0 ? float2(acrossScreen.z * second.y - downScreen.z * first.y, downScreen.z * first.x - acrossScreen.z * second.x) / area : float2(0.0, 0.0);
-    // In yards for each unit of the map so far.
-    const float most = FITTED_MOST_SLOPE / map.across;
-    map.slope = slope * (most / max(most, length(slope))) * map.along;
+    map.across = 0.5 * length(across);
+    map.along = length(along);
+    map.slope = lean * (map.along / map.across);
     return map;
+}
+
+/// The sum of the light at some points of a disc, which go from the middle out, each for as much of the disc.
+/// @param from, to  the first point, and the one after the last
+/// @param count     how many the whole disc has
+float SumDisc(FittedMap map, float reach, uint from, uint to, uint count) {
+    const float2 middle = map.place.xy * 0.5 + 0.5;
+    float2 turn;
+    sincos(FITTED_GOLDEN_ANGLE, turn.y, turn.x);
+    float2 way;
+    sincos(FITTED_GOLDEN_ANGLE * from, way.y, way.x);
+    float sum = 0.0;
+
+    for (uint i = from; i < to; i++) {
+        const float2 offset = way * (sqrt((i + 0.5) / count) * reach);
+        sum += CompareFitted(map.slots, middle + offset, map.DepthAt(offset));
+        way = float2(way.x * turn.x - way.y * turn.y, way.x * turn.y + way.y * turn.x);
+    }
+
+    return sum;
 }
 
 /// The share of the light that passes at a point of a fitted map, from the points of a disc.
 /// @param yards  the radius of the disc
 float ReadDisc(FittedMap map, float yards) {
     const float reach = max(yards * map.across, FITTED_PLAIN_TEXELS * map.texel);
-    const float2 middle = map.place.xy * 0.5 + 0.5;
     const uint count = reach > FITTED_WIDE_TEXELS * map.texel ? FITTED_WIDE_POINTS : FITTED_POINTS;
-    float2 turn;
-    sincos(FITTED_GOLDEN_ANGLE, turn.y, turn.x);
-    float2 way = float2(1.0, 0.0);
-    float sum = 0.0;
+    const uint outer = count - FITTED_OUTER_POINTS;
+    float sum = SumDisc(map, reach, 0, 1, count) + SumDisc(map, reach, outer, count, count);
 
-    // From the middle out, each point for as much of the disc.
-    for (uint i = 0; i < count; i++) {
-        const float2 offset = way * (sqrt((i + 0.5) / count) * reach);
-        sum += CompareFitted(map.slots, middle + offset, map.DepthAt(offset));
-        way = float2(way.x * turn.x - way.y * turn.y, way.x * turn.y + way.y * turn.x);
+    [branch] if (sum <= 0.0 || sum >= FITTED_OUTER_POINTS + 1.0) {
+        return saturate(sum);
     }
 
-    return sum / count;
+    return (sum + SumDisc(map, reach, 1, outer, count)) / count;
 }
 
-/// The places of a surface in the fitted maps, and how they change from a pixel to the next.
-struct FittedPlaces {
-    float3 at[4];
-    float3 acrossScreen[4];
-    float3 downScreen[4];
-};
-
 /// Not in a branch that pixels beside each other do not all take.
-FittedPlaces FindFittedPlaces(ShadowPlace place) {
-    FittedPlaces places;
-    places.at[0] = place.nearDistance.xyz;
-    places.at[1] = place.band0Height.xyz;
-    places.at[2] = place.band1Facing.xyz;
-    places.at[3] = place.band2Texel.xyz;
+FittedSteps FindFittedSteps(ShadowPlace place) {
+    const float3 first = float3(place.nearDistance.xy, place.band2Texel.w);
+    FittedSteps steps;
+    steps.across = ddx(first);
+    steps.down = ddy(first);
+    return steps;
+}
 
-    [unroll] for (uint i = 0; i < 4; i++) {
-        const float3 place3 = float3(places.at[i].xy, place.band2Texel.w);
-        places.acrossScreen[i] = ddx(place3);
-        places.downScreen[i] = ddy(place3);
-    }
-
-    return places;
+/// The place of a surface in a fitted map.
+float3 PlaceInMap(ShadowPlace place, uint index) {
+    return index == 0 ? place.nearDistance.xyz : index == 1 ? place.band0Height.xyz : index == 2 ? place.band1Facing.xyz : place.band2Texel.xyz;
 }
 
 /// The shadow of the fitted maps: see the top of this file.
-float ReadFitted(ShadowPlace place, FittedPlaces surface) {
+float ReadFitted(ShadowPlace place, FittedSteps steps) {
     const uint packed = place.ruleInside.x;
-    const ShadowGpu shadow = GetShadow(packed >> FITTED_NUMBER_SHIFT);
+    const uint number = packed >> FITTED_NUMBER_SHIFT;
+    const ShadowGpu shadow = GetShadow(number);
     const float4 splits = shadow.cutoff;
     const uint count = (packed >> FITTED_COUNT_SHIFT) & FITTED_COUNT_BITS;
     const bool soft = (packed & FITTED_SOFT) != 0;
     const float distance = place.nearDistance.w;
     const float texel = shadow.texelSize;
     uint index = 0;
+    float3 at = PlaceInMap(place, 0);
 
     // A map kept from another view may not hold the place.
-    while (index + 1 < count && (distance > splits[index] || MapEdge(surface.at[index]) >= 1.0)) {
+    while (index + 1 < count && (distance > splits[index] || MapEdge(at) >= 1.0)) {
         index++;
+        at = PlaceInMap(place, index);
     }
 
+    [branch] if (MapEdge(at) >= 1.0) {
+        return 1.0;
+    }
+
+    float2 lean = float2(0.0, 0.0);
     float lit;
 
     [branch] if (soft) {
-        lit = ReadDisc(FindFittedMap(place.maps[index], surface.at[index], texel, shadow.toMap[index], surface.acrossScreen[index], surface.downScreen[index]), shadow.softRadius);
+        lean = FindLean(steps, shadow.toMap[0][0].xyz);
+        lit = ReadDisc(FindFittedMap(number, index, place.maps[index], at, texel, lean), shadow.softRadius);
     } else {
-        lit = ReadPlainly(place.maps[index], surface.at[index], texel);
+        lit = ReadPlainly(place.maps[index], at, texel);
     }
 
     if (index + 1 == count) {
-        const float fade = saturate((1.0 - MapEdge(surface.at[index])) / FITTED_FADE);
+        const float fade = saturate((1.0 - MapEdge(at)) / FITTED_FADE);
         return lerp(1.0, lit, fade);
     }
 
     const float from = splits[index] * FITTED_MIX_FROM;
+    const uint after = index + 1;
+    const float3 atNext = PlaceInMap(place, after);
 
     // The next map holds the nearer parts of the view too, but for a view much narrower than the game's.
-    [branch] if ((packed & FITTED_MIX) != 0 && distance > from && MapEdge(surface.at[index + 1]) < 1.0 - FITTED_MIX_MARGIN) {
-        const uint after = index + 1;
+    [branch] if ((packed & FITTED_MIX) != 0 && distance > from && MapEdge(atNext) < 1.0 - FITTED_MIX_MARGIN) {
         float next;
 
         [branch] if (soft) {
-            next = ReadDisc(FindFittedMap(place.maps[after], surface.at[after], texel, shadow.toMap[after], surface.acrossScreen[after], surface.downScreen[after]), shadow.softRadius);
+            next = ReadDisc(FindFittedMap(number, after, place.maps[after], atNext, texel, lean), shadow.softRadius);
         } else {
-            next = ReadPlainly(place.maps[after], surface.at[after], texel);
+            next = ReadPlainly(place.maps[after], atNext, texel);
         }
 
         lit = lerp(lit, next, saturate((distance - from) / (splits[index] - from)));
@@ -326,12 +361,18 @@ float ReadFitted(ShadowPlace place, FittedPlaces surface) {
 float ShadowShare(ShadowPlace place, float outside) {
     const uint rule = place.ruleInside.x & FITTED_RULE_BITS;
     const float cut = saturate(place.band0Height.w);
-    const FittedPlaces surface = FindFittedPlaces(place);
+    const FittedSteps steps = FindFittedSteps(place);
+    // Along the light a map says nothing sure of a surface, which is dark by itself: no shadow there.
+    const float away = 1.2 - abs(place.band1Facing.w);
     float lit = 1.0;
+
+    [branch] if (away >= 1.0) {
+        return 1.0;
+    }
 
     [branch] if (!IsBuilding() || outside > 0.0) {
         [branch] if (rule == GXVK_SHADOW_FITTED) {
-            lit = ReadFitted(place, surface);
+            lit = ReadFitted(place, steps);
         } else {
             lit = ReadNearMap(place, place.maps.x, place.nearDistance.xyz, place.band2Texel.w, rule);
             lit = rule == GXVK_SHADOW_NEAR ? lerp(lit, 1.0, cut) : min(lit, ReadBands(place));
@@ -350,8 +391,6 @@ float ShadowShare(ShadowPlace place, float outside) {
         lit = lerp(lerp(within, 1.0, cut), lit, saturate(outside));
     }
 
-    // Along the light a map says nothing sure of a surface, which is dark by itself: no shadow there.
-    const float away = 1.2 - abs(place.band1Facing.w);
     return lerp(lit, 1.0, saturate(away * away * (away * away)));
 }
 
