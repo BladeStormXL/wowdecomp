@@ -27,6 +27,12 @@ uint32_t ClockNow();
 /** One frame: 16 or 17 ms; waits for the real clock when the run is paced. */
 void ClockFrame();
 void ClockConfigure(bool real, bool paced);
+/**
+ * Sets the clock forward to this time, and the frames that follow to the lengths the first frames of a run have: from
+ * here on a frame has the same time in every run, whatever the number of frames before. False, and nothing is done,
+ * when the clock is past that time or is the real one.
+ */
+bool ClockAlign(uint32_t time);
 
 // ---- Driver.cpp
 
