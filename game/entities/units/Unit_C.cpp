@@ -847,13 +847,14 @@ void CGUnit_C::PostAnimate(CGWorldFrame* worldFrame) {
 
 void CGUnit_C::UpdateDisplay(uint32_t now) {
     this->ReleaseSoundIfSilent();
+    this->ReleaseEffectsIfNone();
     this->UpdateCritterDisplay();
 
     if ((this->m_modelFlags & OBJECT_MODEL_FLAGS::OBJECT_MODEL_FLAG_BOUNDS_DIRTY) && this->GetObjectModel()->IsLoaded(0, 0)) {
         this->ModelChanged();
     }
 
-    if (this->m_missileList) {
+    if (this->Effects().m_missileList) {
         if (this->m_clientFlags & UNIT_CLIENT_FLAGS::UNIT_CLIENT_FLAG_HAS_ANIM_EVENT_POSITION) {
             this->ReleaseMissiles(this->m_animEventPosition);
         }
@@ -874,8 +875,8 @@ void CGUnit_C::UpdateDisplay(uint32_t now) {
     this->m_clientFlags &= ~UNIT_CLIENT_FLAGS::UNIT_CLIENT_FLAG_HAS_ANIM_EVENT_POSITION;
 
     if (this->m_clientFlags & UNIT_CLIENT_FLAGS::UNIT_CLIENT_FLAG_MISSILE_RELEASE_PENDING) {
-        if (this->m_missileList && this->m_missileList->m_model) {
-            if (this->m_missileList->m_model->IsLoaded(0, 0)) {
+        if (this->Effects().m_missileList && this->Effects().m_missileList->m_model) {
+            if (this->Effects().m_missileList->m_model->IsLoaded(0, 0)) {
                 this->ReleaseMissiles();
                 this->m_clientFlags &= ~UNIT_CLIENT_FLAGS::UNIT_CLIENT_FLAG_MISSILE_RELEASE_PENDING;
             }
@@ -1260,7 +1261,7 @@ int32_t CGUnit_C::Animate(float elapsed) {
 
     this->ResetSmoothFacing();
 
-    if (this->m_mountTransitionObject && this->m_mountTransitionEffect) {
+    if (this->m_mountTransitionObject && this->Effects().m_mountTransitionEffect) {
         this->MountTransitionSetCharacterTransform(elapsed);
     } else {
         this->UpdateWorldTransform(elapsed);
@@ -1470,11 +1471,11 @@ void CGUnit_C::PreAnimate(CGWorldFrame* worldFrame) {
     this->DebugPathingPreAnimate();
 #endif
 
-    while (this->m_pendingMissiles && static_cast<int32_t>(time - this->m_pendingMissiles->m_destroyTime) >= 0) {
-        this->m_pendingMissiles->DeleteSelf();
+    while (this->Effects().m_pendingMissiles && static_cast<int32_t>(time - this->Effects().m_pendingMissiles->m_destroyTime) >= 0) {
+        this->Effects().m_pendingMissiles->DeleteSelf();
     }
 
-    for (CMissile* missile = this->m_pendingMissiles; missile; missile = missile->m_next) {
+    for (CMissile* missile = this->Effects().m_pendingMissiles; missile; missile = missile->m_next) {
         float t = static_cast<float>(missile->m_destroyTime - time) * 0.0005f;
         float alpha;
 
@@ -1801,8 +1802,8 @@ void CGUnit_C::UpdateModelTint(uint32_t time) {
     color.r = 0xFF;
     color.a = 0xFF;
 
-    if (!this->GetFlashColor(time, color) && this->m_procEffects) {
-        color = this->m_procEffects->m_color;
+    if (!this->GetFlashColor(time, color) && this->Effects().m_procEffects) {
+        color = this->Effects().m_procEffects->m_color;
     }
 
     float r = color.r * ONE_OVER_255;
@@ -2099,7 +2100,7 @@ void CGUnit_C::CreateRipple(uint32_t trigger) {
 }
 
 void CGUnit_C::UpdateDelayedSpellVisualKits() {
-    uint32_t count = this->m_delayedSpellVisualKits.m_count;
+    uint32_t count = this->Effects().m_delayedSpellVisualKits.m_count;
     int32_t pending = 0;
 
     if (!count) {
@@ -2107,7 +2108,7 @@ void CGUnit_C::UpdateDelayedSpellVisualKits() {
     }
 
     for (uint32_t i = 0; i < count; i++) {
-        DelayedSpellVisualKit* delayed = &this->m_delayedSpellVisualKits.m_data[i];
+        DelayedSpellVisualKit* delayed = &this->Effects().m_delayedSpellVisualKits.m_data[i];
 
         if (!(delayed->m_flags & DelayedSpellVisualKit::DELAY_FLAGS::IN_USE)) {
             continue;
@@ -2145,7 +2146,7 @@ void CGUnit_C::UpdateDelayedSpellVisualKits() {
     }
 
     if (!pending && count) {
-        this->m_delayedSpellVisualKits.SetCount(0);
+        this->m_effects->m_delayedSpellVisualKits.SetCount(0);
     }
 }
 
@@ -5784,12 +5785,15 @@ void CGUnit_C::StartMountTransition(const MountTransitionObject* transition, CEf
     STORM_ASSERT(!m_mountTransitionObject);
 
     this->m_mountTransitionObject = transition;
-    this->m_mountTransitionEffect = effect;
+    this->MakeEffects().m_mountTransitionEffect = effect;
 }
 
 void CGUnit_C::StopMountTransition() {
     this->m_mountTransitionObject = nullptr;
-    this->m_mountTransitionEffect = nullptr;
+
+    if (this->m_effects) {
+        this->m_effects->m_mountTransitionEffect = nullptr;
+    }
 }
 
 bool CGUnit_C::IsStandStateSplitBody() const {
@@ -7204,9 +7208,9 @@ void CGUnit_C::ClearPrecastMissileModel(uint8_t castCount) {
 }
 
 inline void CGUnit_C::DeleteMissiles() {
-    while (this->m_missileList) {
-        STORM_ASSERT(m_missileList->m_caster == GetGUID());
-        this->m_missileList->DeleteSelf();
+    while (this->Effects().m_missileList) {
+        STORM_ASSERT(Effects().m_missileList->m_caster == GetGUID());
+        this->Effects().m_missileList->DeleteSelf();
     }
 }
 
@@ -7746,11 +7750,11 @@ void CGUnit_C::CreateFishingLineEffect() {
 
     for (CM2Model* attached = this->m_worldModel->m_attachList; attached; attached = attached->m_attachNext) {
         if (attached->m_attachmentId == MODEL_ATTACHMENT_ID::ATTACH_HANDR) {
-            if (!this->m_fishingLineEffect) {
+            if (!this->Effects().m_fishingLineEffect) {
                 void* memory = SMemAlloc(sizeof(CEffect), __FILE__, __LINE__, 0);
-                this->m_fishingLineEffect = memory ? new (memory) CEffect() : nullptr;
+                this->MakeEffects().m_fishingLineEffect = memory ? new (memory) CEffect() : nullptr;
                 WOWGUID target = this->m_unit->unitFieldChannelObject;
-                this->m_fishingLineEffect->AddFishingLine(this, target);
+                this->Effects().m_fishingLineEffect->AddFishingLine(this, target);
             }
 
             return;
@@ -8542,17 +8546,17 @@ void CGUnit_C::SetEmoteQueue(const QUESTGIVEREMOTENODE* list, uint32_t num) {
 DelayedSpellVisualKit* CGUnit_C::DelaySpellVisualKit(int32_t spellId, int32_t kitId, SPELL_VISUAL_KIT_TYPE kitType, const C3Vector* position, WOWGUID targetGuid, BOOL playAnim, BOOL harmful, int32_t lightningAttachment, DelayedSpellVisualKit::ACTIVATION_TYPE activationType, int32_t activationTime) {
     uint32_t index;
 
-    for (index = 0; index < this->m_delayedSpellVisualKits.m_count; index++) {
-        if (!(this->m_delayedSpellVisualKits.m_data[index].m_flags & DelayedSpellVisualKit::DELAY_FLAGS::IN_USE)) {
+    for (index = 0; index < this->Effects().m_delayedSpellVisualKits.m_count; index++) {
+        if (!(this->Effects().m_delayedSpellVisualKits.m_data[index].m_flags & DelayedSpellVisualKit::DELAY_FLAGS::IN_USE)) {
             break;
         }
     }
 
-    if (index == this->m_delayedSpellVisualKits.m_count) {
-        this->m_delayedSpellVisualKits.SetCount(this->m_delayedSpellVisualKits.m_count + 1);
+    if (index == this->Effects().m_delayedSpellVisualKits.m_count) {
+        this->MakeEffects().m_delayedSpellVisualKits.SetCount(this->Effects().m_delayedSpellVisualKits.m_count + 1);
     }
 
-    DelayedSpellVisualKit* kit = &this->m_delayedSpellVisualKits.m_data[index];
+    DelayedSpellVisualKit* kit = &this->m_effects->m_delayedSpellVisualKits.m_data[index];
     kit->m_spellId = spellId;
     kit->m_kitType = kitType;
     kit->m_kitId = kitId;
@@ -8672,7 +8676,7 @@ void CGUnit_C::SetKeyBoneSequenceSpeed(CM2Model* model, uint32_t boneId, float s
 }
 
 void CGUnit_C::ReleaseEffectsBySpell(int32_t spellId) {
-    CEffect* effect = this->m_procEffects;
+    CEffect* effect = this->Effects().m_procEffects;
 
     while (effect) {
         CEffect* next = effect->m_next;
@@ -8924,6 +8928,7 @@ CGUnit_C::CGUnit_C(uint32_t time, const CClientObjCreate& create)
       unknown_08E4(),
       m_splashSoundKitId(0),
       m_sound(nullptr),
+      m_effects(nullptr),
       m_floodsafeTurnPitch(),
       m_stats(nullptr),
       m_displayInfo(nullptr),
@@ -8932,21 +8937,15 @@ CGUnit_C::CGUnit_C(uint32_t time, const CClientObjCreate& create)
       m_soundData(nullptr),
       m_soundDataOverride(nullptr),
       m_bloodRec(nullptr),
-      m_fishingLineEffect(nullptr),
-      m_auraEffects(nullptr),
-      unk_0988(nullptr),
       m_mountModel(nullptr),
       m_mountScale(1.0f),
       m_skipMountAlpha(0),
       m_mountTransitionObject(nullptr),
-      m_mountTransitionEffect(nullptr),
       m_mountTransitionSpellId(0),
       m_critterDisplayCreatureId(0),
       m_displayId(0),
       m_groundNormal(0.0f, 0.0f, 1.0f),
       m_lastMissileTime(0),
-      m_missileList(nullptr),
-      m_pendingMissiles(nullptr),
       m_shapeshiftSuppressed(0),
       m_animStandState(UNIT_STANDING),
       m_nextBloodPoolTime(0),
@@ -8976,7 +8975,6 @@ CGUnit_C::CGUnit_C(uint32_t time, const CClientObjCreate& create)
       m_mountFootprintLength(0.0f),
       m_mountFootprintWidth(0.0f),
       m_animEventPosition(0.0f, 0.0f, 0.0f),
-      m_procEffects(nullptr),
       unknown_0B00(),
       m_selectionRadius(0.0f),
       m_flashStartTime(0),
@@ -9488,8 +9486,8 @@ void CGUnit_C::Reenable() {
 
     this->DeleteMissiles();
 
-    while (this->m_pendingMissiles) {
-        this->m_pendingMissiles->DeleteSelf();
+    while (this->Effects().m_pendingMissiles) {
+        this->Effects().m_pendingMissiles->DeleteSelf();
     }
 
     this->ClearEffectList(3);
@@ -9630,12 +9628,12 @@ void CGUnit_C::OnDeath() {
 
     this->UpdateUnitNameColor();
 
-    while (this->m_missileList) {
-        this->m_missileList->DeleteSelf();
+    while (this->Effects().m_missileList) {
+        this->Effects().m_missileList->DeleteSelf();
     }
 
-    while (this->m_pendingMissiles) {
-        this->m_pendingMissiles->DeleteSelf();
+    while (this->Effects().m_pendingMissiles) {
+        this->Effects().m_pendingMissiles->DeleteSelf();
     }
 
     this->ClearEffectList(0);
@@ -9699,8 +9697,8 @@ void CGUnit_C::ClearWeaponTrailHandles() {
 CGUnit_C::~CGUnit_C() {
     this->DeleteMissiles();
 
-    while (this->m_pendingMissiles) {
-        this->m_pendingMissiles->DeleteSelf();
+    while (this->Effects().m_pendingMissiles) {
+        this->Effects().m_pendingMissiles->DeleteSelf();
     }
 
     this->RemoveMountModel();
@@ -9746,21 +9744,21 @@ CGUnit_C::~CGUnit_C() {
         }
     }
 
-    while (this->m_auraEffects) {
-        this->m_auraEffects->Release();
+    while (this->Effects().m_auraEffects) {
+        this->Effects().m_auraEffects->Release();
     }
 
-    while (this->m_procEffects) {
-        this->m_procEffects->Release();
+    while (this->Effects().m_procEffects) {
+        this->Effects().m_procEffects->Release();
     }
 
-    if (this->m_fishingLineEffect) {
-        this->m_fishingLineEffect->Release();
-        this->m_fishingLineEffect = nullptr;
+    if (this->Effects().m_fishingLineEffect) {
+        this->Effects().m_fishingLineEffect->Release();
+        this->m_effects->m_fishingLineEffect = nullptr;
     }
 
-    if (this->unk_0988) {
-        this->unk_0988->DeleteSelf();
+    if (this->Effects().unk_0988) {
+        this->Effects().unk_0988->DeleteSelf();
     }
 
     if (this->m_rangedWeaponModel) {
@@ -9808,6 +9806,7 @@ CGUnit_C::~CGUnit_C() {
         delete this->m_threats;
         delete this->m_attackRound;
         delete this->m_sound;
+        delete this->m_effects;
     }
 
     this->m_auras = nullptr;
@@ -9815,6 +9814,7 @@ CGUnit_C::~CGUnit_C() {
     this->m_threats = nullptr;
     this->m_attackRound = nullptr;
     this->m_sound = nullptr;
+    this->m_effects = nullptr;
 }
 
 void CGUnit_C::Disable() {
@@ -9944,21 +9944,21 @@ void CGUnit_C::Disable() {
         ScriptEventsUnregisterUnit(this);
     }
 
-    while (this->m_auraEffects) {
-        this->m_auraEffects->Release();
+    while (this->Effects().m_auraEffects) {
+        this->Effects().m_auraEffects->Release();
     }
 
-    while (this->m_procEffects) {
-        this->m_procEffects->Release();
+    while (this->Effects().m_procEffects) {
+        this->Effects().m_procEffects->Release();
     }
 
-    if (this->m_fishingLineEffect) {
-        this->m_fishingLineEffect->Release();
-        this->m_fishingLineEffect = nullptr;
+    if (this->Effects().m_fishingLineEffect) {
+        this->Effects().m_fishingLineEffect->Release();
+        this->m_effects->m_fishingLineEffect = nullptr;
     }
 
-    if (this->unk_0988) {
-        this->unk_0988->DeleteSelf();
+    if (this->Effects().unk_0988) {
+        this->Effects().unk_0988->DeleteSelf();
     }
 
     for (CEffect* effect = this->m_effectList; effect; effect = effect->m_next) {
@@ -9970,8 +9970,8 @@ void CGUnit_C::Disable() {
 
     this->DeleteMissiles();
 
-    while (this->m_pendingMissiles) {
-        this->m_pendingMissiles->DeleteSelf();
+    while (this->Effects().m_pendingMissiles) {
+        this->Effects().m_pendingMissiles->DeleteSelf();
     }
 
     this->ClearEffectList(2);
@@ -12421,9 +12421,9 @@ void CGUnit_C::OnMonsterMove(CDataStore* msg, NETMESSAGE msgId, uint64_t transpo
 
     this->CancelRangedMode();
 
-    if (this->m_fishingLineEffect) {
-        this->m_fishingLineEffect->Release();
-        this->m_fishingLineEffect = nullptr;
+    if (this->Effects().m_fishingLineEffect) {
+        this->Effects().m_fishingLineEffect->Release();
+        this->m_effects->m_fishingLineEffect = nullptr;
     }
 
     this->UpdateBaseAnimation(ANIM_PLAY_FLAGS::PLAY_NONE, ANIM_SELECTION_FLAGS::ALL);
@@ -12664,9 +12664,9 @@ void CGUnit_C::SpellInterrupted(uint8_t castCount, int32_t spellId) {
         this->CancelRangedMode();
     }
 
-    if (this->m_fishingLineEffect) {
-        this->m_fishingLineEffect->Release();
-        this->m_fishingLineEffect = nullptr;
+    if (this->Effects().m_fishingLineEffect) {
+        this->Effects().m_fishingLineEffect->Release();
+        this->m_effects->m_fishingLineEffect = nullptr;
     }
 
     this->ReleaseMissiles();
@@ -12680,6 +12680,35 @@ void CGUnit_C::SpellInterrupted(uint8_t castCount, int32_t spellId) {
 // that reads the times or the object of a cast asks for the spell first, so a unit without box answers as one whose
 // spells are both 0. The entity of the unit owns the box when there is one.
 const UnitCast CGUnit_C::s_noCast;
+const UnitEffects CGUnit_C::s_noEffects;
+
+UnitEffects& CGUnit_C::MakeEffects() {
+    if (!this->m_effects) {
+        this->m_effects = new UnitEffects();
+
+        if (this->m_entity) {
+            bool attached = Ecs::BoxAttach(this->m_entity, Ecs::BOX_EFFECTS, this->m_effects);
+            STORM_ASSERT(attached);
+            static_cast<void>(attached);
+        }
+    }
+
+    return *this->m_effects;
+}
+
+void CGUnit_C::ReleaseEffectsIfNone() {
+    if (!this->m_effects || !this->m_effects->HoldsNone()) {
+        return;
+    }
+
+    if (this->m_entity) {
+        Ecs::BoxRelease(this->m_entity, Ecs::BOX_EFFECTS);
+    } else {
+        delete this->m_effects;
+    }
+
+    this->m_effects = nullptr;
+}
 
 UnitCast& CGUnit_C::MakeCast() {
     if (!this->m_cast) {
@@ -14314,7 +14343,7 @@ void CGUnit_C::SetUpdateInfo(const CClientMoveUpdate& update, int32_t activeMove
 
 void CGUnit_C::ApplyModelFade() {
     float alpha = this->GetBaseAlpha();
-    CEffect* effect = this->m_auraEffects;
+    CEffect* effect = this->Effects().m_auraEffects;
     uint32_t time = DEFAULT_MODEL_FADE_TIME;
 
     if (effect) {
@@ -15518,7 +15547,7 @@ uint32_t CGUnit_C::GetSortedAuraSlot(int32_t index, const char* name, const char
 }
 
 void CGUnit_C::ReleaseAurasBySpell(int32_t spellId) {
-    CEffect* effect = this->m_auraEffects;
+    CEffect* effect = this->Effects().m_auraEffects;
 
     while (effect) {
         CEffect* next = effect->m_next;
@@ -15752,7 +15781,7 @@ store:
     }
 
     if (visual->m_hasMissile) {
-        for (CMissile* missile = this->m_missileList; missile; missile = missile->m_next) {
+        for (CMissile* missile = this->Effects().m_missileList; missile; missile = missile->m_next) {
             if (missile->m_spellID == static_cast<uint32_t>(spellId)) {
                 return;
             }
@@ -15869,11 +15898,11 @@ void CGUnit_C::RemoveAuraEffect(uint32_t index, const SpellRec* spell) {
     float alpha = this->GetBaseAlpha();
     uint32_t time = 1000;
 
-    if (this->m_auraEffects) {
-        alpha *= this->m_auraEffects->m_alpha;
+    if (this->Effects().m_auraEffects) {
+        alpha *= this->Effects().m_auraEffects->m_alpha;
 
-        if (this->m_auraEffects->m_fadeTime) {
-            time = this->m_auraEffects->m_fadeTime;
+        if (this->Effects().m_auraEffects->m_fadeTime) {
+            time = this->Effects().m_auraEffects->m_fadeTime;
         }
     }
 
@@ -15881,7 +15910,7 @@ void CGUnit_C::RemoveAuraEffect(uint32_t index, const SpellRec* spell) {
 
     uint32_t auraSpellId = this->m_auras->m_handItemSpellIds[index];
 
-    for (CEffect* effect = this->m_procEffects; effect; ) {
+    for (CEffect* effect = this->Effects().m_procEffects; effect; ) {
         CEffect* next = effect->m_next;
 
         if (effect->m_spellId == auraSpellId) {
@@ -15953,11 +15982,11 @@ void CGUnit_C::OnChannelSpellChanged(int32_t oldSpell) {
         float alpha = this->GetBaseAlpha();
         uint32_t time = 1000;
 
-        if (this->m_auraEffects) {
-            alpha *= this->m_auraEffects->m_alpha;
+        if (this->Effects().m_auraEffects) {
+            alpha *= this->Effects().m_auraEffects->m_alpha;
 
-            if (this->m_auraEffects->m_fadeTime) {
-                time = this->m_auraEffects->m_fadeTime;
+            if (this->Effects().m_auraEffects->m_fadeTime) {
+                time = this->Effects().m_auraEffects->m_fadeTime;
             }
         }
 
@@ -15965,9 +15994,9 @@ void CGUnit_C::OnChannelSpellChanged(int32_t oldSpell) {
         this->ReleaseEffectsBySpell(oldSpell);
         this->ClearSpellEffect(oldSpell, 1);
 
-        if (this->m_fishingLineEffect) {
-            this->m_fishingLineEffect->Release();
-            this->m_fishingLineEffect = nullptr;
+        if (this->Effects().m_fishingLineEffect) {
+            this->Effects().m_fishingLineEffect->Release();
+            this->m_effects->m_fishingLineEffect = nullptr;
         }
 
         for (uint32_t i = 0; i < this->GetAuraCount(); i++) {
@@ -15990,9 +16019,9 @@ void CGUnit_C::OnChannelSpellChanged(int32_t oldSpell) {
 
     this->ClearSpellEffect(oldSpell, 1);
 
-    if (this->m_fishingLineEffect) {
-        this->m_fishingLineEffect->Release();
-        this->m_fishingLineEffect = nullptr;
+    if (this->Effects().m_fishingLineEffect) {
+        this->Effects().m_fishingLineEffect->Release();
+        this->m_effects->m_fishingLineEffect = nullptr;
     }
 
     // WoWFix335 missing-pre-cast-animation: original ends with UpdateBaseAnimation(0, -1)
@@ -17257,13 +17286,16 @@ void CGUnit_C::ShowLootEffect() {
 }
 
 void CGUnit_C::CompleteMountTransition() {
-    STORM_ASSERT(m_mountTransitionEffect);
+    STORM_ASSERT(Effects().m_mountTransitionEffect);
 
-    if (this->m_mountTransitionEffect) {
-        this->OnMountDisplayChanged(this->m_mountTransitionEffect->m_displayId);
+    if (this->Effects().m_mountTransitionEffect) {
+        this->OnMountDisplayChanged(this->Effects().m_mountTransitionEffect->m_displayId);
     }
 
-    this->m_mountTransitionEffect = nullptr;
+
+    if (this->m_effects) {
+        this->m_effects->m_mountTransitionEffect = nullptr;
+    }
     this->m_mountTransitionObject = nullptr;
 }
 
@@ -17340,9 +17372,9 @@ void CGUnit_C::ClearCastingSpell(int32_t spellId, bool clearChannel, bool fullCl
         this->CancelRangedMode();
     }
 
-    if (this->m_fishingLineEffect) {
-        this->m_fishingLineEffect->Release();
-        this->m_fishingLineEffect = nullptr;
+    if (this->Effects().m_fishingLineEffect) {
+        this->Effects().m_fishingLineEffect->Release();
+        this->m_effects->m_fishingLineEffect = nullptr;
     }
 
     if (this->IsActivePlayer()) {
@@ -17351,15 +17383,15 @@ void CGUnit_C::ClearCastingSpell(int32_t spellId, bool clearChannel, bool fullCl
 }
 
 void CGUnit_C::ReleaseMissiles(const C3Vector& position) {
-    if (this->m_missileList) {
+    if (this->Effects().m_missileList) {
         this->CancelRangedMode();
     }
 
     SpellRec spell;
 
-    while (this->m_missileList) {
-        STORM_ASSERT(m_missileList->m_caster == GetGUID());
-        CM2Model* model = this->m_missileList->m_model;
+    while (this->Effects().m_missileList) {
+        STORM_ASSERT(Effects().m_missileList->m_caster == GetGUID());
+        CM2Model* model = this->Effects().m_missileList->m_model;
 
         if (model) {
             if (!model->IsLoaded(0, 0)) {
@@ -17367,22 +17399,22 @@ void CGUnit_C::ReleaseMissiles(const C3Vector& position) {
                 break;
             }
 
-            this->m_missileList->m_model->SetFadeAlpha(1.0f);
+            this->Effects().m_missileList->m_model->SetFadeAlpha(1.0f);
         }
 
-        if (this->IsMissileTrajectoryUpdateWaitingForMissileRelease() && this->m_missileTrajectoryReleased == this->m_missileList->m_castID) {
+        if (this->IsMissileTrajectoryUpdateWaitingForMissileRelease() && this->m_missileTrajectoryReleased == this->Effects().m_missileList->m_castID) {
             this->SendFinalMissileTrajectoryUpdate();
         }
 
         PendingSpellCast* cast = Spell_C_GetDelayedTrajectoryCast();
 
-        if (cast && this->m_missileList->m_castID == cast->m_data.m_castCount) {
+        if (cast && this->Effects().m_missileList->m_castID == cast->m_data.m_castCount) {
             if (!Spell_C_SendDelayedMissileTrajectoryCast(this)) {
-                if (!this->m_missileList) {
+                if (!this->Effects().m_missileList) {
                     break;
                 }
 
-                if (this->m_precastMissileModel == this->m_missileList->m_model) {
+                if (this->m_precastMissileModel == this->Effects().m_missileList->m_model) {
                     if (this->m_precastMissileModel) {
                         if (this->m_precastMissileModel->m_attachParent) {
                             this->m_precastMissileModel->DetachFromParent();
@@ -17396,18 +17428,18 @@ void CGUnit_C::ReleaseMissiles(const C3Vector& position) {
                     this->m_clientFlags &= ~UNIT_CLIENT_FLAGS::UNIT_CLIENT_FLAG_PRECAST_MISSILE_MODEL_USED;
                 }
 
-                this->m_missileList->DeleteSelf();
+                this->Effects().m_missileList->DeleteSelf();
                 continue;
             }
 
-            if (!this->m_missileList) {
+            if (!this->Effects().m_missileList) {
                 break;
             }
         }
 
         CM2Model* precast = this->m_precastMissileModel;
 
-        if (precast && precast == this->m_missileList->m_model) {
+        if (precast && precast == this->Effects().m_missileList->m_model) {
             precast->Animate();
             C44Matrix transform = precast->m_matrixF4 * precast->m_scene->m_viewInv;
 
@@ -17422,24 +17454,24 @@ void CGUnit_C::ReleaseMissiles(const C3Vector& position) {
             }
 
             this->m_clientFlags &= ~UNIT_CLIENT_FLAGS::UNIT_CLIENT_FLAG_PRECAST_MISSILE_MODEL_USED;
-            this->m_missileList->m_flags |= MISSILE_FLAGS::MISSILE_FLAG_USE_ANIMATED_MODEL_TRANSFORM;
-            CM2Model* missileModel = this->m_missileList->m_model;
+            this->Effects().m_missileList->m_flags |= MISSILE_FLAGS::MISSILE_FLAG_USE_ANIMATED_MODEL_TRANSFORM;
+            CM2Model* missileModel = this->Effects().m_missileList->m_model;
             missileModel->SetWorldTransform(transform);
             C3Vector firePosition(transform.d0, transform.d1, transform.d2);
-            this->m_missileList->FireMissiles(&firePosition);
+            this->Effects().m_missileList->FireMissiles(&firePosition);
             continue;
         }
 
-        if (!g_spellDB.GetRecord(this->m_missileList->m_spellID, &spell)) {
+        if (!g_spellDB.GetRecord(this->Effects().m_missileList->m_spellID, &spell)) {
             continue;
         }
 
         C3Vector overridePosition = C3Vector();
 
         if (this->OverrideMissileFirePos(&overridePosition, &spell)) {
-            this->m_missileList->FireMissiles(&overridePosition);
+            this->Effects().m_missileList->FireMissiles(&overridePosition);
         } else {
-            this->m_missileList->FireMissiles(&position);
+            this->Effects().m_missileList->FireMissiles(&position);
         }
     }
 
@@ -17466,9 +17498,9 @@ void CGUnit_C::OnChannelObjectChanged(WOWGUID oldObject, int32_t oldSpell) {
         object->ClearEffectKit(oldSpell, SPELL_VISUAL_KIT_TARGET_IMPACT, 0, 0, 0);
     }
 
-    if (this->m_fishingLineEffect) {
-        this->m_fishingLineEffect->Release();
-        this->m_fishingLineEffect = nullptr;
+    if (this->Effects().m_fishingLineEffect) {
+        this->Effects().m_fishingLineEffect->Release();
+        this->m_effects->m_fishingLineEffect = nullptr;
     }
 
     CGGameObject_C* gameObject = static_cast<CGGameObject_C*>(ClntObjMgrObjectPtr(this->m_unit->unitFieldChannelObject, TYPE_GAMEOBJECT, __FILE__, __LINE__));
@@ -17620,8 +17652,8 @@ void CGUnit_C::OnFlagChanged(uint32_t oldFlags) {
             if ((this->m_unit->unitFieldFlags & UNIT_FLAGS::UNIT_FLAG_DISARMED) && (item = this->GetVirtualItem(VIRTUAL_MONSTER_SLOT_MAINHAND, true)) && item->m_classID == ITEM_CLASS::ITEM_CLASS_WEAPON && this->m_sheatheState <= WEAPONMODE_NORMALMODE) {
                 CCharacterComponent::RemoveHandItem(this->m_worldModel, INVSLOT_MAINHAND, static_cast<SHEATHE_TYPE>(this->m_sheatheState ? 0 : mainHand->m_sheatheType), false);
             } else {
-                if (this->unk_0988) {
-                    this->unk_0988->DeleteSelf();
+                if (this->Effects().unk_0988) {
+                    this->Effects().unk_0988->DeleteSelf();
                 }
 
                 this->AddHandItem(0);
@@ -17714,7 +17746,7 @@ void CGUnit_C::HandleAnimEvent(uint32_t boneId, uint32_t eventId, uint32_t data,
         case M2_EVENT_ID::MissileReleaseLeft_CSL:
         case M2_EVENT_ID::MissileReleaseRight_CSR:
         case M2_EVENT_ID::MissileRelease_CST:
-            if (this->m_missileList) {
+            if (this->Effects().m_missileList) {
                 this->SetAnimEventPosition(position);
             }
             return;
@@ -17886,7 +17918,7 @@ void CGUnit_C::HandleAnimEvent(uint32_t boneId, uint32_t eventId, uint32_t data,
                 this->m_animFlags &= ~UNIT_ANIM_FLAGS::UNIT_ANIM_FLAG_RANGED_WEAPON_LOADED;
             }
 
-            if (this->m_missileList) {
+            if (this->Effects().m_missileList) {
                 C3Vector eventPosition;
 
                 if (IsBowAnim(this->GetCurrentTorsoAnimId()) && this->m_worldModel->HasAttachment(MODEL_ATTACHMENT_ID::ATTACH_HANDARROW)) {
@@ -18195,7 +18227,7 @@ flagsDone:
     }
 
     missile->m_castTime = OsGetAsyncTimeMs();
-    missile->SetReadyToFire(&this->m_missileList);
+    missile->SetReadyToFire(&this->MakeEffects().m_missileList);
     this->m_lastMissileTime = missile->m_castTime;
 
     if (data->m_castFlags & PendingSpellCastData::CastFlags::CAST_HAS_TRAJECTORY) {
@@ -18217,7 +18249,7 @@ flagsDone:
         for (int32_t i = 1; i < missileCount; i++) {
             missile = CMissile::CopyMissile(missile);
             missile->m_missileIndex = i;
-            missile->SetReadyToFire(&this->m_missileList);
+            missile->SetReadyToFire(&this->MakeEffects().m_missileList);
         }
     }
 
@@ -18384,7 +18416,7 @@ void CGUnit_C::CreateMissile(const SpellCastTargetPoint* point, PendingSpellCast
     }
 
     missile->m_castTime = OsGetAsyncTimeMs();
-    missile->SetReadyToFire(&this->m_missileList);
+    missile->SetReadyToFire(&this->MakeEffects().m_missileList);
     this->m_lastMissileTime = missile->m_castTime;
 
     if (data->m_castFlags & PendingSpellCastData::CastFlags::CAST_HAS_TRAJECTORY) {
@@ -18406,7 +18438,7 @@ void CGUnit_C::CreateMissile(const SpellCastTargetPoint* point, PendingSpellCast
         for (int32_t i = 1; i < missileCount; i++) {
             missile = CMissile::CopyMissile(missile);
             missile->m_missileIndex = i;
-            missile->SetReadyToFire(&this->m_missileList);
+            missile->SetReadyToFire(&this->MakeEffects().m_missileList);
         }
     }
 
@@ -18562,7 +18594,7 @@ void CGUnit_C::CreateMissile(const TSStackArray<SpellCastTargetPoint>* points, P
     }
 
     missile->m_castTime = OsGetAsyncTimeMs();
-    missile->SetReadyToFire(&this->m_missileList);
+    missile->SetReadyToFire(&this->MakeEffects().m_missileList);
     this->m_lastMissileTime = missile->m_castTime;
 
     if (data->m_castFlags & PendingSpellCastData::CastFlags::CAST_HAS_TRAJECTORY) {
@@ -18584,7 +18616,7 @@ void CGUnit_C::CreateMissile(const TSStackArray<SpellCastTargetPoint>* points, P
         for (int32_t i = 1; i < missileCount; i++) {
             missile = CMissile::CopyMissile(missile);
             missile->m_missileIndex = i;
-            missile->SetReadyToFire(&this->m_missileList);
+            missile->SetReadyToFire(&this->MakeEffects().m_missileList);
         }
     }
 
@@ -19706,7 +19738,7 @@ int32_t CGUnit_C::UpdateUnitCollisionBox(int32_t skipFitCheck, BOOL force) {
 }
 
 void CGUnit_C::UpdateMountTransitionModel() {
-    if (!this->m_mountTransitionObject || !this->m_mountTransitionEffect || !this->m_mountTransitionEffect->m_model) {
+    if (!this->m_mountTransitionObject || !this->Effects().m_mountTransitionEffect || !this->Effects().m_mountTransitionEffect->m_model) {
         return;
     }
 
@@ -19719,10 +19751,10 @@ void CGUnit_C::UpdateMountTransitionModel() {
     C44Matrix world = this->m_worldModel->m_worldTransform;
     inverse = world.AffineInverse(this->GetTrueScale());
 
-    this->m_mountTransitionEffect->m_model->SetWorldTransform(position, facing, this->GetTrueScale(), up, CM2Model::USE_MODEL_ALIGNMENT);
+    this->Effects().m_mountTransitionEffect->m_model->SetWorldTransform(position, facing, this->GetTrueScale(), up, CM2Model::USE_MODEL_ALIGNMENT);
 
-    C44Matrix transform = this->m_mountTransitionEffect->m_model->m_worldTransform;
-    CM2Model* model = this->m_mountTransitionEffect->m_model;
+    C44Matrix transform = this->Effects().m_mountTransitionEffect->m_model->m_worldTransform;
+    CM2Model* model = this->Effects().m_mountTransitionEffect->m_model;
     model->SetWorldTransform(transform * inverse);
 
     if (model->m_attachParent) {
@@ -19738,7 +19770,7 @@ void CGUnit_C::UpdateMountTransitionModel() {
     }
 
     float alpha = this->m_worldModel->m_fadeAlpha;
-    this->m_mountTransitionEffect->m_model->SetFadeAlpha(SpellVisualsGetMountTransitionAlpha(this->m_mountTransitionObject) * alpha);
+    this->Effects().m_mountTransitionEffect->m_model->SetFadeAlpha(SpellVisualsGetMountTransitionAlpha(this->m_mountTransitionObject) * alpha);
 }
 
 static BOOL IsArenaOpponent(const WOWGUID& guid) {
@@ -19975,7 +20007,7 @@ void CGUnit_C::CreateProceduralEffect(const SpellRec* spell, const SpellVisualRe
                 CEffect* effect = mem ? new (mem) CEffect() : nullptr;
                 effect->m_spellId = spellId;
                 *reinterpret_cast<uint32_t*>(&effect->m_color) = static_cast<int32_t>(param0) | 0xFF000000;
-                effect->LinkTo(&this->m_procEffects);
+                effect->LinkTo(&this->MakeEffects().m_procEffects);
                 break;
             }
 
@@ -20032,7 +20064,7 @@ void CGUnit_C::CreateProceduralEffect(const SpellRec* spell, const SpellVisualRe
 
                     this->m_skipMountAlpha = (kit->m_flags & SpellVisualKitRec::KIT_FLAGS::SKIP_MOUNT_ALPHA) != 0;
                     effect->m_fadeTime = FloatToInt64(param2 * 1000.0f);
-                    effect->LinkTo(&this->m_auraEffects);
+                    effect->LinkTo(&this->MakeEffects().m_auraEffects);
                 }
 
                 this->ApplyModelFade();
@@ -20358,7 +20390,7 @@ void CGUnit_C::CreateUnitMount(BOOL force, int32_t updateCollisionBox) {
         }
     }
 
-    CEffect* effect = this->m_mountTransitionEffect;
+    CEffect* effect = this->Effects().m_mountTransitionEffect;
 
     if (effect && !(effect->m_flags & CEffect::EFFECT_FLAGS::EFFECT_DESTROY_PENDING)) {
         effect->MoveToDestroyList();
@@ -22266,8 +22298,8 @@ void CGUnit_C::ConnectToLightningThisFrame(uint32_t spellId, int32_t attachment)
     SpellRec spellRec;
     spellRec.m_ID = 0;
 
-    for (uint32_t i = 0; i < this->m_delayedSpellVisualKits.m_count; i++) {
-        DelayedSpellVisualKit* delayed = &this->m_delayedSpellVisualKits.m_data[i];
+    for (uint32_t i = 0; i < this->Effects().m_delayedSpellVisualKits.m_count; i++) {
+        DelayedSpellVisualKit* delayed = &this->Effects().m_delayedSpellVisualKits.m_data[i];
 
         if (!(delayed->m_flags & DelayedSpellVisualKit::DELAY_FLAGS::IN_USE) || delayed->m_activationType != DelayedSpellVisualKit::ACTIVATION_TYPE::WAIT_FOR_BEAM || delayed->m_spellId != static_cast<int32_t>(spellId) || delayed->m_lightningAttachment != attachment) {
             continue;
@@ -22292,7 +22324,7 @@ void CGUnit_C::ConnectToLightningThisFrame(uint32_t spellId, int32_t attachment)
             }
         }
 
-        this->m_delayedSpellVisualKits.m_data[i].m_flags &= ~DelayedSpellVisualKit::DELAY_FLAGS::IN_USE;
+        this->Effects().m_delayedSpellVisualKits.m_data[i].m_flags &= ~DelayedSpellVisualKit::DELAY_FLAGS::IN_USE;
     }
 }
 
@@ -22333,7 +22365,7 @@ void CGUnit_C::MountTransitionSetCharacterTransform(float elapsed) {
         this->m_groundNormal.z = dz * decay + normal.z;
     }
 
-    CM2Model* mountModel = this->m_mountTransitionEffect->m_model;
+    CM2Model* mountModel = this->Effects().m_mountTransitionEffect->m_model;
 
     mountModel->EnsureInitialized();
 
@@ -22354,8 +22386,8 @@ void CGUnit_C::MountTransitionSetCharacterTransform(float elapsed) {
     CM2Model* objectModel = this->GetObjectModel();
     objectModel->SetWorldTransform(transform);
 
-    if (this->m_mountTransitionEffect) {
-        this->m_mountTransitionSpellId = this->m_mountTransitionEffect->m_spellId;
+    if (this->Effects().m_mountTransitionEffect) {
+        this->m_mountTransitionSpellId = this->Effects().m_mountTransitionEffect->m_spellId;
     }
 }
 

@@ -63,6 +63,7 @@ namespace Ecs {
         BOX_SOUND,      // the sounds a unit holds a handle on
         BOX_VEHICLE,    // what a unit is as a vehicle: its seats and who sits there
         BOX_PASSENGER,  // what a unit is as a passenger, from its way in to the end of its way out
+        BOX_EFFECTS,    // the effects and the missiles a unit holds
         NUM_BOXES
     };
 

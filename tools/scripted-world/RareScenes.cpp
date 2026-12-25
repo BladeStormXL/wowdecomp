@@ -261,7 +261,8 @@ struct Held {
 };
 
 static Held HeldBy(CGUnit_C* unit) {
-    return { unit->m_fishingLineEffect, unit->m_auraEffects, unit->m_procEffects, unit->m_missileList, unit->m_pendingMissiles, unit->m_mountTransitionEffect, unit->m_delayedSpellVisualKits.m_count };
+    const UnitEffects& effects = unit->Effects();
+    return { effects.m_fishingLineEffect, effects.m_auraEffects, effects.m_procEffects, effects.m_missileList, effects.m_pendingMissiles, effects.m_mountTransitionEffect, effects.m_delayedSpellVisualKits.m_count };
 }
 
 static const char* const SOUND_NAMES[5] = { "the greeting", "the cry", "the order", "the emote", "the hum" };
@@ -331,6 +332,23 @@ static void CheckBoxesOfSound() {
         }
     });
     s_silent = silent;
+}
+
+// The box of the effects goes at the next frame its unit is drawn after its last effect left: one found empty is a
+// fault only when it was empty at the check before too, on a unit in range.
+static void CheckBoxesOfEffects() {
+    static std::map<uint64_t, void*> s_empty;
+    std::map<uint64_t, void*> empty;
+    CheckBoxesOf(Ecs::BOX_EFFECTS, "effects", [](CGUnit_C* unit) -> void* { return unit->m_effects; }, [](CGUnit_C* unit) { return unit->m_effects != nullptr; });
+    EachUnit([&](CGUnit_C* unit, bool inRange) {
+        if (unit->m_effects && unit->m_effects->HoldsNone() && inRange) {
+            uint64_t guid = unit->m_obj->m_guid.m_guid;
+            auto before = s_empty.find(guid);
+            Check(before == s_empty.end() || before->second != unit->m_effects, "%s: its box of effects goes once it holds none", NameOf(guid).c_str());
+            empty[guid] = unit->m_effects;
+        }
+    });
+    s_empty = empty;
 }
 
 static void EachUnit(const std::function<void(CGUnit_C*, bool)>& look) {
@@ -472,6 +490,7 @@ static void CheckBoxes() {
     CheckBoxesNow();
     CheckBoxesOfRound();
     CheckBoxesOfSound();
+    CheckBoxesOfEffects();
     CheckBoxesOf(Ecs::BOX_VEHICLE, "vehicle", [](CGUnit_C* unit) -> void* { return unit->m_vehicle; }, [](CGUnit_C* unit) { return unit->m_vehicle != nullptr; });
     CheckBoxesOf(Ecs::BOX_PASSENGER, "passenger", [](CGUnit_C* unit) -> void* { return unit->m_vehiclePassenger; }, [](CGUnit_C* unit) { return unit->m_vehiclePassenger != nullptr; });
 }

@@ -16,6 +16,7 @@
 #include "game/entities/units/UnitAuras.h"
 #include "game/entities/units/UnitCast.h"
 #include "game/entities/units/UnitCombatRound.h"
+#include "game/entities/units/UnitEffects.h"
 #include "game/entities/units/UnitSound.h"
 #include "game/entities/units/UnitNamePlate.h"
 #include "game/entities/units/UnitThreats.h"
@@ -109,35 +110,6 @@ struct QUESTGIVEREMOTENODE {
 struct QUESTGIVEREMOTEQUEUE {
     uint32_t m_count;
     QUESTGIVEREMOTENODE* m_nodes;
-};
-
-struct DelayedSpellVisualKit {
-    enum ACTIVATION_TYPE : int32_t {
-        WAIT_FOR_BEAM = 0,
-        SCHEDULED = 1,
-    };
-
-    enum TIMING : int32_t {
-        BEAM_WAIT_TIMEOUT_MS = 10000,
-    };
-
-    enum DELAY_FLAGS : uint32_t {
-        HAS_POSITION = 0x1,
-        PLAY_ANIM = 0x2,
-        HARMFUL = 0x4,
-        IN_USE = 0x8,
-        PLAY_ANIM_OR_HARMFUL = 0x6,
-    };
-
-    int32_t m_spellId;
-    int32_t m_kitId;
-    SPELL_VISUAL_KIT_TYPE m_kitType;
-    C3Vector m_position;
-    WOWGUID m_targetGuid;
-    int32_t m_lightningAttachment;
-    uint32_t m_flags;
-    ACTIVATION_TYPE m_activationType;
-    int32_t m_activationTime; // Scheduled playback time or beam-wait expiry.
 };
 
 class CGUnitVirtualItem {
@@ -322,9 +294,7 @@ class CGUnit_C : public CGObject_C, public CGUnit {
     const CreatureSoundDataRec* m_soundData;
     const CreatureSoundDataRec* m_soundDataOverride;
     const UnitBloodLevelsRec* m_bloodRec;
-    CEffect* m_fishingLineEffect;
-    CEffect* m_auraEffects;
-    CMissile* unk_0988;
+    UnitEffects* m_effects; // Port: the effects and the missiles it holds, null while it holds none
     CM2Model* m_mountModel;
     float m_mountScale;
     uint8_t m_skipMountAlpha;
@@ -333,15 +303,12 @@ class CGUnit_C : public CGObject_C, public CGUnit {
     uint32_t m_nextBreathCheckTime;
     int32_t m_mountDisplayId;
     const MountTransitionObject* m_mountTransitionObject;
-    CEffect* m_mountTransitionEffect;
     uint32_t m_mountTransitionSpellId;
     uint32_t m_critterDisplayCreatureId;
     int32_t m_displayId;
     C3Vector m_groundNormal;
     uint32_t m_targetChangeTime;
     uint32_t m_lastMissileTime;
-    CMissile* m_missileList;
-    CMissile* m_pendingMissiles;
     uint8_t m_shapeshiftSuppressed;
     UNITSTANDSTATE m_animStandState;
     QUESTGIVEREMOTENODE m_emoteQueue [4];
@@ -379,7 +346,6 @@ class CGUnit_C : public CGObject_C, public CGUnit {
     float m_mountFootprintWidth;
     uint32_t unknown_0AE4 [3];
     C3Vector m_animEventPosition;
-    CEffect* m_procEffects;
     uint32_t unknown_0B00 [3];
     float m_selectionRadius;
     uint32_t m_flashStartTime;
@@ -418,7 +384,6 @@ class CGUnit_C : public CGObject_C, public CGUnit {
     WOWGUID m_looter;
     UnitAuras* m_auras; // Port: its aura slots, null until the first one is made
     uint8_t m_auraEffectMask [(TOTAL_AURAS + 7) / 8]; // One bit per SPELL_AURA present
-    TSGrowableArray<DelayedSpellVisualKit> m_delayedSpellVisualKits;
     uint32_t m_lightningSequence;
     CVehicle_C* m_vehicle;
     CVehiclePassenger_C* m_vehiclePassenger;
@@ -1010,6 +975,15 @@ class CGUnit_C : public CGObject_C, public CGUnit {
     UnitSound& MakeSound();
     /** Frees the box of its sounds once no handle holds one. Called after each use and once a frame it is drawn. */
     void ReleaseSoundIfSilent();
+    /** The effects and the missiles it holds; a box that holds none when the unit has no box. To read only. */
+    const UnitEffects& Effects() const {
+        return this->m_effects ? *this->m_effects : s_noEffects;
+    }
+    /** The same to write in, made when it is not there: an effect or a missile is about to be linked to it. */
+    UnitEffects& MakeEffects();
+    /** Frees the box once it holds nothing. Never while a function walks one of its lists. */
+    void ReleaseEffectsIfNone();
+    static const UnitEffects s_noEffects;
     void ClearAttackRound();
     /** Its last round as an attacker; one that names nobody when none waits. */
     const ATTACKROUNDINFO& AttackRound() const {

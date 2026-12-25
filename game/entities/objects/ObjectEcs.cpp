@@ -152,6 +152,11 @@ static void FreeBox(uint32_t box, void* data) {
             static_cast<CVehiclePassenger_C*>(data)->ReturnToPool();
             break;
         }
+        case Ecs::BOX_EFFECTS: {
+            // The unit released its effects and deleted its missiles before: only the heads of the lists go.
+            delete static_cast<UnitEffects*>(data);
+            break;
+        }
         case Ecs::BOX_COMBAT_ROUND: {
             delete static_cast<UnitCombatRound*>(data);
             break;
