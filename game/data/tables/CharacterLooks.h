@@ -8,16 +8,18 @@
 #include "game/data/tables/CharacterRows.h"
 
 struct CreatureDisplayRow;
+struct CreatureModelRow;
 
 /**
  * How a character looks, from the tables of the newer files (CharacterRows.h): the model of its race and sex, and from
  * its choices the meshes that model shows and the textures it wears.
  *
- * A 3.3.5 character is five numbers: its skin, its face, its hair, the colour of its hair, its beard. A newer model
- * has options, each with choices, and the table of conversion says which choices each number stands for. A creature
- * dressed like a character has its choices in a table of its own. Choose and ChooseCreature give both the same way: an
- * option that nothing chose takes its first choice, and a choice that asks for a class or for another choice the
- * character does not have gives its place to the first one that can be taken.
+ * A newer model has options, each with choices. A character may be given its choices, one by one (GivenChoice). What
+ * they leave open is said by the five numbers of a 3.3.5 character, its skin, its face, its hair, the colour of its
+ * hair, its beard: the table of conversion says which choices each number stands for. A creature dressed like a
+ * character has its choices in a table of its own. An option that nothing chose takes its first choice, and a choice
+ * that asks for a class or for another choice the character does not have gives its place to the first one that can be
+ * taken.
  *
  * All of it is of the newer files: nothing is filled from CharSections, CharHairGeosets or CharacterFacialHairStyles,
  * and those are read for a character drawn with its 3.3.5 model alone. CreatureLooks says which of the two models a
@@ -98,6 +100,33 @@ struct CharacterParts {
     bool operator==(const CharacterParts&) const = default;
 };
 
+/// A choice given to a character by its number, whatever its five numbers say.
+struct GivenChoice {
+    /// ChrCustomizationOption. 0: the one of the choice.
+    uint32_t option = 0;
+    /// ChrCustomizationChoice.
+    uint32_t choice = 0;
+
+    bool operator==(const GivenChoice&) const = default;
+};
+
+/// What becomes of a choice that was given.
+enum class ChoiceFate : uint32_t {
+    Kept = 0,
+    /// The tables have no such choice.
+    UnknownChoice = 1,
+    /// Its option is one of another model.
+    OtherModel = 2,
+    /// It was given for another option than its own.
+    OptionMismatch = 3,
+    /// Another one given after it is of the same option.
+    DuplicateOption = 4,
+    /// It needs another choice the character does not have.
+    NeedsChoice = 5,
+    /// There is no character with a newer model to say it of.
+    NotJudged = 255,
+};
+
 /// What a model shows for the choices of a character.
 struct CharacterLook {
     const CharacterModelRow* model = nullptr;
@@ -166,8 +195,31 @@ uint32_t StockDisplayOf(const CharacterModelRow& model);
  */
 const CharacterModelRow* OfFile(const char* path);
 
-/** What a model shows for a 3.3.5 character. */
-CharacterLook Choose(const CharacterModelRow& model, const CharacterValues& values);
+/** Whether the newer files have choices at all. */
+bool HasChoices();
+
+/** The option of a choice. 0: there is no such choice. */
+uint32_t OptionOf(uint32_t choiceId);
+
+/** What a model shows for a character: what it was given, and for the rest its 3.3.5 numbers. */
+CharacterLook Choose(const CharacterModelRow& model, const CharacterValues& values, std::span<const GivenChoice> given = {});
+
+/**
+ * The choices Choose takes, without what they show.
+ *
+ * @param fates    as many as `given`, or none: what becomes of each
+ * @return         one choice for each option of the model that has one, in the order of the options
+ */
+std::vector<GivenChoice> Judge(const CharacterModelRow& model, const CharacterValues& values, std::span<const GivenChoice> given, std::span<ChoiceFate> fates);
+
+/**
+ * The body of a character: the one of its model, or another one that a choice puts in its place and that can be drawn.
+ * Null when the model has none.
+ */
+const CreatureModelRow* BodyOf(const CharacterModelRow& model, const CharacterValues& values, std::span<const GivenChoice> given);
+
+/** Whether a file is the one of a body. */
+bool IsFileOf(const CreatureModelRow& body, const char* path);
 
 /** What a model shows for a creature dressed like a character, of the newer file. */
 CharacterLook ChooseCreature(const CharacterModelRow& model, const CreatureExtraRow& extra);

@@ -56,12 +56,6 @@ size_t PlaceOf(const CreatureModelRow& model) {
     return rows.size();
 }
 
-/// Whether a model is one of the newer file that was seen not to be drawn on this map.
-bool IsNotDrawn(const CreatureModelRow& model) {
-    const size_t at = PlaceOf(model);
-    return at < s_drawn.size() && s_drawn[at] == Drawn::No;
-}
-
 const CreatureDisplayRow* NewerDisplay(uint32_t id);
 const CreatureDisplayRow* StockDisplay(uint32_t id);
 
@@ -79,7 +73,7 @@ CreatureLook FindOwn(uint32_t id) {
 
     // The way back: a newer model that is not drawn on this map leaves the id to the 3.3.5 row, where that row has a
     // model of its own to show.
-    if (ofNewer && ofStock && IsNotDrawn(*ofNewer.model) && !IsNotDrawn(*ofStock.model)) {
+    if (ofNewer && ofStock && CreatureLooks::IsNotDrawn(*ofNewer.model) && !CreatureLooks::IsNotDrawn(*ofStock.model)) {
         return ofStock;
     }
 
@@ -350,6 +344,11 @@ CreatureLooks::Watched CreatureLooks::Watch(const CreatureModelRow& model, const
     }
 
     return Watched::Settled;
+}
+
+bool CreatureLooks::IsNotDrawn(const CreatureModelRow& model) {
+    const size_t at = PlaceOf(model);
+    return at < s_drawn.size() && s_drawn[at] == Drawn::No;
 }
 
 void CreatureLooks::ForgetMap() {

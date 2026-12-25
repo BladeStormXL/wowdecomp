@@ -207,6 +207,8 @@ struct CharacterElementRow {
     uint32_t skinnedModelId = 0;
     uint32_t materialId = 0;
     uint32_t boneSetId = 0;
+    /// Another body in place of the one of the model: CharacterBodyRow.
+    uint32_t bodyId = 0;
     /// A change of the meshes of what the character wears.
     uint32_t itemGeosetId = 0;
 
@@ -220,6 +222,7 @@ struct CharacterElementRow {
             { offsetof(CharacterElementRow, skinnedModelId), 3, 1, U32 },
             { offsetof(CharacterElementRow, materialId), 4, 1, U32 },
             { offsetof(CharacterElementRow, boneSetId), 5, 1, U32 },
+            { offsetof(CharacterElementRow, bodyId), 6, 1, U32 },
             { offsetof(CharacterElementRow, itemGeosetId), 8, 1, U32 },
         };
         return COLUMNS;
@@ -390,6 +393,24 @@ struct CharacterSkinnedModelRow {
             { offsetof(CharacterSkinnedModelRow, file), 0, 1, U32 },
             { offsetof(CharacterSkinnedModelRow, group), 1, 1, U32 },
             { offsetof(CharacterSkinnedModelRow, mesh), 2, 1, U32 },
+        };
+        return COLUMNS;
+    }
+};
+
+/** Another body a choice gives the character in place of the one of its model, as an orc that stands upright. */
+struct CharacterBodyRow {
+    static constexpr Formats::TableLayout LAYOUT = { "ChrCustomizationCondModel", 0x601A4522 };
+
+    uint32_t id = 0;
+    /// The CreatureModelData row of the body, of the newer file.
+    uint32_t modelId = 0;
+
+    static std::span<const Formats::RowColumn> Columns() {
+        using enum Formats::ColumnKind;
+        static constexpr Formats::RowColumn COLUMNS[] = {
+            { offsetof(CharacterBodyRow, id), Formats::COLUMN_ID, 1, U32 },
+            { offsetof(CharacterBodyRow, modelId), 0, 1, U32 },
         };
         return COLUMNS;
     }

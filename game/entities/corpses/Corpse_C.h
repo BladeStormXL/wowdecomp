@@ -8,9 +8,12 @@
 #include "game/entities/corpses/Corpse.h"
 #include "game/entities/objects/Object_C.h"
 #include "game/entities/movement/Passenger.h"
+#include "game/ui/login/Types.h"
 
 class CCharacterComponent;
 struct CClientObjCreate;
+struct CreatureDisplayRow;
+struct CreatureModelRow;
 class CM2Model;
 
 class CGCorpse_C : public CGObject_C, public CGCorpse {
@@ -66,6 +69,14 @@ class CGCorpse_C : public CGObject_C, public CGCorpse {
     }
 
     void ShowLootEffect();
+    /// Gives the model of the player its look, what the player wore and its pose.
+    void Dress();
+    /// Makes the model again: the choices of the player ask for another body.
+    static void Remake(CCharacterComponent& component);
+    /// The model of the player, or null.
+    const CreatureModelRow* GetModelRow(const CreatureDisplayRow& display) const;
+    /// What the player chose. A corpse does not say its class.
+    CharacterPreferences GetPreferences() const;
     void OnFlagChanged(uint32_t oldFlags);
     void OnDynamicFlagChanged(uint32_t oldFlags);
     // Private static callback declarations (inferred).

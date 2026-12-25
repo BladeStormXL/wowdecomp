@@ -819,6 +819,8 @@ class CGUnit_C : public CGObject_C, public CGUnit {
     bool SettleLook();
     /// The look the unit asks CreatureLooks for: the one of its shape, else the one its data names.
     int32_t GetLookId() const;
+    /// The model of a look, for this unit: the choices of a player may put another body in its place.
+    const CreatureModelRow* ModelOfLook(const CreatureDisplayRow& display) const;
     void MountTransitionSetCharacterTransform(float elapsed);
     void UpdateMountTransitionModel();
     int32_t DisplayInfoNeedsUpdate();

@@ -8,6 +8,7 @@
 #include "engine/storm/storm.h"
 #include "engine/math/C44Matrix.h"
 #include "engine/math/geometry/CAaBox.h"
+#include "game/entities/appearance/CharacterChoices.h"
 #include "game/entities/appearance/CharacterComponent.h"
 #include "game/data/db/DBClient.h"
 #include "game/data/records/ChrRacesRec.h"
@@ -68,22 +69,67 @@ void CGCorpse_C::ApplyGuildColor(int32_t request) {
     }
 }
 
-void CGCorpse_C::PostInit(uint32_t time, const CClientObjCreate& create, bool reenable) {
-    this->m_passenger.PostInit(create.move.status.position);
+CharacterPreferences CGCorpse_C::GetPreferences() const {
+    CharacterPreferences preferences = {};
+    preferences.m_raceID = this->m_corpse->m_corpseFieldBytes1[1];
+    preferences.m_sexID = this->m_corpse->m_corpseFieldBytes1[2];
+    preferences.m_skinID = this->m_corpse->m_corpseFieldBytes1[3];
+    preferences.m_faceId = this->m_corpse->m_corpseFieldBytes2[0];
+    preferences.m_hairStyleId = this->m_corpse->m_corpseFieldBytes2[1];
+    preferences.m_hairColorId = this->m_corpse->m_corpseFieldBytes2[2];
+    preferences.m_facialHairId = this->m_corpse->m_corpseFieldBytes2[3];
+    return preferences;
+}
 
-    if (!this->GetTransportGUID()) {
-        this->m_passenger.SetRawFacing(create.move.status.facing);
+const CreatureModelRow* CGCorpse_C::GetModelRow(const CreatureDisplayRow& display) const {
+    const CreatureModelRow* model = CreatureLooks::ModelOf(display);
+    return model && this->m_corpse->m_corpseFieldOwner && (model->flags & CreatureModelDataRec::MODEL_FLAGS::IS_PLAYER_MODEL) ? CharacterChoices::BodyOf(this->m_corpse->m_corpseFieldOwner.m_guid, this->GetPreferences(), model) : model;
+}
+
+void CGCorpse_C::Remake(CCharacterComponent& component) {
+    CGCorpse_C* corpse = static_cast<CGCorpse_C*>(component.m_data.subject.owner);
+    const char* fileName;
+
+    CM2Model* model = corpse->GetModelFileName(&fileName) ? World::s_m2Scene->CreateModel(fileName, 0) : nullptr;
+
+    if (!model) {
+        return;
     }
 
-    this->CGObject_C::PostInit(time, create, reenable);
+    CCharacterComponent::FreeComponent(corpse->m_component);
+    corpse->m_component = nullptr;
 
+    if (corpse->m_worldObject) {
+        World::ObjectDestroy(corpse->m_worldObject);
+        corpse->m_worldObject = nullptr;
+    }
+
+    corpse->SetModel(model);
+    model->Release();
+    corpse->AddWorldObject();
+    corpse->Dress();
+
+    if (corpse->m_lootEffect) {
+        if (corpse->m_lootEffect->m_attachParent) {
+            corpse->m_lootEffect->DetachFromParent();
+        }
+
+        corpse->m_lootEffect->AttachToParent(corpse->m_worldModel, MODEL_ATTACHMENT_ID::ATTACH_UNITEFFECT_BASE, nullptr, 0);
+    }
+
+    if (corpse->m_component) {
+        corpse->m_component->RenderPrep(1);
+    }
+}
+
+void CGCorpse_C::Dress() {
     CM2Model* model = this->m_worldModel;
     BOOL useComponent = 1;
     const CreatureDisplayRow* displayInfo = CreatureLooks::FindDisplay(this->m_corpse->m_corpseFieldDisplayId);
     const CreatureModelRow* modelData = nullptr;
 
     if (displayInfo) {
-        modelData = CreatureLooks::ModelOf(*displayInfo);
+        modelData = this->GetModelRow(*displayInfo);
 
         if (modelData && !(modelData->flags & CreatureModelDataRec::MODEL_FLAGS::IS_PLAYER_MODEL)) {
             useComponent = 0;
@@ -95,13 +141,11 @@ void CGCorpse_C::PostInit(uint32_t time, const CClientObjCreate& create, bool re
             this->m_component = CCharacterComponent::AllocComponent();
 
             ComponentData data;
-            data.preferences.m_raceID = this->m_corpse->m_corpseFieldBytes1[1];
-            data.preferences.m_sexID = this->m_corpse->m_corpseFieldBytes1[2];
-            data.preferences.m_skinID = this->m_corpse->m_corpseFieldBytes1[3];
-            data.preferences.m_faceId = this->m_corpse->m_corpseFieldBytes2[0];
-            data.preferences.m_hairStyleId = this->m_corpse->m_corpseFieldBytes2[1];
-            data.preferences.m_hairColorId = this->m_corpse->m_corpseFieldBytes2[2];
-            data.preferences.m_facialHairId = this->m_corpse->m_corpseFieldBytes2[3];
+            data.preferences = this->GetPreferences();
+            if (this->m_corpse->m_corpseFieldOwner) {
+                data.subject = { CharacterSubject::Kind::Copy, this->m_corpse->m_corpseFieldOwner.m_guid, this, &CGCorpse_C::Remake };
+            }
+
             data.model2 = model;
 
             uint32_t activePlayer = this->m_corpse->m_corpseFieldOwner == ClntObjMgrGetActivePlayer();
@@ -164,6 +208,17 @@ void CGCorpse_C::PostInit(uint32_t time, const CClientObjCreate& create, bool re
             }
         }
     }
+}
+
+void CGCorpse_C::PostInit(uint32_t time, const CClientObjCreate& create, bool reenable) {
+    this->m_passenger.PostInit(create.move.status.position);
+
+    if (!this->GetTransportGUID()) {
+        this->m_passenger.SetRawFacing(create.move.status.facing);
+    }
+
+    this->CGObject_C::PostInit(time, create, reenable);
+    this->Dress();
 
     if ((this->CanBeLooted()) && !this->m_lootEffect) {
         const SpellVisualEffectNameRec* effect = GetSpecialSpellVisualEffectNameRec(SPECIALEFFECT_LOOTART);
@@ -401,7 +456,7 @@ int32_t CGCorpse_C::GetModelFileName(const char** name) const {
         return 0;
     }
 
-    const CreatureModelRow* model = CreatureLooks::ModelOf(*display);
+    const CreatureModelRow* model = this->GetModelRow(*display);
 
     if (!model) {
         SysMsgPrintf(SYSMSG_WARNING, SYSMSG_FILTER_MODELS, "INVALIDPLAYERMODELRECORD|%d|%d|%d", display->modelId, this->m_corpse->m_corpseFieldBytes1[1], this->m_corpse->m_corpseFieldBytes1[2]);

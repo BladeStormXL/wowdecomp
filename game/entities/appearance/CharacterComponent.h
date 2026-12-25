@@ -25,6 +25,7 @@ struct CreatureDisplayRow;
 struct CreatureModelRow;
 struct CVar;
 class ItemDisplayInfoRec;
+struct CharacterModelRow;
 struct CharacterParts;
 struct NewerCharacter;
 struct st_race;
@@ -264,8 +265,10 @@ class CCharacterComponent {
     bool ShowNewerGeosets();
     /** Has the look taken again at the next GoOnNewer: one of the values changed. */
     void ChangeNewer();
-    /** Takes the look of the present values, and gives the model its textures of one picture. */
+    /** Takes the look of the present values, and opens its textures of one picture. */
     void ChooseNewer();
+    /** Goes on with the textures of one picture. True when they are all read. */
+    bool PicturesLoaded(bool wait);
     /** Asks for the textures of several pictures, with the armour on the skin. */
     void AskNewerSheets();
     /** Goes on with the textures and the meshes of a newer model. True when the model shows them all. */
@@ -274,6 +277,21 @@ class CCharacterComponent {
     public:
     CCharacterComponent();
     ~CCharacterComponent();
+
+    /** Says whose choices the character follows from now on (CharacterChoices.h). */
+    void Follow(const CharacterSubject& subject);
+    /** Has the character take the choices of its subject, in the coming frames. What it shows stays until then. */
+    void FollowChoices();
+    /** Whether the choices ask for another body, and its model is read. */
+    bool IsNextBodyRead() const;
+    /** The newer model of the character. Null: it has a 3.3.5 one. */
+    const CharacterModelRow* GetNewerModel() const;
+    /** The list of choices the character shows whole, as CharacterChoices::RevisionOf says it. */
+    uint32_t GetShownRevision() const;
+    /** What the character wears. 0: nothing. */
+    uint32_t GetItemDisplay(ITEM_SLOT slot) const {
+        return this->m_itemDisplayID[slot];
+    }
     void AddCape();
     void AddHelm(int32_t itemVisual);
     void AddItem(ITEM_SLOT itemSlot, const ItemDisplayInfoRec* displayRec, int32_t itemVisual);

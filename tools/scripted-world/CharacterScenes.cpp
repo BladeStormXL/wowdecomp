@@ -11,10 +11,15 @@
 #include "engine/models/data/ModelData.h"
 #include "game/data/db/DBClient.h"
 #include "game/data/tables/CreatureLooks.h"
+#include "game/entities/appearance/CharacterChoices.h"
 #include "game/entities/appearance/CharacterComponent.h"
 #include "game/entities/corpses/Corpse.h"
+#include "game/entities/corpses/Corpse_C.h"
 #include "game/entities/manager/ObjectMgrClient.h"
 #include "game/entities/units/Unit_C.h"
+#include "game/ui/character-select/CharacterCreation.h"
+#include "game/ui/character-select/CharacterSelection.h"
+#include "game/ui/character-select/CharacterSelectionDisplay.h"
 #include "tools/scripted-world/Fields.h"
 
 // "characters": players of the races and the sexes of -people stand in front of the character, a row of them, and their
@@ -180,4 +185,226 @@ static void SceneCharacters(Script& script) {
     StepsQuit(script);
 }
 
+// ---- "character-choices"
+
+namespace {
+
+using CharacterChoices::CREATION;
+
+// Choices of the newer files that no five numbers give: an orc that stands upright, and one that does not.
+constexpr uint32_t POSTURE = 24;
+constexpr uint32_t HUNCHED = 438;
+constexpr uint32_t UPRIGHT = 439;
+// A dead with a mottled skin, one with another, and a face only that other one may have.
+constexpr uint32_t DEAD_SKIN = 567;
+constexpr uint32_t OTHER_SKIN = 6527;
+constexpr uint32_t MOTTLED = 6528;
+constexpr uint32_t FACE_OF_OTHER_SKIN = 50245;
+
+constexpr const char* ORC = "orcmale_hd";
+constexpr const char* UPRIGHT_ORC = "orcmaleupright";
+
+Thing s_dead;
+Thing s_orc;
+Thing s_orcCorpse;
+std::vector<std::pair<uint64_t, uint32_t>> s_told;
+bool s_setting = false;
+
+void Told(uint64_t subject, uint32_t revision) {
+    Check(!s_setting, "nothing is told from inside a set");
+    Trace("told: %llX shows %u", static_cast<unsigned long long>(subject), revision);
+    s_told.emplace_back(subject, revision);
+}
+
+uint32_t SetChoices(uint64_t subject, const std::vector<GivenChoice>& choices) {
+    s_setting = true;
+    const uint32_t revision = CharacterChoices::Set(subject, choices.data(), static_cast<uint32_t>(choices.size()));
+    s_setting = false;
+    return revision;
+}
+
+std::string FatesOf(uint64_t subject) {
+    ChoiceFate fates[CharacterChoices::LONGEST];
+    const uint32_t count = CharacterChoices::List(subject, nullptr, fates, CharacterChoices::LONGEST);
+    std::string text;
+
+    for (uint32_t i = 0; i < count; i++) {
+        text += (i ? " " : "") + std::to_string(static_cast<uint32_t>(fates[i]));
+    }
+
+    return text;
+}
+
+void CheckFates(uint64_t subject, const char* expected) {
+    const std::string fates = FatesOf(subject);
+    Check(fates == expected, "the fates are %s: %s", expected, fates.c_str());
+}
+
+/// Whether the character of a subject shows its last list whole, with a model of this name.
+bool Shows(uint64_t subject, const CCharacterComponent* component, const char* model) {
+    const CharacterChoices::State state = CharacterChoices::Read(subject);
+    const bool dressed = component && component->m_data.model2 && !(component->m_flags & CCharacterComponent::FLAGS::TEXTURES_AND_GEOSETS_DIRTY);
+
+    if (component && component->m_data.model2) {
+        static std::map<uint64_t, std::string> s_seen;
+        char text[400];
+        snprintf(text, sizeof(text), "%llX: flags %X, shown %u of %u, %s", static_cast<unsigned long long>(subject), component->m_flags, state.shownRevision, state.revision, component->m_data.model2->m_shared->m_fileName);
+
+        if (s_seen[subject] != text) {
+            s_seen[subject] = text;
+            Log("%s", text);
+        }
+    }
+
+    return dressed && state.isNewer && state.shownRevision == state.revision && strstr(component->m_data.model2->m_shared->m_fileName, model);
+}
+
+const CCharacterComponent* SelectedComponent() {
+    return CCharacterSelection::s_selectionIndex < 0 || CCharacterSelection::s_characterList.Count() == 0 ? nullptr : CCharacterSelection::s_characterList[CCharacterSelection::s_selectionIndex].m_component;
+}
+
+void TraceLook(uint64_t subject, const CCharacterComponent* component) {
+    const CharacterChoices::State state = CharacterChoices::Read(subject);
+    GivenChoice look[64];
+    const uint32_t count = std::min(CharacterChoices::Look(subject, look, 64), 64u);
+    std::string text;
+
+    for (uint32_t i = 0; i < count; i++) {
+        text += " " + std::to_string(look[i].option) + ":" + std::to_string(look[i].choice);
+    }
+
+    Trace("%llX: model %u, race %u, sex %u, class %u, %u of %u kept; look%s; meshes %s", static_cast<unsigned long long>(subject), state.modelId, state.raceId, state.sexId, state.classId, state.keptCount, state.setCount, text.c_str(), MeshesOf(*component->m_data.model2).c_str());
+}
+
+const CGCorpse_C* CorpseOf(uint64_t guid) {
+    return static_cast<const CGCorpse_C*>(ClntObjMgrObjectPtr(WOWGUID{ guid }, TYPE_CORPSE, __FILE__, __LINE__));
+}
+
+bool CorpseHas(const char* model) {
+    const CGCorpse_C* corpse = CorpseOf(s_orcCorpse.guid);
+    return corpse && corpse->m_worldModel && corpse->m_worldModel->IsLoaded(0, 0) && strstr(corpse->m_worldModel->m_shared->m_fileName, model);
+}
+
+void SceneCharacterChoices(Script& script) {
+    BuildPlayer(0, 1519, SPOT[0], SPOT[1], SPOT[2], SPOT[3]);
+    static uint64_t s_player;
+    s_player = g_server.player.guid;
+    const uint32_t display = static_cast<uint32_t>(g_chrRacesDB.GetRecord(2)->m_MaleDisplayId);
+    g_server.player.Set(F_UNIT_DISPLAYID, display).Set(F_UNIT_NATIVEDISPLAYID, display).SetBytes(F_UNIT_BYTES_0, 2, 1, 0, 1);
+    g_server.names[s_player].race = 2;
+
+    // ---- The character list
+    StepsLogin(script);
+    script.When("the character list is there: a list before the character", AtCharacterList, 60000, [] {
+        CharacterChoices::SetShown(&Told);
+        const GivenChoice upright = { POSTURE, UPRIGHT };
+        Check(CharacterChoices::Clear(12345) == 0, "nothing to forget of a subject that never had a list");
+        Check(CharacterChoices::Set(12345, nullptr, 3) == 0, "no list without choices");
+        Check(CharacterChoices::Set(12345, &upright, 65) == 0, "no list of 65 choices");
+        Check(SetChoices(12345, { upright }) > 0, "a list for nobody is kept");
+        CheckFates(12345, "255");
+        Check(!CharacterChoices::Read(12345).isDrawn && CharacterChoices::Look(12345, nullptr, 0) == 0, "nobody of it is there");
+        Check(SetChoices(s_player, { upright }) > 0, "the player is given a list");
+        RunLua("SelectCharacter(1)");
+    });
+    script.When("the character of the list stands upright", [] { return Shows(s_player, SelectedComponent(), UPRIGHT_ORC); }, 60000, [] {
+        TraceLook(s_player, SelectedComponent());
+        CheckFates(s_player, "0");
+        const uint32_t revision = CharacterChoices::Read(s_player).revision;
+        Check(SetChoices(s_player, { { 0, HUNCHED }, { 0, UPRIGHT } }) == revision, "a list that means the same changes nothing");
+        Check(CharacterChoices::List(s_player, nullptr, nullptr, 0) == 1, "the entries first given stay");
+        Check(SetChoices(s_player, { { 0, HUNCHED } }) > revision, "another list has another revision");
+        Check(CharacterChoices::Read(s_player).shownRevision == revision, "the old look stays for now");
+    });
+    script.When("it stands hunched", [] { return Shows(s_player, SelectedComponent(), ORC); }, 60000, [] {
+        TraceLook(s_player, SelectedComponent());
+        SetChoices(s_player, { { 0, UPRIGHT } });
+    });
+    script.When("it stands upright again", [] { return Shows(s_player, SelectedComponent(), UPRIGHT_ORC); }, 60000, [] {
+        RunLua("SetGlueScreen('charcreate')");
+    });
+
+    // ---- The creation screen
+    script.When("the creation screen is there: an orc", [] { return CCharacterCreation::m_character != nullptr; }, 60000, [] {
+        for (uint32_t race = 0; race < 10 && CCharacterCreation::m_character->m_data.preferences.m_raceID != 2; race++) {
+            CCharacterCreation::SetSelectedRace(race);
+        }
+
+        CCharacterCreation::SetSelectedSex(0);
+        Check(CCharacterCreation::m_character->m_data.preferences.m_raceID == 2, "it is an orc");
+        SetChoices(CREATION, { { POSTURE, UPRIGHT } });
+    });
+    script.When("the new character stands upright", [] { return Shows(CREATION, CCharacterCreation::m_character, UPRIGHT_ORC); }, 60000, [] {
+        TraceLook(CREATION, CCharacterCreation::m_character);
+        CCharacterCreation::SetSelectedSex(1);
+        CheckFates(CREATION, "2");
+    });
+    script.When("a woman of the orcs has no such choice", [] { return Shows(CREATION, CCharacterCreation::m_character, "orcfemale_hd"); }, 60000, [] {
+        TraceLook(CREATION, CCharacterCreation::m_character);
+        CCharacterCreation::SetSelectedSex(0);
+        CheckFates(CREATION, "0");
+    });
+    script.When("a man stands upright again", [] { return Shows(CREATION, CCharacterCreation::m_character, UPRIGHT_ORC); }, 60000, [] {
+        s_setting = true;
+        CharacterChoices::Clear(CREATION);
+        s_setting = false;
+    });
+    script.When("without a list the new character is hunched", [] { return Shows(CREATION, CCharacterCreation::m_character, ORC); }, 60000, [] {
+        CheckFates(CREATION, "");
+        RunLua("SetGlueScreen('charselect')");
+    });
+
+    // ---- The world
+    StepsEnterWorldFromList(script);
+    script.When("the character stands upright in the world", [] { return Shows(s_player, ComponentOf(s_player), UPRIGHT_ORC); }, 60000, [] {
+        TraceLook(s_player, ComponentOf(s_player));
+        const float ahead[2] = { std::cos(SPOT[3]), std::sin(SPOT[3]) };
+        s_dead = MakePerson(700, "5:0:1:1:3:2:1", SPOT[0] + ahead[0] - ahead[1] * 2.0f, SPOT[1] + ahead[1] + ahead[0] * 2.0f, SPOT[3] + 3.14159f);
+        s_orc = MakePerson(701, "2:0:1:1:3:2:1", SPOT[0] + ahead[0] + ahead[1] * 2.0f, SPOT[1] + ahead[1] - ahead[0] * 2.0f, SPOT[3] + 3.14159f);
+        s_orcCorpse = MakeCorpse(801, s_orc, SPOT[0] - ahead[0] * 2.0f + ahead[1] * 2.0f, SPOT[1] - ahead[1] * 2.0f - ahead[0] * 2.0f);
+        SetChoices(s_dead.guid, { { 0, MOTTLED }, { 0, FACE_OF_OTHER_SKIN } });
+        Update().Create(s_dead).Create(s_orc).Create(s_orcCorpse).Send();
+        RunLua("DressUpFrame:Show() DressUpModel:SetUnit('player')");
+    });
+    script.When("a dead, an orc and its corpse are there", [] { return Shows(s_dead.guid, ComponentOf(s_dead.guid), "scourgemale_hd") && Shows(s_orc.guid, ComponentOf(s_orc.guid), ORC) && CorpseHas(ORC); }, 60000, [] {
+        TraceLook(s_dead.guid, ComponentOf(s_dead.guid));
+        TraceLook(s_orc.guid, ComponentOf(s_orc.guid));
+        CheckFates(s_dead.guid, "0 5");
+        SetChoices(s_dead.guid, { { DEAD_SKIN, OTHER_SKIN }, { 0, FACE_OF_OTHER_SKIN } });
+        CheckFates(s_dead.guid, "0 0");
+        // Another option than its own, one no table has, one of another model, and two of one option.
+        SetChoices(s_orc.guid, { { POSTURE, HUNCHED }, { DEAD_SKIN, HUNCHED }, { 0, 999999 }, { 0, MOTTLED }, { 0, UPRIGHT } });
+        CheckFates(s_orc.guid, "4 3 1 2 0");
+        SetChoices(s_player, { { 0, HUNCHED } });
+    });
+    script.When("the dead changed, the orc and its corpse stand upright, the character is hunched", [] { return Shows(s_dead.guid, ComponentOf(s_dead.guid), "scourgemale_hd") && Shows(s_orc.guid, ComponentOf(s_orc.guid), UPRIGHT_ORC) && CorpseHas(UPRIGHT_ORC) && Shows(s_player, ComponentOf(s_player), ORC); }, 60000, [] {
+        TraceLook(s_dead.guid, ComponentOf(s_dead.guid));
+        TraceLook(s_orc.guid, ComponentOf(s_orc.guid));
+        TraceLook(s_player, ComponentOf(s_player));
+        SetChoices(s_player, { { 0, UPRIGHT } });
+    });
+    script.When("the character stands upright once more", [] { return Shows(s_player, ComponentOf(s_player), UPRIGHT_ORC); }, 60000);
+    script.After(static_cast<uint32_t>(atoi(Option("hold", "3000"))), "they go", [] {
+        Update().OutOfRange({ s_dead.guid, s_orc.guid, s_orcCorpse.guid }).Send();
+    });
+    script.After(200, "their lists stay", [] {
+        Check(!CharacterChoices::Read(s_orc.guid).isDrawn, "the orc is no longer there");
+        CheckFates(s_orc.guid, "255 255 255 255 255");
+        Check(std::count(s_told.begin(), s_told.end(), std::pair(s_orc.guid, CharacterChoices::RevisionOf(s_orc.guid))) == 1, "the list of the orc was told once");
+        Check(std::count(s_told.begin(), s_told.end(), std::pair(s_orc.guid, 0u)) == 1, "its first look was told once");
+        SetChoices(s_orc.guid, { { 0, HUNCHED } });
+        Update().Create(s_orc).Send();
+    });
+    script.When("the orc comes back with the list given while it was away", [] { return Shows(s_orc.guid, ComponentOf(s_orc.guid), ORC); }, 60000, [] {
+        CheckFates(s_orc.guid, "0");
+        Update().OutOfRange({ s_orc.guid }).Send();
+    });
+    StepsLogout(script);
+    script.When("back at the list the character stands upright", [] { return Shows(s_player, SelectedComponent(), UPRIGHT_ORC); }, 60000, [] { CharacterChoices::SetShown(nullptr); });
+    StepsQuit(script);
+}
+
+} // namespace
+
+static SceneEntry s_characterChoices("character-choices", "lists of choices change the characters of the list, of the creation screen and of the world", SceneCharacterChoices);
 static SceneEntry s_characters("characters", "players of the races, the sexes and the looks of -people appear, and their corpses", SceneCharacters);

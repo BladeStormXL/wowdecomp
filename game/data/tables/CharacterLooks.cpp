@@ -46,6 +46,8 @@ std::vector<std::pair<uint32_t, const CreatureDisplayRow*>> s_raceDisplays;
 bool s_racesAreNewer = true;
 /// The model of a path, in small letters and without its extension.
 std::unordered_map<std::string, const CharacterModelRow*> s_modelByPath;
+/// The numbers of the models that have a choice of another body.
+std::vector<uint32_t> s_modelsWithBodies;
 
 template <class Row, class Key>
 void List(const Formats::Table<Row>& table, RowsBy& list, Key key) {
@@ -211,11 +213,93 @@ bool Take(std::vector<Taken>& taken, uint32_t choiceId) {
     return false;
 }
 
+/// Whether the character has what a choice needs: of each option of its model the choice asks something of, one of the
+/// choices asked for.
+bool HasNeeded(const CharacterChoiceRow& choice, const std::vector<Taken>& taken) {
+    const auto required = Of(s_requiredByRequirement, choice.requirementId);
+
+    return !choice.requirementId || std::all_of(taken.begin(), taken.end(), [&required](const Taken& one) {
+        bool asks = false;
+
+        for (const auto& [key, row] : required) {
+            const CharacterChoiceRow* needed = g_characterChoiceTable.Find(g_characterRequiredChoiceTable.Rows()[row].choiceId);
+
+            if (needed && needed->optionId == one.option->id) {
+                if (needed == one.choice) {
+                    return true;
+                }
+
+                asks = true;
+            }
+        }
+
+        return !asks;
+    });
+}
+
+/// No entry of the choices that were given.
+constexpr size_t NOT_GIVEN = static_cast<size_t>(-1);
+
+/// The choices that were given, over those of the options they are of.
+struct Given {
+    std::span<const GivenChoice> choices;
+    /// As many as `choices`.
+    std::vector<ChoiceFate> fates;
+    /// The entry each option has its choice from.
+    std::vector<size_t> entries;
+    /// What each option had before.
+    std::vector<const CharacterChoiceRow*> before;
+
+    Given(std::span<const GivenChoice> choices, std::vector<Taken>& taken) : choices(choices), fates(choices.size(), ChoiceFate::Kept), entries(taken.size(), NOT_GIVEN), before(taken.size()) {
+        for (size_t entry = 0; entry < choices.size(); entry++) {
+            const CharacterChoiceRow* choice = g_characterChoiceTable.Find(choices[entry].choice);
+
+            if (!choice || (choices[entry].option && choices[entry].option != choice->optionId)) {
+                this->fates[entry] = choice ? ChoiceFate::OptionMismatch : ChoiceFate::UnknownChoice;
+                continue;
+            }
+
+            const auto one = std::find_if(taken.begin(), taken.end(), [choice](const Taken& each) { return each.option->id == choice->optionId; });
+
+            if (one == taken.end()) {
+                this->fates[entry] = ChoiceFate::OtherModel;
+                continue;
+            }
+
+            const size_t option = static_cast<size_t>(one - taken.begin());
+
+            if (this->entries[option] != NOT_GIVEN) {
+                this->fates[this->entries[option]] = ChoiceFate::DuplicateOption;
+            } else {
+                this->before[option] = one->choice;
+            }
+
+            this->entries[option] = entry;
+            one->choice = choice;
+        }
+    }
+};
+
 /// Gives the options that have no choice, or one the character may not have, the first one it may.
-void Settle(std::vector<Taken>& taken, uint32_t classId) {
-    // A choice may ask for that of an option after it: the second round sees them all.
-    for (int32_t round = 0; round < 2; round++) {
+void Settle(std::vector<Taken>& taken, uint32_t classId, Given* given = nullptr) {
+    // A choice may ask for that of an option after it: the second round sees them all. What was given is asked what it
+    // needs once every option has a choice, and one more round follows what is taken away.
+    const int32_t rounds = given && !given->choices.empty() ? 3 : 2;
+
+    for (int32_t round = 0; round < rounds; round++) {
         for (Taken& one : taken) {
+            const size_t option = static_cast<size_t>(&one - taken.data());
+
+            if (given && given->entries[option] != NOT_GIVEN) {
+                if (round == 0 || HasNeeded(*one.choice, taken)) {
+                    continue;
+                }
+
+                given->fates[given->entries[option]] = ChoiceFate::NeedsChoice;
+                given->entries[option] = NOT_GIVEN;
+                one.choice = given->before[option];
+            }
+
             if (one.choice && IsAllowed(*one.choice, classId, taken)) {
                 continue;
             }
@@ -420,6 +504,22 @@ void CharacterLooks::FinishModels() {
     if (models) {
         ConsoleWriteA("Characters: %u models and %u choices are read from the newer files", DEFAULT_COLOR, models, static_cast<uint32_t>(g_characterChoiceTable.Rows().size()));
     }
+
+    // The other bodies are characters of the same model.
+    s_modelsWithBodies.clear();
+
+    for (const CharacterElementRow& element : g_characterElementTable.Rows()) {
+        const CharacterBodyRow* other = element.bodyId ? g_characterBodyTable.Find(element.bodyId) : nullptr;
+        const CreatureModelRow* body = other ? CreatureLooks::FindModel(static_cast<int32_t>(other->modelId)) : nullptr;
+        const CharacterChoiceRow* choice = body && CreatureLooks::IsNewer(*body) ? g_characterChoiceTable.Find(element.choiceId) : nullptr;
+        const CharacterOptionRow* option = choice ? g_characterOptionTable.Find(choice->optionId) : nullptr;
+        const CharacterModelRow* model = option ? g_characterModelTable.Find(option->modelId) : nullptr;
+
+        if (model) {
+            s_modelByPath.emplace(PathKey(body->modelName), model);
+            s_modelsWithBodies.push_back(model->id);
+        }
+    }
 }
 
 const CharacterModelRow* CharacterLooks::Find(uint32_t raceId, uint32_t sexId) {
@@ -472,7 +572,11 @@ const CharacterModelRow* CharacterLooks::OfFile(const char* path) {
     return found == s_modelByPath.end() ? nullptr : found->second;
 }
 
-CharacterLook CharacterLooks::Choose(const CharacterModelRow& model, const CharacterValues& values) {
+namespace {
+
+/// The choices of a character: what it was given, then what its five numbers, its class and the order of the choices
+/// say.
+std::vector<Taken> Decide(const CharacterModelRow& model, const CharacterValues& values, std::span<const GivenChoice> choices, std::span<ChoiceFate> fates) {
     std::vector<Taken> taken = OptionsOf(model);
     const uint32_t numbers[CharacterConversionRow::VALUE::VALUES] = { 0, values.skin, values.face, values.hairStyle, values.hairColor, values.facialHair };
     const auto conversions = Of(s_conversionsByRace, Pair(values.raceId, values.sexId));
@@ -504,8 +608,62 @@ CharacterLook CharacterLooks::Choose(const CharacterModelRow& model, const Chara
         }
     }
 
-    Settle(taken, values.classId);
-    return LookOf(model, taken);
+    Given given(choices, taken);
+    Settle(taken, values.classId, &given);
+    std::copy_n(given.fates.begin(), std::min(fates.size(), given.fates.size()), fates.begin());
+    return taken;
+}
+
+} // namespace
+
+bool CharacterLooks::HasChoices() {
+    return !g_characterChoiceTable.Rows().empty();
+}
+
+uint32_t CharacterLooks::OptionOf(uint32_t choiceId) {
+    const CharacterChoiceRow* choice = g_characterChoiceTable.Find(choiceId);
+    return choice ? choice->optionId : 0;
+}
+
+CharacterLook CharacterLooks::Choose(const CharacterModelRow& model, const CharacterValues& values, std::span<const GivenChoice> given) {
+    return LookOf(model, Decide(model, values, given, {}));
+}
+
+std::vector<GivenChoice> CharacterLooks::Judge(const CharacterModelRow& model, const CharacterValues& values, std::span<const GivenChoice> given, std::span<ChoiceFate> fates) {
+    std::vector<GivenChoice> choices;
+
+    for (const Taken& one : Decide(model, values, given, fates)) {
+        if (one.choice) {
+            choices.push_back({ one.option->id, one.choice->id });
+        }
+    }
+
+    return choices;
+}
+
+const CreatureModelRow* CharacterLooks::BodyOf(const CharacterModelRow& model, const CharacterValues& values, std::span<const GivenChoice> given) {
+    if (std::find(s_modelsWithBodies.begin(), s_modelsWithBodies.end(), model.id) != s_modelsWithBodies.end()) {
+        const std::vector<Taken> taken = Decide(model, values, given, {});
+
+        for (const Taken& one : taken) {
+            for (const auto& [key, row] : Of(s_elementsByChoice, one.choice ? one.choice->id : 0)) {
+                const CharacterElementRow& element = g_characterElementTable.Rows()[row];
+                const CharacterBodyRow* other = element.bodyId && (!element.relatedChoiceId || Holds(taken, element.relatedChoiceId)) ? g_characterBodyTable.Find(element.bodyId) : nullptr;
+                const CreatureModelRow* body = other ? CreatureLooks::FindModel(static_cast<int32_t>(other->modelId)) : nullptr;
+
+                if (body && CreatureLooks::IsNewer(*body) && !CreatureLooks::IsNotDrawn(*body)) {
+                    return body;
+                }
+            }
+        }
+    }
+
+    const CreatureDisplayRow* display = g_creatureDisplayTable.FindOf(Formats::SourceKind::Modern, model.displayId);
+    return display ? CreatureLooks::ModelOf(*display) : nullptr;
+}
+
+bool CharacterLooks::IsFileOf(const CreatureModelRow& body, const char* path) {
+    return path && PathKey(body.modelName) == PathKey(path);
 }
 
 CharacterLook CharacterLooks::ChooseCreature(const CharacterModelRow& model, const CreatureExtraRow& extra) {

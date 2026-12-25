@@ -28,6 +28,7 @@
 #include "engine/math/C33Matrix.h"
 #include "engine/math/cmath.h"
 #include "engine/math/crandom.h"
+#include "game/entities/appearance/CharacterChoices.h"
 #include "game/entities/appearance/CharacterComponent.h"
 #include "game/data/cache/CreatureStats_C.h"
 #include "game/data/cache/DBCacheInstances.h"
@@ -1069,7 +1070,7 @@ int32_t CGUnit_C::DisplayInfoNeedsUpdate() {
         return 0;
     }
 
-    if (displayInfo->extendedDisplayInfoId == this->m_appearance->m_displayInfo->extendedDisplayInfoId && CreatureLooks::ModelOf(*displayInfo) == this->m_appearance->m_modelData) {
+    if (displayInfo->extendedDisplayInfoId == this->m_appearance->m_displayInfo->extendedDisplayInfoId && this->ModelOfLook(*displayInfo) == this->m_appearance->m_modelData) {
         const CreatureDisplayRow* stockDisplay = CreatureLooks::Stock(displayInfo);
         return g_creatureSoundDataDB.GetRecord(stockDisplay ? stockDisplay->soundId : 0) != this->m_appearance->m_soundData;
     }
@@ -6672,7 +6673,7 @@ const CreatureModelRow* CGUnit_C::GetModelData() const {
         return nullptr;
     }
 
-    const CreatureModelRow* modelData = CreatureLooks::ModelOf(*displayInfo);
+    const CreatureModelRow* modelData = this->ModelOfLook(*displayInfo);
 
     if (!modelData) {
         SysMsgPrintf(SYSMSG_WARNING, SYSMSG_FILTER_MODELS, "INVALIDDISPLAYMODELRECORD|%d|%d", displayInfo->modelId, displayInfo->id);
@@ -9182,7 +9183,7 @@ void CGUnit_C::RefreshDataPointers() {
         this->m_appearance->m_displayInfoExtra = nullptr;
     }
 
-    const CreatureModelRow* modelData = CreatureLooks::ModelOf(*displayInfo);
+    const CreatureModelRow* modelData = this->ModelOfLook(*displayInfo);
     this->m_appearance->m_modelData = modelData;
     STORM_ASSERT(m_appearance->m_modelData);
 
@@ -9231,6 +9232,8 @@ void CGUnit_C::RefreshDataPointers() {
     }
 }
 
+static CharacterSubject SubjectOf(CGUnit_C& player);
+
 void CGUnit_C::InitializeActivePlayerComponent() {
     CCharacterComponent* component = CCharacterComponent::m_activePlayerComponent;
 
@@ -9242,6 +9245,7 @@ void CGUnit_C::InitializeActivePlayerComponent() {
         this->SetCharacterModel(CCharacterComponent::m_activePlayerComponent->m_data.model2);
         this->m_appearance->m_characterComponent = component;
         CCharacterComponent::m_activePlayerComponent = nullptr;
+        component->Follow(SubjectOf(*this));
     } else {
         CCharacterComponent::FreeComponent(CCharacterComponent::m_activePlayerComponent);
         CCharacterComponent::m_activePlayerComponent = nullptr;
@@ -9292,6 +9296,7 @@ void CGUnit_C::PostInit(uint32_t time, const CClientObjCreate& create, bool reen
 
     if ((create.updateFlags & OBJECT_UPDATE_FLAGS::UPDATEFLAG_SELF) && this->m_appearance->m_modelData && (this->m_appearance->m_modelData->flags & CreatureModelDataRec::MODEL_FLAGS::IS_PLAYER_MODEL) && CGPlayer_C::s_displayId == this->m_unit->unitFieldDisplayid && this->m_appearance->m_characterComponent) {
         this->m_clientFlags &= ~(UNIT_CLIENT_FLAGS::UNIT_CLIENT_FLAG_MIRROR_IMAGE_DATA_PENDING | UNIT_CLIENT_FLAGS::UNIT_CLIENT_FLAG_COMPONENT_INITIALIZATION_PENDING);
+        this->m_appearance->m_characterComponent->Follow(SubjectOf(*this));
         static_cast<CGPlayer_C*>(this)->RefreshVisibleItems();
     } else {
         if (this->m_appearance->m_characterComponent) {
@@ -9779,6 +9784,11 @@ CGUnit_C::~CGUnit_C() {
         // The parts of the character outlive the unit: they are handed on here, and the box that still names them frees
         // nothing but itself.
         CCharacterComponent::m_activePlayerComponent = this->m_appearance->m_characterComponent;
+
+        if (CCharacterComponent::m_activePlayerComponent) {
+            CCharacterComponent::m_activePlayerComponent->Follow({});
+        }
+
         CGPlayer_C::s_displayId = this->m_unit->unitFieldDisplayid;
     } else {
         this->FreeComponent();
@@ -9885,6 +9895,12 @@ CGUnit_C::~CGUnit_C() {
 
 void CGUnit_C::Disable() {
     CGObject_C::Disable();
+
+    // A player kept aside is not there for its choices. It takes them again when it comes back.
+    if (this->m_appearance->m_characterComponent) {
+        this->m_appearance->m_characterComponent->Follow({});
+    }
+
     CMissileCollision::RemoveUnitFromSystem(this);
 
     VehicleRec* vehicleRec = this->m_vehicle ? this->m_vehicle->m_vehicleRec : nullptr;
@@ -13218,6 +13234,50 @@ void CGUnit_C::SetLocalClientControl(bool control) {
     }
 }
 
+static CharacterPreferences PreferencesOf(const CGPlayer_C& player) {
+    CharacterPreferences preferences;
+    preferences.m_raceID = player.m_unit->raceID;
+    preferences.m_sexID = player.m_unit->sex;
+    preferences.m_classId = player.m_unit->classId;
+    preferences.m_skinID = player.m_player->skinID;
+    preferences.m_faceId = player.m_player->faceID;
+    preferences.m_hairStyleId = player.m_player->hairStyleID;
+    preferences.m_hairColorId = player.m_player->hairColorID;
+    preferences.m_facialHairId = player.m_player->facialHairStyleID;
+    return preferences;
+}
+
+const CreatureModelRow* CGUnit_C::ModelOfLook(const CreatureDisplayRow& display) const {
+    const CreatureModelRow* model = CreatureLooks::ModelOf(display);
+
+    // A player that looks like a creature has the model of that creature.
+    if (!(this->m_obj->m_type & TYPE_PLAYER) || !model || !(model->flags & CreatureModelDataRec::MODEL_FLAGS::IS_PLAYER_MODEL) || display.extendedDisplayInfoId) {
+        return model;
+    }
+
+    return CharacterChoices::BodyOf(this->m_obj->m_guid.m_guid, PreferencesOf(*static_cast<const CGPlayer_C*>(this)), model);
+}
+
+/// Another body: the model is read, and the character is dressed at once, for it not to be missing in between.
+static void RemakeUnit(CCharacterComponent& component) {
+    CGUnit_C* unit = static_cast<CGUnit_C*>(component.m_data.subject.owner);
+    unit->UpdateDisplayInfo(1);
+
+    if (unit->m_worldModel && unit->m_worldModel->EnsureInitialized() && unit->InitializeComponent() && unit->m_appearance->m_characterComponent) {
+        unit->m_appearance->m_characterComponent->RenderPrep(1);
+    }
+}
+
+/// The frames of the interface have copies of the model as it was.
+static void ShowUnitInFrames(CCharacterComponent& component) {
+    UpdateModelForUI(static_cast<const CGUnit_C*>(component.m_data.subject.owner)->m_obj->m_guid, UI_MODEL_UPDATE_ALL);
+}
+
+/// A player in the world follows its choices.
+static CharacterSubject SubjectOf(CGUnit_C& player) {
+    return { CharacterSubject::Kind::Itself, player.m_obj->m_guid.m_guid, &player, &RemakeUnit, &ShowUnitInFrames };
+}
+
 int32_t CGUnit_C::InitializeExtendedDisplay(CGPlayer_C* player, BOOL hasDisplayInfo) {
     ComponentData data;
 
@@ -13245,6 +13305,10 @@ int32_t CGUnit_C::InitializeExtendedDisplay(CGPlayer_C* player, BOOL hasDisplayI
         } else if (!dressed) {
             return 0;
         }
+    }
+
+    if (player && !hasDisplayInfo) {
+        data.subject = SubjectOf(*this);
     }
 
     data.model2 = this->m_worldModel;
@@ -13340,7 +13404,7 @@ bool CGUnit_C::SettleLook() {
     // The model the unit loaded is no longer the one of its look: it takes its look again.
     const CreatureLook look = CreatureLooks::Find(this->GetLookId());
 
-    if (look && look.model != model) {
+    if (look && this->ModelOfLook(*look.display) != model) {
         this->UpdateDisplayInfo(1);
     }
 

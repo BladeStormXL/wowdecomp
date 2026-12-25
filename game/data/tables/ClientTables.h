@@ -62,6 +62,7 @@ extern Formats::Table<CharacterRequiredChoiceRow> g_characterRequiredChoiceTable
 extern Formats::Table<CharacterConversionRow> g_characterConversionTable;
 extern Formats::Table<CharacterBoneSetRow> g_characterBoneSetTable;
 extern Formats::Table<CharacterSkinnedModelRow> g_characterSkinnedModelTable;
+extern Formats::Table<CharacterBodyRow> g_characterBodyTable;
 extern Formats::Table<CharacterItemGeosetRow> g_characterItemGeosetTable;
 extern Formats::Table<CreatureChoiceRow> g_creatureChoiceTable;
 extern Formats::Table<HelmetGeosetRow> g_helmetGeosetTable;

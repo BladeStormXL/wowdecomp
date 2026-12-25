@@ -14,6 +14,7 @@
 #include <utility>
 #include <typeinfo>
 #include <malloc.h>
+#include "game/entities/appearance/CharacterChoices.h"
 #include "game/entities/appearance/CharacterComponent.h"
 #include "engine/base/Handle.h"
 #include "engine/base/ObjectAlloc.h"
@@ -3982,6 +3983,8 @@ CCharacterComponent::CCharacterComponent() {
 }
 
 CCharacterComponent::~CCharacterComponent() {
+    CharacterChoices::Leave(*this);
+
     if (this->m_componentRequest) {
         this->m_componentRequest->m_flags &= ~CComponentRequest::REQUEST_FLAGS::IN_USE;
         this->m_componentRequest = nullptr;
@@ -5037,6 +5040,7 @@ int32_t CCharacterComponent::Update(const void* data, void* param) {
         CCharacterComponent::ProcessComponentFinishedList(0);
     }
 
+    CharacterChoices::GoOn();
     return 1;
 }
 
@@ -5305,6 +5309,7 @@ bool CCharacterComponent::Init(ComponentData* data, const char* debug) {
     this->m_handItemDisplayID[1] = 0;
     this->m_handItemDisplayID[2] = 0;
     this->m_newer.reset();
+    this->Follow(data->subject);
 
     if (this->InitNewer()) {
         return true;

@@ -37,6 +37,7 @@ Formats::Table<CharacterRequiredChoiceRow> g_characterRequiredChoiceTable;
 Formats::Table<CharacterConversionRow> g_characterConversionTable;
 Formats::Table<CharacterBoneSetRow> g_characterBoneSetTable;
 Formats::Table<CharacterSkinnedModelRow> g_characterSkinnedModelTable;
+Formats::Table<CharacterBodyRow> g_characterBodyTable;
 Formats::Table<CharacterItemGeosetRow> g_characterItemGeosetTable;
 Formats::Table<CreatureChoiceRow> g_creatureChoiceTable;
 Formats::Table<HelmetGeosetRow> g_helmetGeosetTable;
@@ -174,6 +175,7 @@ void ClientTables::Load() {
     g_characterConversionTable = {};
     g_characterBoneSetTable = {};
     g_characterSkinnedModelTable = {};
+    g_characterBodyTable = {};
     g_characterItemGeosetTable = {};
     g_creatureChoiceTable = {};
     g_helmetGeosetTable = {};
@@ -194,6 +196,7 @@ void ClientTables::Load() {
         LoadTable(g_characterConversionTable, locale, false, {});
         LoadTable(g_characterBoneSetTable, locale, false, {});
         LoadTable(g_characterSkinnedModelTable, locale, false, {});
+        LoadTable(g_characterBodyTable, locale, false, {});
         LoadTable(g_characterItemGeosetTable, locale, false, {});
         LoadTable(g_creatureChoiceTable, locale, false, {});
         LoadTable(g_helmetGeosetTable, locale, false, {});

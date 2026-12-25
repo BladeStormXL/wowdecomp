@@ -15,6 +15,7 @@
 #include "game/data/records/ItemDisplayInfoRec.h"
 #include "game/data/tables/CharacterLooks.h"
 #include "game/data/tables/CreatureLooks.h"
+#include "game/entities/appearance/CharacterChoices.h"
 #include "game/entities/appearance/CharacterComponent.h"
 #include "game/entities/appearance/NewerCharacter.h"
 
@@ -70,11 +71,37 @@ bool StockHelmetHides(uint32_t helmetId, uint32_t raceId, uint32_t group) {
     return row && raceId < 32 && column != std::end(COLUMNS) && (row->m_hideGeoset[column - std::begin(COLUMNS)] & (1u << raceId));
 }
 
+void PublishParts(NewerCharacter& newer) {
+    if (!newer.partsVersion || newer.look.parts != newer.parts) {
+        static uint32_t s_version = 0;
+        newer.partsVersion = ++s_version;
+        newer.parts = newer.look.parts;
+    }
+}
+
 } // namespace
 
 NewerCharacter::~NewerCharacter() {
+    this->ForgetPictures();
+    this->ForgetNextBody();
+
     if (this->baked) {
         HandleClose(reinterpret_cast<HOBJECT>(this->baked));
+    }
+}
+
+void NewerCharacter::ForgetPictures() {
+    for (const Picture& picture : this->pictures) {
+        HandleClose(reinterpret_cast<HOBJECT>(picture.texture));
+    }
+
+    this->pictures.clear();
+}
+
+void NewerCharacter::ForgetNextBody() {
+    if (this->nextBody) {
+        this->nextBody->Release();
+        this->nextBody = nullptr;
     }
 }
 
@@ -144,7 +171,53 @@ bool CCharacterComponent::InitNewer() {
 
 const CharacterParts* CCharacterComponent::GetParts(uint32_t& version) const {
     version = this->m_newer ? this->m_newer->partsVersion : 0;
-    return version ? &this->m_newer->look.parts : nullptr;
+    return version ? &this->m_newer->parts : nullptr;
+}
+
+void CCharacterComponent::Follow(const CharacterSubject& subject) {
+    this->m_data.subject = subject;
+    CharacterChoices::Come(*this);
+
+    // Its list may have changed while it followed nobody.
+    if (this->m_newer && this->m_newer->chosen && subject.kind != CharacterSubject::Kind::Nobody && this->m_newer->chosenRevision != CharacterChoices::RevisionOf(subject.guid)) {
+        this->FollowChoices();
+    }
+}
+
+void CCharacterComponent::FollowChoices() {
+    if (!this->m_newer || this->m_data.creature) {
+        return;
+    }
+
+    NewerCharacter& newer = *this->m_newer;
+    CM2Model* model = this->m_data.model2;
+    const CreatureModelRow* body = this->m_data.subject.remake ? CharacterLooks::BodyOf(*newer.model, CharacterChoices::ValuesOf(this->m_data.preferences), CharacterChoices::Of(this->m_data.subject.guid)) : nullptr;
+    newer.ForgetNextBody();
+
+    if (body && !CharacterLooks::IsFileOf(*body, model->m_shared->m_fileName)) {
+        // The choices are taken with the new body. It is read before the present one goes, and is not to be seen until then.
+        newer.nextBody = model->m_scene->CreateModel(body->modelName, 0);
+
+        if (newer.nextBody) {
+            newer.nextBody->m_runtimeFlags &= ~(M2_FLAGS::M2_DRAW_ENABLED | M2_FLAGS::M2_PARTICLES_ENABLED);
+            return;
+        }
+    }
+
+    this->ChangeNewer();
+    this->Prep();
+}
+
+bool CCharacterComponent::IsNextBodyRead() const {
+    return this->m_newer && this->m_newer->nextBody && this->m_newer->nextBody->IsLoaded(0, 0);
+}
+
+const CharacterModelRow* CCharacterComponent::GetNewerModel() const {
+    return this->m_newer ? this->m_newer->model : nullptr;
+}
+
+uint32_t CCharacterComponent::GetShownRevision() const {
+    return this->m_newer ? this->m_newer->shownRevision : 0;
 }
 
 void CCharacterComponent::ChangeNewer() {
@@ -155,42 +228,42 @@ void CCharacterComponent::ChangeNewer() {
 
 void CCharacterComponent::ChooseNewer() {
     NewerCharacter& newer = *this->m_newer;
-    const CharacterPreferences& chosen = this->m_data.preferences;
-
-    const CharacterParts before = std::move(newer.look.parts);
-
     if (this->m_data.creature) {
         newer.look = CharacterLooks::ChooseCreature(*newer.model, *this->m_data.creature);
     } else {
-        CharacterValues values;
-        values.raceId = chosen.m_raceID;
-        values.sexId = chosen.m_sexID;
-        values.classId = chosen.m_classId;
-        values.skin = chosen.m_skinID;
-        values.face = chosen.m_faceId;
-        values.hairStyle = chosen.m_hairStyleId;
-        values.hairColor = chosen.m_hairColorId;
-        values.facialHair = chosen.m_facialHairId;
-        newer.look = CharacterLooks::Choose(*newer.model, values);
+        const bool follows = this->m_data.subject.kind != CharacterSubject::Kind::Nobody;
+        newer.look = CharacterLooks::Choose(*newer.model, CharacterChoices::ValuesOf(this->m_data.preferences), follows ? CharacterChoices::Of(this->m_data.subject.guid) : std::span<const GivenChoice>());
+        newer.chosenRevision = follows ? CharacterChoices::RevisionOf(this->m_data.subject.guid) : 0;
     }
 
-    if (!newer.partsVersion || newer.look.parts != before) {
-        static uint32_t s_version = 0;
-        newer.partsVersion = ++s_version;
+    // Who reads the parts may start with them before the first look is whole. After that they change with what is shown.
+    if (!newer.partsVersion) {
+        PublishParts(newer);
     }
+
+    newer.ForgetPictures();
 
     for (const CharacterTexture& texture : newer.look.textures) {
-        if (!IsOnePicture(texture)) {
-            continue;
-        }
-
-        if (HTEXTURE picture = OpenTexture(texture.layers[0].file.c_str())) {
-            this->m_data.model2->ReplaceTexture(texture.type, picture);
-            HandleClose(reinterpret_cast<HOBJECT>(picture));
+        if (HTEXTURE picture = IsOnePicture(texture) ? OpenTexture(texture.layers[0].file.c_str()) : nullptr) {
+            newer.pictures.push_back({ texture.type, picture });
         }
     }
 
     newer.chosen = true;
+}
+
+bool CCharacterComponent::PicturesLoaded(bool wait) {
+    bool loaded = true;
+
+    for (const NewerCharacter::Picture& picture : this->m_newer->pictures) {
+        if (wait) {
+            TextureGetGxTex(picture.texture, 1, nullptr);
+        }
+
+        loaded &= TextureIsLoaded(picture.texture) != 0;
+    }
+
+    return loaded || wait;
 }
 
 void CCharacterComponent::AskNewerSheets() {
@@ -394,7 +467,7 @@ bool CCharacterComponent::GoOnNewer(bool wait) {
         newer.asked = true;
     }
 
-    bool shown = true;
+    bool shown = this->PicturesLoaded(wait);
 
     for (NewerCharacter::Sheet& one : newer.sheets) {
         shown &= one.sheet->Go(wait, hasCard);
@@ -420,7 +493,20 @@ bool CCharacterComponent::GoOnNewer(bool wait) {
         }
     }
 
+    for (const NewerCharacter::Picture& picture : newer.pictures) {
+        this->m_data.model2->ReplaceTexture(picture.type, picture.texture);
+    }
+
+    newer.ForgetPictures();
+    PublishParts(newer);
     this->m_flags &= ~FLAGS::TEXTURES_DIRTY;
     this->m_dirtySections = 0;
+
+    if (!newer.shown || newer.shownRevision != newer.chosenRevision) {
+        newer.shown = true;
+        newer.shownRevision = newer.chosenRevision;
+        CharacterChoices::Shown(*this);
+    }
+
     return true;
 }

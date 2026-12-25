@@ -7,6 +7,8 @@
 #include "game/data/tables/CharacterLooks.h"
 #include "game/entities/appearance/CharacterSheet.h"
 
+class CM2Model;
+
 /**
  * What a component has of a character whose model is of the newer files (CharacterLooks.h), in place of the pictures and
  * the meshes a 3.3.5 character takes from CharSections, CharHairGeosets and CharacterFacialHairStyles.
@@ -24,9 +26,18 @@ struct NewerCharacter {
         bool given = false;
     };
 
+    /// A texture of the model that is one file.
+    struct Picture {
+        /// CharacterTexture::type.
+        uint32_t type = 0;
+        HTEXTURE texture = nullptr;
+    };
+
     const CharacterModelRow* model = nullptr;
     CharacterLook look;
-    /// Another number each time `look.parts` changes, and never one that another character had. 0: no choice was made.
+    /// CharacterLook::parts of what the character shows: those of `look` once it is shown whole.
+    CharacterParts parts;
+    /// Another number each time `parts` changes, and never one that another character had. 0: no choice was made.
     uint32_t partsVersion = 0;
     /// Whether `look` is the one of the present values.
     bool chosen = false;
@@ -35,6 +46,17 @@ struct NewerCharacter {
     /// The skin of a creature that has it whole in a file, with what it wears.
     HTEXTURE baked = nullptr;
     std::vector<Sheet> sheets;
+    /// Those of `look` the model was not given yet.
+    std::vector<Picture> pictures;
+    /// The list of choices `look` was taken with, and the one the character shows whole: CharacterChoices::RevisionOf.
+    uint32_t chosenRevision = 0;
+    uint32_t shownRevision = 0;
+    /// Whether the character was shown whole once.
+    bool shown = false;
+    /// The model of the body the choices ask for in place of the present one, while it is read.
+    CM2Model* nextBody = nullptr;
 
     ~NewerCharacter();
+    void ForgetPictures();
+    void ForgetNextBody();
 };

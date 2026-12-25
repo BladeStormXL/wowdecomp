@@ -181,6 +181,9 @@ enum class Watched : uint8_t {
  */
 Watched Watch(const CreatureModelRow& model, const CM2Model& loaded);
 
+/** Whether Watch has seen that a model cannot be drawn on this map. */
+bool IsNotDrawn(const CreatureModelRow& model);
+
 /** Forgets what Watch has seen: the answers change with the map. Called when the player enters a map. */
 void ForgetMap();
 
