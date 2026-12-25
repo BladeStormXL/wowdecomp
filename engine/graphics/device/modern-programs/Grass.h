@@ -73,8 +73,8 @@ struct GrassSettings {
     float groundEffectDist = 320.0f;
     /// Where the plants start to fade, by a dither, up to groundEffectDist; 0 or less: from the eye on. At
     /// groundEffectDist or past it they end at once, on a line that shows: how long the fade is at least is the caller's
-    /// to hold.
-    float groundEffectFade = 272.0f;
+    /// to hold. The default is chosen, an eighth of the way. The older look fades from 0.85 of groundEffectDist on.
+    float groundEffectFade = 280.0f;
     /// The density of the chunks at groundEffectDist: from thinFrom on, a chunk takes fewer plants the farther it is.
     /// The same as groundEffectDensity or more: no thinning. Counted by GRASS_DENSITY_STEP as well; under one step the
     /// farthest chunks draw nothing.
@@ -207,8 +207,8 @@ struct GrassPlant {
     uint8_t doodad = 0;
     /// When the plant comes as the density grows, under GrassPlanting::density: 0 is the last to go. GrassCount brings a
     /// density down to a whole part of the planted one, of GRASS_DENSITY_STEPS, so the plant is drawn from the first of these
-    /// above this number on. It never falls along the list, and is under GrassPlanting::density: a plant with a lower one than the plant before it is taken to have the same, one
-    /// that is too high the highest.
+    /// above this number on. It never falls along the list, and is under GrassPlanting::density: a plant with a lower one
+    /// than the plant before it is taken to have the same, one that is too high the highest.
     uint8_t density = 0;
     /// Its place in the cell, along the rows and along the columns, 0 to GRASS_CELL_SIDE.
     float down = 0.0f;

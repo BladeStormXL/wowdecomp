@@ -100,7 +100,7 @@ void CheckKinds() {
 void CheckGroundSheet() {
     // Three cells by two, from the cell (2, 1) of its chunk.
     const float heights[12] = { 5.0f, 5.5f, 6.0f, 6.5f, 7.0f, NO_NUMBER, 8.0f, 8.5f, 9.0f, 9.5f, 10.0f, 99.0f };
-    const uint8_t depths[12] = { 0, 21, 42, 84, 255, 1, 2, 3, 4, 5, 6, 7 };
+    const uint8_t depths[12] = { 0, 32, 64, 128, 255, 1, 2, 3, 4, 5, 6, 7 };
     // Cells 0, 2 and 3 of six: the last corner, with its height of 99, is touched by no cell.
     const uint8_t cells[1] = { 0b001101 };
     GroundSheet sheet;
@@ -133,7 +133,7 @@ void CheckGroundSheet() {
     Expect(other.coordinates[0] == (1000.0f - 2 * CELL) * 0.06f && other.coordinates[1] == (2000.0f - 4 * CELL) * 0.06f, "the coordinates are the world place, whatever the origin");
     Expect(first.colour[0] == 1.0f && first.colour[1] == 1.0f && first.colour[2] == 1.0f && first.colour[3] == 1.0f, "the colour of a vertex is white");
     Expect(vertices[0].depth[1] == 0.0f && vertices[1].depth[1] == 0.5f && vertices[2].depth[1] == 1.0f && vertices[3].depth[1] == 1.0f && vertices[4].depth[1] == 1.0f && vertices[0].depth[0] == 0.0f,
-        "the depth share is the byte over 42, 1 at most");
+        "the depth share is the byte over 64, 1 at most");
     Expect(vertices[5].place[2] == 3.0f, "a height that is no number is the level");
 
     const uint16_t wanted[18] = { 0, 1, 5, 0, 5, 4, 2, 3, 7, 2, 7, 6, 4, 5, 9, 4, 9, 8 };
@@ -186,7 +186,7 @@ void CheckGroundSheet() {
     Expect(BuildGroundSheet(hollow, {}, vertices, indices, mesh) && mesh.indices == 0 && mesh.lowest == 4.0f, "a sheet without a cell draws nothing");
 
     WaterValues deep;
-    deep.fullDepth = 84.0f;
+    deep.fullDepth = 128.0f;
     BuildGroundSheet(sheet, deep, vertices, indices, mesh);
     Expect(vertices[2].depth[1] == 0.5f, "the depth at which the far colour is whole is a value");
 }
@@ -436,7 +436,7 @@ void CheckPixelBlock() {
     const Bytes block = Filled(WATER_PIXEL_BLOCK_BYTES, [&](std::span<std::byte> to) { return FillWaterPixel(frame, view, best, liquid, {}, light, to); }, "the pixel block of the water");
     Expect(RowIs(block, 0, -0.0f, -0.6f, 0.8f, 0), "toward the sun, in the world's axes");
     Expect(RowsAreZero(block, 1, 2) && RowsAreZero(block, 6, 7), "no fade of the sun and no second light");
-    Expect(RowIs(block, 3, 0.1f, 0.2f, 0.3f, 0) && RowIs(block, 4, 0.5f, 0.25f, 0.125f, 0) && RowIs(block, 5, 0.5f, 0.25f, 0.125f, 50), "the light of the frame");
+    Expect(RowIs(block, 3, 0.1f, 0.2f, 0.3f, 0) && RowIs(block, 4, 0.5f, 0.25f, 0.125f, 0) && RowIs(block, 5, 0.5f, 0.25f, 0.125f, 64), "the light of the frame");
     Expect(RowIs(block, 8, 0, 0, 0, 0) && RowIs(block, 9, 0, 0, 0, 1) && RowIs(block, 10, 1, 2, 0, 3), "the fogs mixed and the grid");
     // An axis of the world through the view of SomeFrame and its projection.
     Expect(RowIs(block, 16, 0, 0, 1.25f, 1) && RowIs(block, 17, -1.5f, 0, 0, 0) && RowIs(block, 18, 0, 2.5f, 0, 0) && RowIs(block, 19, 0, 0, -0.5f, 0), "from the world around the eye to clip space");

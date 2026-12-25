@@ -130,8 +130,8 @@ struct ModelMaterial {
     /// The flags of the material: 0x1 no light. A caller that wants no light on what multiplies, whatever the file says,
     /// gives it here for those blends: the filling does what is given.
     bool unlit = false;
-    /// 0x2: none of the fogs of the frame or of the group. The grid of lit fog stays: a pass puts it over all that writes a depth whatever its flags, so the batches that
-    /// read it themselves do as well.
+    /// 0x2: none of the fogs of the frame or of the group. The grid of lit fog stays: a pass puts it over all that writes a
+    /// depth whatever its flags, so the batches that read it themselves do as well.
     bool unfogged = false;
     /// 0x1000: the edge fades where it comes near what is behind it. Blended batches alone. The records of
     /// the files that say how it fades name materials with this flag and no other.

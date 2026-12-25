@@ -182,7 +182,7 @@ static_assert(FieldCount<ModelKind>() == 12 && FieldCount<ModelQuality>() == 10)
 static_assert(FieldCount<SceneWays>() == 2 && FieldCount<SunCasterKind>() == 5);
 static_assert(FieldCount<PassSettings>() == 14);
 static_assert(FieldCount<FogSettings>() == 11 && FieldCount<FogInputs>() == 6 && FieldCount<FogBody>() == 27);
-static_assert(FieldCount<SkySettings>() == 8 && FieldCount<SkyInputs>() == 8 && FieldCount<SkyBox>() == 4 && FieldCount<SkyPlanet>() == 7);
+static_assert(FieldCount<SkySettings>() == 8 && FieldCount<SkyInputs>() == 9 && FieldCount<SkyBox>() == 4 && FieldCount<SkyPlanet>() == 7);
 static_assert(FieldCount<GrassSettings>() == 8 && FieldCount<GrassWays>() == 2 && FieldCount<GrassLampInputs>() == 5);
 static_assert(FieldCount<WaterSettings>() == 4 && FieldCount<WaterHas>() == 2);
 

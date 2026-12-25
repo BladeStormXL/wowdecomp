@@ -363,7 +363,7 @@ void CheckPlanting() {
 
 void CheckSettings() {
     GrassSettings settings;
-    Expect(HasGrass(settings) && GrassFadeStart(settings) == 272.0f && GrassFadeEnd(settings) == 320.0f, "the defaults");
+    Expect(HasGrass(settings) && GrassFadeStart(settings) == 280.0f && GrassFadeEnd(settings) == 320.0f, "the defaults");
 
     GrassSettings off = settings;
     off.groundEffectDensity = 0;
@@ -510,7 +510,7 @@ void CheckBlocks() {
     // The fade.
     {
         const Bytes fade = Filled(GRASS_FADE_BYTES, [&](std::span<std::byte> to) { return FillGrassFade({}, to); }, "the fade");
-        Expect(RowIsNear(fade, 0, -1.0f / 48.0f, 320.0f / 48.0f, 0.0f, 0.0f), "the fade of the defaults");
+        Expect(RowIsNear(fade, 0, -1.0f / 40.0f, 8.0f, 0.0f, 0.0f), "the fade of the defaults");
         // What is drawn: all of a plant at the start, nothing at the end.
         const auto drawn = [&](const Bytes& block, float distance) { return std::clamp(distance * FloatAt(block, 0, 0) + FloatAt(block, 0, 1), 0.0f, 1.0f); };
         GrassSettings raid;

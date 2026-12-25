@@ -20,8 +20,8 @@
 //         the copy of the scene                 WaterStep::CopyScene, before the fog over the screen
 //     6   the fog over the screen
 //     7   blended things beyond the surface, the sheets (WaterStep::Draw, far ones first), then the blended things on
-//         the side of the eye: the order of the older client. Seen from under, the two sides swap. A caller that
-//         does not split its blended things draws the sheets first.
+//         the side of the eye. Seen from under, the two sides swap. An advice: nothing here depends on it, and a caller
+//         that wants an older look draws in the order it had. One that does not split its blended things draws the sheets first.
 //
 // Every pixel program of this water reads two pictures of the screen: the colours behind it and the depth along the
 // view. None goes without them. A choice that does without the copy, or without the depth, binds a flat picture in its
@@ -141,10 +141,10 @@ struct WaterValues {
     float secondSpeed = 0.001f;
     /// A guess: tiles a second for a flow speed of 1: both layers, and the foam with them, glide along the flow direction.
     float flowScale = 1.0f / 533.33333f;
-    /// Deduced from the older client: how sharp the glint of the sun is. Held at 1 or more.
-    float glintPower = 50.0f;
-    /// Deduced from the older client for rivers, a guess for oceans: the depth byte at which the far colour is whole.
-    float fullDepth = 42.0f;
+    /// Chosen: how sharp the glint of the sun is. Held at 1 or more. The older look has 50.
+    float glintPower = 64.0f;
+    /// Chosen: the depth byte at which the far colour is whole, a quarter of the greatest. The older look has 42 for rivers.
+    float fullDepth = 64.0f;
     /// A guess: the depth share of the liquid of buildings, which has no depth bytes. 1 is the far colour.
     float buildingDepth = 1.0f;
 };
