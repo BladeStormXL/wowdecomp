@@ -708,7 +708,7 @@ void CMissileCollision::ComputeHitSpheres(CAaSphere* spheres) {
 void CGUnit_C::CorrectTrajectoryOfPendingMissiles(uint8_t castId, const C3Vector* impact, float pitch, float speed, float time) {
     uint32_t now = FrameTime::s_curTimeMs;
 
-    for (CMissile* missile = this->m_missileList; missile; missile = missile->m_next) {
+    for (CMissile* missile = this->Effects().m_missileList; missile; missile = missile->m_next) {
         if (missile->m_castID == castId) {
             missile->m_castTime = now;
             missile->m_impactPos = *impact;
@@ -1353,7 +1353,7 @@ void CGUnit_C::SetMissileTrajectoryTargetingSpell(uint32_t spellId) {
 }
 
 void CGUnit_C::OnRemoteMissileTrajectoryCollision(MissileCollisionData* data) {
-    for (CMissile* missile = this->m_missileList; missile; missile = missile->m_next) {
+    for (CMissile* missile = this->Effects().m_missileList; missile; missile = missile->m_next) {
         if (missile->m_caster == data->m_casterGuid && missile->m_castID == data->m_castID) {
             missile->SetRemoteCollisionPos(data->m_position);
         }

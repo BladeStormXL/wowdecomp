@@ -9,6 +9,7 @@
 #include "engine/ui/frames/CSimpleTop.h"
 #include "engine/ui/script/FrameScript.h"
 #include "engine/ui/xml/LoadXML.h"
+#include "engine/ui/xml/LoadListener.h"
 #include "engine/ui/xml/XMLTree.h"
 #include "engine/storm/storm.h"
 #include "engine/math/geometry/CRect.h"
@@ -63,7 +64,9 @@ void CScriptRegion::LoadXML_Animations(XMLNode* node, CStatus* status) {
         return;
     }
 
-    for (XMLNode* child = animations->m_child; child; child = child->m_next) {
+    LoadListener::Life life(this);
+
+    for (XMLNode* child = animations->m_child; child && !life.Gone(); child = child->m_next) {
         if (SStrCmpI(child->m_name.m_str, "AnimationGroup", STORM_MAX_STR)) {
             const char* name = this->GetName();
             status->Add(STATUS_WARNING, "%s %s: Unknown child node in %s element: %s", this->GetObjectTypeName(), name ? name : "<unnamed>", animations->m_name.m_str, child->m_name.m_str);

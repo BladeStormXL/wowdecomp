@@ -7,6 +7,7 @@
 #include "engine/storm/storm.h"
 #include "game/data/records/VehicleSeatRec.h"
 #include "game/world/time/FrameTime.h"
+#include "game/ecs/Ecs.h"
 #include "game/entities/units/Unit_C.h"
 #include "game/entities/vehicles/Vehicle_C.h"
 #include "game/entities/manager/ObjectMgrClient.h"
@@ -134,6 +135,17 @@ float CVehiclePassenger_C::GetLockedWorldFacing() const {
 CVehiclePassenger_C::CVehiclePassenger_C() = default;
 
 void CVehiclePassenger_C::Free() {
+    // Port: the entity of the unit owns the passenger when there is one, and frees it through ReturnToPool.
+    uint64_t entity = this->m_unit ? this->m_unit->m_entity : 0;
+
+    if (entity && Ecs::BoxOf(entity, Ecs::BOX_PASSENGER) == this) {
+        Ecs::BoxRelease(entity, Ecs::BOX_PASSENGER);
+    } else {
+        this->ReturnToPool();
+    }
+}
+
+void CVehiclePassenger_C::ReturnToPool() {
     if (this == s_headPassenger) {
         s_headPassenger = this->m_next;
 
@@ -574,6 +586,12 @@ CVehiclePassenger_C* CVehiclePassenger_C::Alloc(CGUnit_C* unit) {
     } else {
         passenger->m_next = head;
         head->m_prev = passenger;
+    }
+
+    if (unit->m_entity) {
+        bool attached = Ecs::BoxAttach(unit->m_entity, Ecs::BOX_PASSENGER, passenger);
+        STORM_ASSERT(attached);
+        static_cast<void>(attached);
     }
 
     return passenger;

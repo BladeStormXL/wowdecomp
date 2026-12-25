@@ -11,6 +11,7 @@
 #include "game/extensions/Tables.h"
 #include "third-party/lua-5.1/src/lua.h"
 
+class FrameScript_Object;
 struct lua_TValue;
 
 namespace ExtensionTables {
@@ -89,6 +90,11 @@ namespace ExtensionTables {
         return found;
     }
 
+    // The call of a function of "xml" that runs, the innermost one; null when none does. It is put back with the taint,
+    // so that no script error leaves one that is over.
+    struct XmlCall;
+    extern XmlCall* g_xmlCall;
+
     // The code of the client, for pushes and writes: the taint is set aside and, in the same time, no finalizer runs,
     // since the collector is stopped. What is pushed is clean, and no script of an addon runs without its taint.
     // Uses nest. `L` is the script context, or null when there is none.
@@ -97,6 +103,7 @@ namespace ExtensionTables {
         uintptr_t threshold;
         lua_State* L;
         int depth;
+        XmlCall* xmlCall;
     };
 
     Aside AsideBegin(lua_State* L);
@@ -109,6 +116,9 @@ namespace ExtensionTables {
     // Runs fn(user) between AsideBegin and AsideEnd. A script error that crosses it is caught, all is put back as
     // found, and the error goes on its way.
     void RunAside(void (*fn)(void* user), void* user);
+    // Runs fn(user) with the script errors raised on any state that runs, the context or a coroutine, caught here: false
+    // when one was, with its text, and every state as found. Inside RunAside.
+    bool CatchEverywhere(void (*fn)(void* user), void* user, std::string& text);
     // Calls a function of the DLL for Lua, on the state Lua gave. On a coroutine a script error that crosses the call
     // is caught, all is put back as found at the call, and the error goes on its way.
     int CallHost(lua_State* L, ext_lua_fn fn, void* user);
@@ -154,7 +164,13 @@ namespace ExtensionTables {
     extern const ext_net_api g_net;
     extern const ext_files_api g_files;
     extern const ext_widgets_api g_widgets;
+    // The number of the table "widgets" for an object, a new one the first time; 0 for null and when none is left.
+    uint64_t WidgetNumber(FrameScript_Object* object);
+    // The object of such a number; null once it is destroyed.
+    FrameScript_Object* WidgetObject(uint64_t number);
+
     extern const ext_objects_api g_objects;
+    extern const ext_xml_api g_xml;
     extern const ext_progress_api g_progress;
     extern const ext_shaders_api g_shaders;
 
@@ -166,6 +182,8 @@ namespace ExtensionTables {
     void WidgetsPublish();
     void WidgetsForget();
     void ObjectsForget();
+    void XmlPublish();
+    void XmlForget();
 
     // The script context has closed: what was kept of it, functions, widgets and objects, is forgotten.
     void KeptContextClosed();

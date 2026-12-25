@@ -1,3 +1,4 @@
+#include <algorithm>
 #include <cstdint>
 #include <cstdlib>
 #include <cstring>
@@ -206,10 +207,41 @@ void CM2Cache::Destroy() {
     this->m_initialized = 0;
 }
 
+static uint32_t HashName(const char* name) {
+    uint32_t hash = 0;
+
+    for (const char* c = name; *c; c++) {
+        hash = *c + 19 * hash;
+    }
+
+    return hash;
+}
+
+CM2Shared* CM2Cache::FindByName(const char* name) const {
+    const uint32_t hash = HashName(name);
+    CM2Shared* first = nullptr;
+
+    for (CM2Shared* shared : this->m_shared) {
+        for (; shared; shared = shared->m_next) {
+            if (shared->m_fileNameHash == hash && !strcmp(shared->m_fileNameWithoutPath, name) && (!first || shared->m_number < first->m_number)) {
+                first = shared;
+            }
+        }
+    }
+
+    return first;
+}
+
+static const char* WithoutFolder(const char* path) {
+    const char* folderEnd = strrchr(path, '\\');
+    return folderEnd ? folderEnd + 1 : path;
+}
+
 CM2Shared* CM2Cache::CreateShared(const char* name, uint32_t flags) {
     char path[260];
     SStrCopy(path, name, sizeof(path));
     SStrLower(path);
+    std::replace(path, path + strlen(path), '/', '\\');
 
     char* ext = strrchr(path, '.');
 
@@ -240,47 +272,22 @@ CM2Shared* CM2Cache::CreateShared(const char* name, uint32_t flags) {
         *ext = '.';
     }
 
-    uint32_t fullPath = flags & M2_MODEL_CREATE_FLAG_HASH_FULL_PATH;
-    char* key;
-
-    if (fullPath) {
-        key = path;
-    } else {
-        key = ext;
-
-        if (ext > path) {
-            while (true) {
-                if (*key == '\\' || *key == '/') {
-                    key++;
-                    break;
-                }
-
-                if (--key <= path) {
-                    break;
-                }
-            }
-        }
-    }
-
-    uint32_t hash = 0;
-
-    for (const char* c = key; *c; c++) {
-        hash = *c + 19 * hash;
-    }
+    // By its whole path: files of several folders have the same name.
+    const uint32_t hash = HashName(path);
 
     CM2Shared** link = &this->m_shared[hash % (sizeof(this->m_shared) / sizeof(this->m_shared[0]))];
     int32_t cmp = 1;
 
     for (CM2Shared* shared = *link; shared; link = &shared->m_next, shared = shared->m_next) {
-        if (shared->m_fileNameHash < hash) {
+        if (shared->m_pathHash < hash) {
             continue;
         }
 
-        if (shared->m_fileNameHash > hash) {
+        if (shared->m_pathHash > hash) {
             break;
         }
 
-        cmp = strcmp(fullPath ? shared->m_fileName : shared->m_fileNameWithoutPath, key);
+        cmp = strcmp(shared->m_fileName, path);
 
         if (cmp >= 0) {
             break;
@@ -295,6 +302,12 @@ CM2Shared* CM2Cache::CreateShared(const char* name, uint32_t flags) {
     SFileImpl* file;
 
     if (!SFile::OpenEx(nullptr, path, (flags & M2_MODEL_CREATE_FLAG_DIRECT_ACCESS) != 0, &file)) {
+        // Some names of the game's files have a wrong folder.
+        if (CM2Shared* const other = this->FindByName(WithoutFolder(path))) {
+            other->AddRef();
+            return other;
+        }
+
         DebugLog("Model2: File not found: %s\n", path);
         return nullptr;
     }
@@ -307,22 +320,10 @@ CM2Shared* CM2Cache::CreateShared(const char* name, uint32_t flags) {
     }
 
     strcpy(shared->m_fileName, path);
-    shared->m_fileNameHash = hash;
+    shared->m_fileNameWithoutPath = WithoutFolder(shared->m_fileName);
+    shared->m_pathHash = hash;
+    shared->m_fileNameHash = HashName(shared->m_fileNameWithoutPath);
     shared->m_number = ++this->m_sharedCreated;
-    shared->m_fileNameWithoutPath = strrchr(shared->m_fileName, '.');
-
-    if (shared->m_fileNameWithoutPath > shared->m_fileName) {
-        while (true) {
-            if (*shared->m_fileNameWithoutPath == '\\' || *shared->m_fileNameWithoutPath == '/') {
-                shared->m_fileNameWithoutPath++;
-                break;
-            }
-
-            if (--shared->m_fileNameWithoutPath <= shared->m_fileName) {
-                break;
-            }
-        }
-    }
 
     // The load has its name from the file.
     if (!shared->Load(file, flags & M2_MODEL_CREATE_FLAG_DIRECT_ACCESS, &boundingBox)) {

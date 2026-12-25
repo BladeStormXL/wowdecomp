@@ -6,6 +6,7 @@
 #include "engine/base/Profile.h"
 #include "engine/ui/script/FrameScript.h"
 #include "engine/ui/script/FrameScript_Object.h"
+#include "engine/ui/xml/LoadListener.h"
 #include "engine/base/Status.h"
 #include "engine/blizzard-core/files/SFile2-Core.h"
 #include "engine/platform/TimeManager.h"
@@ -806,6 +807,8 @@ int32_t FrameScript_ExecuteBuffer(const char* buffer, size_t bytes, const char* 
     return 1;
 }
 
+char* (*LoadListener::g_source)(const char* file, const char* text, size_t size, size_t* otherSize);
+
 int32_t FrameScript_ExecuteFile(const char* filename, const char* wrapper, MD5_CTX* md5, CStatus* status) {
     const char* path = filename;
     char normalized[260];
@@ -854,7 +857,14 @@ int32_t FrameScript_ExecuteFile(const char* filename, const char* wrapper, MD5_C
         MD5Update(md5, static_cast<const uint8_t*>(data), bytes);
     }
 
-    int32_t result = FrameScript_ExecuteBuffer(static_cast<const char*>(data), bytes, chunkname, status, wrapper);
+    size_t otherBytes = 0;
+    char* other = LoadListener::g_source ? LoadListener::g_source(path, static_cast<const char*>(data), bytes, &otherBytes) : nullptr;
+    int32_t result = FrameScript_ExecuteBuffer(other ? other : static_cast<const char*>(data), other ? otherBytes : bytes, chunkname, status, wrapper);
+
+    if (other) {
+        SMemFree(other, __FILE__, __LINE__, 0);
+    }
+
     SFile::Unload(data);
 
     return result;

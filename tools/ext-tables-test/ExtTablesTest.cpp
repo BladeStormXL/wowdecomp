@@ -21,6 +21,7 @@
 #include "engine/ui/frames/CScriptRegion.h"
 #include "engine/ui/regions/CSimpleFont.h"
 #include "engine/ui/script/FrameScript.h"
+#include "engine/ui/xml/LoadListener.h"
 #include "game/ecs/Ecs.h"
 #include "game/extensions/Common.h"
 #include "game/network/Types.h"
@@ -33,6 +34,7 @@
 #undef protected
 #include "game/network/client-services/ClientServices.h"
 #include "tools/ext-tables-test/Checks.h"
+#include "tools/ext-tables-test/Scripts.h"
 #include <winsock2.h>
 #include <filesystem>
 #include <functional>
@@ -49,8 +51,7 @@ static void ClientLog(const char* name, int32_t level, const char* text) {
     s_log.push_back(std::string(name ? name : "client") + " " + text);
 }
 
-// How many lines of the log hold `text`.
-static int Logged(const char* text) {
+int Logged(const char* text) {
     int count = 0;
 
     for (const std::string& line : s_log) {
@@ -60,7 +61,11 @@ static int Logged(const char* text) {
     return count;
 }
 
-static void PrintLog(const char* text) {
+void ClearLog() {
+    s_log.clear();
+}
+
+void PrintLog(const char* text) {
     for (const std::string& line : s_log) {
         if (line.find(text) != std::string::npos) {
             printf("    %s\n", line.c_str());
@@ -81,15 +86,15 @@ static bool Load() {
 
 // ---- Scripts
 
-static void Run(const char* source, const char* taint = nullptr) {
+void Run(const char* source, const char* taint) {
     FrameScript_Execute(source, "test", taint);
 }
 
-static void Run(const std::string& source, const char* taint = nullptr) {
+void Run(const std::string& source, const char* taint) {
     Run(source.c_str(), taint);
 }
 
-static double Number(const char* name) {
+double Number(const char* name) {
     lua_State* L = FrameScript_GetContext();
     ExtensionTables::Taint found = ExtensionTables::TaintSetAside();
     lua_getglobal(L, name);
@@ -99,7 +104,7 @@ static double Number(const char* name) {
     return value;
 }
 
-static std::string String(const char* name) {
+std::string String(const char* name) {
     lua_State* L = FrameScript_GetContext();
     ExtensionTables::Taint found = ExtensionTables::TaintSetAside();
     lua_getglobal(L, name);
@@ -111,7 +116,7 @@ static std::string String(const char* name) {
     return value;
 }
 
-static bool SameTaint(const ExtensionTables::Taint& a, const ExtensionTables::Taint& b) {
+bool SameTaint(const ExtensionTables::Taint& a, const ExtensionTables::Taint& b) {
     return a.tainted == b.tainted && a.expected == b.expected && a.closure == b.closure;
 }
 
@@ -172,7 +177,7 @@ static void PushUntilFinalizer(void* user) {
 
 static const char* s_tocBytes = "## Probe table of contents\r\nProbe.lua\r\n";
 
-static void WriteFile(const std::string& path, const char* text) {
+void WriteFile(const std::string& path, const char* text) {
     FILE* file = fopen(path.c_str(), "wb");
 
     if (file) {
@@ -316,8 +321,7 @@ static int WatchedCall(uint64_t kept, int (*push)(void* state, void* user), void
     return result;
 }
 
-// The function of a global, kept by the code of the client.
-static uint64_t KeepGlobal(const char* name) {
+uint64_t KeepGlobal(const char* name) {
     lua_State* L = FrameScript_GetContext();
     ExtensionTables::Taint found = ExtensionTables::TaintSetAside();
     lua_getglobal(L, name);
@@ -333,8 +337,7 @@ static int PushTwo(void* state, void*) {
     return 2;
 }
 
-// The taint of the code that runs, by its name.
-static int ClientTaint(lua_State* L) {
+int ClientTaint(lua_State* L) {
     const char* taint = lua_tainted;
     lua_pushstring(L, taint ? taint : "none");
     return 1;
@@ -447,7 +450,7 @@ static void DeleteOutOfContext(T* object) {
     delete object;
 }
 
-static uint64_t WidgetOfGlobal(const char* name) {
+uint64_t WidgetOfGlobal(const char* name) {
     lua_State* L = FrameScript_GetContext();
     ExtensionTables::Taint found = ExtensionTables::TaintSetAside();
     lua_getglobal(L, name);
@@ -470,7 +473,7 @@ static bool DeadWidget(uint64_t widget) {
 static int s_gcRan;
 
 // What the finalizers of the test call, to be counted without a read of Lua.
-static int ClientGcCount(lua_State*) {
+int ClientGcCount(lua_State*) {
     s_gcRan++;
     return 0;
 }
@@ -516,20 +519,19 @@ static void RunThunk(lua_State*, void* user) {
     (*static_cast<std::function<void()>*>(user))();
 }
 
-// The Lua of the context without memory: every block that would grow is refused, until it is put back.
 static lua_Alloc s_alloc;
 
 static void* RefuseBlock(void* user, void* block, size_t before, size_t size) {
     return size > before ? nullptr : s_alloc(user, block, before, size);
 }
 
-static void MemoryOut() {
+void MemoryOut() {
     global_State* g = G(FrameScript_GetContext());
     s_alloc = g->frealloc;
     g->frealloc = RefuseBlock;
 }
 
-static void MemoryBack() {
+void MemoryBack() {
     global_State* g = G(FrameScript_GetContext());
 
     if (g->frealloc == RefuseBlock) {
@@ -553,9 +555,7 @@ static void FirstProtectCall(lua_State*, void* user) {
     first->results = ExtensionTables::g_lua.protect(first->state, 0, FirstProtectBody, first);
 }
 
-// Calls `call` with the finalizer due: nothing is raised, no finalizer runs inside, frames, stack, taint and
-// threshold are as found; the finalizer then runs once, later.
-static void Armed(const char* name, const char* finalizer, const std::function<void()>& call) {
+void Armed(const char* name, const char* finalizer, const std::function<void()>& call) {
     lua_State* L = FrameScript_GetContext();
     s_gcRan = 0;
     bool armed = Arm(L, finalizer);
@@ -1243,7 +1243,16 @@ static void WriteDamagedArchive(const char* path) {
     }
 }
 
+// An error the client would show in a window, a failed assertion among them: said here, and the test is over.
+static int32_t STORMAPI ErrorEnds(uint32_t, const char* error, const char* file, int32_t line, const char* description) {
+    printf("  FAIL %s, %s line %d: %s\nRESULT FAIL: stopped by an error of the client\n", error, file ? file : "no file", line, description);
+    fflush(stdout);
+    TerminateProcess(GetCurrentProcess(), 3);
+    return 0;
+}
+
 int wmain(int argc, wchar_t** argv) {
+    SErrRegisterHandler(ErrorEnds);
     wchar_t self[MAX_PATH];
     GetModuleFileNameW(nullptr, self, MAX_PATH);
     s_folder = self;
@@ -1345,7 +1354,7 @@ int wmain(int argc, wchar_t** argv) {
         CHECK(Logged("ok progress start") == 1 && Logged("ok shaders start") == 1);
         // It leaves one open.
         CHECK(ProgressWindows() == 1);
-        CHECK(Logged("ok lua size and version") == 1 && Logged("ok lua: the first 216 bytes too") == 1 && Logged("ok objects size and version") == 1 && Logged("ok interface size and version") == 1 && Logged("ok net size and version") == 1 && Logged("ok files size and version") == 1);
+        CHECK(Logged("ok lua size and version") == 1 && Logged("ok lua: the first 216 bytes too") == 1 && Logged("ok objects size and version") == 1 && Logged("ok xml size and version") == 1 && Logged("ok interface size and version") == 1 && Logged("ok net size and version") == 1 && Logged("ok files size and version") == 1);
         CHECK(Logged("start state=0 connected=0 first=1311") == 1);
         CHECK(Logged("ok register the functions") == 1);
         CHECK(Logged("ok objects: ") == 7 && Logged("ok objects: none without a script context") == 1 && Logged("ok names with a dot out of place answer 0") == 1 && Logged("ok an entry of a global that will be no table") == 1);
@@ -3164,6 +3173,7 @@ int wmain(int argc, wchar_t** argv) {
 
     ProgressCases();
     ShaderCases();
+    XmlCases();
     CHECK(ProgressWindows() == 1);
 
     Case("every function from another thread does nothing");
@@ -3218,6 +3228,7 @@ int wmain(int argc, wchar_t** argv) {
         CHECK(Logged("stage 3 secure=1") == 1 && probeObject->m_handle == 0);
         delete probeObject;
         CHECK(Logged("ok progress closing") == 1 && Logged("ok shaders closing") == 1);
+        CHECK(!LoadListener::g_elements && !LoadListener::g_parsed && !LoadListener::g_source);
         // The window the DLL opened at its start, and the one it opened during the call.
         CHECK(ProgressWindows() == 0);
         CHECK(!ExtensionTables::g_eventNames && !ExtensionTables::g_loadWork && !ExtensionTables::g_characterCreate && !NetClient::s_unknownMessageHandler);

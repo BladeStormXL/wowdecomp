@@ -4,6 +4,7 @@
 #include <cstring>
 #include <new>
 #include <typeinfo>
+#include <vector>
 #include "engine/ui/xml/FrameXML.h"
 #include "engine/blizzard-core/files/SFile2-Core.h"
 #include "engine/ui/frames/CLayoutFrame.h"
@@ -22,10 +23,17 @@
 #include "engine/ui/widgets/CSimpleSlider.h"
 #include "engine/ui/widgets/CSimpleStatusBar.h"
 #include "engine/ui/script/FrameScript.h"
+#include "engine/ui/xml/LoadListener.h"
 #include "engine/ui/xml/XMLTree.h"
 #include "engine/storm/storm.h"
 #include "engine/storm/crypto/MD5.h"
 #include "third-party/lua-5.1/src/lua.h"
+
+namespace LoadListener {
+    bool g_elements;
+    Elements g_calls;
+    void (*g_parsed)(const char* file, XMLNode* root);
+}
 
 static CFrameXMLStatus s_frameXMLStatus;
 
@@ -40,6 +48,9 @@ static void (*s_progressCallback)(float progress, void* param);
 static int32_t s_debugLevel;
 
 static TSHashTable<HashedNode, HASHKEY_STRI> s_virtualNodes;
+
+/** The nodes that are busy, the outermost first. */
+static std::vector<HashedNode*> s_busyNodes;
 
 static TSHashTable<FrameFactoryNode, HASHKEY_STRI> s_factories;
 
@@ -188,9 +199,39 @@ HashedNode::~HashedNode() {
     if (this->node) {
         delete this->node;
     }
+
+    if (this->replacement) {
+        delete this->replacement;
+    }
+}
+
+/** Releases the busy nodes down to `depth`, the innermost first. */
+static void ReleaseHashNodes(int32_t depth) {
+    XMLNode* replaced = nullptr;
+
+    while (s_busyNodes.size() > static_cast<size_t>(depth)) {
+        HashedNode* hashed = s_busyNodes.back();
+        s_busyNodes.pop_back();
+        hashed->busy = false;
+
+        if (hashed->replacement) {
+            hashed->node->m_next = replaced;
+            replaced = hashed->node;
+            hashed->node = hashed->replacement;
+            hashed->taint = nullptr;
+            hashed->replacement = nullptr;
+        }
+    }
+
+    lua_hostdepth = static_cast<int32_t>(s_busyNodes.size());
+
+    // Last, once all is in place: a node gives its compiled script back to the Lua. It deletes the next one too.
+    delete replaced;
 }
 
 void FrameXML_FreeHashNodes() {
+    s_busyNodes.clear();
+    lua_hostdepth = 0;
     s_virtualNodes.InternalClear(0);
 }
 
@@ -208,7 +249,14 @@ XMLNode* FrameXML_AcquireHashNode(const char* name, const char*& taint, bool& lo
 
     locked = hashed->busy;
     taint = hashed->taint;
-    hashed->busy = true;
+
+    if (!locked) {
+        hashed->busy = true;
+        s_busyNodes.push_back(hashed);
+        // A script error that jumps over the release is followed by this one.
+        lua_hostdepth = static_cast<int32_t>(s_busyNodes.size());
+        lua_hostunwind = ReleaseHashNodes;
+    }
 
     return hashed->node;
 }
@@ -216,7 +264,13 @@ XMLNode* FrameXML_AcquireHashNode(const char* name, const char*& taint, bool& lo
 void FrameXML_ReleaseHashNode(const char* name) {
     HashedNode* hashnode = s_virtualNodes.Ptr(name);
     STORM_ASSERT(hashnode);
-    hashnode->busy = false;
+
+    for (size_t depth = s_busyNodes.size(); depth > 0; depth--) {
+        if (s_busyNodes[depth - 1] == hashnode) {
+            ReleaseHashNodes(static_cast<int32_t>(depth - 1));
+            break;
+        }
+    }
 }
 
 void CFrameXMLStatus::Add(STATUS_TYPE severity, const char* format, ...) {
@@ -269,19 +323,13 @@ CSimpleFrame* FrameXML_CreateFrame(XMLNode* node, CSimpleFrame* parent, CStatus*
                     break;
                 }
 
-                HashedNode* hashed = s_virtualNodes.Ptr(inheritName);
+                const char* taint;
+                bool locked;
+                current = FrameXML_AcquireHashNode(inheritName, taint, locked);
 
-                if (hashed) {
-                    current = hashed->node;
-                    bool locked = hashed->busy;
-                    hashed->busy = true;
-
-                    if (current && !locked) {
-                        parentName = current->GetAttributeByName("parent");
-                        FrameXML_ReleaseHashNode(inheritName);
-                    }
-                } else {
-                    current = nullptr;
+                if (current && !locked) {
+                    parentName = current->GetAttributeByName("parent");
+                    FrameXML_ReleaseHashNode(inheritName);
                 }
             } while (inheritName[0]);
 
@@ -315,7 +363,11 @@ CSimpleFrame* FrameXML_CreateFrame(XMLNode* node, CSimpleFrame* parent, CStatus*
     }
 
     frame->PreLoadXML(node, status);
-    frame->LoadXML(node, status);
+
+    if (!LoadListener::Level(frame, node, status)) {
+        return nullptr;
+    }
+
     frame->PostLoadXML(node, status);
 
     return frame;
@@ -325,20 +377,26 @@ void FrameXML_StoreHashNode(XMLNode* node, const char* name, const char* taint, 
     HashedNode* hashed = s_virtualNodes.Ptr(name);
 
     if (hashed) {
-        if (!hashed->taint || taint) {
+        if (!hashed->taint || taint || hashed->replacement) {
             status->Add(STATUS_WARNING, "Virtual object named %s already exists", name);
             return;
         }
 
-        if (hashed->node) {
+        // The nodes of one that is being loaded are read up to the end of the load.
+        if (hashed->busy) {
+            hashed->replacement = node;
+        } else {
             delete hashed->node;
         }
     } else {
         hashed = s_virtualNodes.New(name, 0, 0);
     }
 
-    hashed->node = node;
-    hashed->taint = taint;
+    if (!hashed->replacement) {
+        hashed->node = node;
+        hashed->taint = taint;
+    }
+
     node->Detach();
 
     if (s_debugLevel > 0) {
@@ -417,6 +475,10 @@ int32_t FrameXML_ProcessFile(const char* filename, const char* wrapper, MD5_CTX*
 
     if (!tree) {
         return 0;
+    }
+
+    if (LoadListener::g_parsed) {
+        LoadListener::g_parsed(filename, XMLTree_GetRoot(tree));
     }
 
     CStatus fileStatus;

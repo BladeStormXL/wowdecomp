@@ -387,7 +387,7 @@ enum AI_REACTION : uint32_t {
     NUM_AI_REACTIONS = 5,
 };
 
-// CGUnit_C::OnAiReaction reaction, also kept as m_reactionSoundPriority (a playing sound is only
+// CGUnit_C::OnAiReaction reaction, also kept as UnitSound::m_reactionPriority (a playing sound is only
 // replaced by a higher value). Named after the CreatureSoundData field each one plays.
 enum AI_REACTION_SOUND : int32_t {
     AI_REACTION_SOUND_AGGRO = 0,
