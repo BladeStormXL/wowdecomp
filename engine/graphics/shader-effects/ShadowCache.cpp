@@ -100,6 +100,10 @@ static const float MAP_DEPTHS = 3999.0f;
 /// Maps larger than this are made only when the card has room for this many images of their size.
 static const uint32_t LARGE_MAP_SIZE = 2048;
 static const uint64_t LARGE_MAP_IMAGES = 10;
+/// The card did not take a target while the maps were larger than LARGE_MAP_SIZE: they stay at that size until the client ends.
+static bool s_largeMapsRefused = false;
+/// GxVideoMemory::targetsOffCard when the maps were made.
+static uint32_t s_targetsOffCard = 0;
 
 static void ShadowCacheTextureCallback(EGxTexCommand command, uint32_t width, uint32_t height, uint32_t depth, uint32_t mipLevel, void* userArg, uint32_t& texelStrideInBytes, const void*& texels) {
 }
@@ -856,9 +860,11 @@ void CShadowCache::Init() {
         const uint64_t side = CShadowCache::s_shadowSize;
         const uint64_t needed = LARGE_MAP_IMAGES * side * side * sizeof(uint32_t);
 
-        if (side > LARGE_MAP_SIZE && memory.budget && (memory.isShort || memory.used + needed > memory.budget)) {
+        if (side > LARGE_MAP_SIZE && (s_largeMapsRefused || (memory.budget && (memory.isShort || memory.used + needed > memory.budget)))) {
             CShadowCache::s_shadowSize = LARGE_MAP_SIZE;
         }
+
+        s_targetsOffCard = memory.targetsOffCard;
     } else if (CShadowCache::s_shadowMode >= SHADOW_HIGH || CShadowCache::s_shadowMode == SHADOW_MEDIUM) {
         CShadowCache::s_shadowSize = 2048;
     }
@@ -955,6 +961,13 @@ void CShadowCache::Init() {
 }
 
 int32_t CShadowCache::Update(const C3Vector& pos, BOOL useCullFrustum) {
+    // A target that found no room on the card while the maps are the largest: they are what is given back, once and for good.
+    if (CShadowCache::s_shadowSize > LARGE_MAP_SIZE && !CShadowCache::s_recreateTextures && g_theGxDevicePtr->m_videoMemory.targetsOffCard != s_targetsOffCard) {
+        CGxDevice::Log("Shadows: the card has no room for maps of %u, they are %u wide from now on", CShadowCache::s_shadowSize, LARGE_MAP_SIZE);
+        s_largeMapsRefused = true;
+        CShadowCache::s_recreateTextures = 1;
+    }
+
     int32_t recreate = CShadowCache::s_recreateTextures;
     uint32_t frame = 0;
 

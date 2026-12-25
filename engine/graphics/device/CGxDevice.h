@@ -90,6 +90,8 @@ struct GxVideoMemory {
     uint32_t looks = 0;
     /// The milliseconds during which frames were made, at the last look.
     uint32_t clock = 0;
+    /// How many targets the memory of the card did not take, since the client started.
+    uint32_t targetsOffCard = 0;
     /// There is little left: what the picture does without is not kept.
     bool isShort = false;
     /// The window has the focus: without it the budget may be low for as long as another program is in front.

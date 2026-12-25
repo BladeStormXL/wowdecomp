@@ -90,6 +90,8 @@ class Context {
     /// For a test: whether an object is to be refused, by the name it is created with, as by a driver without memory.
     std::function<bool(const char* name)> m_refuses;
 #endif
+    /// How many targets the memory of the card did not take since the client started: they are in the memory of the system, or missing.
+    static uint32_t TargetsOffCard();
     bool Refuses([[maybe_unused]] const char* name) const {
 #ifdef WOWDECOMP_DEBUG_FEATURES
         return name && this->m_refuses && this->m_refuses(name);
@@ -173,9 +175,10 @@ class Context {
      *
      * @param allocation  what `create` makes it with
      * @param onCard  it belongs in the memory of the card
+     * @param wasRefused  set when the memory of the card did not take it, if given
      */
     template<typename Function>
-    VkResult Allocate(VmaAllocationCreateInfo& allocation, bool onCard, Function&& create);
+    VkResult Allocate(VmaAllocationCreateInfo& allocation, bool onCard, Function&& create, bool* wasRefused = nullptr);
 
     VkDebugUtilsMessengerEXT m_messenger = VK_NULL_HANDLE;
     uint32_t m_budgetNumber = 0;

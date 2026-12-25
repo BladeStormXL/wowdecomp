@@ -544,6 +544,7 @@ void CGxDeviceVulkan::ISceneBegin() {
 
 void CGxDeviceVulkan::ICheckVideoMemory() {
     GxVideoMemory& memory = this->m_videoMemory;
+    memory.targetsOffCard = GxVk::Context::TargetsOffCard();
     const uint64_t period = memory.isShort ? 250000000 : 1000000000;
     const uint64_t now = OsGetTimeNs();
     const uint64_t elapsed = now - this->m_videoMemoryCheckedNs;
