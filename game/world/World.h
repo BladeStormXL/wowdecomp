@@ -296,6 +296,8 @@ class CWorldScene {
     static void ResetEntitySets();
     static void UpdateSortedModels();
     static void RenderEntitys();
+    /// Decides which models of the entities in view are outside it, as RenderEntitys does later: for what draws them before it.
+    static void CullEntityModels();
     static void CullModelSplitBody(CM2Model* model, uint32_t boneId, int32_t skip);
     static void CullModelRecursive(CM2Model* model);
     static void RequestModelStreaming(CM2Model* model, const CAaBox* box);

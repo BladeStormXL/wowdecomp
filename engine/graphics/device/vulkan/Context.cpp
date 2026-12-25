@@ -303,7 +303,7 @@ static bool LinksFast(VkPhysicalDevice device) {
 /**
  * Checks a GPU against the requirements and prepares its device. @p missing gets the first thing it lacks.
  */
-static bool Select(const Candidate& candidate, Selection& selection, const char*& missing) {
+static bool Select(const Candidate& candidate, bool surfaceQueries, Selection& selection, const char*& missing) {
     if (candidate.properties.apiVersion < API_VERSION) {
         missing = "Vulkan 1.3";
         return false;
@@ -394,6 +394,7 @@ static bool Select(const Candidate& candidate, Selection& selection, const char*
     REQUIRE(core.features, independentBlend)
     REQUIRE(core.features, occlusionQueryPrecise)
     REQUIRE(core.features, sampleRateShading)
+    REQUIRE(core.features, fragmentStoresAndAtomics)
     REQUIRE(v11, shaderDrawParameters)
     REQUIRE(v12, bufferDeviceAddress)
     REQUIRE(v12, timelineSemaphore)
@@ -410,6 +411,7 @@ static bool Select(const Candidate& candidate, Selection& selection, const char*
     REQUIRE(v13, synchronization2)
     REQUIRE(v13, maintenance4)
     REQUIRE(v13, shaderDemoteToHelperInvocation)
+    REQUIRE(v13, robustImageAccess)
 #undef REQUIRE
 
     if (missing) {
@@ -481,6 +483,13 @@ static bool Select(const Candidate& candidate, Selection& selection, const char*
         selection.extensions.push_back(VK_EXT_MEMORY_BUDGET_EXTENSION_NAME);
     }
 
+    // It builds on an extension of the instance.
+    features.sharedScreen = surfaceQueries && Has(extensions, VK_EXT_FULL_SCREEN_EXCLUSIVE_EXTENSION_NAME);
+
+    if (features.sharedScreen) {
+        selection.extensions.push_back(VK_EXT_FULL_SCREEN_EXCLUSIVE_EXTENSION_NAME);
+    }
+
     enabled.Link(features.dynamicBlend, features.dynamicVertexInput, features.meshShader, features.exactDepthBias, features.pipelineParts);
     return true;
 }
@@ -504,6 +513,16 @@ bool Context::CreateInstance() {
 
     std::vector<const char*> extensions = { VK_KHR_SURFACE_EXTENSION_NAME, VK_KHR_WIN32_SURFACE_EXTENSION_NAME };
     const char* layers[] = { VALIDATION_LAYER };
+    uint32_t known = 0;
+    vkEnumerateInstanceExtensionProperties(nullptr, &known, nullptr);
+    std::vector<VkExtensionProperties> instanceExtensions(known);
+    vkEnumerateInstanceExtensionProperties(nullptr, &known, instanceExtensions.data());
+
+    this->m_surfaceQueries = Has(instanceExtensions, VK_KHR_GET_SURFACE_CAPABILITIES_2_EXTENSION_NAME);
+
+    if (this->m_surfaceQueries) {
+        extensions.push_back(VK_KHR_GET_SURFACE_CAPABILITIES_2_EXTENSION_NAME);
+    }
 
     if (validation) {
         extensions.push_back(VK_EXT_DEBUG_UTILS_EXTENSION_NAME);
@@ -550,7 +569,7 @@ bool Context::ChooseGpu(Selection& selection) {
             continue;
         }
 
-        if (Select(candidate, selection, missing)) {
+        if (Select(candidate, this->m_surfaceQueries, selection, missing)) {
             this->m_physicalDevice = candidate.handle;
             this->m_properties = candidate.properties;
 

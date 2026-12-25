@@ -918,7 +918,7 @@ float CM2Model::GetFileBatchAlpha(const ModelBatch& batch) const {
 
 bool CM2Model::IsBatchTransparent(const ModelData& data, const ModelBatch& batch, float alpha) {
     const uint32_t lowest = batch.layer <= batch.material ? batch.material - batch.layer : batch.material;
-    return data.materials[lowest].blend > M2BLEND_ALPHA_KEY || alpha < 0.99999f;
+    return data.materials[lowest].blend > M2BLEND_ALPHA_KEY || alpha < CM2Model::WHOLE_ALPHA;
 }
 
 void CM2Model::UpdateMaterials(WorldRenderer& renderer) {

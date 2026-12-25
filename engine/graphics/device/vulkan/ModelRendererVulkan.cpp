@@ -4,6 +4,7 @@
 #include "engine/graphics/device/GxPerf.h"
 #include "engine/graphics/device/vulkan/BuildingRendererVulkan.h"
 #include "engine/graphics/device/vulkan/DrawState.h"
+#include "engine/graphics/device/vulkan/ScreenPassRendererVulkan.h"
 #include "engine/graphics/device/vulkan/WorldRendererVulkan.h"
 #include "engine/storm/storm.h"
 
@@ -27,13 +28,17 @@ bool ModelRendererVulkan::FindPictures(ModelViewSurface& surface) {
     return isThere;
 }
 
+void ModelRendererVulkan::SetQuality(const ModernPrograms::BuildingQuality& quality, const ModernPrograms::SceneWays& ways) {
+    this->m_models.SetQuality(quality, ways, this->m_device.m_screenPasses->ExpectsViewDepth());
+}
+
 bool ModelRendererVulkan::HasPrograms() {
     return this->m_device.m_context && this->m_models.HasPrograms(this->m_device.m_frames.Current());
 }
 
-ModelRenderer::Kind ModelRendererVulkan::FindKind(const ModernPrograms::ModelMaterial& material, ModernPrograms::ModelVertices vertices, bool namesBones) {
+ModelRenderer::Kind ModelRendererVulkan::FindKind(const ModernPrograms::ModelMaterial& material, ModernPrograms::ModelVertices vertices, bool namesBones, ModelCover cover) {
     JOBS_ASSERT_SERIAL();
-    const Kind kind = this->m_device.m_context ? this->m_models.FindKind(material, vertices, namesBones, this->m_device.m_world->CurrentFormats()) : Kind::Never;
+    const Kind kind = this->m_device.m_context ? this->m_models.FindKind(material, vertices, namesBones, cover, this->m_device.m_world->CurrentFormats()) : Kind::Never;
 
     // The models are drawn with the scene the buildings make ready for the picture.
     if (kind == Kind::Ready) {
@@ -43,6 +48,14 @@ ModelRenderer::Kind ModelRendererVulkan::FindKind(const ModernPrograms::ModelMat
     return kind;
 }
 
+void ModelRendererVulkan::AskFaded(const ModernPrograms::ModelMaterial& material, ModernPrograms::ModelVertices vertices, bool namesBones) {
+    JOBS_ASSERT_SERIAL();
+
+    if (this->m_device.m_context) {
+        this->m_models.AskFaded(material, vertices, namesBones, this->m_device.m_world->CurrentFormats());
+    }
+}
+
 ModelRenderer::Kind ModelRendererVulkan::FindWorldKind(const ModernPrograms::ModelMaterial& material, ModernPrograms::ModelVertices vertices, bool namesBones) {
     JOBS_ASSERT_SERIAL();
 
@@ -50,7 +63,7 @@ ModelRenderer::Kind ModelRendererVulkan::FindWorldKind(const ModernPrograms::Mod
         return Kind::Never;
     }
 
-    return this->m_hasWorldTargets ? this->m_models.FindKind(material, vertices, namesBones, this->m_worldTargets) : Kind::Later;
+    return this->m_hasWorldTargets ? this->m_models.FindKind(material, vertices, namesBones, ModelCover::Whole, this->m_worldTargets) : Kind::Later;
 }
 
 uint32_t ModelRendererVulkan::Prepare(const ModelView& view) {
@@ -91,6 +104,8 @@ uint32_t ModelRendererVulkan::Prepare(const ModelView& view) {
         item.indices = indices.buffer;
         item.firstIndex = static_cast<uint32_t>(indices.offset / sizeof(uint16_t)) + part.firstIndex;
         item.indexCount = part.indexCount;
+        item.cover = part.cover;
+        item.shown = part.shown;
         WorldPipeline& states = this->m_states.emplace_back();
         states.culling = part.culling;
         states.depthTest = part.depthTest;
@@ -107,8 +122,21 @@ uint32_t ModelRendererVulkan::Prepare(const ModelView& view) {
     pass.bones = view.bones;
     pass.runs = view.runs;
     this->m_targets = world.CurrentFormats();
-    this->m_worldTargets = this->m_targets;
-    this->m_hasWorldTargets = true;
+
+    if (view.prepass) {
+        pass.prepass = true;
+        pass.colours = this->m_hasWorldTargets ? &this->m_worldTargets : nullptr;
+        // Nothing of the prepass fades, and its colours are judged with what was announced.
+        pass.softEdges = this->m_device.m_screenPasses->ExpectsViewDepth();
+    } else {
+        const ScreenPassRendererVulkan::ViewDepth depth = this->m_device.m_screenPasses->FindViewDepth();
+        pass.softEdges = depth.picture != 0;
+        pass.viewDepth = depth.picture;
+        pass.nearestSampler = depth.sampler;
+        this->m_worldTargets = this->m_targets;
+        this->m_hasWorldTargets = true;
+    }
+
     this->m_submission = this->m_device.m_frames.Current();
     this->m_counts.drawn = this->m_models.Prepare(pass, this->m_targets, this->m_items);
     const ModelsLeftOut& left = this->m_models.LeftOut();
@@ -148,6 +176,9 @@ void ModelRendererVulkan::Draw(uint32_t part) {
         std::ranges::fill(bound.vertexBuffers, VkBuffer(VK_NULL_HANDLE));
         bound.indexBuffer = VK_NULL_HANDLE;
         bound.world = {};
+        // A part that fades sets it: no value is known for the next draw.
+        bound.blendFactor = -1.0f;
+        state.dirty |= CGxDeviceVulkan::DrawState::DIRTY_BLEND_FACTOR;
         state.pushMin = 0;
         state.pushMax = sizeof(Push);
     }

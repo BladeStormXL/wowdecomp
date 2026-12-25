@@ -110,6 +110,18 @@ class PlayerPrograms final : public GroundPrograms {
         return FindPlayerPrograms(*this->m_programs, pipelines, chosen);
     }
 
+    Found FindPrepass(Pipelines& pipelines) override {
+        Modern::GroundKind wanted;
+        wanted.prepass = true;
+        Modern::GroundPrograms chosen;
+
+        if (Modern::ChooseGroundPrograms(wanted, chosen) != Modern::GroundChoice::Chosen) {
+            return {};
+        }
+
+        return FindPlayerPrograms(*this->m_programs, pipelines, chosen);
+    }
+
     void FillView(const GroundFrame& frame, std::span<uint8_t> to) const override {
         const Modern::GroundFrame modern = ToModern(frame);
         const std::span<std::byte> bytes = std::as_writable_bytes(to);

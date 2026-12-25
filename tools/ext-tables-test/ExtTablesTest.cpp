@@ -3228,7 +3228,7 @@ int wmain(int argc, wchar_t** argv) {
         CHECK(Logged("stage 3 secure=1") == 1 && probeObject->m_handle == 0);
         delete probeObject;
         CHECK(Logged("ok progress closing") == 1 && Logged("ok shaders closing") == 1);
-        CHECK(!LoadListener::g_elements && !LoadListener::g_parsed && !LoadListener::g_source);
+        CHECK(!LoadListener::g_elements && !LoadListener::g_parsed && !LoadListener::g_source && !LoadListener::g_loads);
         // The window the DLL opened at its start, and the one it opened during the call.
         CHECK(ProgressWindows() == 0);
         CHECK(!ExtensionTables::g_eventNames && !ExtensionTables::g_loadWork && !ExtensionTables::g_characterCreate && !NetClient::s_unknownMessageHandler);

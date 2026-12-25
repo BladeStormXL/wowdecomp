@@ -66,9 +66,11 @@ target_compile_definitions(dxil-spirv
         AMD_EXTENSIONS
 )
 
-# Its warnings are its own. It is written without exceptions and without run time type information. A function and a
-# datum each get their section, so that a link can leave out what nothing calls.
-target_compile_options(dxil-spirv PRIVATE -w -fno-exceptions -fno-rtti -ffunction-sections -fdata-sections)
+# Its warnings are its own. It is written without run time type information, and without exceptions too, but it is
+# compiled with them: its code writes through a null pointer when its allocator gives one, so the client's allocator
+# throws instead, and the exception must cross this code with its objects destroyed on the way. A function and a datum
+# each get their section, so that a link can leave out what nothing calls.
+target_compile_options(dxil-spirv PRIVATE -w -fno-rtti -ffunction-sections -fdata-sections)
 
 # A link that is optimized across files (the Release build with ThinLTO) drops what is not called by itself; any other
 # is told to.

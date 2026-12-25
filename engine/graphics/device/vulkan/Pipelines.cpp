@@ -45,13 +45,14 @@ struct PipelineKey {
     uint8_t destination = 0;
     uint8_t writeMask = 0;
     uint8_t attributeCount = 0;
+    uint32_t moreColors[MORE_COLOR_TARGETS] = {};
     VertexAttribute attributes[GXVK_INPUTS];
 
     size_t Bytes() const { return offsetof(PipelineKey, attributes) + this->attributeCount * sizeof(VertexAttribute); }
 };
 
 static_assert(sizeof(VertexAttribute) == 8);
-static_assert(offsetof(PipelineKey, attributes) == 24);
+static_assert(offsetof(PipelineKey, attributes) == 24 + sizeof(uint32_t) * MORE_COLOR_TARGETS);
 
 /// Set in PipelineKey::samples when every sample is at the centre of its pixel. The greatest count is 64.
 static constexpr uint8_t KEY_WHOLE_PIXELS = 0x80;
@@ -78,14 +79,15 @@ static bool WholePixels(const PipelineDesc& desc, const Features& features) {
 
 bool PipelineDesc::operator==(const PipelineDesc& other) const {
     // Every field has its name here, or this does not compile: a new one has several places, see the comment of PipelineDesc.
-    const auto& [vertex, pixel, records, attributeCount, attributes, topology, polygonMode, samples, wholePixels, colorFormat, depthFormat, blend, source, destination, writeMask] = other;
+    const auto& [vertex, pixel, records, attributeCount, attributes, topology, polygonMode, samples, wholePixels, colorFormat, moreColors, depthFormat, blend, source, destination, writeMask] = other;
     return this->vertex == vertex && this->pixel == pixel && this->records == records && this->attributeCount == attributeCount && this->topology == topology && this->polygonMode == polygonMode && this->samples == samples
-        && this->wholePixels == wholePixels && this->colorFormat == colorFormat && this->depthFormat == depthFormat && this->blend == blend && this->source == source && this->destination == destination
+        && this->wholePixels == wholePixels && this->colorFormat == colorFormat && this->moreColors == moreColors && this->depthFormat == depthFormat && this->blend == blend && this->source == source && this->destination == destination
         && this->writeMask == writeMask && std::equal(this->attributes, this->attributes + this->attributeCount, attributes);
 }
 
 void PipelineDesc::SetTargets(const TargetFormats& targets) {
     this->colorFormat = targets.color;
+    this->moreColors = targets.more;
     this->depthFormat = targets.depth;
     this->samples = targets.samples;
 }
@@ -417,6 +419,17 @@ const Program* Pipelines::GetProgram(const uint32_t* spirv, size_t bytes, const 
     info.codeSize = bytes;
     info.pCode = spirv;
     VkShaderModule module = VK_NULL_HANDLE;
+#ifdef WOWDECOMP_DEBUG_FEATURES
+    // Debug feature: WOW_VK_SALT writes its number in the word of the generator, which changes nothing a program does. The driver then
+    // knows none of the programs, as at the first start on a computer.
+    std::vector<uint32_t> salted;
+
+    if (const char* const salt = getenv("WOW_VK_SALT"); salt && bytes >= 3 * sizeof(uint32_t)) {
+        salted.assign(spirv, spirv + bytes / sizeof(uint32_t));
+        salted[2] = static_cast<uint32_t>(strtoul(salt, nullptr, 10));
+        info.pCode = salted.data();
+    }
+#endif
 
     const bool isMade = Check(vkCreateShaderModule(this->m_context->m_device, &info, nullptr, &module), "vkCreateShaderModule");
     lock.lock();
@@ -449,13 +462,16 @@ const Program* Pipelines::GetProgram(const uint32_t* spirv, size_t bytes, const 
 }
 
 /// The colour formats the client draws to. The driver is not to be asked about a number that is no format.
-static constexpr VkFormat COLOR_FORMATS[] = { VK_FORMAT_UNDEFINED, VK_FORMAT_R8G8B8A8_UNORM, VK_FORMAT_B8G8R8A8_UNORM, VK_FORMAT_R8G8_SNORM, VK_FORMAT_R16G16_SFLOAT, VK_FORMAT_R32_SFLOAT };
+static constexpr VkFormat COLOR_FORMATS[] = { VK_FORMAT_UNDEFINED, VK_FORMAT_R8G8B8A8_UNORM, VK_FORMAT_B8G8R8A8_UNORM, VK_FORMAT_R8G8_SNORM, VK_FORMAT_R16G16_SFLOAT, VK_FORMAT_R32_SFLOAT, VK_FORMAT_R16_SFLOAT,
+    VK_FORMAT_R8_UNORM, VK_FORMAT_R8G8_UNORM, VK_FORMAT_R16G16B16A16_SFLOAT, VK_FORMAT_B10G11R11_UFLOAT_PACK32 };
 
 bool Pipelines::CanMake(const PipelineDesc& desc) const {
     const Context& context = *this->m_context;
 
     if (!desc.vertex || desc.vertex->stage != VK_SHADER_STAGE_VERTEX_BIT || (desc.pixel && desc.pixel->stage != VK_SHADER_STAGE_FRAGMENT_BIT)
-        || std::ranges::find(COLOR_FORMATS, desc.colorFormat) == std::end(COLOR_FORMATS)) {
+        || std::ranges::find(COLOR_FORMATS, desc.colorFormat) == std::end(COLOR_FORMATS)
+        || std::ranges::any_of(desc.moreColors, [](VkFormat format) { return std::ranges::find(COLOR_FORMATS, format) == std::end(COLOR_FORMATS); })
+        || (desc.colorFormat == VK_FORMAT_UNDEFINED && desc.moreColors[0] != VK_FORMAT_UNDEFINED)) {
         return false;
     }
 
@@ -481,6 +497,7 @@ bool Pipelines::CanMake(const PipelineDesc& desc) const {
     const auto readsSecondColor = [](VkBlendFactor factor) { return factor >= VK_BLEND_FACTOR_SRC1_COLOR; };
     bool can = context.Samples(desc.samples) == desc.samples && (desc.depthFormat == VK_FORMAT_UNDEFINED || desc.depthFormat == context.m_depthFormat)
         && (desc.colorFormat == VK_FORMAT_UNDEFINED || (properties(desc.colorFormat).optimalTilingFeatures & target) == target)
+        && std::ranges::all_of(desc.moreColors, [&](VkFormat format) { return format == VK_FORMAT_UNDEFINED || (properties(format).optimalTilingFeatures & target) == target; })
         && (this->HasDualSourceBlend() || !(readsSecondColor(desc.source) || readsSecondColor(desc.destination)));
 
     for (uint32_t i = 0; i < desc.attributeCount; i++) {
@@ -496,6 +513,7 @@ uint64_t Pipelines::Key(const PipelineDesc& desc) const {
     key.pixel = desc.pixel ? desc.pixel->id : 0;
     key.colorFormat = desc.colorFormat;
     key.depthFormat = desc.depthFormat;
+    std::ranges::copy(desc.moreColors, key.moreColors);
     key.topologyClass = static_cast<uint8_t>(TopologyClass(desc.topology) | (desc.records ? KEY_RECORDS : 0));
     key.polygonMode = this->m_context->m_features.fillModeNonSolid ? desc.polygonMode : VK_POLYGON_MODE_FILL;
     key.samples = static_cast<uint8_t>(desc.samples | (WholePixels(desc, this->m_context->m_features) ? KEY_WHOLE_PIXELS : 0));
@@ -578,10 +596,10 @@ struct GraphicsInfo {
     VkSampleLocationEXT centers[VK_SAMPLE_COUNT_64_BIT];
     VkPipelineSampleLocationsStateCreateInfoEXT locations = { VK_STRUCTURE_TYPE_PIPELINE_SAMPLE_LOCATIONS_STATE_CREATE_INFO_EXT };
     VkPipelineDepthStencilStateCreateInfo depth = { VK_STRUCTURE_TYPE_PIPELINE_DEPTH_STENCIL_STATE_CREATE_INFO };
-    VkPipelineColorBlendAttachmentState attachment = {};
+    VkPipelineColorBlendAttachmentState attachments[1 + MORE_COLOR_TARGETS] = {};
     VkPipelineColorBlendStateCreateInfo blend = { VK_STRUCTURE_TYPE_PIPELINE_COLOR_BLEND_STATE_CREATE_INFO };
     VkPipelineDynamicStateCreateInfo dynamic = { VK_STRUCTURE_TYPE_PIPELINE_DYNAMIC_STATE_CREATE_INFO };
-    VkFormat colorFormat;
+    VkFormat colorFormats[1 + MORE_COLOR_TARGETS];
     VkPipelineRenderingCreateInfo rendering = { VK_STRUCTURE_TYPE_PIPELINE_RENDERING_CREATE_INFO };
     VkGraphicsPipelineCreateInfo info = { VK_STRUCTURE_TYPE_GRAPHICS_PIPELINE_CREATE_INFO };
 
@@ -669,16 +687,27 @@ GraphicsInfo::GraphicsInfo(const PipelineDesc& desc, const Features& features, V
     }
 
     // One pair of factors for colour and alpha: the client has no separate alpha blending.
-    this->attachment.blendEnable = desc.blend;
-    this->attachment.srcColorBlendFactor = desc.source;
-    this->attachment.dstColorBlendFactor = desc.destination;
-    this->attachment.colorBlendOp = VK_BLEND_OP_ADD;
-    this->attachment.srcAlphaBlendFactor = desc.source;
-    this->attachment.dstAlphaBlendFactor = desc.destination;
-    this->attachment.alphaBlendOp = VK_BLEND_OP_ADD;
-    this->attachment.colorWriteMask = desc.writeMask;
-    this->blend.attachmentCount = hasColor ? 1 : 0;
-    this->blend.pAttachments = &this->attachment;
+    uint32_t colors = hasColor ? 1 : 0;
+
+    while (hasColor && colors <= MORE_COLOR_TARGETS && desc.moreColors[colors - 1] != VK_FORMAT_UNDEFINED) {
+        colors++;
+    }
+
+    for (uint32_t i = 0; i < colors; i++) {
+        VkPipelineColorBlendAttachmentState& attachment = this->attachments[i];
+        attachment.blendEnable = desc.blend;
+        attachment.srcColorBlendFactor = desc.source;
+        attachment.dstColorBlendFactor = desc.destination;
+        attachment.colorBlendOp = VK_BLEND_OP_ADD;
+        attachment.srcAlphaBlendFactor = desc.source;
+        attachment.dstAlphaBlendFactor = desc.destination;
+        attachment.alphaBlendOp = VK_BLEND_OP_ADD;
+        attachment.colorWriteMask = desc.writeMask;
+        this->colorFormats[i] = i ? desc.moreColors[i - 1] : desc.colorFormat;
+    }
+
+    this->blend.attachmentCount = colors;
+    this->blend.pAttachments = this->attachments;
 
     static constexpr VkDynamicState DYNAMIC[] = {
         VK_DYNAMIC_STATE_VIEWPORT,
@@ -696,9 +725,8 @@ GraphicsInfo::GraphicsInfo(const PipelineDesc& desc, const Features& features, V
     this->dynamic.dynamicStateCount = static_cast<uint32_t>(sizeof(DYNAMIC) / sizeof(DYNAMIC[0]));
     this->dynamic.pDynamicStates = DYNAMIC;
 
-    this->colorFormat = desc.colorFormat;
-    this->rendering.colorAttachmentCount = hasColor ? 1 : 0;
-    this->rendering.pColorAttachmentFormats = &this->colorFormat;
+    this->rendering.colorAttachmentCount = colors;
+    this->rendering.pColorAttachmentFormats = this->colorFormats;
     this->rendering.depthAttachmentFormat = desc.depthFormat;
     // The client never uses stencil: the passes attach depth alone.
 

@@ -61,8 +61,23 @@ class BuildingScene {
     /// The frame of the view, with its fogs, for what else stands on the ground: good until the next Open.
     const ModernPrograms::BuildingFrame& Frame() const { return this->m_view.Frame(); }
 
+    /** What the passes over the screen do for the frame, told before Prepare. Open forgets it. */
+    struct Passes {
+        /// They are drawn: the solid surfaces read their pictures.
+        bool drawn = false;
+        bool occlusion = false;
+        /// What was in the prepass is drawn where its depth is equal.
+        bool depthEqual = false;
+    };
+
+    void SetPasses(const Passes& passes) { this->m_passes = passes; }
+    const BuildingSunMaps& Sun() const { return this->m_view.Sun(); }
+    /// The lamps whose light comes into the view, that of the player first, then the nearest; none where the settings have no lamps.
+    std::span<const ModernPrograms::Lamp> Lamps() { return this->m_view.Lamps(); }
+
     private:
     bool m_isPrepared = false;
+    Passes m_passes;
     ViewFrame m_view;
     std::vector<ModernPrograms::BuildingPlacement> m_places;
     std::vector<BuildingViewSurface> m_surfaces;

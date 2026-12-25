@@ -1,4 +1,5 @@
 #include "engine/graphics/device/vulkan/WorldRendererVulkan.h"
+#include "engine/graphics/device/vulkan/ScreenPasses.h"
 #include <algorithm>
 #include "engine/base/Jobs.h"
 #include "engine/graphics/device/BuildingFormulas.h"
@@ -46,6 +47,10 @@ TargetFormats WorldRendererVulkan::BackBufferFormats() const {
 }
 
 TargetFormats WorldRendererVulkan::CurrentFormats() const {
+    if (this->m_device.m_prepass.passes) {
+        return this->m_device.IPrepassFormats(*this->m_device.m_prepass.passes);
+    }
+
     const CGxDeviceVulkan::Targets& current = this->m_device.m_targets;
     return { current.color.image ? current.color.image->format : VK_FORMAT_UNDEFINED, current.depth.image ? current.depth.image->format : VK_FORMAT_UNDEFINED, current.samples };
 }

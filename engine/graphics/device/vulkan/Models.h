@@ -44,6 +44,9 @@ struct ModelItem {
     VkBuffer indices = VK_NULL_HANDLE;
     uint32_t firstIndex = 0;
     uint32_t indexCount = 0;
+    ModelCover cover = ModelCover::Whole;
+    /// As ModelPart::shown.
+    float shown = 1.0f;
 };
 
 /** What the models of a pass have in common. */
@@ -59,6 +62,15 @@ struct ModelPass {
     std::span<const ModernPrograms::ModelPlacement> places;
     std::span<const C44Matrix* const> bones;
     std::span<const ModelRun> runs;
+    /// The items are drawn into the pass that writes depth and normals before the colours, with the programs the files have for it.
+    bool prepass = false;
+    /// Blended items fade out where they come near what is behind them, in the picture of viewDepth where it is not 0.
+    bool softEdges = false;
+    /// SceneFrame::viewDepth and nearestSampler for the pass: 0 for none.
+    uint32_t viewDepth = 0;
+    uint32_t nearestSampler = 0;
+    /// With prepass: what the colours of the items are drawn into. An item whose colours are not ready stays out. Null leaves all out.
+    const TargetFormats* colours = nullptr;
 };
 
 /** Why items of the last pass are not drawn here. */
@@ -104,14 +116,17 @@ class Models {
     bool HasPrograms(uint64_t submission) const { return !this->m_hasNone || submission >= this->m_askedIn + ASK_EVERY; }
 
     /// What the next pass will ask, when it is known before: the kinds are then judged with it. A pass sets its own.
-    void SetQuality(const ModernPrograms::BuildingQuality& quality, const ModernPrograms::SceneWays& ways);
+    void SetQuality(const ModernPrograms::BuildingQuality& quality, const ModernPrograms::SceneWays& ways, bool softEdges);
     /// Gives the memory of the blocks and of the records back once nothing was drawn with it for a while.
     void Update(std::chrono::steady_clock::time_point now);
 
     /**
      * Whether an item of this kind would be drawn, with the quality that was last set. It asks for what is missing and never waits.
      */
-    ModelRenderer::Kind FindKind(const ModernPrograms::ModelMaterial& material, ModernPrograms::ModelVertices vertices, bool namesBones, const TargetFormats& targets);
+    ModelRenderer::Kind FindKind(const ModernPrograms::ModelMaterial& material, ModernPrograms::ModelVertices vertices, bool namesBones, ModelCover cover, const TargetFormats& targets);
+
+    /// Asks ahead for what an item of this kind needs to fade (ModelRenderer::AskFaded).
+    void AskFaded(const ModernPrograms::ModelMaterial& material, ModernPrograms::ModelVertices vertices, bool namesBones, const TargetFormats& targets);
 
     /**
      * Makes a pass ready, in the uploads of the submission: it never ends the pass under way.
@@ -123,7 +138,8 @@ class Models {
     /// Of the last Prepare, whether Draw draws an item: for the submission it was called in.
     bool CanDraw(uint32_t item) const;
 
-    /// Before the first Draw, and after another draw. The dynamic states are the caller's: triangles, the depth and the culling.
+    /// Before the first Draw, and after another draw. The dynamic states are the caller's: triangles, the depth and the culling. The blend
+    /// constants are set here for a faded item.
     void Begin(VkCommandBuffer commands);
     void Draw(VkCommandBuffer commands, uint32_t item);
 
@@ -151,6 +167,9 @@ class Models {
 
         State state = State::Unasked;
         bool lightIsOfDraw = false;
+        /// False for a ready one as long as something of it is still on its way: the soft edge the hard one stands in for, or the one
+        /// that is drawn once there is a depth to fade against, or none any more.
+        bool isComplete = false;
         VkPipeline pipeline = VK_NULL_HANDLE;
         uint64_t askedIn = 0;
     };
@@ -164,6 +183,8 @@ class Models {
         VkBuffer indices = VK_NULL_HANDLE;
         uint32_t firstIndex = 0;
         uint32_t indexCount = 0;
+        /// Below 0 for one that is not faded.
+        float shown = -1.0f;
     };
 
     struct Set {
@@ -207,10 +228,25 @@ class Models {
     bool MakeCommon();
     bool MakeFlatPictures();
     void ReleaseMemory();
-    Choice FindChoice(const ModernPrograms::ModelMaterial& material, ModernPrograms::ModelVertices vertices, bool namesBones, const TargetFormats& targets);
+    /**
+     * Looks for the programs of a kind and for their pipeline, and asks for what is missing.
+     *
+     * @param ahead            as for GroundPipelines::Get
+     * @param asksRefused      asks again for programs that were refused
+     * @param[out] pipeline    set when the state is Ready
+     */
+    Choice::State FindPipeline(const ModernPrograms::ModelKind& kind, bool namesBones, ModelCover cover, const TargetFormats& targets, bool ahead, bool asksRefused, VkPipeline& pipeline);
+    /**
+     * What an item is drawn with. A blended one whose material asks for a soft edge has two pipelines, both asked for: with a hard edge
+     * it is drawn while the other is on its way, or refused.
+     *
+     * @param ahead    as for GroundPipelines::Get
+     * @param prepass  with the programs of the pass that writes depth and normals before the colours
+     */
+    Choice FindChoice(const ModernPrograms::ModelMaterial& material, ModernPrograms::ModelVertices vertices, bool namesBones, ModelCover cover, const TargetFormats& targets, bool ahead = false, bool prepass = false);
     /// One line in the log, for the first kind that these programs do not draw.
     void Say(const ModernPrograms::ModelMaterial& material, const char* why);
-    PipelineDesc Describe(const FoundPrograms& programs, const ModernPrograms::ModelKind& kind, bool namesBones, const TargetFormats& targets) const;
+    PipelineDesc Describe(const FoundPrograms& programs, const ModernPrograms::ModelKind& kind, bool namesBones, ModelCover cover, const TargetFormats& targets) const;
     /// @return nothing without room
     std::span<std::byte> Allocate(size_t bytes, VkDeviceAddress& address);
     VkDescriptorSet FindSet(const SceneOfPicture& scene);

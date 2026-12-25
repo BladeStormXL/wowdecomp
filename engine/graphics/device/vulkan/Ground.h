@@ -129,9 +129,35 @@ class Ground {
      * @return the chunks drawn: those the last Prepare kept, or none when that was in another submission
      */
     uint32_t Draw(VkCommandBuffer commands);
+    /**
+     * Asks for the pipeline that writes the depth and the normals of the chunks before their colours, with the programs of others. It
+     * never waits.
+     *
+     * @param targets  of the prepass
+     * @return false while there is none: the programs are on their way, or the others have none, or there are no others
+     */
+    bool PreparePrepass(const TargetFormats& targets);
+    /**
+     * Records the chunks of the last Prepare that the programs of others draw, into the targets PreparePrepass was asked for. The states and
+     * what is bound are as for Draw.
+     *
+     * @return the chunks drawn
+     */
+    uint32_t DrawPrepass(VkCommandBuffer commands);
+    /// DrawPrepass drew every chunk of the last Prepare, in the submission being recorded: their depth is written.
+    bool IsAllInPrepass() const { return this->m_allInPrepassIn == this->m_submission && this->HasViewInSubmission(); }
+    /**
+     * The mask and the light image of the passes over the screen, which the programs of others read in a view that says so
+     * (GroundView::screenPasses) in place of the pictures made here. It may wait for the card.
+     *
+     * @param mask   null while there is none: the flat picture stands for it, as for the other
+     */
+    void SetPassPictures(VkImageView mask, VkImageView light);
 
     /// The chunks the last Prepare kept.
     uint32_t Kept() const { return static_cast<uint32_t>(this->m_visible.size()); }
+    /// The last Prepare left something to draw.
+    bool HasDraws() const { return !this->m_commands.empty(); }
     /// The submission being recorded already has a view: only for the next one does Prepare need that no pass is open.
     bool HasViewInSubmission() const { return this->m_context && this->m_submission == this->m_frames->Current(); }
 
@@ -255,6 +281,8 @@ class Ground {
         uint32_t firstPlace = 0;
         uint32_t firstCommand = 0;
         uint32_t commands = 0;
+        /// GroundKind::Number.
+        uint32_t kind = 0;
     };
 
     struct Visible {
@@ -354,8 +382,14 @@ class Ground {
     GroundPipelines m_pipelines;
     const Program* m_mover = nullptr;
     GroundLighting m_lighting;
-    /// Those of m_lighting that were given to SetScreenPicture.
+    /// Those of m_lighting, or of the passes over the screen, that were given to SetScreenPicture.
     std::array<VkImageView, GroundLighting::PICTURES> m_lightingViews = {};
+    /// Those of the passes over the screen, and whether the last view read them.
+    std::array<VkImageView, GroundLighting::PICTURES> m_passViews = {};
+    bool m_showsPasses = false;
+    VkPipeline m_prepassPipeline = VK_NULL_HANDLE;
+    /// The submission DrawPrepass drew all the chunks of a view in.
+    uint64_t m_allInPrepassIn = 0;
     std::vector<GroundLightingChunk> m_lightingChunks;
 
     /// By the number of the world.

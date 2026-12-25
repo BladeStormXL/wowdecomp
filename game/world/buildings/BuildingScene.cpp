@@ -18,9 +18,11 @@
 #include "game/world/lighting/DayNight.h"
 #include "game/world/lighting/DayNight__DNInfo.h"
 #include "game/world/lighting/MapLight.h"
+#include "game/world/lighting/PlayerLamp.h"
 #include "game/world/map/CMap.h"
 #include "game/world/terrain/ViewAmbient.h"
 #include "game/world/terrain/ViewFogs.h"
+#include "game/world/visibility/ScreenPassDraw.h"
 
 namespace {
 
@@ -71,6 +73,7 @@ bool BuildingScene::ReadsLayers(const BuildingMaterial& material) {
 
 void BuildingScene::Open(const C44Matrix& toView) {
     this->m_isPrepared = false;
+    this->m_passes = {};
     this->m_places.clear();
     this->m_surfaces.clear();
     this->m_lights.clear();
@@ -151,10 +154,11 @@ void BuildingScene::Prepare(BuildingRenderer& renderer, std::span<const Building
     BuildingView view;
     view.frame = this->m_view.Frame();
     ViewFrame::FindQuality(this->m_view.Sun().count != 0, view.quality, view.ways);
+    view.quality.occlusion = this->m_passes.drawn && this->m_passes.occlusion;
 
-    if (view.quality.localLights) {
-        view.lamps = this->m_view.FindLamps();
-    }
+    view.passes = this->m_passes.drawn;
+    view.depthEqual = this->m_passes.depthEqual;
+    view.lamps = this->Lamps();
 
     view.sun = this->m_view.Sun();
     view.places = this->m_places;

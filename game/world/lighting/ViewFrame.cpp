@@ -15,9 +15,11 @@
 #include "game/world/buildings/CMapObj.h"
 #include "game/world/buildings/MapObjDef.h"
 #include "game/world/lighting/MapLight.h"
+#include "game/world/lighting/PlayerLamp.h"
 #include "game/world/map/CMap.h"
 #include "game/world/terrain/ViewAmbient.h"
 #include "game/world/terrain/ViewFogs.h"
+#include "game/world/visibility/ScreenPassDraw.h"
 
 namespace {
 
@@ -39,6 +41,8 @@ bool HasLamps() {
 } // namespace
 
 void ViewFrame::Open(const C44Matrix& toView) {
+    this->m_hasLamps = false;
+    this->m_lamps.clear();
     this->m_frame = {};
     ModernPrograms::Frame& frame = this->m_frame.frame;
     frame.origin = Values(CWorldScene::s_activeWorldView);
@@ -64,14 +68,14 @@ void ViewFrame::Open(const C44Matrix& toView) {
     frame.light.skyAmbient = Values(ambient);
     frame.light.horizonAmbient = Values(sides.horizon);
     frame.light.groundAmbient = Values(sides.ground);
-    this->m_sun = FindSunMaps(toView);
+    this->m_sun = ScreenPassDraw::ShowsSunShadows() ? FindSunMaps(toView) : BuildingSunMaps();
     this->m_fogs = MakeViewFogs();
     this->m_roomFogs = MakeRoomFogs();
     frame.fogs = this->m_fogs.View();
     this->m_frame.groupFogs = this->m_roomFogs.View();
 }
 
-std::span<const ModernPrograms::Lamp> ViewFrame::FindLamps() {
+void ViewFrame::FindLamps() {
     const C3Vector& eye = CWorldScene::s_activeWorldView;
     this->m_lamps.clear();
 
@@ -103,6 +107,29 @@ std::span<const ModernPrograms::Lamp> ViewFrame::FindLamps() {
         const ModernPrograms::Vector3& place = lamp.place;
         return std::tuple(place.x * place.x + place.y * place.y + place.z * place.z, place.x, place.y, place.z, lamp.end, lamp.colour.x, lamp.colour.y, lamp.colour.z);
     });
+
+    C3Vector place;
+
+    if (PlayerLamp::Find(place)) {
+        ModernPrograms::Lamp lamp;
+        lamp.place = Values(place - eye);
+        lamp.colour = { 1.0f, 1.0f, 1.0f };
+        lamp.start = PlayerLamp::START;
+        lamp.end = PlayerLamp::END;
+
+        // The first of all: a far camera would else have those near it take its place.
+        if (ReachesView(this->m_frame.frame, lamp)) {
+            this->m_lamps.insert(this->m_lamps.begin(), lamp);
+        }
+    }
+}
+
+std::span<const ModernPrograms::Lamp> ViewFrame::Lamps() {
+    if (!this->m_hasLamps && HasLamps()) {
+        this->m_hasLamps = true;
+        this->FindLamps();
+    }
+
     return this->m_lamps;
 }
 

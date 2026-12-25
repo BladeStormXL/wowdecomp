@@ -16,7 +16,8 @@ struct Selection;
  * while pending, runtime arrays, non uniform sampled images), the Vulkan memory model, demote to helper invocation, multi draw
  * indirect with a first instance, BC textures, anisotropy, clip distances, scalar block layout, shader draw parameters,
  * independent blend, precise occlusion queries, programs that run once for each sample or take what a vertex gives at a place of their
- * choice, host query reset, and two of the types of the game's vertices (R8G8B8A8_USCALED, R16G16_SSCALED). Depth clamp is enabled when present.
+ * choice, host query reset, pixel programs that write a buffer, reads of an image past its edge that are bounded (robustImageAccess),
+ * and two of the types of the game's vertices (R8G8B8A8_USCALED, R16G16_SSCALED). Depth clamp is enabled when present.
  */
 struct Features {
     /// VK_EXT_extended_dynamic_state3: blend enable, blend equation and write mask are dynamic.
@@ -38,6 +39,8 @@ struct Features {
     bool cacheControl = false;
     /// VK_EXT_sample_locations: the sample counts whose samples can be moved, 0 without it.
     VkSampleCountFlags movableSamples = 0;
+    /// VK_EXT_full_screen_exclusive: the driver can be asked never to take the whole screen for itself.
+    bool sharedScreen = false;
     /// A program may index the images by a number that is the same for a whole draw, without saying that it is not.
     bool dynamicImageIndexing = false;
 };
@@ -177,6 +180,8 @@ class Context {
     VkResult Allocate(VmaAllocationCreateInfo& allocation, bool onCard, Function&& create);
 
     VkDebugUtilsMessengerEXT m_messenger = VK_NULL_HANDLE;
+    /// The instance has VK_KHR_get_surface_capabilities2.
+    bool m_surfaceQueries = false;
     uint32_t m_budgetNumber = 0;
 };
 

@@ -531,11 +531,21 @@ void CheckContainers() {
     Expect(Container::TablesEnd(file, tablesEnd, end, nullptr) && end == tablesEnd, "a file that ends with its tables has them");
     Expect(!Container::TablesEnd(file, tablesEnd - 1, end, &reason) && end == 0 && !reason.empty(), "tables that pass the end of the file are refused");
     Expect(!Container::TablesEnd(file, uint64_t(UINT32_MAX) + 1, end, nullptr), "a file too long for a container is refused");
+    Expect(TablesBytes(std::span(file).first(Container::HEAD_BYTES)) == tablesEnd && TablesBytes(file) == tablesEnd, "the bytes of the tables are where they end");
+    Expect(TablesBytes({}) == 0, "no bytes have no tables");
+
+    {
+        // More entries than 4 GiB hold: an end that TablesEnd gives when it is not told the size of the file.
+        Bytes changed(file.begin(), file.begin() + Container::HEAD_BYTES);
+        PutWord(changed, 16, 0x10000000u);
+        Expect(Container::TablesEnd(changed, 0, end, nullptr) && end > UINT32_MAX && TablesBytes(changed) == 0, "tables longer than any file have no bytes");
+    }
 
     for (size_t bytes = 0; bytes < Container::HEAD_BYTES; bytes++) {
         reason.clear();
         end = 1;
         Expect(!Container::TablesEnd(std::span(file).first(bytes), 0, end, &reason) && end == 0 && !reason.empty(), "a head cut short says nothing");
+        Expect(TablesBytes(std::span(file).first(bytes)) == 0, "a head cut short has no tables");
     }
 
     // A damaged head: what names the file is refused, and no table is said to end before it starts or past the file.
@@ -553,6 +563,7 @@ void CheckContainers() {
             Expect(given ? end >= Container::HEAD_BYTES && end <= file.size() : end == 0, "a damaged head gives no end outside the file");
             Expect(!given || (givenUnknown && unknown == end), "the size of the file only refuses");
             Expect(!givenUnknown || unknown >= uint64_t(WordAt(changed, 12)) + uint64_t(WordAt(changed, 16)) * 24, "the end is past the table of the entries");
+            Expect(TablesBytes(changed) == (givenUnknown && unknown <= UINT32_MAX ? unknown : 0), "the bytes of the tables of a damaged head are its end, or none");
             // A file that opens has its tables where the head says.
             Bytes whole = file;
             PutWord(whole, at, value);

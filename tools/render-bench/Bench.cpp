@@ -18,6 +18,7 @@
 #include "engine/event/Event.h"
 #include "engine/ui/script/FrameScript.h"
 #include "engine/graphics/device/BuildingRenderer.h"
+#include "engine/graphics/device/ScreenPassRenderer.h"
 #include "engine/graphics/device/ModelRenderer.h"
 #include "engine/models/M2Model.h"
 #include "engine/models/M2Scene.h"
@@ -46,6 +47,7 @@
 #include "game/world/World.h"
 #include "game/world/buildings/BuildingDraw.h"
 #include "game/world/WorldParam.h"
+#include "game/world/lighting/PlayerLamp.h"
 #include "game/world/shadows/shadow.h"
 #include "game/world/terrain/GroundDraw.h"
 #include "game/app/WowSysMessageOutput.h"
@@ -119,6 +121,8 @@ static const char USAGE[] =
     "                     files: 1 from the start, 2 coming late, leaving and coming back; 3 prints the time of a notice,\n"
     "                     4 keeps the squares of every chunk, for the time of a load and the memory, 5 makes and checks the\n"
     "                     squares of every tile of the map of each scene\n"
+    "  -player <x>,<y>,<z>,<facing>  where the feet of a character stand, in the world and in degrees: its light is drawn, not\n"
+    "                     the character\n"
     "  -fly <x>,<y>       with -chunks 1, 2 or 4: once a scene is loaded, the camera flies that many yards along the\n"
     "                     world's x and y\n"
     "  -queries <count>   asks the world that many points around the camera of each scene, once it is loaded, and writes\n"
@@ -443,6 +447,9 @@ static WorldClouds s_clouds;
 static UnreadyDraws s_unready;
 /** What the programs of the player's files drew of the buildings, in the last frame. */
 static BuildingCounts s_buildings;
+/** What the passes over the screen took and drew, in the last frame. */
+static ScreenPassUse s_passes;
+
 /// The newer models of the last frame: the draws of its three passes, and when the count of those that wait last changed.
 static ModelFilePrograms::Counts s_models;
 static uint32_t s_modelsLate;
@@ -623,6 +630,10 @@ static void WriteResults(const Scene& scene) {
 
     if (s_buildings.drawn || s_buildings.loading || s_buildings.refused || s_buildings.notReady) {
         printf("; buildings: %u batches by the player's programs, %u whose programs are not ready, %u refused, %u not ready", s_buildings.drawn, s_buildings.loading, s_buildings.refused, s_buildings.notReady);
+    }
+
+    if (s_passes.bytes) {
+        printf("; passes over the screen: %u draws of the occlusion, %u of the mask, %u lamps, %.1f MB", s_passes.occlusionDraws, s_passes.maskDraws, s_passes.lamps, static_cast<double>(s_passes.bytes) / (1024.0 * 1024.0));
     }
 
     putchar('\n');
@@ -922,10 +933,11 @@ static bool WaitsForDraws() {
     // Those whose textures are read become fewer. Others stay with the older drawing for good, and look right there.
     constexpr double GROUND_SEC = 2.0;
     const bool ground = s_groundLeft && ClockRealSeconds() - s_groundSince < GROUND_SEC;
+    // Buildings whose programs of the player's files are on their way are drawn by the client's own programs meanwhile.
     // The models whose programs are on their way are drawn as before meanwhile: the picture waits for them, but not for ever.
     constexpr double MODELS_SEC = 30.0;
     const bool models = s_modelsLate && ClockRealSeconds() - s_modelsSince < MODELS_SEC;
-    return models || (!s_options.unready && (s_unready.plainer || s_unready.leftOut || ground));
+    return models || (!s_options.unready && (s_unready.plainer || s_unready.leftOut || ground || s_passes.waiting || s_buildings.loading));
 }
 
 /** Puts the camera where the path of -move has it on this frame. */
@@ -1324,6 +1336,7 @@ void __real__Z14GxScenePresentv();
 void __wrap__Z14GxScenePresentv() {
     s_unready = g_theGxDevicePtr->World() ? g_theGxDevicePtr->World()->Unready() : UnreadyDraws();
     s_buildings = s_options.playersBuildings && g_theGxDevicePtr->Buildings() ? g_theGxDevicePtr->Buildings()->Counts() : BuildingCounts();
+    s_passes = g_theGxDevicePtr->ScreenPasses() ? g_theGxDevicePtr->ScreenPasses()->Use() : ScreenPassUse();
     s_models = ModelFilePrograms::FrameCounts();
 
     if (s_options.fade < 1.0f && World::s_m2Scene) {
@@ -2152,6 +2165,13 @@ static int Run(int argc, char** argv) {
             s_options.chunks = atoi(value);
         } else if (option == "-fly") {
             s_options.hasFly = sscanf(value, "%f,%f", &s_options.fly[0], &s_options.fly[1]) == 2;
+        } else if (option == "-player") {
+            C3Vector feet;
+            float facing = 0.0f;
+
+            if (sscanf(value, "%f,%f,%f,%f", &feet.x, &feet.y, &feet.z, &facing) == 4) {
+                PlayerLamp::StandAt(feet, facing * DEG_TO_RAD);
+            }
         } else if (option == "-ground") {
             s_options.ground = static_cast<float>(atof(value));
         } else if (option == "-queries") {

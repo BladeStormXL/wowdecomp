@@ -29,20 +29,24 @@ class ViewFrame {
     void Open(const C44Matrix& toView);
     /// With its fogs and those of the rooms: good until the next Open.
     const ModernPrograms::SceneFrame& Frame() const { return this->m_frame; }
-    /// The maps of the outside, none where the client has none now.
+    /// The maps of the outside, none where the client has none now or the sun gives no shadow.
     const BuildingSunMaps& Sun() const { return this->m_sun; }
     /// How many fogs the rooms have of their own: 0 where they have those of the view.
     uint32_t RoomFogCount() const { return this->m_roomFogs.count; }
-    /**
-     * The lamps of the models and those of the files of the buildings whose light comes into the view, the nearest first. What gives a
-     * lamp may be out of sight itself. They are looked for at each call.
-     */
-    std::span<const ModernPrograms::Lamp> FindLamps();
+    /// The lamps whose light comes into the view, that of the player first, then the nearest; none where the settings have no lamps.
+    std::span<const ModernPrograms::Lamp> Lamps();
 
     /// What a picture may ask of the programs with the settings of now, by whether the sun has maps.
     static void FindQuality(bool hasSunMaps, ModernPrograms::BuildingQuality& quality, ModernPrograms::SceneWays& ways);
 
     private:
+    /**
+     * The lamp of the player, then those of the models and of the files of the buildings, the nearest first: all whose light comes into the
+     * view. What gives a lamp may be out of sight itself.
+     */
+    void FindLamps();
+
+    bool m_hasLamps = false;
     ModernPrograms::SceneFrame m_frame;
     GroundFogList m_fogs;
     /// Those of the rooms, for what stands in one that has them.

@@ -5,6 +5,7 @@
 #include <cstring>
 #include <Shaders/GroundMove.h>
 #include "engine/graphics/device/CGxDevice.h"
+#include "engine/graphics/device/modern-programs/Passes.h"
 
 namespace GxVk {
 
@@ -266,6 +267,10 @@ void Ground::Destroy() {
 
     this->m_lighting.Destroy();
     this->m_lightingViews = {};
+    this->m_passViews = {};
+    this->m_showsPasses = false;
+    this->m_prepassPipeline = VK_NULL_HANDLE;
+    this->m_allInPrepassIn = 0;
     this->m_pipelines.Destroy();
     this->m_squares.Destroy();
 
@@ -412,11 +417,26 @@ void Ground::SetScreenPicture(GroundScreenPicture picture, VkImageView view) {
     }
 }
 
+void Ground::SetPassPictures(VkImageView mask, VkImageView light) {
+    static constexpr GroundScreenPicture PLACES[GroundLighting::PICTURES] = { GroundScreenPicture::ShadowMask, GroundScreenPicture::Light0 };
+    this->m_passViews = { mask, light };
+
+    // What the last view read may go away before the next one.
+    for (uint32_t i = 0; this->m_showsPasses && i < GroundLighting::PICTURES; i++) {
+        if (this->m_passViews[i] != this->m_lightingViews[i]) {
+            this->m_lightingViews[i] = this->m_passViews[i];
+            this->SetScreenPicture(PLACES[i], this->m_passViews[i]);
+        }
+    }
+}
+
 void Ground::ShowLighting() {
     static constexpr GroundScreenPicture PLACES[GroundLighting::PICTURES] = { GroundScreenPicture::ShadowMask, GroundScreenPicture::Light0 };
 
+    this->m_showsPasses = this->m_frame.view.screenPasses;
+
     for (uint32_t i = 0; i < GroundLighting::PICTURES; i++) {
-        const VkImageView view = this->m_lighting.View(static_cast<GroundLighting::Picture>(i));
+        const VkImageView view = this->m_showsPasses ? this->m_passViews[i] : this->m_lighting.View(static_cast<GroundLighting::Picture>(i));
 
         // Otherwise whoever gave another one keeps it.
         if (view != this->m_lightingViews[i]) {
@@ -1412,7 +1432,7 @@ bool Ground::MakeCommands(const std::array<VkPipeline, GroundKind::COUNT>& pipel
         if (ranges[i].first != UINT32_MAX) {
             const uint32_t commands = ranges[i].last - ranges[i].first + 1;
             ranges[i].command = count;
-            this->m_batches.push_back({ pipelines[i], ranges[i].first, count, commands });
+            this->m_batches.push_back({ pipelines[i], ranges[i].first, count, commands, i });
             count += commands;
         }
     }
@@ -1446,8 +1466,9 @@ void Ground::PrepareLighting(bool first) {
     lighting.view = this->m_push.view;
     lighting.light = this->m_frame.light;
     lighting.shift = { -this->m_frame.scene.x, -this->m_frame.scene.y, -this->m_frame.scene.z };
-    lighting.hasShadow = view.hasShadow;
-    lighting.hasLamps = view.lamps != 0;
+    // The passes over the screen make both for a view that has them.
+    lighting.hasShadow = view.hasShadow && !view.screenPasses;
+    lighting.hasLamps = view.lamps != 0 && !view.screenPasses;
     lighting.lampsOfChunk = view.lampsOfChunk;
     lighting.width = this->m_blockWidth;
     lighting.height = this->m_blockHeight;
@@ -1620,6 +1641,77 @@ uint32_t Ground::Draw(VkCommandBuffer commands) {
     }
 
     return static_cast<uint32_t>(this->m_visible.size());
+}
+
+bool Ground::PreparePrepass(const TargetFormats& targets) {
+    const Drawer& others = this->m_drawers[OTHERS];
+    this->m_prepassPipeline = VK_NULL_HANDLE;
+
+    // Those that are to come may have other programs.
+    if (!this->m_context || !others.programs || this->m_nextOthers) {
+        return false;
+    }
+
+    const GroundPrograms::Found found = others.programs->FindPrepass(*this->m_programs);
+
+    if (found.state != GroundPrograms::Found::State::Ready) {
+        return false;
+    }
+
+    PipelineDesc desc;
+    desc.vertex = found.vertex;
+    desc.pixel = found.pixel;
+    desc.records = true;
+    desc.attributeCount = 2;
+    desc.attributes[0] = { static_cast<uint8_t>(ModernPrograms::GROUND_PREPASS_PLACE_LOCATION), 0, offsetof(GroundVertexGpu, x), VK_FORMAT_R32G32B32_SFLOAT };
+    desc.attributes[1] = { static_cast<uint8_t>(ModernPrograms::GROUND_PREPASS_NORMAL_LOCATION), 0, offsetof(GroundVertexGpu, normal), VK_FORMAT_R8G8B8A8_SNORM };
+    desc.SetTargets(targets);
+    this->m_prepassPipeline = this->m_pipelines.Get(desc);
+    return this->m_prepassPipeline != VK_NULL_HANDLE;
+}
+
+uint32_t Ground::DrawPrepass(VkCommandBuffer commands) {
+    if (this->m_commands.empty() || !this->HasViewInSubmission() || !this->m_prepassPipeline) {
+        return 0;
+    }
+
+    constexpr uint32_t COMMAND_BYTES = sizeof(VkDrawIndexedIndirectCommand);
+    const Slice& slice = this->m_commandSlice;
+    const VkPipelineLayout layout = this->m_bindless->RecordsLayout();
+    const VkBuffer vertices = this->m_vertices.Memory().handle;
+    const VkDeviceSize offset = 0;
+    const VkDeviceSize stride = sizeof(GroundVertexGpu);
+    vkCmdBindVertexBuffers2(commands, 0, 1, &vertices, &offset, nullptr, &stride);
+    vkCmdBindIndexBuffer(commands, this->m_indices.Memory().handle, 0, VK_INDEX_TYPE_UINT16);
+    vkCmdBindDescriptorSets(commands, VK_PIPELINE_BIND_POINT_GRAPHICS, layout, GXVK_RECORDS_SET, 1, &this->m_recordsSet, 0, nullptr);
+    vkCmdPushConstants(commands, layout, Bindless::PUSH_STAGES, 0, sizeof(this->m_push), &this->m_push);
+    vkCmdBindPipeline(commands, VK_PIPELINE_BIND_POINT_GRAPHICS, this->m_prepassPipeline);
+    const uint32_t most = this->m_context->m_properties.limits.maxDrawIndirectCount;
+    bool hasAll = true;
+    uint32_t drawn = 0;
+
+    for (const Batch& batch : this->m_batches) {
+        // Our own programs lay their records another way, and read no picture of the passes.
+        if (this->m_kinds[batch.kind].drawer != OTHERS) {
+            hasAll = false;
+            continue;
+        }
+
+        for (uint32_t done = 0; done < batch.commands;) {
+            const uint32_t count = std::min(batch.commands - done, most);
+            const uint32_t firstRecord = batch.firstPlace + done;
+            vkCmdPushConstants(commands, layout, Bindless::PUSH_STAGES, offsetof(GroundPush, firstRecord), sizeof(firstRecord), &firstRecord);
+            vkCmdDrawIndexedIndirect(commands, slice.buffer, slice.offset + static_cast<VkDeviceSize>(batch.firstCommand + done) * COMMAND_BYTES, count, COMMAND_BYTES);
+            done += count;
+        }
+    }
+
+    for (const Visible& chunk : this->m_visible) {
+        drawn += this->m_kinds[chunk.kind].drawer == OTHERS;
+    }
+
+    this->m_allInPrepassIn = hasAll ? this->m_submission : 0;
+    return drawn;
 }
 
 Ground::Use Ground::InUse() const {

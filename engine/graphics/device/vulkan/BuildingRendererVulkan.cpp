@@ -6,6 +6,7 @@
 #include "engine/graphics/device/BuildingFormulas.h"
 #include "engine/graphics/device/GxPerf.h"
 #include "engine/graphics/device/vulkan/DrawState.h"
+#include "engine/graphics/device/vulkan/ScreenPassRendererVulkan.h"
 #include "engine/graphics/device/vulkan/WorldRendererVulkan.h"
 #include "engine/math/CImVector.h"
 #include "engine/storm/storm.h"
@@ -64,6 +65,7 @@ uint32_t BuildingRendererVulkan::Prepare(const BuildingView& view) {
     WorldRendererVulkan& world = *this->m_device.m_world;
     this->m_items.clear();
     this->m_states.clear();
+    this->m_inPrepass.assign(view.parts.size(), 0);
     this->m_hasPictures.clear();
     this->m_counts = {};
     this->m_targets = {};
@@ -119,6 +121,19 @@ uint32_t BuildingRendererVulkan::Prepare(const BuildingView& view) {
     picture.places = view.places;
     picture.lamps = view.lamps;
     picture.sun = this->FindSunMaps(view.sun);
+    GxVk::ScreenPasses& passes = this->m_device.m_screenPasses->Passes();
+    this->m_depthEqual = false;
+
+    if (view.passes && passes.IsReady()) {
+        picture.passes = true;
+        picture.prepass = this->m_device.IPrepassFormats(passes);
+        picture.frame.frame.shadowMask = passes.MaskSlot();
+        picture.frame.frame.light0 = passes.LightSlot();
+        // Nothing draws a second picture of lights.
+        picture.frame.frame.light1 = GxVk::Bindless::BLACK_SLOT;
+        this->m_depthEqual = view.depthEqual && !passes.HasOwnDepth();
+    }
+
     this->m_targets = world.CurrentFormats();
     this->m_submission = this->m_device.m_frames.Current();
     this->m_counts.drawn = this->m_buildings.Prepare(picture, this->m_targets, this->m_items);
@@ -141,10 +156,30 @@ uint32_t BuildingRendererVulkan::Prepare(const BuildingView& view) {
 }
 
 bool BuildingRendererVulkan::IsCurrent() const {
-    return this->m_device.m_context && this->m_submission == this->m_device.m_frames.Current() && this->m_targets == this->m_device.m_world->CurrentFormats();
+    if (!this->m_device.m_context || this->m_submission != this->m_device.m_frames.Current()) {
+        return false;
+    }
+
+    // The prepass of the picture it was made ready for is a part of that picture.
+    if (this->m_device.m_prepass.passes) {
+        const CGxDeviceVulkan::Targets& colours = this->m_device.m_targets;
+        return this->m_targets == GxVk::TargetFormats{ colours.color.image ? colours.color.image->format : VK_FORMAT_UNDEFINED, colours.depth.image ? colours.depth.image->format : VK_FORMAT_UNDEFINED, colours.samples };
+    }
+
+    return this->m_targets == this->m_device.m_world->CurrentFormats();
 }
 
 void BuildingRendererVulkan::Draw(uint32_t part) {
+    this->Record(part, false);
+}
+
+void BuildingRendererVulkan::DrawPrepass(uint32_t part) {
+    if (this->IsInPrepass(part)) {
+        this->Record(part, true);
+    }
+}
+
+void BuildingRendererVulkan::Record(uint32_t part, bool prepass) {
     JOBS_ASSERT_SERIAL();
     STORM_ASSERT(this->CanDraw(part));
 
@@ -154,7 +189,15 @@ void BuildingRendererVulkan::Draw(uint32_t part) {
 
     const VkCommandBuffer commands = this->m_device.m_frames.Commands();
 
-    if (!this->m_device.m_world->BeginStates(commands, this->m_states[part])) {
+    WorldPipeline states = this->m_states[part];
+
+    // The prepass has written its depth, to the bit: only where its draw was really recorded.
+    if (!prepass && this->m_depthEqual && this->m_inPrepass[part]) {
+        states.depthWrite = false;
+        states.depthFunc = GxCmp_Equal;
+    }
+
+    if (!this->m_device.m_world->BeginStates(commands, states)) {
         return;
     }
 
@@ -173,7 +216,12 @@ void BuildingRendererVulkan::Draw(uint32_t part) {
         state.pushMax = sizeof(Push);
     }
 
-    this->m_buildings.Draw(commands, part);
+    if (prepass) {
+        this->m_buildings.DrawPrepass(commands, part);
+        this->m_inPrepass[part] = 1;
+    } else {
+        this->m_buildings.Draw(commands, part);
+    }
 
 #ifdef WOWDECOMP_DEBUG_FEATURES
     GxPerfAdd(GxPerf_Batches, 1);
