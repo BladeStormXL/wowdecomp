@@ -4,7 +4,7 @@
 // INLINED (name inferred): 12213 M2Model.inl:257, prints the GetEmitter call site.
 inline CParticleEmitter2* CM2Model::GetParticleEmitter(uint32_t particleIndex) {
     this->EnsureInitialized();
-    STORM_ASSERT(particleIndex < m_shared->m_data->particles.count);
+    STORM_ASSERT(particleIndex < m_shared->Model().emitters.size());
     return this->m_particleEmitters[particleIndex];
 }
 

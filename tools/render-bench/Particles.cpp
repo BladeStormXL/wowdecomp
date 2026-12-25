@@ -320,9 +320,9 @@ class TestEmitter {
             const float across = depth * tanf(FIELD_OF_VIEW * 0.5f);
             particle.m_position = C3Vector(dice.Between(-across, across), dice.Between(-across, across) / ASPECT, depth) * fromView;
             particle.m_velocity = dice.Number(12) ? dice.Vector(4.0f) : C3Vector(0.0f, 0.0f, 0.0f);
-            particle.m_lifeSeed.m_value = static_cast<int16_t>(static_cast<int32_t>(dice.Number(65535)) - KEY_UNIT);
+            particle.m_lifeSeed.value = static_cast<int16_t>(static_cast<int32_t>(dice.Number(65535)) - KEY_UNIT);
             particle.m_randomSeed = static_cast<uint16_t>(dice.Number(65536));
-            const float life = static_cast<float>(particle.m_lifeSeed.m_value) * this->emitter.m_particle.lifeVariation / static_cast<float>(KEY_UNIT) + this->emitter.m_particle.life;
+            const float life = static_cast<float>(particle.m_lifeSeed.value) * this->emitter.m_particle.lifeVariation / static_cast<float>(KEY_UNIT) + this->emitter.m_particle.life;
             // Some have just been born, and some are at the end of their life or past it.
             const uint32_t stage = dice.Number(24);
             const float whole = std::max(life, 0.001f);

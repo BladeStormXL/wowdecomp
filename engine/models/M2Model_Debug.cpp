@@ -218,8 +218,8 @@ static void DrawCollisionAaBox(const ModelData& data, const C44Matrix& world) {
 
 // Port: queues the shown bounds and collision displays. Called by CM2Scene::Animate for each model on the draw list,
 // where m_matrixF4 (model to M2 view space) is current; viewInv is the scene's m_viewInv, so m_matrixF4 * viewInv is
-// the model's world transform, as in CM2Model::GetAnimatedWorldTransform. The bounds are the model file's (M2Data
-// m_bounds: the extent box, and a sphere of m_radius around the extent center, as CM2Model::GetBoundingSphere builds
+// the model's world transform, as in CM2Model::GetAnimatedWorldTransform. The bounds are the model file's (ModelData::
+// bounds: the extent box, and a sphere of ModelData::radius around its center, as CM2Model::GetBoundingSphere builds
 // it); the collision displays use the file's collision mesh and collision bounds. Models without collision data show
 // no collision display, as in 0.5.3 (which checked the shared collision data first).
 void CM2Model::DebugDraw(const C44Matrix& viewInv) const {
@@ -316,7 +316,7 @@ BOOL CM2Model::IsShowingHitTestGeometry() const {
 // 0.5.3 reference: ModelShowUnselectable (0x00443200), GeosetShowUnselectable: on the model and its attached models,
 // each geoset whose flags say it cannot be selected ((flags & 3) == 1) was marked (flag 2) and its color set to
 // red, green, blue (its material duplicated first when shared). Nothing in 0.5.3 calls it.
-// 3.3.5 M2 has the same notion per batch: M2Batch NO_HIT_TEST, the batches cursor picking skips. Here the model draws
+// 3.3.5 M2 has the same notion per batch: ModelBatch::F_NO_HIT_TEST, the batches cursor picking skips. Here the model draws
 // those batches over itself in the color, half transparent, with the hit-test display (DrawHitTestGeometry), the
 // model's own colors left alone. Attached models are not followed.
 void CM2Model::ShowUnselectable(uint8_t red, uint8_t green, uint8_t blue) {

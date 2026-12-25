@@ -214,12 +214,14 @@ Crafted ModelOfFourBones(bool harm) {
     return file;
 }
 
-/// One triangle of the vertex above, which names the four places of the list.
-Crafted SkinOfFourBones() {
+/// One triangle of a vertex of the model, which names the four places of the list of bones from `bone` on.
+Crafted SkinOfFourBones(uint16_t modelVertex = 0, uint16_t influences = 4, uint16_t bone = 0) {
     Crafted file;
     file.More(SKIN_HEADER_SIZE);
     file.Put<uint32_t>(0, MAGIC_SKIN);
-    file.Array(0x04, 1, file.More(4));
+    const size_t vertices = file.More(4);
+    file.Array(0x04, 1, vertices);
+    file.Put<uint16_t>(vertices, modelVertex);
     file.Array(0x0C, 3, file.More(8));
     const size_t bones = file.More(4);
     file.Array(0x14, 1, bones);
@@ -233,7 +235,21 @@ Crafted SkinOfFourBones() {
     file.Put<uint16_t>(section + 6, 1);
     file.Put<uint16_t>(section + 0xA, 3);
     file.Put<uint16_t>(section + 0xC, 4);
-    file.Put<uint16_t>(section + 0x10, 4);
+    file.Put<uint16_t>(section + 0xE, bone);
+    file.Put<uint16_t>(section + 0x10, influences);
+    return file;
+}
+
+/// A model of 300 bones and a vertex that moves with the first of its list.
+Crafted ModelOfManyBones(uint16_t named) {
+    Crafted file = Model();
+    Bones(file, 300);
+    const size_t vertex = file.More(VERTEX_SIZE);
+    file.Array(0x3C, 1, vertex);
+    file.Put<uint8_t>(vertex + 0xC, 255);
+    const size_t list = file.More(8);
+    file.Array(0x78, 4, list);
+    file.Put<uint16_t>(list, named);
     return file;
 }
 
@@ -322,6 +338,20 @@ bool ModelCrafted() {
             constexpr uint8_t EXPECTED[4] = { 1, 0, 0, 0 };
             return skin && ModelUse(*skin, sink, *four) && notes.idleBonesPastEnd == 2 && !memcmp(sink.vertices[0].bones, EXPECTED, sizeof(EXPECTED));
         });
+
+        const auto drawn = [&](const char* what, uint16_t named, const Crafted& skinFile, const char* why) {
+            const Crafted large = ModelOfManyBones(named);
+            const std::unique_ptr<ModelData> many = ReadModel(large.bytes, ModelReadContext(), modelReport);
+            whole &= Outcome(what, skinFile.bytes.size(), 0, harm ? why : nullptr, [&](ReadReport& report) {
+                ModelCheckSink sink;
+                const std::unique_ptr<ModelSkin> skin = many ? ReadModelSkin(skinFile.bytes, large.bytes, *many, &sink, report) : nullptr;
+                return skin && ModelUse(*skin, sink, *many);
+            });
+        };
+        drawn("a vertex that moves with a bone past the first 256", harm ? 256 : 255, SkinOfFourBones(), "a weight on bone 256");
+        drawn("a vertex past the end of the model", 0, SkinOfFourBones(harm ? 3 : 0), "vertex 0 is the vertex 3");
+        drawn("a section that follows a bone the model does not have", harm ? 300 : 299, SkinOfFourBones(0, 0), "300");
+        drawn("a section that follows a place past the list of bones", 0, SkinOfFourBones(0, 0, harm ? 4 : 0), "its list of bones at 4 of 4");
     }
 
     fflush(stdout);

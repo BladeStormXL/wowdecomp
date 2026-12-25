@@ -12,7 +12,6 @@
 #include "engine/graphics/device/Gx.h"
 #include "engine/math/geometry/CFacet.h"
 #include "engine/models/M2Cache.h"
-#include "engine/models/M2Data.h"
 #include "engine/models/M2Model.h"
 #include "engine/models/M2ModelLight.h"
 #include "engine/models/M2Scene.h"
@@ -460,7 +459,7 @@ bool ModelPosesPaint(uint32_t every, const std::string& out) {
         if (model->m_shared->GetLoadState() != ModelLoadState::Ready) {
             refused++;
             fprintf(file, "%s\trefused\n", names[i].c_str());
-        } else if (!model->m_shared->m_data->bones.count) {
+        } else if (!model->m_shared->Model().skeleton->bones.Count()) {
             newer++;
         } else {
             srand(static_cast<unsigned>(i));

@@ -224,12 +224,12 @@ void Question(CM2Model* model) {
     model->GetAttachmentWorldScale(0);
 }
 
-/// The bytes of the original's structures of a file, and of the client's own.
-size_t StockBytes(const CM2Shared& shared) {
-    const M2SkinProfile& skin = *shared.m_skinData;
-    return shared.m_fileSize + skin.vertices.count * sizeof(uint16_t) + skin.indices.count * sizeof(uint16_t) + skin.bones.count * sizeof(uint32_t) + skin.skinSections.count * sizeof(M2SkinSection) + skin.batches.count * sizeof(M2Batch);
+/// A file in the layout of the stock client: only its skin says how many bones a draw may name.
+bool IsStock(const CM2Shared& shared) {
+    return shared.GetSkin() && shared.GetSkin()->boneCountMax;
 }
 
+/// The bytes of the structures of a file.
 size_t OwnBytes(const CM2Shared& shared) {
     const ModelData* const model = shared.GetModelData();
 
@@ -374,12 +374,9 @@ void LoadAll(const std::vector<std::string>& names, bool weigh) {
     uint32_t initialized = 0;
     uint32_t stock = 0;
     uint32_t apart = 0;
-    uint32_t emptyNames = 0;
     uint32_t otherFile = 0;
     std::set<const CM2Shared*> seen;
-    size_t stockBytes = 0;
     size_t ownBytes = 0;
-    size_t ownBytesOfStock = 0;
 
     for (size_t i = 0; i < names.size(); i++) {
         const CM2Model* const model = models[i];
@@ -393,29 +390,21 @@ void LoadAll(const std::vector<std::string>& names, bool weigh) {
         states[static_cast<size_t>(shared.GetLoadState())]++;
 
         if (seen.insert(&shared).second) {
-            const size_t own = OwnBytes(shared);
-            stockBytes += StockBytes(shared);
-            ownBytes += own;
-            ownBytesOfStock += shared.m_fileSize ? own : 0;
+            ownBytes += OwnBytes(shared);
         }
 
         initialized += (model->m_runtimeFlags & M2_FLAGS::M2_INITIALIZED) != 0;
-        stock += shared.m_data->bounds.m_radius != 0.0f;
+        stock += IsStock(shared);
         apart += !IsWhole(model);
         // Files are told apart by their name without its folder.
         otherFile += _stricmp(shared.m_fileName, names[i].c_str()) != 0;
-
-        for (uint32_t t = 0; t < shared.m_data->textures.count; t++) {
-            const M2Array<char>& name = shared.m_data->textures[t].m_filename;
-            emptyNames += name.count > 1 && !*name.Data();
-        }
     }
 
-    printf("%zu files: %u not there, %u ready, %u refused, %u still loading; %u models initialized, %u with the original's structures\n", names.size(), missing, states[1], states[2], states[0], initialized, stock);
+    printf("%zu files: %u not there, %u ready, %u refused, %u still loading; %u models initialized, %u of stock files\n", names.size(), missing, states[1], states[2], states[0], initialized, stock);
     printf("  %.2f s in all, %.3f s of the main thread to ask and %.3f s for the calls; %.1f MB more in the program\n", all, asked, busy, memory);
-    printf("  %u models were given another file of the same name in another folder; %u textures with a name that is empty\n", otherFile, emptyNames);
-    printf("  %.1f MB of the client's own structures, %.1f MB of them for files the original's structures are held of too, which take %.1f MB\n", static_cast<double>(ownBytes) / 1048576.0, static_cast<double>(ownBytesOfStock) / 1048576.0,
-        static_cast<double>(stockBytes) / 1048576.0);
+    printf("  %u models were given another file of the same name in another folder\n", otherFile);
+    printf("  %.1f MB of structures\n", static_cast<double>(ownBytes) / 1048576.0);
+
     if (weigh) {
         Weigh(seen);
     }
@@ -593,7 +582,7 @@ void MoveAll(const std::vector<std::string>& names) {
         if (IsReady(model)) {
             const ModelData& data = model->m_shared->Model();
             const uint32_t bones = data.skeleton->bones.Count();
-            Asked& kind = asked[model->m_shared->m_data->vertices.count == 0];
+            Asked& kind = asked[!IsStock(*model->m_shared)];
             kind.models++;
             kind.withoutBones += !bones;
             kind.withoutSequences += data.skeleton->sequences.empty();

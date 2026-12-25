@@ -13,7 +13,6 @@
 #include "engine/graphics/device/gpu-resources/CGxTex.h"
 #include "engine/graphics/textures/Texture.h"
 #include "engine/math/CImVector.h"
-#include "engine/models/M2Data.h"
 #include "engine/models/M2Model.h"
 #include "engine/models/M2Scene.h"
 #include "engine/models/M2Shared.h"

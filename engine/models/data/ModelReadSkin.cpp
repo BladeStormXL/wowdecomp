@@ -42,7 +42,7 @@ uint16_t Word(Bytes block, ArrayRef list, uint32_t index) {
 
 /**
  * The coordinates the programs of the game read for a texture of a stock batch, from its effect as the client computes
- * it. CM2Shared::GetEffect names the program of the vertices: one texture has Diffuse_Env, or Diffuse_T1 when the model
+ * it. GetModelEffect names the program of the vertices: one texture has Diffuse_Env, or Diffuse_T1 when the model
  * lists 0, or Diffuse_T2. Two have Diffuse_T1_T2, Diffuse_T1_Env, Diffuse_Env_T2 or Diffuse_Env_Env, whatever is listed.
  * Diffuse_Env_T2 reads the first set for its second texture, in spite of its name.
  */
