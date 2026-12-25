@@ -62,7 +62,7 @@ enum class ModelKeysState : uint8_t {
     Loading,
     /// There: in the tracks themselves, or in GetSequenceKeys and GetSkeletonKeys.
     Here,
-    /// They will never come: their file is damaged, which the log says once, or a newer model names none and has no key for the sequence.
+    /// They will never come: their file is damaged, which the log says once, or a newer model names none for the sequence.
     Refused,
 };
 
