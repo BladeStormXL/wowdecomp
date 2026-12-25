@@ -224,7 +224,8 @@ enum class ModelVertices : uint8_t {
     OneBone,
     /// Each by its four bones and their weights. The weights are not brought to a sum of 1.
     FourBones,
-    /// They are in view space already, with their normals. One copy a draw, and its placement is not read.
+    /// They are in view space already, with their normals, which are of length 1: this program alone does not bring them back to
+    /// it. One copy a draw, and its placement is not read.
     InView,
 };
 
@@ -333,7 +334,7 @@ enum class ModelVertexData : uint8_t {
     Weights,
     /// Four whole numbers without a sign: bytes will do. The bones as FillModelPlaces is given them.
     Bones,
-    /// Three numbers, not 0, in the space of the place.
+    /// Three numbers, not 0, in the space of the place; of length 1 with ModelVertices::InView.
     Normal,
     /// Four numbers. Only the vertex program of shader 0x801F reads it, in place of the normal: the files have none, so 1 in all
     /// four.
