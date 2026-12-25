@@ -164,6 +164,13 @@ class CM2Scene {
     int32_t ComputeRayDirAndLen(const C3Vector& start, const C3Vector& end, float t, float* length, C3Vector* dir);
     CM2Model* CreateModel(const char* fileName, uint32_t flags);
     void Draw(M2PASS pass);
+    /**
+     * Draws the models of the first pass that our own programs draw in groups into targets that take a distance and a normal in place
+     * of a colour, where they are solid or cut out. Between Animate and the draws of the pass, which give the same depth to the bit.
+     *
+     * @return how many groups it drew
+     */
+    uint32_t DrawDepths();
     CM2Model* DuplicateModel(CM2Model* model, uint32_t flags);
     void* EndHitTest(const C3Vector& start, const C3Vector& end, float& t, int32_t twoPass);
     void* EndHitTestCollisionWorld(const C3Vector& start, const C3Vector& end, float& t);

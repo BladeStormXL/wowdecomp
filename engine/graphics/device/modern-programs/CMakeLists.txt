@@ -9,6 +9,8 @@ add_library(ModernPrograms STATIC
     Frame.h
     FrameBlocks.cpp
     FrameBlocks.h
+    Grass.cpp
+    Grass.h
     Ground.cpp
     Ground.h
     Layout.h
@@ -38,6 +40,8 @@ add_library(ModernPrograms STATIC
     SunMaps.h
     Translate.cpp
     Translate.h
+    Water.cpp
+    Water.h
 )
 
 target_include_directories(ModernPrograms

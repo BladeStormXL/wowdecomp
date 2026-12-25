@@ -122,6 +122,11 @@ class GroundPrograms {
      * The programs of a kind, on the main thread. It never waits: the first call has them made ready.
      */
     virtual Found Find(Pipelines& pipelines, const GroundKind& kind) = 0;
+    /**
+     * The programs that write the depth and the normals of every chunk before the colours, into the two targets of the prepass: they read the
+     * records and the blocks of the colours. The same way as Find. Never, for programs that have none.
+     */
+    virtual Found FindPrepass(Pipelines& pipelines) { return {}; }
 
     virtual void FillView(const GroundFrame& frame, std::span<uint8_t> to) const = 0;
     /// It may depend on the size of the target, with Sizes::sizeInLayers, and on nothing else of the frame. That size is the one of the first

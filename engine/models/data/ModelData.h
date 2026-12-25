@@ -774,6 +774,10 @@ struct ModelExtras {
         uint8_t unknown10[8];
     };
     struct LightDetail {
+        /// In the one room compared with the newer client, the lights that have it, those of the chandeliers, light
+        /// nothing around them, only their flames show. Taken to hold everywhere; what else it says is not known.
+        static constexpr uint16_t F_LIGHTS_NOTHING = 0x8;
+
         uint16_t flags;
         uint16_t scale;              ///< a half float
         uint16_t diffuseMultiplier;  ///< a half float
@@ -823,6 +827,14 @@ struct ModelExtras {
     std::span<const ModelTrack<ModelFixed16>> parentTextureWeights;
     /// The file of its physics, or 0.
     uint32_t physicsFile = 0;
+
+    /**
+     * Whether a light of the model shines on what is around it.
+     * @param light its place in ModelData::lights; one without a detail shines
+     */
+    bool Shines(size_t light) const {
+        return light >= lightDetails.size() || !(lightDetails[light].flags & LightDetail::F_LIGHTS_NOTHING);
+    }
 };
 
 struct ModelData {

@@ -225,6 +225,39 @@ uint32_t RunSkyChecks();
 uint32_t RunSkyFolderChecks(const std::filesystem::path& folder, const Validator& validator);
 
 /**
+ * The checks of the standing grass: where the plants of a made chunk stand and how they are turned, the runs and what a lower
+ * density draws of them, the programs by setting, the places of what the blocks hold, the records, and the picture of the
+ * lamps and when it is made again.
+ *
+ * @return the number of failed checks, each printed
+ */
+uint32_t RunGrassChecks();
+
+/**
+ * With a player's files: every program the grass names is in the folder, translates for its stage, is valid, reads what its
+ * record gives and no other register.
+ *
+ * @return the number of failed checks, each printed
+ */
+uint32_t RunGrassFolderChecks(const std::filesystem::path& folder, const Validator& validator);
+
+/**
+ * The checks of the water: the surface of a sheet, the choice of programs by setting, the steps of a frame, the places of
+ * what the blocks hold and the records.
+ *
+ * @return the number of failed checks, each printed
+ */
+uint32_t RunWaterChecks();
+
+/**
+ * With a player's files: every program the water names is in the folder, translates for its stage, is valid, reads what
+ * its record gives and no other register.
+ *
+ * @return the number of failed checks, each printed
+ */
+uint32_t RunWaterFolderChecks(const std::filesystem::path& folder, const Validator& validator);
+
+/**
  * The checks on small programs written in the test and compiled when it runs: what the layout has no place for is
  * refused, and a translated program reads the record of its draw, at the bytes of the layout, from the binding of
  * its stage.

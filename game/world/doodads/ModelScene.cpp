@@ -10,6 +10,7 @@
 #include "game/world/buildings/BuildingDraw.h"
 #include "game/world/buildings/BuildingScene.h"
 #include "game/world/map/CMap.h"
+#include "game/world/visibility/ScreenPassDraw.h"
 
 namespace {
 
@@ -57,7 +58,8 @@ bool FindFrame(const C44Matrix& toView, ModernPrograms::SceneFrame& frame) {
 void ModelScene::Register() {
     ModelFilePrograms::SetSource({ Applies, FindFrame, [] { return CWorldParam::cvar_modernStockModels->m_intValue != 0; },
         [](ModernPrograms::BuildingQuality& quality, ModernPrograms::SceneWays& ways) {
-            BuildingScene::FindQuality(HasSunMaps(), quality, ways);
+            // The buildings give their scene the choice of the shadow: the models are drawn with that scene.
+            BuildingScene::FindQuality(HasSunMaps() && ScreenPassDraw::ShowsSunShadows(), quality, ways);
             // As the renderer of the buildings has it: no maps of the sun without its shadow.
             ways.shadowMaps = ways.shadowMaps && quality.shadows;
         } });

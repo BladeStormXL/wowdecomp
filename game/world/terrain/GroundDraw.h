@@ -56,6 +56,14 @@ inline bool Keep(CMapChunk& chunk) {
  */
 std::span<CMapChunk* const> Draw();
 
+/**
+ * Where Draw left the colours of the ground for after the prepass of the passes over the screen (ScreenPassDraw.h): draws them. Once the
+ * buildings of the view are gathered, in every frame.
+ *
+ * @param afterPrepass  the ground was drawn into the prepass, whose depth the colours may test for equality
+ */
+void DrawWaiting(bool afterPrepass);
+
 /** What became of the chunks of the last view. */
 struct Counts {
     uint32_t visible = 0;

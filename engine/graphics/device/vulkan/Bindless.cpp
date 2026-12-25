@@ -170,18 +170,23 @@ void Bindless::DestroySet() {
     vkDestroyDescriptorSetLayout(device, this->m_setLayout, nullptr);
     vkDestroyPipelineLayout(device, this->m_recordsLayout, nullptr);
     vkDestroyDescriptorSetLayout(device, this->m_recordsSetLayout, nullptr);
+    vkDestroyDescriptorSetLayout(device, this->m_emptySetLayout, nullptr);
+    vkDestroyDescriptorSetLayout(device, this->m_writtenSetLayout, nullptr);
     this->m_set = VK_NULL_HANDLE;
     this->m_pool = VK_NULL_HANDLE;
     this->m_layout = VK_NULL_HANDLE;
     this->m_setLayout = VK_NULL_HANDLE;
     this->m_recordsLayout = VK_NULL_HANDLE;
     this->m_recordsSetLayout = VK_NULL_HANDLE;
+    this->m_emptySetLayout = VK_NULL_HANDLE;
+    this->m_writtenSetLayout = VK_NULL_HANDLE;
 }
 
 bool Bindless::CreateRecordsLayout() {
     constexpr VkShaderStageFlags STAGES = VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT;
     const VkDescriptorSetLayoutBinding bindings[] = {
         { GXVK_PIXEL_RECORDS_BINDING, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 1, STAGES, nullptr },
+        { COUNT_BINDING, VK_DESCRIPTOR_TYPE_UNIFORM_TEXEL_BUFFER, 1, VK_SHADER_STAGE_FRAGMENT_BIT, nullptr },
         { LAMPS_BINDING, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 1, VK_SHADER_STAGE_FRAGMENT_BIT, nullptr },
         { LAMP_CELLS_BINDING, VK_DESCRIPTOR_TYPE_UNIFORM_TEXEL_BUFFER, 1, VK_SHADER_STAGE_FRAGMENT_BIT, nullptr },
         { GXVK_VERTEX_RECORDS_BINDING, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 1, STAGES, nullptr },
@@ -194,11 +199,22 @@ bool Bindless::CreateRecordsLayout() {
         return false;
     }
 
-    static_assert(GXVK_RECORDS_SET == 1);
-    const VkDescriptorSetLayout sets[2] = { this->m_setLayout, this->m_recordsSetLayout };
+    const VkDescriptorSetLayoutBinding written = { WRITTEN_COUNT_BINDING, VK_DESCRIPTOR_TYPE_STORAGE_TEXEL_BUFFER, 1, VK_SHADER_STAGE_FRAGMENT_BIT, nullptr };
+    VkDescriptorSetLayoutCreateInfo writtenLayout = { VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO };
+    writtenLayout.bindingCount = 1;
+    writtenLayout.pBindings = &written;
+    const VkDescriptorSetLayoutCreateInfo emptyLayout = { VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO };
+
+    if (!Check(vkCreateDescriptorSetLayout(this->m_context->m_device, &emptyLayout, nullptr, &this->m_emptySetLayout), "vkCreateDescriptorSetLayout")
+        || !Check(vkCreateDescriptorSetLayout(this->m_context->m_device, &writtenLayout, nullptr, &this->m_writtenSetLayout), "vkCreateDescriptorSetLayout")) {
+        return false;
+    }
+
+    static_assert(GXVK_RECORDS_SET == 1 && WRITTEN_SET == 3);
+    const VkDescriptorSetLayout sets[4] = { this->m_setLayout, this->m_recordsSetLayout, this->m_emptySetLayout, this->m_writtenSetLayout };
     const VkPushConstantRange push = { PUSH_STAGES, 0, sizeof(Push) };
     VkPipelineLayoutCreateInfo layout = { VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO };
-    layout.setLayoutCount = 2;
+    layout.setLayoutCount = 4;
     layout.pSetLayouts = sets;
     layout.pushConstantRangeCount = 1;
     layout.pPushConstantRanges = &push;
