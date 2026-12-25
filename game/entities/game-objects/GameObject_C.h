@@ -439,7 +439,7 @@ class CGGameObject_C : public CGObject_C, public CGGameObject {
     CAaBox GetWorldBounds() const;
     void UpdateDisplay(uint32_t now);
     uint32_t GetProperty(int32_t propertyId) const;
-    bool IsLocked(int32_t* spellId, int32_t* skillValue, int32_t* requiredSkill, CGItem_C** key, uint32_t* entry) const;
+    bool IsLocked(int32_t* spellId, int32_t* skillValue, int32_t* requiredSkill, Item* key, uint32_t* entry) const;
     bool IsUsableInCombat() const;
     bool IsUsableMounted() const;
     bool IsUsableWhileImmune() const;

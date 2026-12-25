@@ -10,12 +10,13 @@
 #include "engine/math/C3Vector.h"
 #include "game/spells/PendingSpellCastData.h"
 #include "game/network/Types.h"
+#include "game/entities/items/Items.h"
 #include "game/entities/objects/Object_C.h"
 #include "game/entities/objects/WGUID.h"
 
 struct lua_State;
 class CGGameObject_C;
-class CGCorpse_C;
+class Corpse;
 class CDataStore;
 class SpellRec;
 class SpellVisualRec;
@@ -25,7 +26,6 @@ class ItemSubClassRec;
 struct CMapEntity;
 class ItemStats_C;
 class OverrideSpellDataRec;
-class CGItem_C;
 class CGObject_C;
 class CGPlayer_C;
 class CGUnit_C;
@@ -111,7 +111,7 @@ class SpellHistory {
 struct AmmoSearch {
     int32_t m_ammoType;
     int32_t m_ammoId;
-    const CGItem_C* m_item;
+    Item m_item;
 };
 
 struct PeriodicClientTrigger : public TSLinkedNode<PeriodicClientTrigger> {
@@ -143,7 +143,7 @@ class Spell_C {
     static void SendPendingCast(PendingSpellCast* cast, bool hideVisuals);
     static void GetSpellRange(CGUnit_C* caster, int32_t spellId, float* minRange, float* maxRange, CGObject_C* target);
     static bool HandleSpriteRay(const WOWGUID& guid, bool checkRange);
-    static bool CastSpell(int32_t spellId, const CGItem_C* item, WOWGUID target, bool confirmed);
+    static bool CastSpell(int32_t spellId, Item item, WOWGUID target, bool confirmed);
 };
 
 int32_t Packet_Group_30(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg);
@@ -187,7 +187,7 @@ bool Spell_C_CanTargetMe();
 bool Spell_C_CanTargetDead();
 bool Spell_C_CanTargetPossessedFriends();
 bool Spell_C_TargetingSpellAllowsTerrain();
-bool Spell_C_CanTargetCorpse(const CGCorpse_C* corpse);
+bool Spell_C_CanTargetCorpse(Corpse corpse);
 bool Spell_C_CanTargetObject(const CGGameObject_C* object);
 bool Spell_C_IsTargeting();
 bool Spell_C_RangeCheckSelected(CGUnit_C* caster, const SpellRec* spell, WOWGUID target, uint8_t* inRange, bool report, PendingSpellCast* cast);
@@ -218,7 +218,7 @@ bool Spell_C_HandleSpriteClick(CGObject_C* object, PendingSpellCast* cast);
 bool Spell_C_HandleGlyphClick(int32_t socket);
 int32_t Spell_C_TargetTradeItem();
 bool Spell_C_TargetUnitByGuid(const WOWGUID& guid);
-bool Spell_C_HandleItemDrop(CGItem_C* item, CGUnit_C* unit);
+bool Spell_C_HandleItemDrop(Item item, CGUnit_C* unit);
 void Spell_C_CancelMeleeSpells();
 bool Spell_C_IsRestrictedAbility(const SpellRec* spell);
 bool Spell_C_HasEffect(const SpellRec* spell, int32_t effect);
@@ -290,9 +290,9 @@ CGUnit_C* Spell_C_TargetImpliedTarget(CGUnit_C* target, const SpellRec* spell, u
 int32_t Spell_C_GetDuration(const SpellRec* spell, BOOL isPet, BOOL isUnit, int32_t noModifiers, int32_t applyHaste);
 bool Spell_C_HasNoReagentCost(CGPlayer_C* player, const SpellRec* spell);
 int32_t Spell_C_GetTargetingSpell();
-bool Spell_C_GetItemCooldown(CGItem_C* item, uint32_t* duration, uint32_t* start, uint32_t* enable);
+bool Spell_C_GetItemCooldown(Item item, uint32_t* duration, uint32_t* start, uint32_t* enable);
 void Spell_C_SpellFailed(PendingSpellCast* cast, const SpellRec* spell, int32_t reason, int32_t misc1, int32_t misc2, bool resetCooldown);
-bool Spell_C_CastSpell(CGUnit_C* caster, int32_t spellId, const CGItem_C* item, WOWGUID target, PendingSpellCast* cast, bool confirmed);
+bool Spell_C_CastSpell(CGUnit_C* caster, int32_t spellId, Item item, WOWGUID target, PendingSpellCast* cast, bool confirmed);
 void UnitCombatLogCastStart(const WOWGUID& caster, const WOWGUID& target, int32_t spellId);
 void Spell_C_StopTargeting();
 void SpellTableInitialize();
@@ -304,7 +304,7 @@ bool SpellIsTrackingAura(const SpellRec* spell);
 bool SpellIsCallCompanion(const SpellRec* spell);
 void Spell_C_ExpireDestLocSpellCasts(uint32_t time);
 void SpellSetFeedPetSpell(int32_t spellId);
-void Spell_C_ClickSpell(int32_t spellId, const CGItem_C* item, WOWGUID target);
+void Spell_C_ClickSpell(int32_t spellId, Item item, WOWGUID target);
 int32_t Spell_C_GetSpellReagentUses(const SpellRec* spell);
 int32_t Spell_C_GetSpellReagentUses(int32_t spellId);
 bool Spell_C_IsCurrentItem(int32_t itemId);

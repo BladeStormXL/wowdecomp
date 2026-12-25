@@ -9,6 +9,7 @@
 #include "game/entities/appearance/Types.h"
 #include "game/network/Types.h"
 #include "game/entities/items/Bag_C.h"
+#include "game/entities/items/Items.h"
 #include "game/entities/units/Unit_C.h"
 #include "game/entities/players/Player.h"
 #include "game/entities/objects/WGUID.h"
@@ -17,7 +18,6 @@
 class CGPartyMemberState;
 struct CClientObjCreate;
 class CDataStore;
-class CGItem_C;
 class CGPetition;
 struct CreatureModelRow;
 class SpellRec;
@@ -53,7 +53,7 @@ struct ITEMSWAP {
     uint32_t srcSlot;
     uint32_t dstSlot;
     int32_t itemId;
-    CGItem_C* item;
+    WOWGUID item; // the item a slot is asked for, which may be gone when the answer comes
 
     ITEMSWAP();
 };
@@ -390,29 +390,29 @@ class CGPlayer_C : public CGUnit_C, public CGPlayer {
     int32_t CheckSpiritHealerDistance();
     int32_t CheckTalentMasterDistance();
     void AutoEquipCursorItem(BOOL ignoreBind);
-    void AutoEquipItemToSlot(CGItem_C* item, uint32_t slot, BOOL ignoreBind);
+    void AutoEquipItemToSlot(Item item, uint32_t slot, BOOL ignoreBind);
     void ClearPendingEquip(uint32_t index, int32_t equip);
     void GroupInvite(const char* name, uint32_t flags);
-    CGItem_C* GetSoulstone();
+    Item GetSoulstone();
     void ShowHelm();
     void HideHelm();
     void ShowCloak();
     void HideCloak();
     void ToggleSheathe();
     void AutoStoreItemInBag(WOWGUID item, WOWGUID srcContainer, uint32_t srcSlot, WOWGUID dstBag, int32_t unused5);
-    static uint8_t FindItemSlot(WOWGUID container, const CGItem_C* item);
+    static uint8_t FindItemSlot(WOWGUID container, Item item);
     void SaveTabard(int32_t emblemStyle, int32_t emblemColor, int32_t borderStyle, int32_t borderColor, int32_t background, WOWGUID npc);
     static bool CanSaveTabardNow();
     uint8_t FindSlotIndex(WOWGUID guid) const;
-    void GiftWrap(CGItem_C* item);
+    void GiftWrap(Item item);
     void SplitItem(WOWGUID item, WOWGUID srcContainer, uint32_t srcSlot, WOWGUID dstContainer, uint32_t dstSlot, uint32_t count);
     void SwapGuildBankItem(int32_t itemId, uint32_t virtualSlot, uint8_t bag, uint8_t slot, uint32_t count);
     void SwapItems(WOWGUID item, WOWGUID srcContainer, uint32_t srcSlot, WOWGUID dstContainer, uint32_t dstSlot, BOOL ignoreBind);
     int32_t ValidateSlot(uint32_t slot, WOWGUID item);
-    bool GetPackAndSlot(const CGItem_C* item, uint8_t* bag, uint8_t* slot);
-    void OpenLootItem(CGItem_C* item);
-    void OpenWrappedItem(CGItem_C* item);
-    static void StartGiftWrap(CGItem_C* item);
+    bool GetPackAndSlot(Item item, uint8_t* bag, uint8_t* slot);
+    void OpenLootItem(Item item);
+    void OpenWrappedItem(Item item);
+    static void StartGiftWrap(Item item);
     uint32_t GetCoinage() const;
     uint32_t GetCreatureTracking() const;
     uint32_t GetCurrentXP() const;
@@ -427,7 +427,7 @@ class CGPlayer_C : public CGUnit_C, public CGPlayer {
     uint32_t GetEquippedAmmoDisplayId() const;
     bool GetExpandedSkillRank(int32_t skillId, int32_t& rank, int32_t& bonus) const;
     uint64_t GetFarSightGuid() const;
-    void GetPendingEnchantTime(CGItem_C* item);
+    void GetPendingEnchantTime(Item item);
     int32_t GetPlayedTime() const;
     int32_t GetPVPFactionIndex() const;
     const char* GetPVPRankString(int32_t rank) const;
@@ -448,7 +448,7 @@ class CGPlayer_C : public CGUnit_C, public CGPlayer {
     InspectItem* GetInspectedItem(int32_t slot);
     int32_t GetModDamageDoneNeg(int32_t school) const;
     float GetModDamageDonePct(int32_t school) const;
-    const CGItem_C* EquippedItemMeetSpellRequirements(const SpellRec* spell, uint32_t slotMask);
+    Item EquippedItemMeetSpellRequirements(const SpellRec* spell, uint32_t slotMask);
     BOOL HasZoneExplored(int32_t zone);
     int32_t UpdateUnitCollisionBox(int32_t skipFitCheck, BOOL force);
     int32_t UpdateMountedCollisionBox(float mountHeight, BOOL force);
@@ -491,7 +491,7 @@ class CGPlayer_C : public CGUnit_C, public CGPlayer {
     CGUnit_C* GetPossessedUnit();
     int32_t OnLootResponse(uint32_t eventTime, CDataStore* msg);
     void ClearLootingObject();
-    void LootCorpse(CGCorpse_C* corpse, bool autoInteract);
+    void LootCorpse(Corpse corpse, bool autoInteract);
     static int32_t GetLootItem(uint32_t slot);
     static void ClearLootItemSlotType(WOWGUID lootObject, uint32_t slot);
     static int32_t GetLootItemDisplayId(uint32_t slot);
@@ -530,7 +530,7 @@ class CGPlayer_C : public CGUnit_C, public CGPlayer {
     void SetStorage(uint32_t* storage, uint32_t* saved);
     int32_t RefreshVisibleItems();
     void OnDeath();
-    void EquipItem(CGItem_C* item);
+    void EquipItem(Item item);
     bool OnGuildChanged(int32_t guildIdChanged);
     void FillPartyMemberState(CGPartyMemberState* state);
     static uint32_t BuildPartyMemberStatsChanges(const CGPartyMemberState* oldState, const CGPartyMemberState* newState);

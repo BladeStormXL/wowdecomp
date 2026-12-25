@@ -37,7 +37,7 @@
 #include "game/spells/SpellEnums.h"
 #include "game/spells/Spell_C.h"
 #include "game/data/cache/ItemStats.h"
-#include "game/entities/corpses/Corpse_C.h"
+#include "game/entities/corpses/Corpses.h"
 #include "game/entities/game-objects/GameObject_C.h"
 #include "game/entities/vehicles/Vehicle_C.h"
 #include "game/ui/input/InputControl.h"
@@ -55,7 +55,7 @@
 #include "game/ui/unit-frames/PortraitButton.h"
 #include "engine/ui/regions/CSimpleTexture.h"
 #include "game/entities/units/Unit.h"
-#include "game/entities/items/Item_C.h"
+#include "game/entities/items/Items.h"
 #include "game/ui/chat/ChatFrame.h"
 #include <cfloat>
 #include <cstdlib>
@@ -1901,7 +1901,7 @@ static int32_t Script_UnitName(lua_State* L) {
                 name = stats->GetName(0);
             }
         } else if (type & TYPE_CORPSE) {
-            WOWGUID owner = static_cast<CGCorpse_C*>(object)->m_corpse->m_corpseFieldOwner;
+            WOWGUID owner = Corpse::From(object).Fields().m_corpseFieldOwner;
             NameCache* record = g_nameDBCache.GetRecord(owner.m_guid, owner, UnitNameQueryCallback, nullptr, true);
 
             if (record) {
@@ -2112,7 +2112,7 @@ static int32_t Script_UnitFactionGroup(lua_State* L) {
         if (object && (object->m_obj->m_type & TYPE_UNIT)) {
             factionTemplate = static_cast<CGUnit_C*>(object)->m_unit->unitFieldFactiontemplate;
         } else if (object && (object->m_obj->m_type & TYPE_CORPSE)) {
-            factionTemplate = static_cast<CGCorpse_C*>(object)->GetFactionTemplate();
+            factionTemplate = Corpses::GetFactionTemplate(Corpse::From(object));
         } else {
             if (!guid) {
                 lua_pushnil(L);
@@ -3950,7 +3950,7 @@ static int32_t Script_UnitIsPVP(lua_State* L) {
     if (object && (object->m_obj->m_type & TYPE_UNIT)) {
         pvp = static_cast<CGUnit_C*>(object)->m_unit->pvpFlags & UNIT_PVP_FLAG_PVP;
     } else if (object && (object->m_obj->m_type & TYPE_CORPSE)) {
-        pvp = static_cast<CGCorpse_C*>(object)->m_corpse->m_corpseFieldFlags & CORPSE_FIELD_FLAGS::CORPSE_FIELD_FLAG_PVP;
+        pvp = Corpse::From(object).Fields().m_corpseFieldFlags & CORPSE_FIELD_FLAGS::CORPSE_FIELD_FLAG_PVP;
     } else {
         CGPartyMemberState* state = CGPartyMemberStateRepository::GetState(stateGuid);
         pvp = state && (state->m_flags & CGPartyMemberState::MEMBER_FLAG_PVP);
@@ -4017,8 +4017,8 @@ static int32_t Script_SetPortraitTexture(lua_State* L) {
         }
 
         if (object->m_obj->m_type & TYPE_CORPSE) {
-            CGCorpse_C* corpse = static_cast<CGCorpse_C*>(object);
-            const char* portrait = corpse->GetPortraitTexture();
+            const Corpse corpse = Corpse::From(object);
+            const char* portrait = Corpses::GetPortraitTexture(corpse);
 
             if (portrait && *portrait) {
                 char fileName[260];
@@ -4029,7 +4029,7 @@ static int32_t Script_SetPortraitTexture(lua_State* L) {
             }
 
             WOWGUID requester = WOWGUID();
-            NameCache* name = g_nameDBCache.GetRecord(corpse->m_corpse->m_corpseFieldOwner.m_guid, requester, nullptr, nullptr, false);
+            NameCache* name = g_nameDBCache.GetRecord(corpse.Fields().m_corpseFieldOwner.m_guid, requester, nullptr, nullptr, false);
 
             if (name) {
                 SetPortraitTexture(texture, name->m_race, name->m_sex, name->m_guid);
@@ -4154,9 +4154,9 @@ static int32_t Script_UnitAttackSpeed(lua_State* L) {
     if (unit->m_obj->m_type & TYPE_PLAYER) {
         WOWGUID offHand;
         offHand.m_guid = static_cast<CGPlayer_C*>(unit)->m_bag.GetItemGuid(INVSLOT_OFFHAND);
-        CGItem_C* item = static_cast<CGItem_C*>(ClntObjMgrObjectPtr(offHand, TYPE_ITEM, __FILE__, __LINE__));
+        Item item = Item::Find(offHand);
 
-        if (item && item->GetClassID() == ITEM_CLASS::ITEM_CLASS_WEAPON && (ClntObjMgrGetActivePlayerObj() != unit || CGPlayer_C::CanDualWield())) {
+        if (item && Items::GetClassID(item) == ITEM_CLASS::ITEM_CLASS_WEAPON && (ClntObjMgrGetActivePlayerObj() != unit || CGPlayer_C::CanDualWield())) {
             lua_pushnumber(L, unit->m_unit->unitFieldBaseattacktime[1] * 0.001);
             return 2;
         }
@@ -4290,7 +4290,7 @@ static int32_t PushItemStatsTable(lua_State* L, const CGItemStatsSummary* summar
 
         int32_t value = summary->m_stats[i];
         char buffer[1024];
-        const char* name = CGItem_C::GetStatName(i, buffer, sizeof(buffer));
+        const char* name = Items::GetStatName(i, buffer, sizeof(buffer));
 
         if (value) {
             lua_pushstring(L, name);

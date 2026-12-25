@@ -564,19 +564,45 @@ void ServerTellItem(uint32_t entry) {
     stats.m_subClass = item.subClass;
     stats.m_soundOverrideSubclass = 0xFFFFFFFF;
     stats.m_name[0] = Dup(item.name);
-    stats.m_description = Dup("");
+    stats.m_description = Dup(item.description);
     stats.m_displayId = item.displayId;
-    stats.m_quality = 4;
+    stats.m_quality = item.quality;
+    stats.m_flags[0] = item.flags;
+    stats.m_buyPrice = item.buyPrice;
+    stats.m_sellPrice = item.sellPrice;
     stats.m_inventoryType = item.inventoryType;
     stats.m_allowableClass = 0xFFFFFFFF;
     stats.m_allowableRace = 0xFFFFFFFF;
     stats.m_itemLevel = 200;
-    stats.m_requiredLevel = 80;
-    stats.m_stackable = 1;
+    stats.m_requiredLevel = item.requiredLevel;
+    stats.m_stackable = item.stackable;
+    stats.m_statsCount = item.statValue ? 1 : 0;
+    stats.m_statType[0] = item.statType;
+    stats.m_statValue[0] = item.statValue;
+    stats.m_damageMin[0] = item.damageMin;
+    stats.m_damageMax[0] = item.damageMax;
+    stats.m_resistances[0] = item.armor;
+    stats.m_spellId[0] = item.spell;
+    stats.m_spellTrigger[0] = item.spellTrigger;
+    stats.m_spellCharges[0] = item.spellCharges;
+    stats.m_spellCooldown[0] = item.spellCooldown;
+    stats.m_bonding = item.bonding;
+    stats.m_pageText = item.pageText;
+    stats.m_startQuest = item.startQuest;
+    stats.m_lockId = item.lockId;
+    stats.m_bagFamily = item.bagFamily;
+    stats.m_socketBonus = item.socketBonus;
+    stats.m_gemProperties = item.gemProperties;
+    stats.m_duration = item.duration;
+
+    for (uint32_t i = 0; i < 3; i++) {
+        stats.m_socketColor[i] = item.socketColor[i];
+    }
+
     stats.m_containerSlots = item.containerSlots;
     stats.m_material = item.material;
     stats.m_sheatheType = item.sheathe;
-    stats.m_maxDurability = 100;
+    stats.m_maxDurability = item.maxDurability;
     stats.m_delay = 2000;
     stats.m_armorDamageModifier = 0.0f;
 
@@ -651,7 +677,12 @@ void ServerReceive(uint32_t opcode, const uint8_t* data, uint32_t size) {
         }
 
         case CMSG_ITEM_QUERY_SINGLE: {
-            ServerTellItem(in.Get<uint32_t>());
+            uint32_t entry = in.Get<uint32_t>();
+
+            if (!g_server.itemsKeptBack.count(entry)) {
+                ServerTellItem(entry);
+            }
+
             break;
         }
 

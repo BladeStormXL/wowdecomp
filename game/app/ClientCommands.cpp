@@ -29,7 +29,7 @@
 #include "game/network/client-services/ClientServices.h"
 #include "engine/math/cmath.h"
 #include "game/network/connection/NetClient.h"
-#include "game/entities/objects/DynamicObject_C.h"
+#include "game/entities/objects/DynamicObjects.h"
 #include "game/entities/game-objects/GameObject_C.h"
 #include "game/entities/effects/ObjectEffect.h"
 #include "game/ui/input/InputControl.h"

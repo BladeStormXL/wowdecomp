@@ -19,7 +19,7 @@
 #include "game/data/cache/DBCacheInstances.h"
 #include "game/data/names/NameCache.h"
 #include "game/data/cache/ItemStats.h"
-#include "game/entities/items/Item_C.h"
+#include "game/entities/items/Items.h"
 #include "game/entities/units/Unit_C.h"
 #include "game/entities/players/Player.h"
 #include "game/entities/units/Unit.h"
@@ -813,7 +813,7 @@ int32_t CGQuestInfo::QuestItemInfo(const char* type, uint32_t index, char* name,
         *quality = stats->m_inventoryType ? stats->m_quality : -1;
     }
 
-    CGItem_C::GetInventoryArtPath(s_questItemTexture, sizeof(s_questItemTexture), displayId);
+    Items::GetInventoryArtPath(s_questItemTexture, sizeof(s_questItemTexture), displayId);
     SStrCopy(texture, s_questItemTexture, textureSize);
 
     CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));

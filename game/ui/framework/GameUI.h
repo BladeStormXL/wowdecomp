@@ -39,7 +39,7 @@ enum BLOCKED_ACTION_TYPE : uint32_t {
 };
 
 class CGUnit_C;
-class CGItem_C;
+class Item;
 class AreaTableRec;
 class CImVector;
 class CDataStore;
@@ -548,8 +548,8 @@ struct TaintEvent : public TSHashObject<TaintEvent, HASHKEY_STR> {
 
 void LoadScriptFunctions();
 BOOL IsInFlyableArea();
-BOOL CanEquipInSlotCallback(const CGItem_C* item, void* param);
-int32_t FindItemClassTypeCallback(const CGItem_C* item, void* param);
+BOOL CanEquipInSlotCallback(Item item, void* param);
+int32_t FindItemClassTypeCallback(Item item, void* param);
 void UnloadScriptFunctions();
 void SavePlacedFrames(HOSFILE localFile, HOSFILE file, void* param);
 void SaveGameCVarsCallback(HOSFILE localFile, HOSFILE file, void* param);
