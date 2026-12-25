@@ -101,15 +101,16 @@ void CShadowQuery::Initialize() {
     g_shadowFitView = CVar::Register("shadowFitView", "fit the shadow maps of the sun to what the camera sees, 0 for squares around the player", CVAR_FLAGS::CVAR_ARCHIVE, "1", nullptr, CATEGORY_GRAPHICS, false, nullptr, false);
     g_shadowMaps = CVar::Register("shadowMaps", "the most shadow maps of the sun fitted to the view (1-4)", CVAR_FLAGS::CVAR_ARCHIVE, "4", nullptr, CATEGORY_GRAPHICS, false, nullptr, false);
     g_shadowTextureSize = CVar::Register("shadowTextureSize", "the most texels on a side of a shadow map of the sun fitted to the view (256-4096)", CVAR_FLAGS::CVAR_ARCHIVE, "2048", nullptr, CATEGORY_GRAPHICS, false, nullptr, false);
-    g_shadowSoft = CVar::Register("shadowSoft", "soft edges of the shadows of the sun (0-1)", CVAR_FLAGS::CVAR_ARCHIVE, "1", nullptr, CATEGORY_GRAPHICS, false, nullptr, false);
+    g_shadowSoft = CVar::Register("shadowSoft", "how wide the soft edges of the shadows of the sun are (0-2), 0 for hard ones", CVAR_FLAGS::CVAR_ARCHIVE, "1", nullptr, CATEGORY_GRAPHICS, false, nullptr, false);
 
     CShadowCache::Initialize();
 }
 
 /// Where the shadows of the sun end, in yards along the view: where the widest square around the player ends.
 static const float REACH = 640.0f;
-/// How wide a soft edge is in the pictures of the newer client, near and far casters alike (ShadowFit::softEdge).
-static const float SOFT_EDGE = 0.22f;
+/// How wide a soft edge is (ShadowFit::softEdge), by shadowSoft: none, as in the pictures of the newer client, near and far casters
+/// alike, and about twice that.
+static const float SOFT_EDGES[3] = { 0.0f, 0.22f, 0.45f };
 /// How far around a place the programs read a fitted map, in texels: the widest of their rings, and the filter.
 static const float READ_TEXELS = 6.0f;
 
@@ -126,8 +127,7 @@ static ShadowFit FindFit() {
     fit.on = g_shadowFitView->m_intValue != 0 && mode >= SHADOW_MEDIUM_HIGH;
     fit.maps = mode == SHADOW_MEDIUM_HIGH ? 3 : CShadowCache::NUM_MAPS;
     // As the squares around the player have it at each level, and twice that at the highest where shadowTextureSize allows it. The
-    // programs of the newer client count the width of a soft edge in texels: at 2048 it is the one that client shows, 0.2 yards
-    // from 20 to 30 yards on, and at 4096 half of it, which draws every leaf on the ground.
+    // near maps get texels as large as a soft edge asks, so 4096 is only finer far away and with hard edges.
     fit.size = mode >= SHADOW_VERY_HIGH ? 4096 : mode >= SHADOW_HIGH ? 2048 : 1024;
     fit.soft = mode > SHADOW_MEDIUM_HIGH;
     fit.blend = true;
@@ -140,8 +140,8 @@ static ShadowFit FindFit() {
         fit.size /= 2;
     }
 
-    fit.soft = fit.soft && g_shadowSoft->m_intValue != 0;
-    fit.softEdge = fit.soft ? SOFT_EDGE : 0.0f;
+    fit.softEdge = fit.soft ? SOFT_EDGES[std::clamp(g_shadowSoft->m_intValue, 0, 2)] : 0.0f;
+    fit.soft = fit.softEdge > 0.0f;
     fit.blend = !s_blend || s_blend->m_intValue != 0;
     return fit;
 }

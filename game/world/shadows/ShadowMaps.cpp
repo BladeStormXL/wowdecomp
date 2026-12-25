@@ -76,8 +76,8 @@ const float s_steps[CShadowCache::NUM_MAPS] = { 0.0f, 2.0f, 4.0f, 16.0f };
 const float ONLY_SPLIT = 55.0f;
 /// The third of four maps: as the middle band of the squares around the player.
 const float THIRD_SPLIT = 160.0f;
-/// And the second: where the width a soft edge has in the programs of the newer client, two texels, is that of its own pictures.
-/// Never less than this many times the first split, which follows the camera.
+/// And the second: past it the width a soft edge has in the programs of the newer client, two texels, is no less than that of its
+/// own pictures. Never less than this many times the first split, which follows the camera.
 const float SECOND_SPLIT = 55.0f;
 const float SECOND_SPLIT_RATIO = 1.6f;
 /// Two maps are mixed from this share of the distance on up to which the nearer one is read: as FITTED_MIX_FROM of the programs,
@@ -1311,6 +1311,7 @@ bool PlanSquares(const C3Vector& viewer, FrameState& frame, bool jump) {
     // The grid is that of the static maps, and of the map before for one that has none.
     Modern::SunMapValues values;
     values.snap = false;
+    values.softEdge = CShadowCache::s_fit.softEdge;
     const float zoom = (viewer - eye).Mag();
     const float firstSplit = FirstSplit(zoom);
     const float reach = std::max(CShadowCache::s_fit.reach, firstSplit);
@@ -1373,7 +1374,8 @@ bool PlanSquares(const C3Vector& viewer, FrameState& frame, bool jump) {
             farthest = ends[i];
             step = FAR_STEPS[farthest < NEAR_SPLIT ? 0 : 1];
             const float share = (i + 1 == count ? LAST_WHOLE_SHARE : 1.0f) - 2.0f * READ_TEXELS / size;
-            radius = (farthest * sqrtf(1.0f + corner) + s_squares.room + step * sqrtf(3.0f)) / share;
+            // The plan asks for more where its texels would be too small for the width of a soft edge.
+            radius = std::max((farthest * sqrtf(1.0f + corner) + s_squares.room + step * sqrtf(3.0f)) / share, map.halfSide);
             center = C3Vector(floorf(middle.x / step) * step, floorf(middle.y / step) * step, floorf(middle.z / step) * step);
         }
 

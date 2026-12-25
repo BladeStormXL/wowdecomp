@@ -101,7 +101,8 @@ float CShadowCache::s_depthOffsets[CShadowCache::NUM_MAPS];
 
 /// The depths a map holds, from the near plane of the light at 1 to its far plane.
 static const float MAP_DEPTHS = 3999.0f;
-/// How far the game's own programs read around a place for a soft edge.
+/// How far the game's own programs read around a place for a soft edge. They have one number for all the maps. The texels of the two
+/// near maps grow with ShadowFit::softEdge, and this many of them give about that width: less in the first, more in the second.
 static const float SOFT_RING_TEXELS = 2.0f;
 /// Maps larger than this are made only when the card has room for this many images of their size.
 static const uint32_t LARGE_MAP_SIZE = 2048;
@@ -163,6 +164,9 @@ void CShadowCache::SetFit(const ShadowFit& fit) {
 
         if (remade) {
             CShadowCache::s_recreateTextures = 1;
+        } else {
+            // What was kept is as wide, or as soft, as was asked before.
+            CShadowCache::s_generation++;
         }
     }
 }
