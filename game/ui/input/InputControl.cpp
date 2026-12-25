@@ -636,7 +636,7 @@ void CGInputControl::CameraTurnPlayer(uint32_t time, float facing) {
         CVehiclePassenger_C* passenger = mover->m_vehiclePassenger;
 
         if (passenger && mover->m_vehicleCamera && mover->m_vehicleCamera->IsTransitioningFacing()) {
-            passenger->LockWorldFacingNextFrame(mover->CGUnit::GetFacing(facing));
+            passenger->LockWorldFacingNextFrame(mover->m_movement->GetFacing(facing));
         }
     }
 

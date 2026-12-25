@@ -290,10 +290,6 @@ int32_t CGUnit::TotalFieldsSaved() {
     return CGObject::TotalFieldsSaved() + CGUnit::NUM_MIRROR_FIELDS;
 }
 
-float CGUnit::GetFacing(float facing) const {
-    return this->m_movement->GetFacing(facing);
-}
-
 float __stdcall CGUnit::GetPowerRegenBase(POWER_TYPE powerType, uint8_t inCombat) {
     static float s_regen[7][2] = {
         { 0.0f, 0.0f },

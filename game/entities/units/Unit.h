@@ -56,7 +56,6 @@ class CGUnit {
     bool IsStunned() const;
     BOOL IsJumping() const;
     BOOL CanMove() const;
-    float GetFacing(float facing) const;
     float GetPowerRegen(POWER_TYPE powerType, bool inCombat) const;
 };
 

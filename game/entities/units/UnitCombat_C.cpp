@@ -266,7 +266,7 @@ void CGUnit_C::ShowBloodSpurt(const WOWGUID& attacker, int32_t large) {
         C3Vector attackerPosition = attackerUnit->GetPosition();
         float dx = attackerPosition.x - position.x;
         float dy = attackerPosition.y - position.y;
-        float facing = this->CGUnit_C::GetRenderFacing();
+        float facing = UnitBase::GetRenderFacing(*this);
         float cosFacing = cosf(facing);
         float sinFacing = sinf(facing);
 

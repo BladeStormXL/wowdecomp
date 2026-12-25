@@ -556,10 +556,16 @@ static void DestroyRemovedObject(CGObject_C* object) {
             object->~CGObject_C();
             break;
         }
-        case ID_OBJECT:
-        case ID_UNIT:
-        case ID_PLAYER: {
+        case ID_OBJECT: {
             object->~CGObject_C();
+            break;
+        }
+        case ID_UNIT: {
+            static_cast<CGUnit_C*>(object)->~CGUnit_C();
+            break;
+        }
+        case ID_PLAYER: {
+            static_cast<CGPlayer_C*>(object)->~CGPlayer_C();
             break;
         }
         case ID_GAMEOBJECT: {

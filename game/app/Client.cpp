@@ -216,7 +216,6 @@ static uint32_t s_firstBaseArchive;
 CRndSeed g_rndSeed(0);
 
 static TSGrowableArray<SArchive*> s_archiveHandles;
-#line 253
 
 static char s_iniLocale[5];
 static const EGxTexFilter s_textureFilterModes[] = { GxTex_LinearMipNearest, GxTex_LinearMipLinear, GxTex_Anisotropic, GxTex_Anisotropic, GxTex_Anisotropic, GxTex_Anisotropic };
@@ -973,7 +972,6 @@ static bool OpenArchiveWithRetry(const char* name, int32_t priority, uint32_t sl
 }
 
 static void CloseAllArchives() {
-#line 1174
     for (uint32_t i = s_archiveHandles.Count(); i; i--) {
         if (s_archiveHandles[i - 1]) {
             SFile::CloseArchive(s_archiveHandles[i - 1]);
@@ -1559,7 +1557,6 @@ bool InitializeGlobal() {
     // Port: the extension host may still decide what is mounted.
     Ecs::ExtensionHostStage(EXT_HOST_STAGE_ARCHIVES);
     OpenArchives();
-#line 1760
 
     CVar* affinity = CVar::Register("processAffinityMask", "Sets which core(s) WoW may execute on - changes require restart to take effect", CVAR_FLAGS::CVAR_LATCH, "0", ProcessAffinityMaskCallback, CATEGORY_DEBUG, false, nullptr, false);
     CVar* videoOptionsVersion = CVar::Lookup("videoOptionsVersion");

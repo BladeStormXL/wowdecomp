@@ -15,6 +15,7 @@
 #include "game/entities/units/Combat.h"
 #include "game/entities/units/AuraData.h"
 #include "game/entities/units/UnitAuras.h"
+#include "game/entities/units/UnitBehaviour.h"
 #include "game/entities/units/UnitCast.h"
 #include "game/entities/units/UnitCombatRound.h"
 #include "game/entities/units/UnitEffects.h"
@@ -356,36 +357,66 @@ class CGUnit_C : public CGObject_C, public CGUnit {
     uint32_t m_manaRegenInterruptTime;
     UnitThreats* m_threats; // Port: its threat list, null while the list is empty and it attacks nobody
 
-    virtual void GetAFKText(char* buffer, uint32_t size) const;
-    virtual void GetDNDText(char* buffer, uint32_t size) const;
-    virtual void GetGMText(char* buffer, uint32_t size) const;
-    virtual void GetDevText(char* buffer, uint32_t size) const;
-    virtual void PlayUnitSound(UNITSOUNDTYPE soundType, BOOL force);
-    virtual void PlayFoleySound();
-    protected:
-    virtual uint32_t GetImpactType() const;
     public:
-    virtual const CGUnitVirtualItem* GetDefendingItem() const;
-    virtual bool IsDeadOrGhost() const;
-    virtual const CGUnitVirtualItem* GetVirtualItem(VIRTUAL_MONSTER_SLOT slot, bool ignoreDisarm) const;
-    virtual int32_t GetVirtualItemDisplayRec(VIRTUAL_MONSTER_SLOT slot, ItemDisplayInfoRec& rec) const;
-    virtual uint32_t GetVirtualItemDisplayID(VIRTUAL_MONSTER_SLOT slot) const;
-    virtual UNITSTANDSTATE GetClientStandState() const;
-    virtual int32_t GetSpellRank(const SpellRec* spell) const;
-    virtual void GetDefenseSkillRank(int32_t& rank, int32_t& bonus) const;
-    virtual void GetAttackSkillRank(int32_t hand, int32_t& rank, int32_t& bonus) const;
+    /** What it does as the kind of unit it is. */
+    const UnitBehaviour& Behaviour() const {
+        return static_cast<const UnitBehaviour&>(*this->m_behaviour);
+    }
+    uint32_t GetVirtualItemDisplayID(VIRTUAL_MONSTER_SLOT slot) const {
+        return this->Behaviour().m_getVirtualItemDisplayID(*this, slot);
+    }
+    UNITSTANDSTATE GetClientStandState() const {
+        return this->Behaviour().m_getClientStandState(*this);
+    }
+    int32_t GetSpellRank(const SpellRec* spell) const {
+        return this->Behaviour().m_getSpellRank(*this, spell);
+    }
+    int32_t GetSpellCastingTime(const SpellRec* spell) const {
+        return this->Behaviour().m_getSpellCastingTime(*this, spell);
+    }
+    void GetDefenseSkillRank(int32_t& rank, int32_t& bonus) const {
+        this->Behaviour().m_getDefenseSkillRank(*this, rank, bonus);
+    }
+    void GetAttackSkillRank(int32_t hand, int32_t& rank, int32_t& bonus) const {
+        this->Behaviour().m_getAttackSkillRank(*this, hand, rank, bonus);
+    }
+    const CGUnitVirtualItem* GetVirtualItem(VIRTUAL_MONSTER_SLOT slot, bool ignoreDisarm) const {
+        return this->Behaviour().m_getVirtualItem(*this, slot, ignoreDisarm);
+    }
+    int32_t GetVirtualItemDisplayRec(VIRTUAL_MONSTER_SLOT slot, ItemDisplayInfoRec& rec) const {
+        return this->Behaviour().m_getVirtualItemDisplayRec(*this, slot, rec);
+    }
+    bool IsDeadOrGhost() const {
+        return this->Behaviour().m_isDeadOrGhost(*this);
+    }
+    void GetAFKText(char* buffer, uint32_t size) const {
+        this->Behaviour().m_getAFKText(*this, buffer, size);
+    }
+    void GetDNDText(char* buffer, uint32_t size) const {
+        this->Behaviour().m_getDNDText(*this, buffer, size);
+    }
+    void GetGMText(char* buffer, uint32_t size) const {
+        this->Behaviour().m_getGMText(*this, buffer, size);
+    }
+    void GetDevText(char* buffer, uint32_t size) const {
+        this->Behaviour().m_getDevText(*this, buffer, size);
+    }
+    const CGUnitVirtualItem* GetDefendingItem() const {
+        return this->Behaviour().m_getDefendingItem(*this);
+    }
+    void PlayUnitSound(UNITSOUNDTYPE soundType, BOOL force) {
+        this->Behaviour().m_playUnitSound(*this, soundType, force);
+    }
+    uint32_t GetImpactType() const {
+        return this->Behaviour().m_getImpactType(*this);
+    }
+    void PlayFoleySound() {
+        this->Behaviour().m_playFoleySound(*this);
+    }
     void GetRangedAttackSkillRank(int32_t& rank, int32_t& bonus);
     double GetHealthModifier();
     double GetPowerModifier();
-    virtual int32_t GetSpellCastingTime(const SpellRec* spell) const;
-    virtual float GetPitch() const;
-    BOOL ShouldFadeout() override;
-    C3Vector GetRawPosition() const override;
-    float GetRawFacing() const override;
-    uint64_t GetTransportGUID() const override;
-    BOOL CanBeTargetted() const override;
-    BOOL IsHighlightSuppressed() const override;
-    CM2Model* GetObjectModel() const override;
+    float GetPitch() const;
 
     bool IsVehicle() const {
         return this->GetVehicleRec() != nullptr;
@@ -398,55 +429,12 @@ class CGUnit_C : public CGObject_C, public CGUnit {
     const WOWGUID& GetGUID() const {
         return this->m_obj->m_guid;
     }
-    float GetBaseAlpha() const override;
-    BOOL IsQuestGiver() const override;
-    void UpdateInteractIcon() override;
-    void UpdateInteractIconAttach() override;
-    void UpdateInteractIconScale() override;
-    void ApplyAlpha(uint32_t time) override;
-    float GetTrueScale() const override;
-    C44Matrix GetMatrix() const override;
-    protected:
-    BOOL ShouldFadeIn() const override;
     public:
-    int32_t GetModelFileName(const char** name) const override;
-    C3Vector GetNamePosition() const override;
-    float GetFacing() const override;
-    float GetRenderFacing() const override;
-    bool IsTransport() const override;
-    int32_t AddPassenger(CPassenger* passenger, int32_t reason) override;
-    C3Vector GetPosition() const override;
-    void Disable() override;
-    void UpdateWorldObject(int32_t skipEntityUpdate) override;
-    void PreAnimate(CGWorldFrame* worldFrame) override;
-    void RefreshInteractIcon() override;
-    void ScaleChangeUpdate() override;
-    void ScaleChangeFinished() override;
-    void Render() override;
-    int32_t GetSelectionHighlightColor(CImVector* color) const override;
-    BOOL CanHighlight() const override;
-    void ObjectNameVisibilityChanged() override;
-    int32_t UpdateObjectNameString(int32_t flags, char* buffer, uint32_t size) override;
-    const char* GetObjectName() const override;
-    BOOL ShouldRenderObjectName(uint32_t flags) const override;
-    void OnRightClick() override;
-    void UpdateDisplayInfo(BOOL force) override;
-    int32_t Animate(float elapsed) override;
-    void ModelLoaded(CM2Model* model) override;
-    void ShouldRender(uint32_t flags, int32_t& culled, int32_t& hidden) override;
-    void Reenable() override;
-    void PostReenable() override;
-    void CleanUpVehicleBoneAnimsBeforeObjectModelChange() override;
     void OnReceiveMirrorImageDataFromServer(CDataStore* msg);
-    void RenderTargetSelection() const override;
-    void RenderPetTargetSelection() const override;
-    void OnSpecialMountAnim() override;
-    const SpellVisualRec* GetAppropriateSpellVisual(const SpellRec* spellRec, SpellVisualRec& visual, int32_t visualId, int32_t lowViolenceVisualId) const override;
-    void ConnectToLightningThisFrame(uint32_t spellId, int32_t attachment) override;
 
     bool IsActivePlayer() const;
     CGUnit_C(uint32_t time, const CClientObjCreate& create);
-    ~CGUnit_C() override;
+    ~CGUnit_C();
     void DestroyVehicleData(int32_t removePassengers);
     void SignalPlayerLosesVehicleDataEvent();
     void OnDeath();
@@ -992,9 +980,6 @@ class CGUnit_C : public CGObject_C, public CGUnit {
     void ShakeCameraOnHit();
     void TriggerDamageFeedback();
     void CreateProceduralEffect(const SpellRec* spell, const SpellVisualRec* visual, const SpellVisualKitRec* kit, int32_t expireTime, uint32_t flags, WOWGUID guid);
-    void PlaySpellVisualKit_PlayAnims(const SpellRec* spell, const SpellVisualKitRec* kit, SPELL_VISUAL_KIT_TYPE type, const C3Vector* position, BOOL playAnim, BOOL harmful, WOWGUID guid, uint32_t effectFadeTime, const SpellVisualRec* visual, uint32_t effectFlags, BOOL hasEffect) override;
-    void PlaySpellVisualKit_HandleWeapons(const SpellRec* spell, const SpellVisualKitRec* kit, const C3Vector* position, WOWGUID guid, uint32_t fadeTime, uint32_t flags, void (*callback)(CM2Model*, uint32_t, uint32_t, int32_t, uint32_t, uint64_t), BOOL* hasEffect) override;
-    BOOL PlaySpellVisualKit_DelayLightningEffects(const SpellRec* spell, const SpellVisualKitRec* kit, SPELL_VISUAL_KIT_TYPE type, const C3Vector* position, WOWGUID guid, BOOL playAnim, BOOL harmful, BOOL skipBeamWait, int32_t lightningAttachment, uint32_t unusedFlags, const SpellVisualRec* visual) override;
     void HandleSpellEventSound();
     BOOL IsHostileCritter();
     float GetSpellChanceToCrit() const;
@@ -1066,7 +1051,6 @@ class CGUnit_C : public CGObject_C, public CGUnit {
     void SetDebugHitRolls(const ATTACKROUNDINFO& info);
 #endif
 
-    protected:
     void ClearWeaponTrailHandles();
     const CreatureSoundDataRec* GetMountSoundDataRec() const;
     BOOL IsSplashing(const C3Vector& position) const;

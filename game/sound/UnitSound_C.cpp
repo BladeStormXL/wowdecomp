@@ -240,7 +240,9 @@ void CGUnit_C::HandleFootfallAnimEvent(const C3Vector& position) {
     }
 }
 
-void CGUnit_C::PlayUnitSound(UNITSOUNDTYPE soundType, BOOL force) {
+void UnitBase::PlayUnitSound(CGObject_C& object, UNITSOUNDTYPE soundType, BOOL force) {
+    CGUnit_C* unit = static_cast<CGUnit_C*>(&object);
+
 #if defined(WOWDECOMP_ASSERTIONS)
     if (!force) {
         STORM_ASSERT(soundType < NUM_UNITSOUNDTYPES);
@@ -259,21 +261,21 @@ void CGUnit_C::PlayUnitSound(UNITSOUNDTYPE soundType, BOOL force) {
         s_lastStandSoundTime = FrameTime::s_curTimeMs;
     }
 
-    int32_t soundKitId = GetSoundID(this->GetSoundData(), soundType);
+    int32_t soundKitId = GetSoundID(unit->GetSoundData(), soundType);
 
     if (!soundKitId) {
         return;
     }
 
-    C3Vector position = this->GetPosition();
+    C3Vector position = unit->GetPosition();
 
-    if (CGUnit_C::s_activeMover == this->m_obj->m_guid || this->IsActivePlayer()) {
+    if (CGUnit_C::s_activeMover == unit->m_obj->m_guid || unit->IsActivePlayer()) {
         static CVar* s_listenerAtCharacter = CVar::Lookup("Sound_ListenerAtCharacter");
 
         int32_t listenerAtCharacter = s_listenerAtCharacter->m_intValue;
         SE2SoundKitProperties properties;
         properties.ResetToDefaults();
-        properties.m_group = this->GetUnitSoundKitIndex(soundType);
+        properties.m_group = unit->GetUnitSoundKitIndex(soundType);
 
         if (listenerAtCharacter) {
             properties.m_volumeScale = 0.65f;
@@ -289,7 +291,7 @@ void CGUnit_C::PlayUnitSound(UNITSOUNDTYPE soundType, BOOL force) {
             properties.m_maxAudibleBehavior = SE2_MAX_AUDIBLE_MUTE;
         }
 
-        properties.m_group = this->GetUnitSoundKitIndex(soundType);
+        properties.m_group = unit->GetUnitSoundKitIndex(soundType);
         SI2::PlaySoundKit(soundKitId, &position, nullptr, &properties, 0, nullptr, 1, 0);
     }
 }
@@ -528,22 +530,26 @@ float CreatureSoundDataGetFidgetDelayMax(const CreatureSoundDataRec* rec) {
     return 0.0f;
 }
 
-uint32_t CGUnit_C::GetImpactType() const {
-    if (this->m_appearance->m_soundData && this->m_appearance->m_soundData->m_creatureImpactType < 4) {
-        return s_impactTypes[this->m_appearance->m_soundData->m_creatureImpactType];
+uint32_t UnitBase::GetImpactType(const CGObject_C& object) {
+    const CGUnit_C* unit = static_cast<const CGUnit_C*>(&object);
+
+    if (unit->m_appearance->m_soundData && unit->m_appearance->m_soundData->m_creatureImpactType < 4) {
+        return CGUnit_C::s_impactTypes[unit->m_appearance->m_soundData->m_creatureImpactType];
     }
 
     return 0;
 }
 
-void CGUnit_C::PlayFoleySound() {
-    STORM_ASSERT(m_appearance->m_modelData);
+void UnitBase::PlayFoleySound(CGObject_C& object) {
+    CGUnit_C* unit = static_cast<CGUnit_C*>(&object);
+
+    STORM_ASSERT(unit->m_appearance->m_modelData);
 
     static CVar* s_enableArmorFoley = CVar::Lookup("Sound_EnableArmorFoleySoundForOthers");
 
     if (s_enableArmorFoley && s_enableArmorFoley->m_intValue) {
-        C3Vector position = this->GetPosition();
-        const CreatureModelRow* stockModel = CreatureLooks::Stock(this->m_appearance->m_displayInfo, this->m_appearance->m_modelData);
+        C3Vector position = unit->GetPosition();
+        const CreatureModelRow* stockModel = CreatureLooks::Stock(unit->m_appearance->m_displayInfo, unit->m_appearance->m_modelData);
         SI2::PlayFoleySound(stockModel ? stockModel->foleyMaterialId : 0, &position, 0);
     }
 }

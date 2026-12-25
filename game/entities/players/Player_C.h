@@ -10,6 +10,7 @@
 #include "game/network/Types.h"
 #include "game/entities/items/Bag_C.h"
 #include "game/entities/items/Items.h"
+#include "game/entities/players/PlayerBehaviour.h"
 #include "game/entities/units/Unit_C.h"
 #include "game/entities/players/Player.h"
 #include "game/entities/objects/WGUID.h"
@@ -348,40 +349,13 @@ class CGPlayer_C : public CGUnit_C, public CGPlayer {
     uint32_t m_playedTimeBase;
     uint32_t m_actionButtonsPending;
 
-    ~CGPlayer_C() override;
-    void Disable() override;
-    void OnSpellEffectClear(CEffect* effect) override;
-    void PlayUnitSound(UNITSOUNDTYPE soundType, BOOL force) override;
-    void PlayFoleySound() override;
-    const CGUnitVirtualItem* GetVirtualItem(VIRTUAL_MONSTER_SLOT slot, bool ignoreDisarm) const override;
-    uint32_t GetVirtualItemDisplayID(VIRTUAL_MONSTER_SLOT slot) const override;
-    int32_t GetVirtualItemDisplayRec(VIRTUAL_MONSTER_SLOT slot, ItemDisplayInfoRec& rec) const override;
-    int32_t GetSpellRank(const SpellRec* spell) const override;
-    void GetDefenseSkillRank(int32_t& rank, int32_t& bonus) const override;
-    void GetAttackSkillRank(int32_t hand, int32_t& rank, int32_t& bonus) const override;
-    int32_t GetSpellCastingTime(const SpellRec* spell) const override;
+    ~CGPlayer_C();
     void StopDance();
     void Dance();
     void StartDance(PlayerDance* dance);
     void DanceMoveComplete();
     void PlayDanceMove(const DanceMovesRec* move);
     void DestructActivePlayer();
-    const CGBag_C* GetBag() const override;
-    CGBag_C* GetBag() override;
-    void GetAFKText(char* buffer, uint32_t size) const override;
-    void GetDNDText(char* buffer, uint32_t size) const override;
-    void GetGMText(char* buffer, uint32_t size) const override;
-    void GetDevText(char* buffer, uint32_t size) const override;
-    protected:
-    uint32_t GetImpactType() const override;
-    public:
-    const CGUnitVirtualItem* GetDefendingItem() const override;
-    bool IsDeadOrGhost() const override;
-    UNITSTANDSTATE GetClientStandState() const override;
-    void Reenable() override;
-    void PostReenable() override;
-    void PreAnimate(CGWorldFrame* worldFrame) override;
-    void ShouldRender(uint32_t flags, int32_t& culled, int32_t& hidden) override;
 
     void AutoBankItem(WOWGUID bagGuid, uint32_t slot);
     void AutoStoreBankItem(WOWGUID bagGuid, uint32_t slot);
@@ -562,7 +536,6 @@ class CGPlayer_C : public CGUnit_C, public CGPlayer {
     static void TogglePlayerBounds();
 #endif
 
-    private:
     void UnsetActiveMirrorHandlers();
 };
 

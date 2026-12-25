@@ -10,8 +10,10 @@
 #include "engine/math/crandom.h"
 #include "game/sound/SoundInterface2.h"
 
-uint32_t CGPlayer_C::GetImpactType() const {
-    const CGBag_C* bag = this->GetBag();
+uint32_t PlayerBase::GetImpactType(const CGObject_C& object) {
+    const CGPlayer_C* player = static_cast<const CGPlayer_C*>(&object);
+
+    const CGBag_C* bag = player->GetBag();
     WOWGUID guid = static_cast<uint32_t>(bag->m_numSlots) > 4 ? bag->m_slots[4] : WOWGUID();
     Item item = Item::Find(guid);
     const CGUnitVirtualItem* chest = item ? &item.State().m_look : nullptr;
@@ -35,7 +37,9 @@ uint32_t CGPlayer_C::GetImpactType() const {
 
 static const uint32_t s_playerSoundChance[NUM_UNITSOUNDTYPES] = { 35, 100, 30, 100, 100, 40, 100, 100, 100, 100, 100, 100, 100, 0 };
 
-void CGPlayer_C::PlayUnitSound(UNITSOUNDTYPE soundType, BOOL force) {
+void PlayerBase::PlayUnitSound(CGObject_C& object, UNITSOUNDTYPE soundType, BOOL force) {
+    CGPlayer_C* player = static_cast<CGPlayer_C*>(&object);
+
     if (!force && CRandom::dice_(101, g_rndSeed) > s_playerSoundChance[soundType]) {
         return;
     }
@@ -44,7 +48,7 @@ void CGPlayer_C::PlayUnitSound(UNITSOUNDTYPE soundType, BOOL force) {
         return;
     }
 
-    int32_t soundKitId = GetSoundID(this->GetSoundData(), soundType);
+    int32_t soundKitId = GetSoundID(player->GetSoundData(), soundType);
 
     if (!soundKitId) {
         return;
@@ -52,20 +56,20 @@ void CGPlayer_C::PlayUnitSound(UNITSOUNDTYPE soundType, BOOL force) {
 
     SI2_SOUND_GROUP group;
 
-    if ((soundType == UNITSOUNDTYPE_INJURY || soundType == UNITSOUNDTYPE_INJURYCRITICAL || soundType == UNITSOUNDTYPE_INJURYCRUSHINGBLOW) && this->IsActivePlayer()) {
+    if ((soundType == UNITSOUNDTYPE_INJURY || soundType == UNITSOUNDTYPE_INJURYCRITICAL || soundType == UNITSOUNDTYPE_INJURYCRUSHINGBLOW) && player->IsActivePlayer()) {
         group = SI2_SOUND_GROUP_PLAYER_INJURY;
     } else {
-        group = this->GetUnitSoundKitIndex(soundType);
+        group = player->GetUnitSoundKitIndex(soundType);
     }
 
-    C3Vector position = this->GetPosition();
+    C3Vector position = player->GetPosition();
     position.z += 2.0f;
     static CVar* s_listenerAtCharacter = CVar::Lookup("Sound_ListenerAtCharacter");
     int32_t listenerAtCharacter = s_listenerAtCharacter->m_intValue;
     SE2SoundKitProperties properties;
     const C3Vector* soundPosition;
 
-    if (this->IsActivePlayer()) {
+    if (player->IsActivePlayer()) {
         properties.ResetToDefaults();
         properties.m_group = group;
 
@@ -77,9 +81,9 @@ void CGPlayer_C::PlayUnitSound(UNITSOUNDTYPE soundType, BOOL force) {
 
         if (soundType == UNITSOUNDTYPE_WINGFLAP) {
             properties.m_maxAudibleBehavior = SE2_MAX_AUDIBLE_MUTE;
-        } else if (soundType != UNITSOUNDTYPE_STAND && soundType != UNITSOUNDTYPE::UNITSOUNDTYPE_UNUSED_6 && soundType != UNITSOUNDTYPE_WINGGLIDE && soundType != UNITSOUNDTYPE_JUMPSTART && soundType != UNITSOUNDTYPE_JUMPEND && soundType != UNITSOUNDTYPE_INJURY_FALL && this->m_unit->classId == CLASS_DEATH_KNIGHT) {
+        } else if (soundType != UNITSOUNDTYPE_STAND && soundType != UNITSOUNDTYPE::UNITSOUNDTYPE_UNUSED_6 && soundType != UNITSOUNDTYPE_WINGGLIDE && soundType != UNITSOUNDTYPE_JUMPSTART && soundType != UNITSOUNDTYPE_JUMPEND && soundType != UNITSOUNDTYPE_INJURY_FALL && player->m_unit->classId == CLASS_DEATH_KNIGHT) {
             properties.m_useDspChain = 1;
-            SI2::DK_GetPlayerFilterName(this, properties.m_dspChainName, sizeof(properties.m_dspChainName));
+            SI2::DK_GetPlayerFilterName(player, properties.m_dspChainName, sizeof(properties.m_dspChainName));
         }
 
         soundPosition = listenerAtCharacter ? nullptr : &position;
@@ -87,9 +91,9 @@ void CGPlayer_C::PlayUnitSound(UNITSOUNDTYPE soundType, BOOL force) {
         properties.ResetToDefaults();
         properties.m_group = group;
 
-        if (soundType != UNITSOUNDTYPE_STAND && soundType != UNITSOUNDTYPE::UNITSOUNDTYPE_UNUSED_6 && soundType != UNITSOUNDTYPE_WINGFLAP && soundType != UNITSOUNDTYPE_WINGGLIDE && soundType != UNITSOUNDTYPE_JUMPSTART && soundType != UNITSOUNDTYPE_JUMPEND && soundType != UNITSOUNDTYPE_INJURY_FALL && this->m_unit->classId == CLASS_DEATH_KNIGHT) {
+        if (soundType != UNITSOUNDTYPE_STAND && soundType != UNITSOUNDTYPE::UNITSOUNDTYPE_UNUSED_6 && soundType != UNITSOUNDTYPE_WINGFLAP && soundType != UNITSOUNDTYPE_WINGGLIDE && soundType != UNITSOUNDTYPE_JUMPSTART && soundType != UNITSOUNDTYPE_JUMPEND && soundType != UNITSOUNDTYPE_INJURY_FALL && player->m_unit->classId == CLASS_DEATH_KNIGHT) {
             properties.m_useDspChain = 1;
-            SI2::DK_GetPlayerFilterName(this, properties.m_dspChainName, sizeof(properties.m_dspChainName));
+            SI2::DK_GetPlayerFilterName(player, properties.m_dspChainName, sizeof(properties.m_dspChainName));
         }
 
         soundPosition = &position;
@@ -98,16 +102,18 @@ void CGPlayer_C::PlayUnitSound(UNITSOUNDTYPE soundType, BOOL force) {
     SI2::PlaySoundKit(soundKitId, soundPosition, nullptr, &properties, 0, nullptr, 1, 0);
 }
 
-void CGPlayer_C::PlayFoleySound() {
+void PlayerBase::PlayFoleySound(CGObject_C& object) {
+    CGPlayer_C* player = static_cast<CGPlayer_C*>(&object);
+
     static CVar* s_enableForSelf = CVar::Lookup("Sound_EnableArmorFoleySoundForSelf");
     static CVar* s_enableForOthers = CVar::Lookup("Sound_EnableArmorFoleySoundForOthers");
 
-    if ((this->IsActivePlayer() && s_enableForSelf && s_enableForSelf->m_intValue) || (this->m_obj->m_guid != ClntObjMgrGetActivePlayer() && s_enableForOthers && s_enableForOthers->m_intValue)) {
-        VisibleItem_C* chest = const_cast<VisibleItem_C*>(this->GetVisibleItem(4));
+    if ((player->IsActivePlayer() && s_enableForSelf && s_enableForSelf->m_intValue) || (player->m_obj->m_guid != ClntObjMgrGetActivePlayer() && s_enableForOthers && s_enableForOthers->m_intValue)) {
+        VisibleItem_C* chest = const_cast<VisibleItem_C*>(player->GetVisibleItem(4));
 
         if (chest) {
-            int32_t local = this->IsActivePlayer();
-            C3Vector position = this->GetPosition();
+            int32_t local = player->IsActivePlayer();
+            C3Vector position = player->GetPosition();
             SI2::PlayFoleySound(chest->GetMaterial(), &position, local);
         }
     }

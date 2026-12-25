@@ -11,6 +11,7 @@
 #include "engine/storm/storm.h"
 #include "game/ecs/Ecs.h"
 #include "game/entities/effects/Effect_C.h"
+#include "game/entities/items/Items.h"
 #include "game/entities/movement/Passenger.h"
 #include "game/entities/objects/ObjectFade.h"
 #include "game/ui/framework/GameUI.h"
@@ -335,4 +336,8 @@ BOOL ObjectBase::IsPointInside(const CGObject_C& object, const C3Vector& point) 
 
 int32_t ObjectBase::AddPassenger(CGObject_C& object, CPassenger* passenger, int32_t reason) {
     return 1;
+}
+
+CGBag_C* ObjectBase::GetBag(const CGObject_C& object) {
+    return Items::BagOf(object);
 }

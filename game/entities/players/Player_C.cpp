@@ -903,14 +903,16 @@ void CGPlayer_C::SetClientStandState(UNITSTANDSTATE standState) {
     }
 }
 
-void CGPlayer_C::PreAnimate(CGWorldFrame* worldFrame) {
+void PlayerBase::PreAnimate(CGObject_C& object, CGWorldFrame* worldFrame) {
+    CGPlayer_C* player = static_cast<CGPlayer_C*>(&object);
+
     STORM_ASSERT_FATAL(worldFrame);
 
-    this->CGUnit_C::PreAnimate(worldFrame);
+    UnitBase::PreAnimate(object, worldFrame);
 
     uint32_t time = FrameTime::s_curTimeMs;
 
-    if (this->IsActivePlayer() && this->m_combat.m_attacking.m_guid && static_cast<int32_t>(time - s_attackSwingErrorTime) >= 0) {
+    if (player->IsActivePlayer() && player->m_combat.m_attacking.m_guid && static_cast<int32_t>(time - s_attackSwingErrorTime) >= 0) {
         if (s_attackSwingError == 1) {
             s_attackSwingErrorTime = time + 4000;
             CGGameUI::DisplayError(ERR_BADATTACKPOS);
@@ -921,12 +923,14 @@ void CGPlayer_C::PreAnimate(CGWorldFrame* worldFrame) {
     }
 }
 
-void CGPlayer_C::ShouldRender(uint32_t flags, int32_t& culled, int32_t& hidden) {
-    this->CGUnit_C::ShouldRender(flags, culled, hidden);
+void PlayerBase::ShouldRender(CGObject_C& object, uint32_t flags, int32_t& culled, int32_t& hidden) {
+    CGPlayer_C* player = static_cast<CGPlayer_C*>(&object);
 
-    if (this->IsCommentatorUberOrInArena() || ((this->m_clientFlags & UNIT_CLIENT_FLAGS::UNIT_CLIENT_FLAG_COMPONENT_INITIALIZATION_PENDING) && this->m_pendingItemCacheCount)) {
+    UnitBase::ShouldRender(object, flags, culled, hidden);
+
+    if (player->IsCommentatorUberOrInArena() || ((player->m_clientFlags & UNIT_CLIENT_FLAGS::UNIT_CLIENT_FLAG_COMPONENT_INITIALIZATION_PENDING) && player->m_pendingItemCacheCount)) {
         hidden = 1;
-    } else if (!s_playerRenderDisabled && this->IsActivePlayer()) {
+    } else if (!s_playerRenderDisabled && player->IsActivePlayer()) {
         hidden = 1;
     }
 }
@@ -1645,8 +1649,10 @@ void CGPlayer_C::QueryQuestGiverStatusMultiple() {
     ClientServices::Send2(&msg);
 }
 
-const CGUnitVirtualItem* CGPlayer_C::GetDefendingItem() const {
-    const CGBag_C* bag = this->GetBag();
+const CGUnitVirtualItem* PlayerBase::GetDefendingItem(const CGObject_C& object) {
+    const CGPlayer_C* player = static_cast<const CGPlayer_C*>(&object);
+
+    const CGBag_C* bag = player->GetBag();
     WOWGUID guid = static_cast<uint32_t>(bag->m_numSlots) > 4 ? bag->m_slots[4] : WOWGUID();
     Item item = Item::Find(guid);
 
@@ -1654,7 +1660,7 @@ const CGUnitVirtualItem* CGPlayer_C::GetDefendingItem() const {
         return &item.State().m_look;
     }
 
-    return this->CGUnit_C::GetDefendingItem();
+    return UnitBase::GetDefendingItem(object);
 }
 
 void __stdcall CGPlayer_C::ReadItem(uint8_t packSlot, uint8_t slot) {
@@ -1712,12 +1718,14 @@ void CGPlayer_C::StartTaxiExpress(WOWGUID guid, const uint32_t* nodes, int32_t c
     ClientServices::Send2(&msg);
 }
 
-UNITSTANDSTATE CGPlayer_C::GetClientStandState() const {
-    if (this->IsActivePlayer()) {
-        return this->m_clientStandState;
+UNITSTANDSTATE PlayerBase::GetClientStandState(const CGObject_C& object) {
+    const CGPlayer_C* player = static_cast<const CGPlayer_C*>(&object);
+
+    if (player->IsActivePlayer()) {
+        return player->m_clientStandState;
     }
 
-    return static_cast<UNITSTANDSTATE>(this->m_unit->standState);
+    return static_cast<UNITSTANDSTATE>(player->m_unit->standState);
 }
 
 int32_t CGPlayer_C::OnPetitionShowSignatures(CDataStore* msg) {
@@ -1813,8 +1821,10 @@ uint32_t CGPlayer_C::GetCreatureTracking() const {
     return this->m_player->m_playerTrackCreatures;
 }
 
-bool CGPlayer_C::IsDeadOrGhost() const {
-    return this->m_unit->unitFieldHealth <= 0 || (this->m_player->playerFlags & PLAYER_FLAGS::PLAYER_FLAG_GHOST);
+bool PlayerBase::IsDeadOrGhost(const CGObject_C& object) {
+    const CGPlayer_C* player = static_cast<const CGPlayer_C*>(&object);
+
+    return player->m_unit->unitFieldHealth <= 0 || (player->m_player->playerFlags & PLAYER_FLAGS::PLAYER_FLAG_GHOST);
 }
 
 int32_t CGPlayer_C::GetSkillIndex(int32_t skillId) const {
@@ -1837,8 +1847,10 @@ int32_t CGPlayer_C::GetSkillIndex(int32_t skillId) const {
     return index;
 }
 
-void CGPlayer_C::GetAFKText(char* buffer, uint32_t size) const {
-    if ((this->IsActivePlayer() && CGChat::m_afk) || (this->m_player->playerFlags & PLAYER_FLAGS::PLAYER_FLAG_AFK)) {
+void PlayerBase::GetAFKText(const CGObject_C& object, char* buffer, uint32_t size) {
+    const CGPlayer_C* player = static_cast<const CGPlayer_C*>(&object);
+
+    if ((player->IsActivePlayer() && CGChat::m_afk) || (player->m_player->playerFlags & PLAYER_FLAGS::PLAYER_FLAG_AFK)) {
         const char* text = FrameScript_GetText("CHAT_FLAG_AFK", -1, GENDER_NOT_APPLICABLE);
 
         if (text && *text) {
@@ -1847,8 +1859,10 @@ void CGPlayer_C::GetAFKText(char* buffer, uint32_t size) const {
     }
 }
 
-void CGPlayer_C::GetDNDText(char* buffer, uint32_t size) const {
-    if (this->m_player->playerFlags & PLAYER_FLAGS::PLAYER_FLAG_DND) {
+void PlayerBase::GetDNDText(const CGObject_C& object, char* buffer, uint32_t size) {
+    const CGPlayer_C* player = static_cast<const CGPlayer_C*>(&object);
+
+    if (player->m_player->playerFlags & PLAYER_FLAGS::PLAYER_FLAG_DND) {
         const char* text = FrameScript_GetText("CHAT_FLAG_DND", -1, GENDER_NOT_APPLICABLE);
 
         if (text && *text) {
@@ -1857,8 +1871,10 @@ void CGPlayer_C::GetDNDText(char* buffer, uint32_t size) const {
     }
 }
 
-void CGPlayer_C::GetGMText(char* buffer, uint32_t size) const {
-    uint32_t flags = this->m_player->playerFlags;
+void PlayerBase::GetGMText(const CGObject_C& object, char* buffer, uint32_t size) {
+    const CGPlayer_C* player = static_cast<const CGPlayer_C*>(&object);
+
+    uint32_t flags = player->m_player->playerFlags;
 
     if ((flags & PLAYER_FLAGS::PLAYER_FLAG_GM) && !(flags & PLAYER_FLAGS::PLAYER_FLAG_DEVELOPER)) {
         const char* text = FrameScript_GetText("CHAT_FLAG_GM", -1, GENDER_NOT_APPLICABLE);
@@ -1869,8 +1885,10 @@ void CGPlayer_C::GetGMText(char* buffer, uint32_t size) const {
     }
 }
 
-void CGPlayer_C::GetDevText(char* buffer, uint32_t size) const {
-    if (this->m_player->playerFlags & PLAYER_FLAGS::PLAYER_FLAG_DEVELOPER) {
+void PlayerBase::GetDevText(const CGObject_C& object, char* buffer, uint32_t size) {
+    const CGPlayer_C* player = static_cast<const CGPlayer_C*>(&object);
+
+    if (player->m_player->playerFlags & PLAYER_FLAGS::PLAYER_FLAG_DEVELOPER) {
         SStrPack(buffer, "<Dev>", size);
     }
 }
@@ -2419,6 +2437,36 @@ void __stdcall CGPlayer_C::ClearAFK(BOOL force) {
     ClientServices::Send2(&msg);
 }
 
+// Starts as the table of every unit: a player says only what it does otherwise.
+constinit const UnitBehaviour g_playerBehaviour = [] {
+    UnitBehaviour behaviour;
+    behaviour.m_preAnimate = &PlayerBase::PreAnimate;
+    behaviour.m_shouldRender = &PlayerBase::ShouldRender;
+    behaviour.m_getDefendingItem = &PlayerBase::GetDefendingItem;
+    behaviour.m_getClientStandState = &PlayerBase::GetClientStandState;
+    behaviour.m_isDeadOrGhost = &PlayerBase::IsDeadOrGhost;
+    behaviour.m_getAFKText = &PlayerBase::GetAFKText;
+    behaviour.m_getDNDText = &PlayerBase::GetDNDText;
+    behaviour.m_getGMText = &PlayerBase::GetGMText;
+    behaviour.m_getDevText = &PlayerBase::GetDevText;
+    behaviour.m_reenable = &PlayerBase::Reenable;
+    behaviour.m_postReenable = &PlayerBase::PostReenable;
+    behaviour.m_getBag = &PlayerBase::GetBag;
+    behaviour.m_disable = &PlayerBase::Disable;
+    behaviour.m_getSpellCastingTime = &PlayerBase::GetSpellCastingTime;
+    behaviour.m_getSpellRank = &PlayerBase::GetSpellRank;
+    behaviour.m_getDefenseSkillRank = &PlayerBase::GetDefenseSkillRank;
+    behaviour.m_getAttackSkillRank = &PlayerBase::GetAttackSkillRank;
+    behaviour.m_getVirtualItem = &PlayerBase::GetVirtualItem;
+    behaviour.m_getVirtualItemDisplayID = &PlayerBase::GetVirtualItemDisplayID;
+    behaviour.m_onSpellEffectClear = &PlayerBase::OnSpellEffectClear;
+    behaviour.m_getVirtualItemDisplayRec = &PlayerBase::GetVirtualItemDisplayRec;
+    behaviour.m_getImpactType = &PlayerBase::GetImpactType;
+    behaviour.m_playUnitSound = &PlayerBase::PlayUnitSound;
+    behaviour.m_playFoleySound = &PlayerBase::PlayFoleySound;
+    return behaviour;
+}();
+
 CGPlayer_C::CGPlayer_C(uint32_t time, const CClientObjCreate& create)
     : CGUnit_C(time, create),
       unknown_1854(-1),
@@ -2427,6 +2475,7 @@ CGPlayer_C::CGPlayer_C(uint32_t time, const CClientObjCreate& create)
       m_companionSpells(),
       m_lootTarget(),
       m_autoLoot(0) {
+    this->m_behaviour = &g_playerBehaviour;
     CGPlayerLocalData* player = this->m_player;
     bool activePlayer = this->IsActivePlayer();
     this->m_bag.m_guid = this->m_obj->m_guid;
@@ -2513,36 +2562,40 @@ void CGPlayer_C::PostInit(uint32_t time, const CClientObjCreate& create, bool re
     this->OnMoveUpdate(time, 1, 1);
 }
 
-void CGPlayer_C::Reenable() {
-    this->m_clientStandState = this->GetClientStandState();
-    this->CGUnit_C::Reenable();
-    this->m_pendingItemCacheCount = 0;
+void PlayerBase::Reenable(CGObject_C& object) {
+    CGPlayer_C* player = static_cast<CGPlayer_C*>(&object);
 
-    if (this->IsActivePlayer()) {
-        this->SetActiveMirrorHandlers();
+    player->m_clientStandState = player->GetClientStandState();
+    UnitBase::Reenable(object);
+    player->m_pendingItemCacheCount = 0;
+
+    if (player->IsActivePlayer()) {
+        player->SetActiveMirrorHandlers();
         CGGameUI::EnterWorld();
     }
 }
 
-void CGPlayer_C::PostReenable() {
-    this->CGUnit_C::PostReenable();
-    CGPartyInfo::EnableMember(this, 1);
-    CGRaidInfo::EnableMember(this, 1);
+void PlayerBase::PostReenable(CGObject_C& object) {
+    CGPlayer_C* player = static_cast<CGPlayer_C*>(&object);
 
-    if (CGBattlefieldInfo::m_instanceType == MAP_INSTANCE_TYPE::MAP_INSTANCE_TYPE_ARENA_BATTLEFIELD && this->m_player->arenaFaction != CGBattlefieldInfo::m_arenaFaction) {
-        WOWGUID guid = this->m_obj->m_guid;
+    UnitBase::PostReenable(object);
+    CGPartyInfo::EnableMember(player, 1);
+    CGRaidInfo::EnableMember(player, 1);
+
+    if (CGBattlefieldInfo::m_instanceType == MAP_INSTANCE_TYPE::MAP_INSTANCE_TYPE_ARENA_BATTLEFIELD && player->m_player->arenaFaction != CGBattlefieldInfo::m_arenaFaction) {
+        WOWGUID guid = player->m_obj->m_guid;
         CGBattlefieldInfo::AddArenaOpponent(guid);
 
         int32_t index;
-        WOWGUID guid2 = this->m_obj->m_guid;
+        WOWGUID guid2 = player->m_obj->m_guid;
 
         if (CGBattlefieldInfo::GetArenaOpponentIndex(guid2, &index)) {
             CGBattlefieldInfo::m_arenaOpponentSeen[index] = 1;
         }
     }
 
-    this->UpdatePartyMemberState();
-    this->UpdatePetReaction();
+    player->UpdatePartyMemberState();
+    player->UpdatePetReaction();
 }
 
 static float ClampPitch(float pitch) {
@@ -5224,12 +5277,8 @@ bool __stdcall CGPlayer_C::IsRAFPlayer(WOWGUID guid) {
     return false;
 }
 
-const CGBag_C* CGPlayer_C::GetBag() const {
-    return &this->m_bag;
-}
-
-CGBag_C* CGPlayer_C::GetBag() {
-    return &this->m_bag;
+CGBag_C* PlayerBase::GetBag(const CGObject_C& object) {
+    return &const_cast<CGPlayer_C&>(static_cast<const CGPlayer_C&>(object)).m_bag;
 }
 
 int32_t Player_C_ZoneUpdateHandler(const void* data, void* param) {
@@ -12480,33 +12529,35 @@ void CGPlayer_C::DestructActivePlayer() {
     s_visibleAuraEffectFlags = 0;
 }
 
-void CGPlayer_C::Disable() {
-    int32_t guildId = this->m_player->playerGuildid;
+void PlayerBase::Disable(CGObject_C& object) {
+    CGPlayer_C* player = static_cast<CGPlayer_C*>(&object);
+
+    int32_t guildId = player->m_player->playerGuildid;
 
     if (guildId) {
         WOWGUID none = WOWGUID();
 
         if (!g_guildInfoCache.GetRecord(guildId, none, nullptr, nullptr, false)) {
-            g_guildInfoCache.CancelCallback(this->m_player->playerGuildid, PlayerNameGuildCallback, this);
-            g_guildInfoCache.CancelCallback(this->m_player->playerGuildid, CGPlayer_C::TabardDrawCallback, this);
+            g_guildInfoCache.CancelCallback(player->m_player->playerGuildid, PlayerNameGuildCallback, player);
+            g_guildInfoCache.CancelCallback(player->m_player->playerGuildid, CGPlayer_C::TabardDrawCallback, player);
         }
     }
 
-    if (this->IsActivePlayer()) {
-        this->UnsetActiveMirrorHandlers();
+    if (player->IsActivePlayer()) {
+        player->UnsetActiveMirrorHandlers();
         CGGameUI::CancelMirrorTimers();
         CGGameUI::LeaveWorld();
     }
 
-    CGPartyInfo::EnableMember(this, 0);
-    CGRaidInfo::EnableMember(this, 0);
+    CGPartyInfo::EnableMember(player, 0);
+    CGRaidInfo::EnableMember(player, 0);
 
-    if (this->m_obj->m_guid == CGPetitionInfo::m_petitionItem) {
+    if (player->m_obj->m_guid == CGPetitionInfo::m_petitionItem) {
         CGPetitionInfo::SetPetition(WOWGUID(), 0, WOWGUID());
     }
 
-    CGUnit_C::Disable();
-    PlayerDance* dance = this->m_dance;
+    UnitBase::Disable(object);
+    PlayerDance* dance = player->m_dance;
 
     if (dance) {
         delete[] dance->m_moves;
@@ -12514,9 +12565,9 @@ void CGPlayer_C::Disable() {
         delete dance;
     }
 
-    this->m_dance = nullptr;
+    player->m_dance = nullptr;
 
-    if (s_inspectData && s_inspectData->m_guid == this->m_obj->m_guid) {
+    if (s_inspectData && s_inspectData->m_guid == player->m_obj->m_guid) {
         s_inspectData->m_guid = WOWGUID();
     }
 }
@@ -12555,9 +12606,14 @@ CGPlayer_C::~CGPlayer_C() {
     }
 
     this->m_dance = nullptr;
+
+    // From here on it is a unit like the others.
+    this->m_behaviour = &g_unitBehaviour;
 }
 
-int32_t CGPlayer_C::GetSpellCastingTime(const SpellRec* spell) const {
+int32_t PlayerBase::GetSpellCastingTime(const CGObject_C& object, const SpellRec* spell) {
+    const CGPlayer_C* player = static_cast<const CGPlayer_C*>(&object);
+
     if (!spell) {
         return 0;
     }
@@ -12568,21 +12624,21 @@ int32_t CGPlayer_C::GetSpellCastingTime(const SpellRec* spell) const {
         return 0;
     }
 
-    int32_t time = castTime->m_base + castTime->m_perLevel * static_cast<int32_t>(static_cast<uint32_t>(this->GetSpellRank(spell)) / 5 - spell->m_baseLevel);
+    int32_t time = castTime->m_base + castTime->m_perLevel * static_cast<int32_t>(static_cast<uint32_t>(player->GetSpellRank(spell)) / 5 - spell->m_baseLevel);
 
     if (time < castTime->m_minimum) {
         time = castTime->m_minimum;
     }
 
-    if (this->IsActivePlayer()) {
+    if (player->IsActivePlayer()) {
         Spell_C_ModifySpellValue(spell, time, SPELLMOD_CASTING_TIME);
     }
 
     if (!(spell->m_attributes & (SPELL_ATTR0::SPELL_ATTR0_IS_ABILITY | SPELL_ATTR0::SPELL_ATTR0_IS_TRADESKILL)) && !(spell->m_attributesExC & SPELL_ATTR3::SPELL_ATTR3_IGNORE_CASTER_MODIFIERS) && time > 0) {
-        CGUnitData* unit = this->m_unit;
+        const CGUnitData* fields = player->m_unit;
 
-        if (fnotequal(unit->unitModCastSpeed, 1.0f)) {
-            time = static_cast<int32_t>(time * unit->unitModCastSpeed);
+        if (fnotequal(fields->unitModCastSpeed, 1.0f)) {
+            time = static_cast<int32_t>(time * fields->unitModCastSpeed);
         }
     }
 
@@ -12593,10 +12649,12 @@ int32_t CGPlayer_C::GetSpellCastingTime(const SpellRec* spell) const {
     return time <= 0 ? 0 : time;
 }
 
-int32_t CGPlayer_C::GetSpellRank(const SpellRec* spell) const {
+int32_t PlayerBase::GetSpellRank(const CGObject_C& object, const SpellRec* spell) {
+    const CGPlayer_C* player = static_cast<const CGPlayer_C*>(&object);
+
     SpellRec weaponSpell;
     const SpellRec* rankSpell = spell;
-    int32_t spellId = const_cast<CGPlayer_C*>(this)->SpellUsesWeaponSkill(spell);
+    int32_t spellId = const_cast<CGPlayer_C*>(player)->SpellUsesWeaponSkill(spell);
 
     if (spellId != spell->m_ID) {
         if (!g_spellDB.GetRecord(spellId, &weaponSpell)) {
@@ -12606,13 +12664,13 @@ int32_t CGPlayer_C::GetSpellRank(const SpellRec* spell) const {
         rankSpell = &weaponSpell;
     }
 
-    SkillLineAbilityRec* ability = SpellTableLookupAbility(this->m_unit->raceID, this->m_unit->classId, spellId);
+    SkillLineAbilityRec* ability = SpellTableLookupAbility(player->m_unit->raceID, player->m_unit->classId, spellId);
 
     if (!ability) {
         return 0;
     }
 
-    int32_t rank = this->GetSkillRank(ability->m_skillLine);
+    int32_t rank = player->GetSkillRank(ability->m_skillLine);
     int32_t maxLevel = rankSpell->m_maxLevel;
 
     if (maxLevel > 0 && rank >= 5 * maxLevel) {
@@ -12626,26 +12684,30 @@ int32_t CGPlayer_C::GetSpellRank(const SpellRec* spell) const {
     return rank;
 }
 
-void CGPlayer_C::GetDefenseSkillRank(int32_t& rank, int32_t& bonus) const {
+void PlayerBase::GetDefenseSkillRank(const CGObject_C& object, int32_t& rank, int32_t& bonus) {
+    const CGPlayer_C* player = static_cast<const CGPlayer_C*>(&object);
+
     int32_t defenseSpell = s_defenseSpellId;
     bonus = 0;
     rank = 0;
-    SkillLineAbilityRec* ability = SpellTableLookupAbility(this->m_unit->raceID, this->m_unit->classId, defenseSpell);
+    SkillLineAbilityRec* ability = SpellTableLookupAbility(player->m_unit->raceID, player->m_unit->classId, defenseSpell);
 
     if (ability && ability->m_spell == s_defenseSpellId) {
-        this->GetExpandedSkillRank(ability->m_skillLine, rank, bonus);
+        player->GetExpandedSkillRank(ability->m_skillLine, rank, bonus);
     }
 
-    bonus += static_cast<int32_t>(const_cast<CGPlayer_C*>(this)->GetCombatRatingPct(COMBAT_RATING::CR_DEFENSE_SKILL) - 0.5f);
+    bonus += static_cast<int32_t>(const_cast<CGPlayer_C*>(player)->GetCombatRatingPct(COMBAT_RATING::CR_DEFENSE_SKILL) - 0.5f);
 }
 
-void CGPlayer_C::GetAttackSkillRank(int32_t hand, int32_t& rank, int32_t& bonus) const {
+void PlayerBase::GetAttackSkillRank(const CGObject_C& object, int32_t hand, int32_t& rank, int32_t& bonus) {
+    const CGPlayer_C* player = static_cast<const CGPlayer_C*>(&object);
+
     bonus = 0;
     rank = 0;
     int32_t skillSpell = 0;
 
     if (hand < 3) {
-        const CGUnitVirtualItem* item = this->GetVirtualItem(static_cast<VIRTUAL_MONSTER_SLOT>(hand), false);
+        const CGUnitVirtualItem* item = player->GetVirtualItem(static_cast<VIRTUAL_MONSTER_SLOT>(hand), false);
         uint32_t subclass;
 
         if (!item) {
@@ -12661,47 +12723,49 @@ void CGPlayer_C::GetAttackSkillRank(int32_t hand, int32_t& rank, int32_t& bonus)
         }
     }
 
-    SkillLineAbilityRec* ability = SpellTableLookupAbility(this->m_unit->raceID, this->m_unit->classId, skillSpell);
+    SkillLineAbilityRec* ability = SpellTableLookupAbility(player->m_unit->raceID, player->m_unit->classId, skillSpell);
 
     if (ability && ability->m_spell == skillSpell) {
-        this->GetExpandedSkillRank(ability->m_skillLine, rank, bonus);
+        player->GetExpandedSkillRank(ability->m_skillLine, rank, bonus);
     }
 
-    CGPlayer_C* player = const_cast<CGPlayer_C*>(this);
-    bonus += static_cast<int32_t>(player->GetCombatRatingPct(COMBAT_RATING::CR_WEAPON_SKILL) - 0.5f);
+    CGPlayer_C* self = const_cast<CGPlayer_C*>(player);
+    bonus += static_cast<int32_t>(self->GetCombatRatingPct(COMBAT_RATING::CR_WEAPON_SKILL) - 0.5f);
 
     if (hand == 0) {
-        bonus += static_cast<int32_t>(player->GetCombatRatingPct(COMBAT_RATING::CR_WEAPON_SKILL_MAINHAND) - 0.5f);
+        bonus += static_cast<int32_t>(self->GetCombatRatingPct(COMBAT_RATING::CR_WEAPON_SKILL_MAINHAND) - 0.5f);
     } else if (hand == 1) {
-        bonus += static_cast<int32_t>(player->GetCombatRatingPct(COMBAT_RATING::CR_WEAPON_SKILL_OFFHAND) - 0.5f);
+        bonus += static_cast<int32_t>(self->GetCombatRatingPct(COMBAT_RATING::CR_WEAPON_SKILL_OFFHAND) - 0.5f);
     }
 }
 
-const CGUnitVirtualItem* CGPlayer_C::GetVirtualItem(VIRTUAL_MONSTER_SLOT slot, bool ignoreDisarm) const {
+const CGUnitVirtualItem* PlayerBase::GetVirtualItem(const CGObject_C& object, VIRTUAL_MONSTER_SLOT slot, bool ignoreDisarm) {
+    const CGPlayer_C* player = static_cast<const CGPlayer_C*>(&object);
+
     VisibleItem_C* item = nullptr;
 
     if (slot == VIRTUAL_MONSTER_SLOT_MAINHAND) {
-        if (!ignoreDisarm && this->IsDisarmed(0)) {
+        if (!ignoreDisarm && player->IsDisarmed(0)) {
             return nullptr;
         }
 
-        item = &this->m_player->playerVisibleItems[INVSLOT_MAINHAND];
+        item = &player->m_player->playerVisibleItems[INVSLOT_MAINHAND];
     } else if (slot == VIRTUAL_MONSTER_SLOT_OFFHAND) {
-        if (!ignoreDisarm && this->IsDisarmed(1)) {
+        if (!ignoreDisarm && player->IsDisarmed(1)) {
             return nullptr;
         }
 
-        item = &this->m_player->playerVisibleItems[INVSLOT_OFFHAND];
+        item = &player->m_player->playerVisibleItems[INVSLOT_OFFHAND];
     } else if (slot == VIRTUAL_MONSTER_SLOT_RANGED) {
-        if (!ignoreDisarm && (this->m_unit->unitFieldFlags2 & UNIT_FLAGS2::UNIT_FLAG2_DISARM_RANGED)) {
+        if (!ignoreDisarm && (player->m_unit->unitFieldFlags2 & UNIT_FLAGS2::UNIT_FLAG2_DISARM_RANGED)) {
             return nullptr;
         }
 
-        item = &this->m_player->playerVisibleItems[INVSLOT_RANGED];
+        item = &player->m_player->playerVisibleItems[INVSLOT_RANGED];
     }
 
     if ((ignoreDisarm || (item && item->m_itemId > 0)) && item && abs(item->m_itemId)) {
-        CGUnitVirtualItem* virtualItem = &const_cast<CGPlayer_C*>(this)->m_virtualItems[slot];
+        CGUnitVirtualItem* virtualItem = &const_cast<CGPlayer_C*>(player)->m_virtualItems[slot];
         virtualItem->m_classID = item->GetClassID();
         virtualItem->m_subclassID = item->GetSubtypeID();
         virtualItem->m_material = item->GetMaterial();
@@ -12714,23 +12778,25 @@ const CGUnitVirtualItem* CGPlayer_C::GetVirtualItem(VIRTUAL_MONSTER_SLOT slot, b
     return nullptr;
 }
 
-uint32_t CGPlayer_C::GetVirtualItemDisplayID(VIRTUAL_MONSTER_SLOT slot) const {
+uint32_t PlayerBase::GetVirtualItemDisplayID(const CGObject_C& object, VIRTUAL_MONSTER_SLOT slot) {
+    const CGPlayer_C* player = static_cast<const CGPlayer_C*>(&object);
+
     VisibleItem_C* item;
 
     if (slot == VIRTUAL_MONSTER_SLOT_MAINHAND) {
-        if (this->IsDisarmed(0)) {
+        if (player->IsDisarmed(0)) {
             return 0;
         }
 
-        item = &this->m_player->playerVisibleItems[INVSLOT_MAINHAND];
+        item = &player->m_player->playerVisibleItems[INVSLOT_MAINHAND];
     } else if (slot == VIRTUAL_MONSTER_SLOT_OFFHAND) {
-        if (this->IsDisarmed(1)) {
+        if (player->IsDisarmed(1)) {
             return 0;
         }
 
-        item = &this->m_player->playerVisibleItems[INVSLOT_OFFHAND];
+        item = &player->m_player->playerVisibleItems[INVSLOT_OFFHAND];
     } else if (slot == VIRTUAL_MONSTER_SLOT_RANGED) {
-        item = &this->m_player->playerVisibleItems[INVSLOT_RANGED];
+        item = &player->m_player->playerVisibleItems[INVSLOT_RANGED];
     } else {
         return 0;
     }
@@ -12738,12 +12804,14 @@ uint32_t CGPlayer_C::GetVirtualItemDisplayID(VIRTUAL_MONSTER_SLOT slot) const {
     return item ? item->GetDisplayID() : 0;
 }
 
-void CGPlayer_C::OnSpellEffectClear(CEffect* effect) {
+void PlayerBase::OnSpellEffectClear(CGObject_C& object, CEffect* effect) {
+    CGPlayer_C* player = static_cast<CGPlayer_C*>(&object);
+
     bool updateAnimation = effect->m_kitRec && effect->m_kitRec->m_animID > 0 && (effect->m_flags & CEffect::EFFECT_FLAGS::EFFECT_AURA_ANIMATION);
-    CGObject_C::OnSpellEffectClear(effect);
+    ObjectBase::OnSpellEffectClear(object, effect);
 
     if (updateAnimation) {
-        this->UpdateBaseAnimation(ANIM_PLAY_FLAGS::PLAY_NONE, ANIM_SELECTION_FLAGS::ALL);
+        player->UpdateBaseAnimation(ANIM_PLAY_FLAGS::PLAY_NONE, ANIM_SELECTION_FLAGS::ALL);
     }
 }
 
@@ -13538,6 +13606,8 @@ float CGPlayer_C::CalcRewardHonor(float honor) {
     return g_teamContributionPointsDB.GetRecordByIndex(index)->m_data * honor;
 }
 
-int32_t CGPlayer_C::GetVirtualItemDisplayRec(VIRTUAL_MONSTER_SLOT slot, ItemDisplayInfoRec& rec) const {
-    return g_itemDisplayInfoDB.GetRecord(this->GetVirtualItemDisplayID(slot), &rec);
+int32_t PlayerBase::GetVirtualItemDisplayRec(const CGObject_C& object, VIRTUAL_MONSTER_SLOT slot, ItemDisplayInfoRec& rec) {
+    const CGPlayer_C* player = static_cast<const CGPlayer_C*>(&object);
+
+    return g_itemDisplayInfoDB.GetRecord(player->GetVirtualItemDisplayID(slot), &rec);
 }

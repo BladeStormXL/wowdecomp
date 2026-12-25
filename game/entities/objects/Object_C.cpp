@@ -210,12 +210,12 @@ void CGObject_C::UpdateInteractIcon() {
     this->m_behaviour->m_updateInteractIcon(*this);
 }
 
-void CGObject_C::UpdateInteractIconScale() {
-    if (!this->m_interactIcon || !this->m_interactIcon->m_attachParent || !this->m_worldModel || !this->m_worldModel->IsLoaded(0, 0)) {
+void ObjectBase::UpdateInteractIconScale(CGObject_C& object) {
+    if (!object.m_interactIcon || !object.m_interactIcon->m_attachParent || !object.m_worldModel || !object.m_worldModel->IsLoaded(0, 0)) {
         return;
     }
 
-    C44Matrix attachment = this->m_worldModel->GetAttachmentWorldTransform(this->m_interactIcon->m_attachmentId);
+    C44Matrix attachment = object.m_worldModel->GetAttachmentWorldTransform(object.m_interactIcon->m_attachmentId);
     float scaleSq = attachment.a1 * attachment.a1 + attachment.a2 * attachment.a2 + attachment.a0 * attachment.a0;
 
     STORM_ASSERT(CMath::finite_(scaleSq));
@@ -224,31 +224,31 @@ void CGObject_C::UpdateInteractIconScale() {
         return;
     }
 
-    float scale = PlayerNameComputeScale(this) / CMath::sqrt_(scaleSq);
+    float scale = PlayerNameComputeScale(&object) / CMath::sqrt_(scaleSq);
 
     if (fequal(scale, 1.0f) || !(0.0f < scale)) {
         return;
     }
 
     C44Matrix matrix;
-    matrix = this->m_interactIcon->m_worldTransform;
+    matrix = object.m_interactIcon->m_worldTransform;
     float current = CMath::sqrt_(matrix.a1 * matrix.a1 + matrix.a2 * matrix.a2 + matrix.a0 * matrix.a0);
 
     if (0.01f < current && fabsf(scale - current) > 0.01f) {
         matrix.Scale(scale / current);
-        this->m_interactIcon->SetWorldTransform(matrix);
+        object.m_interactIcon->SetWorldTransform(matrix);
     }
 }
 
-void CGObject_C::ObjectNameVisibilityChanged() {
-    if (!this->m_interactIcon) {
+void ObjectBase::ObjectNameVisibilityChanged(CGObject_C& object) {
+    if (!object.m_interactIcon) {
         return;
     }
 
-    if (PlayerNameShowing(this->m_nameDesc)) {
-        this->m_interactIcon->SetBoneSequence(M2_KEY_BONE_NONE, ANIM_STAND_HIGH, M2_RANDOM_VARIATION, 0, 1.0f, 1, 1);
+    if (PlayerNameShowing(object.m_nameDesc)) {
+        object.m_interactIcon->SetBoneSequence(M2_KEY_BONE_NONE, ANIM_STAND_HIGH, M2_RANDOM_VARIATION, 0, 1.0f, 1, 1);
     } else {
-        this->m_interactIcon->SetBoneSequence(M2_KEY_BONE_NONE, ANIM_STAND, M2_RANDOM_VARIATION, 0, 1.0f, 1, 1);
+        object.m_interactIcon->SetBoneSequence(M2_KEY_BONE_NONE, ANIM_STAND, M2_RANDOM_VARIATION, 0, 1.0f, 1, 1);
     }
 }
 
@@ -298,28 +298,28 @@ void CGObject_C::UpdateEffectAttachments() {
     }
 }
 
-void CGObject_C::PreAnimate(CGWorldFrame* worldFrame) {
-    if (CGGameUI::m_lockedTarget == this->m_obj->m_guid && ClntObjMgrGetActivePlayer() != this->m_obj->m_guid && CGObject_C::s_cvObjectSelectionCircle->m_intValue) {
-        worldFrame->m_trackedEffectGuidA = this->m_obj->m_guid;
+void ObjectBase::PreAnimate(CGObject_C& object, CGWorldFrame* worldFrame) {
+    if (CGGameUI::m_lockedTarget == object.m_obj->m_guid && ClntObjMgrGetActivePlayer() != object.m_obj->m_guid && CGObject_C::s_cvObjectSelectionCircle->m_intValue) {
+        worldFrame->m_trackedEffectGuidA = object.m_obj->m_guid;
     }
 
-    if (CGPetInfo::GetTarget() == this->m_obj->m_guid && ClntObjMgrGetActivePlayer() != this->m_obj->m_guid) {
-        worldFrame->m_trackedEffectGuidB = this->m_obj->m_guid;
+    if (CGPetInfo::GetTarget() == object.m_obj->m_guid && ClntObjMgrGetActivePlayer() != object.m_obj->m_guid) {
+        worldFrame->m_trackedEffectGuidB = object.m_obj->m_guid;
     }
 
     uint32_t time = FrameTime::s_curTimeMs;
-    this->ApplyAlpha(time);
+    object.ApplyAlpha(time);
 
-    if (this->m_scaleChangeTime && time > this->m_scaleChangeTime) {
-        int32_t elapsed = time - this->m_scaleChangeTime;
+    if (object.m_scaleChangeTime && time > object.m_scaleChangeTime) {
+        int32_t elapsed = time - object.m_scaleChangeTime;
 
         if (elapsed < 2000) {
-            this->m_scale = (this->GetScale() - this->m_scaleChangeStart) * (-cosf(elapsed * 0.0005f * PI) * 0.5f + 0.5f) + this->m_scaleChangeStart;
-            this->ScaleChangeUpdate();
+            object.m_scale = (object.GetScale() - object.m_scaleChangeStart) * (-cosf(elapsed * 0.0005f * PI) * 0.5f + 0.5f) + object.m_scaleChangeStart;
+            object.ScaleChangeUpdate();
         } else {
-            this->m_scale = this->m_obj->m_scale;
-            this->m_scaleChangeTime = 0;
-            this->ScaleChangeFinished();
+            object.m_scale = object.m_obj->m_scale;
+            object.m_scaleChangeTime = 0;
+            object.ScaleChangeFinished();
         }
     }
 }
@@ -397,7 +397,7 @@ BOOL CGObject_C::ShouldFadeout() {
     return this->m_behaviour->m_shouldFadeout(*this);
 }
 
-void CGObject_C::UpdateDisplayInfo(BOOL force) {
+void ObjectBase::UpdateDisplayInfo(CGObject_C& object, BOOL force) {
 }
 
 C3Vector CGObject_C::GetNamePosition() const {
@@ -405,11 +405,11 @@ C3Vector CGObject_C::GetNamePosition() const {
 }
 
 const CGBag_C* CGObject_C::GetBag() const {
-    return Items::BagOf(*this);
+    return this->m_behaviour->m_getBag(*this);
 }
 
 CGBag_C* CGObject_C::GetBag() {
-    return Items::BagOf(*this);
+    return this->m_behaviour->m_getBag(*this);
 }
 
 C3Vector CGObject_C::GetPosition() const {
@@ -460,23 +460,23 @@ int32_t CGObject_C::GetModelFileName(const char** name) const {
     return this->m_behaviour->m_getModelFileName(*this, name);
 }
 
-void CGObject_C::ScaleChangeUpdate() {
+void ObjectBase::ScaleChangeUpdate(CGObject_C& object) {
 }
 
-void CGObject_C::ScaleChangeFinished() {
+void ObjectBase::ScaleChangeFinished(CGObject_C& object) {
 }
 
 void CGObject_C::RenderTargetSelection() const {
     this->m_behaviour->m_renderTargetSelection(*this);
 }
 
-void CGObject_C::RenderPetTargetSelection() const {
+void ObjectBase::RenderPetTargetSelection(const CGObject_C& object) {
 }
 
-void CGObject_C::Render() {
+void ObjectBase::Render(CGObject_C& object) {
 }
 
-int32_t CGObject_C::GetSelectionHighlightColor(CImVector* color) const {
+int32_t ObjectBase::GetSelectionHighlightColor(const CGObject_C& object, CImVector* color) {
     *reinterpret_cast<uint32_t*>(color) = COLOR_WHITE_ARGB;
     return 1;
 }
@@ -485,23 +485,23 @@ float CGObject_C::GetTrueScale() const {
     return this->m_behaviour->m_getTrueScale(*this);
 }
 
-void CGObject_C::ApplyAlpha(uint32_t time) {
-    CM2Model* model = this->GetObjectModel();
+void ObjectBase::ApplyAlpha(CGObject_C& object, uint32_t time) {
+    CM2Model* model = object.GetObjectModel();
 
     if (!model) {
         return;
     }
 
-    if (this->m_fade->m_fadeDuration) {
-        if (static_cast<int32_t>(time - this->m_fade->m_fadeStartTime - this->m_fade->m_fadeDuration) < 0) {
-            this->m_fade->m_alpha = this->m_fade->m_fadeStartAlpha + static_cast<int32_t>((this->m_fade->m_fadeEndAlpha - this->m_fade->m_fadeStartAlpha) * (time - this->m_fade->m_fadeStartTime)) / static_cast<int32_t>(this->m_fade->m_fadeDuration);
+    if (object.m_fade->m_fadeDuration) {
+        if (static_cast<int32_t>(time - object.m_fade->m_fadeStartTime - object.m_fade->m_fadeDuration) < 0) {
+            object.m_fade->m_alpha = object.m_fade->m_fadeStartAlpha + static_cast<int32_t>((object.m_fade->m_fadeEndAlpha - object.m_fade->m_fadeStartAlpha) * (time - object.m_fade->m_fadeStartTime)) / static_cast<int32_t>(object.m_fade->m_fadeDuration);
         } else {
-            this->m_fade->m_fadeDuration = 0;
-            this->m_fade->m_alpha = this->m_fade->m_fadeEndAlpha;
+            object.m_fade->m_fadeDuration = 0;
+            object.m_fade->m_alpha = object.m_fade->m_fadeEndAlpha;
         }
     }
 
-    model->SetFadeAlpha(static_cast<float>(this->m_fade->m_alphaScale) * this->m_fade->m_alpha * (1.0f / 65025.0f));
+    model->SetFadeAlpha(static_cast<float>(object.m_fade->m_alphaScale) * object.m_fade->m_alpha * (1.0f / 65025.0f));
 }
 
 int32_t CGObject_C::Animate(float elapsed) {
@@ -512,11 +512,11 @@ void CGObject_C::ShouldRender(uint32_t flags, int32_t& render, int32_t& hidden) 
     this->m_behaviour->m_shouldRender(*this, flags, render, hidden);
 }
 
-float CGObject_C::GetRenderFacing() const {
-    return this->GetFacing();
+float ObjectBase::GetRenderFacing(const CGObject_C& object) {
+    return object.GetFacing();
 }
 
-void CGObject_C::OnSpecialMountAnim() {
+void ObjectBase::OnSpecialMountAnim(CGObject_C& object) {
 }
 
 BOOL CGObject_C::IsSolidSelectable() const {
@@ -531,7 +531,7 @@ BOOL CGObject_C::CanHighlight() const {
     return this->m_behaviour->m_canHighlight(*this);
 }
 
-BOOL CGObject_C::CanBeTargetted() const {
+BOOL ObjectBase::CanBeTargetted(const CGObject_C& object) {
     return 0;
 }
 
@@ -551,12 +551,12 @@ C44Matrix CGObject_C::GetMatrix() const {
     return this->m_behaviour->m_getMatrix(*this);
 }
 
-int32_t CGObject_C::UpdateObjectNameString(int32_t flags, char* buffer, uint32_t bufferSize) {
+int32_t ObjectBase::UpdateObjectNameString(CGObject_C& object, int32_t flags, char* buffer, uint32_t bufferSize) {
     STORM_ASSERT(buffer);
     STORM_ASSERT(bufferSize);
 
-    if (this->GetObjectName()) {
-        SStrPrintf(buffer, bufferSize, "%s", this->GetObjectName());
+    if (object.GetObjectName()) {
+        SStrPrintf(buffer, bufferSize, "%s", object.GetObjectName());
     } else {
         *buffer = '\0';
     }
@@ -564,16 +564,16 @@ int32_t CGObject_C::UpdateObjectNameString(int32_t flags, char* buffer, uint32_t
     return 1;
 }
 
-BOOL CGObject_C::ShouldRenderObjectName(uint32_t flags) const {
-    if (this->m_interactIcon) {
+BOOL ObjectBase::ShouldRenderObjectName(const CGObject_C& object, uint32_t flags) {
+    if (object.m_interactIcon) {
         return 0;
     }
 
     return (flags & OBJECT_NAME_UNKNOWN_0x800) != 0;
 }
 
-CM2Model* CGObject_C::GetObjectModel() const {
-    return this->m_worldModel;
+CM2Model* ObjectBase::GetObjectModel(const CGObject_C& object) {
+    return object.m_worldModel;
 }
 
 const char* CGObject_C::GetObjectName() const {
@@ -584,7 +584,7 @@ int32_t CGObject_C::GetPageTextID(void (*callback)(int32_t, const WOWGUID&, void
     return this->m_behaviour->m_getPageTextID(*this, callback);
 }
 
-void CGObject_C::CleanUpVehicleBoneAnimsBeforeObjectModelChange() {
+void ObjectBase::CleanUpVehicleBoneAnimsBeforeObjectModelChange(CGObject_C& object) {
 }
 
 BOOL CGObject_C::ShouldFadeIn() const {
@@ -607,17 +607,109 @@ int32_t CGObject_C::AddPassenger(CPassenger* passenger, int32_t reason) {
     return this->m_behaviour->m_addPassenger(*this, passenger, reason);
 }
 
+void CGObject_C::UpdateInteractIconScale() {
+    this->m_behaviour->m_updateInteractIconScale(*this);
+}
+
+void CGObject_C::ObjectNameVisibilityChanged() {
+    this->m_behaviour->m_objectNameVisibilityChanged(*this);
+}
+
+void CGObject_C::PreAnimate(CGWorldFrame* worldFrame) {
+    this->m_behaviour->m_preAnimate(*this, worldFrame);
+}
+
+void CGObject_C::UpdateDisplayInfo(BOOL force) {
+    this->m_behaviour->m_updateDisplayInfo(*this, force);
+}
+
+void CGObject_C::ScaleChangeUpdate() {
+    this->m_behaviour->m_scaleChangeUpdate(*this);
+}
+
+void CGObject_C::ScaleChangeFinished() {
+    this->m_behaviour->m_scaleChangeFinished(*this);
+}
+
+void CGObject_C::RenderPetTargetSelection() const {
+    this->m_behaviour->m_renderPetTargetSelection(*this);
+}
+
+void CGObject_C::Render() {
+    this->m_behaviour->m_render(*this);
+}
+
+int32_t CGObject_C::GetSelectionHighlightColor(CImVector* color) const {
+    return this->m_behaviour->m_getSelectionHighlightColor(*this, color);
+}
+
+void CGObject_C::ApplyAlpha(uint32_t time) {
+    this->m_behaviour->m_applyAlpha(*this, time);
+}
+
+float CGObject_C::GetRenderFacing() const {
+    return this->m_behaviour->m_getRenderFacing(*this);
+}
+
+void CGObject_C::OnSpecialMountAnim() {
+    this->m_behaviour->m_onSpecialMountAnim(*this);
+}
+
+BOOL CGObject_C::CanBeTargetted() const {
+    return this->m_behaviour->m_canBeTargetted(*this);
+}
+
+int32_t CGObject_C::UpdateObjectNameString(int32_t flags, char* buffer, uint32_t bufferSize) {
+    return this->m_behaviour->m_updateObjectNameString(*this, flags, buffer, bufferSize);
+}
+
+BOOL CGObject_C::ShouldRenderObjectName(uint32_t flags) const {
+    return this->m_behaviour->m_shouldRenderObjectName(*this, flags);
+}
+
+CM2Model* CGObject_C::GetObjectModel() const {
+    return this->m_behaviour->m_getObjectModel(*this);
+}
+
+void CGObject_C::CleanUpVehicleBoneAnimsBeforeObjectModelChange() {
+    this->m_behaviour->m_cleanUpVehicleBoneAnimsBeforeObjectModelChange(*this);
+}
+
+void CGObject_C::PlaySpellVisualKit_PlayAnims(const SpellRec* spell, const SpellVisualKitRec* kit, SPELL_VISUAL_KIT_TYPE type, const C3Vector* position, BOOL playAnim, BOOL harmful, WOWGUID guid, uint32_t effectFadeTime, const SpellVisualRec* visual, uint32_t effectFlags, BOOL hasEffect) {
+    this->m_behaviour->m_playSpellVisualKit_PlayAnims(*this, spell, kit, type, position, playAnim, harmful, guid, effectFadeTime, visual, effectFlags, hasEffect);
+}
+
+void CGObject_C::PlaySpellVisualKit_HandleWeapons(const SpellRec* spell, const SpellVisualKitRec* kit, const C3Vector* position, WOWGUID guid, uint32_t fadeTime, uint32_t flags, void (*callback)(CM2Model*, uint32_t, uint32_t, int32_t, uint32_t, uint64_t), BOOL* hasEffect) {
+    this->m_behaviour->m_playSpellVisualKit_HandleWeapons(*this, spell, kit, position, guid, fadeTime, flags, callback, hasEffect);
+}
+
+BOOL CGObject_C::PlaySpellVisualKit_DelayLightningEffects(const SpellRec* spell, const SpellVisualKitRec* kit, SPELL_VISUAL_KIT_TYPE type, const C3Vector* position, WOWGUID guid, BOOL playAnim, BOOL harmful, BOOL skipBeamWait, int32_t lightningAttachment, uint32_t unusedFlags, const SpellVisualRec* visual) {
+    return this->m_behaviour->m_playSpellVisualKit_DelayLightningEffects(*this, spell, kit, type, position, guid, playAnim, harmful, skipBeamWait, lightningAttachment, unusedFlags, visual);
+}
+
+const SpellVisualRec* CGObject_C::GetAppropriateSpellVisual(const SpellRec* spell, SpellVisualRec& visual, int32_t visualId, int32_t lowViolenceVisualId) const {
+    return this->m_behaviour->m_getAppropriateSpellVisual(*this, spell, visual, visualId, lowViolenceVisualId);
+}
+
+void CGObject_C::ConnectToLightningThisFrame(uint32_t spellId, int32_t attachment) {
+    this->m_behaviour->m_connectToLightningThisFrame(*this, spellId, attachment);
+}
+
+void CGObject_C::OnSpellEffectClear(CEffect* effect) {
+    this->m_behaviour->m_onSpellEffectClear(*this, effect);
+}
+
 float CGObject_C::GetSpeed() const {
     return this->m_behaviour->m_getSpeed(*this);
 }
 
-void CGObject_C::PlaySpellVisualKit_PlayAnims(const SpellRec* spell, const SpellVisualKitRec* kit, SPELL_VISUAL_KIT_TYPE type, const C3Vector* position, BOOL playAnim, BOOL harmful, WOWGUID guid, uint32_t effectFadeTime, const SpellVisualRec* visual, uint32_t effectFlags, BOOL hasEffect) {
+void ObjectBase::PlaySpellVisualKit_PlayAnims(CGObject_C& object, const SpellRec* spell, const SpellVisualKitRec* kit, SPELL_VISUAL_KIT_TYPE type, const C3Vector* position, BOOL playAnim, BOOL harmful, WOWGUID guid, uint32_t effectFadeTime, const SpellVisualRec* visual, uint32_t effectFlags, BOOL hasEffect) {
 }
 
-void CGObject_C::PlaySpellVisualKit_HandleWeapons(const SpellRec* spell, const SpellVisualKitRec* kit, const C3Vector* position, WOWGUID guid, uint32_t fadeTime, uint32_t flags, void (*callback)(CM2Model*, uint32_t, uint32_t, int32_t, uint32_t, uint64_t), BOOL* hasEffect) {
+void ObjectBase::PlaySpellVisualKit_HandleWeapons(CGObject_C& object, const SpellRec* spell, const SpellVisualKitRec* kit, const C3Vector* position, WOWGUID guid, uint32_t fadeTime, uint32_t flags, void (*callback)(CM2Model*, uint32_t, uint32_t, int32_t, uint32_t, uint64_t), BOOL* hasEffect) {
 }
 
-BOOL CGObject_C::PlaySpellVisualKit_DelayLightningEffects(const SpellRec* spell, const SpellVisualKitRec* kit, SPELL_VISUAL_KIT_TYPE type, const C3Vector* position, WOWGUID guid, BOOL playAnim, BOOL harmful, BOOL skipBeamWait, int32_t lightningAttachment, uint32_t unusedFlags, const SpellVisualRec* visual) {
+BOOL ObjectBase::PlaySpellVisualKit_DelayLightningEffects(CGObject_C& object, const SpellRec* spell, const SpellVisualKitRec* kit, SPELL_VISUAL_KIT_TYPE type, const C3Vector* position, WOWGUID guid, BOOL playAnim, BOOL harmful, BOOL skipBeamWait, int32_t lightningAttachment, uint32_t unusedFlags, const SpellVisualRec* visual) {
     return FALSE;
 }
 
@@ -1130,12 +1222,12 @@ void CGObject_C::PostInit(uint32_t time, const CClientObjCreate& create, bool re
     }
 }
 
-const SpellVisualRec* CGObject_C::GetAppropriateSpellVisual(const SpellRec* spell, SpellVisualRec& visual, int32_t visualId, int32_t lowViolenceVisualId) const {
+const SpellVisualRec* ObjectBase::GetAppropriateSpellVisual(const CGObject_C& object, const SpellRec* spell, SpellVisualRec& visual, int32_t visualId, int32_t lowViolenceVisualId) {
     return GetSpellVisual(spell);
 }
 
-void CGObject_C::ConnectToLightningThisFrame(uint32_t spellId, int32_t attachment) {
-    for (CEffect* effect = this->m_effectList; effect; effect = effect->m_next) {
+void ObjectBase::ConnectToLightningThisFrame(CGObject_C& object, uint32_t spellId, int32_t attachment) {
+    for (CEffect* effect = object.m_effectList; effect; effect = effect->m_next) {
         if (effect->m_spellId == spellId && (effect->m_flags & CEffect::EFFECT_FLAGS::EFFECT_LIGHTNING_ENDPOINT) && effect->m_lightningAttachment == attachment) {
             effect->ConnectToLightningThisFrame();
         }
@@ -1173,7 +1265,7 @@ void CGObject_C::AuraDecayHandler(CM2Model* model, uint32_t boneId, uint32_t seq
     }
 }
 
-void CGObject_C::OnSpellEffectClear(CEffect* effect) {
+void ObjectBase::OnSpellEffectClear(CGObject_C& object, CEffect* effect) {
     if (effect->m_model && effect->m_model->IsLoaded(0, 0) && effect->m_model->HasSequence(ANIM_EFFECT_DECAY)) {
         effect->m_flags &= ~CEffect::EFFECT_FLAGS::EFFECT_AURA_ANIMATION;
         effect->m_model->SetBoneSequence(M2_KEY_BONE_NONE, ANIM_EFFECT_DECAY, M2_RANDOM_VARIATION, 0, 1.0f, 1, 1);

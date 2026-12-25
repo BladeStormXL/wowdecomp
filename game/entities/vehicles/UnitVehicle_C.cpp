@@ -148,19 +148,23 @@
 #include "game/ui/tooltips/Tooltip.h"
 #include "game/world/map/CMap.h"
 
-int32_t CGUnit_C::AddPassenger(CPassenger* passenger, int32_t reason) {
-    STORM_ASSERT(!IsDisabled());
-    STORM_ASSERT(this->m_vehicle);
+int32_t UnitBase::AddPassenger(CGObject_C& object, CPassenger* passenger, int32_t reason) {
+    CGUnit_C* unit = static_cast<CGUnit_C*>(&object);
 
-    if (!this->m_vehicle) {
+    STORM_ASSERT(!unit->IsDisabled());
+    STORM_ASSERT(unit->m_vehicle);
+
+    if (!unit->m_vehicle) {
         return 0;
     }
 
-    return this->m_vehicle->AddPassenger(passenger);
+    return unit->m_vehicle->AddPassenger(passenger);
 }
 
-void CGUnit_C::CleanUpVehicleBoneAnimsBeforeObjectModelChange() {
-    CVehicle_C* vehicle = this->m_vehicle;
+void UnitBase::CleanUpVehicleBoneAnimsBeforeObjectModelChange(CGObject_C& object) {
+    CGUnit_C* unit = static_cast<CGUnit_C*>(&object);
+
+    CVehicle_C* vehicle = unit->m_vehicle;
 
     if (!vehicle || !(vehicle->m_flags & CVehicle_C::FLAGS::BONE_ANIMS_PLAYING)) {
         return;
