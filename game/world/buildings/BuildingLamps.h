@@ -18,7 +18,8 @@ struct BuildingLamp;
  *
  * @param light     a point light
  * @param place     of it, relative to ModernPrograms::Frame::origin
- * @param[out] lamps  what stands for it is added at the end: nothing for one that never gets weaker, or that gives no light
+ * @param[out] lamps  what stands for it is added at the end: nothing for one that gives no light. One that never gets weaker lights all it is
+ *                    given to in the game; here it ends as well, at 100 yards
  */
 void AddBuildingLamps(const CM2Light& light, const C3Vector& place, std::vector<ModernPrograms::BuildingLamp>& lamps);
 

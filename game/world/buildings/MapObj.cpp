@@ -1,8 +1,10 @@
 #include "game/world/buildings/BuildingData.h"
 #include "game/world/buildings/BuildingDraw.h"
 #include "game/world/buildings/CMapObj.h"
+#include "game/world/buildings/BuildingLights.h"
 #include "engine/math/Color.h"
 #include "game/world/map/MapDefs.h"
+#include <algorithm>
 #include <cfloat>
 #include <cstdlib>
 #include <malloc.h>
@@ -161,7 +163,21 @@ void CMapObj::Clear() {
     }
 
     this->groups.clear();
+    this->lamps.clear();
     this->root = std::make_unique<BuildingRoot>();
+}
+
+void CMapObj::AddLamps(const BuildingGroup& group) {
+    if (!this->root->filesByNumber) {
+        return;
+    }
+
+    // Each group names the lamps that reach it: two may name the same one.
+    for (const BuildingLamp& lamp : BuildingLamps(this->root->newLights, group)) {
+        if (std::ranges::find(this->lamps, lamp) == this->lamps.end()) {
+            this->lamps.push_back(lamp);
+        }
+    }
 }
 
 BOOL CMapObj::IsGroupLoaded(int32_t index) const {

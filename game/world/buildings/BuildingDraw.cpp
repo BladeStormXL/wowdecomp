@@ -300,6 +300,8 @@ uint32_t FindSceneLight(const CMapObjGroup& group, LIGHTING lighting) {
         BuildingScene::GroupLight light;
         light.room = BuildingAmbient(*group.parent->root, *group.data, static_cast<uint32_t>(s_placed.def->doodadSet));
         light.isWindow = lighting == INSIDE_WINDOW || lighting == BETWEEN_WINDOW;
+        light.isBetween = lighting >= BETWEEN;
+        light.isUnlit = lighting == OUTSIDE_UNLIT || lighting == BETWEEN_UNLIT;
         light.isLitAsOutside = lighting == OUTSIDE || lighting == OUTSIDE_UNLIT;
         light.isHighlighted = s_placed.highlighted;
         light.hasRoomFog = (lighting == INSIDE || lighting == INSIDE_WINDOW) && s_placed.group->flags & MAPOBJ_FLAG_INT_FOG;
@@ -582,7 +584,6 @@ bool BuildingDraw::AddGroup(CMapObjGroup& group, uint32_t index) {
                 part.indices = draw.indices;
                 part.hasFirstColors = !group.data->colors.empty();
                 part.isOutside = group.flags & BuildingGroup::F_EXTERIOR;
-                s_frame.scene.AddLamps(*building.root, *group.data, RelativeToCamera(*s_placed.def));
                 // Without memory for them the colours that fade toward the doors stand for them.
                 if (!group.PrepareFirstColors(part.firstColors)) {
                     part.firstColors = nullptr;
@@ -616,10 +617,12 @@ bool BuildingDraw::AddGroup(CMapObjGroup& group, uint32_t index) {
         draw.indexCount = batch.count;
 
         if (s_frame.hasScene) {
-            uint32_t& surface = drawn->surfaces[fogged];
+            // The game hears the flag outside alone. Between the two the light of the group says it.
+            const BuildingScene::SurfaceUse use = { .isUnlit = lighting == OUTSIDE_UNLIT, .isFogged = fogged };
+            uint32_t& surface = drawn->surfaces[use.isUnlit][use.isFogged];
 
             if (!surface) {
-                surface = s_frame.scene.AddSurface(material, BlendOf(material), drawn->words, fogged) + 1;
+                surface = s_frame.scene.AddSurface(material, BlendOf(material), drawn->words, use) + 1;
             }
 
             // As the shader the file names reads them, whatever ours do.

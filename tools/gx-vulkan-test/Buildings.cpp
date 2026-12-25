@@ -548,6 +548,9 @@ void CheckLampCells() {
     uint32_t reached = 0;
     uint32_t missed = 0;
     uint32_t listed = 0;
+    uint32_t leftOut = 0;
+    const auto comes = [&](const Modern::BuildingLamp& lamp) { return ReachesView(frame, lamp); };
+    const auto coming = std::ranges::count_if(lamps, comes);
 
     for (uint32_t i = 0; i < 400000; i++) {
         const float column = next();
@@ -570,6 +573,7 @@ void CheckLampCells() {
             const float away = std::sqrt((along(0) - x) * (along(0) - x) + (along(1) - y) * (along(1) - y) + (along(2) - z) * (along(2) - z));
             const bool isListed = std::find(list + 1, list + 1 + list[0], number) != list + 1 + list[0];
             reached += away < lamps[number].end * 0.999f;
+            leftOut += away < lamps[number].end * 0.999f && !comes(lamps[number]);
             missed += away < lamps[number].end * 0.999f && !isListed;
             missed += isListed && (slice < slices.first || slice >= slices.last);
             listed += isListed;
@@ -578,6 +582,7 @@ void CheckLampCells() {
 
     printf("  %u places in reach of a lamp, %u in a cell that names one\n", reached, listed);
     Expect(reached > 1000 && !missed && listed < reached * 3, "a cell names each lamp that reaches a place of it, and few others");
+    Expect(!leftOut && coming > 0 && coming < std::ssize(lamps), "a lamp that lights a place in view comes into the view, and some of them do not");
 
     // More than a cell holds.
     lamps = std::vector<Modern::BuildingLamp>(40, lamps[0]);

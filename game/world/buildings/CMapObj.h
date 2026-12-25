@@ -40,6 +40,7 @@ struct BuildingDrawData;
 struct BuildingRoot;
 struct BuildingRootLoad;
 struct BuildingGroup;
+struct BuildingLamp;
 struct BuildingLight;
 struct BuildingMaterial;
 struct BuildingPortal;
@@ -164,6 +165,8 @@ class CMapObj : public CMapObjIndex, public TSHashObject<CMapObj, HASHKEY_NONE> 
     std::unique_ptr<BuildingRoot> root;
     /// What the drawing keeps of a newer building; null until it is seen.
     std::unique_ptr<BuildingDrawData> drawData;
+    /// Of a newer building: the lamps its groups that were read name, each once, in the space of the building.
+    std::vector<BuildingLamp> lamps;
     /// The read in progress, while asyncObject is set.
     BuildingRootLoad* load;
     int32_t unused_01A4;
@@ -195,6 +198,8 @@ class CMapObj : public CMapObjIndex, public TSHashObject<CMapObj, HASHKEY_NONE> 
     void RenderGroupCollidable(CMapObjGroup* group, uint32_t index);
     void Init();
     void ReadGroup(uint32_t index);
+    /// Those of a group that was read, for a newer building.
+    void AddLamps(const BuildingGroup& group);
     void AttachRoot(std::unique_ptr<BuildingRoot> read);
     int32_t MaterialCount() const;
     int32_t GroupCount() const;
