@@ -12,6 +12,7 @@
 #include "engine/graphics/device/modern-programs/ScreenFog.h"
 #include "engine/graphics/device/modern-programs/Sky.h"
 #include "engine/graphics/device/modern-programs/SunMaps.h"
+#include "engine/graphics/device/modern-programs/Water.h"
 
 namespace ModernPrograms {
 
@@ -183,6 +184,7 @@ static_assert(FieldCount<PassSettings>() == 14);
 static_assert(FieldCount<FogSettings>() == 11 && FieldCount<FogInputs>() == 6 && FieldCount<FogBody>() == 27);
 static_assert(FieldCount<SkySettings>() == 8 && FieldCount<SkyInputs>() == 8 && FieldCount<SkyBox>() == 4 && FieldCount<SkyPlanet>() == 7);
 static_assert(FieldCount<GrassSettings>() == 8 && FieldCount<GrassWays>() == 2 && FieldCount<GrassLampInputs>() == 5);
+static_assert(FieldCount<WaterSettings>() == 4 && FieldCount<WaterHas>() == 2);
 
 // A switch that leaves a value out is an error here, whatever the warnings of the build are.
 #pragma clang diagnostic push
@@ -671,6 +673,20 @@ void WalkGrass(Gathering& to) {
     }
 }
 
+/// The water: every level of its settings against what a caller has, with and without a list of fogs, from above and from under.
+void WalkWater(Gathering& to) {
+    for (uint32_t bits = 0; bits < 16; bits++) {
+        for (uint32_t levels = 0; levels < 4 * 4 * 3 * 3; levels++) {
+            const WaterSettings settings = { levels % 4, levels / 4 % 4, levels / 16 % 3, levels / 48 % 3 };
+            const WaterChoice choice = ChooseWater(settings, { Bit(bits, 0), Bit(bits, 1) }, Bit(bits, 2), Bit(bits, 3));
+
+            if (choice.drawn) {
+                to.Add(choice.programs, Bones::None);
+            }
+        }
+    }
+}
+
 // ---------------------------------------------------------------------------------------------------------------
 // The lists
 // ---------------------------------------------------------------------------------------------------------------
@@ -719,6 +735,7 @@ struct Lists {
         WalkFog(gathering);
         WalkSky(gathering);
         WalkGrass(gathering);
+        WalkWater(gathering);
 
         for (size_t form = 0; form < std::size(FORMS); form++) {
             for (const bool bonesApart : { false, true }) {

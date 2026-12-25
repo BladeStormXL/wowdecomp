@@ -19,6 +19,7 @@ add_executable(ModernProgramsTest EXCLUDE_FROM_ALL
     Sky.cpp
     Threads.cpp
     Validator.cpp
+    Water.cpp
 )
 
 target_link_libraries(ModernProgramsTest
