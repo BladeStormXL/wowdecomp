@@ -301,6 +301,12 @@ class CMap {
     static CMapObjDefGroup* AllocMapObjDefGroup();
     static CMapLight* AllocLight();
     static CMapObjDef* CreateMapObjDef(const char* fileName, const BuildingPlacement& placement, C3Vector* center, bool cached);
+    /**
+     * The name of the file of a model that a tile or a building names by number.
+     *
+     * @return false when the model is not to be made: the setting modernModels is off, no table names the file, or the archives do not have it
+     */
+    static bool FindModelByNumber(uint32_t file, char (&name)[260]);
     static CMapDoodadDef* CreateDoodadDef(const char* fileName, const DoodadPlacement& placement, C3Vector* center);
     static CMapDoodadDef* CreateDoodadDef(const char* fileName, const C3Vector* position, float facing, BOOL waitForLoad);
     static CMapLight* CreateLight(uint8_t dynamic, uint8_t excludeFromMapObjLighting);

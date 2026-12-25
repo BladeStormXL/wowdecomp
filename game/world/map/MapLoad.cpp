@@ -240,6 +240,10 @@ CMapDoodadDef* CMap::CreateDoodadDef(const char* fileName, const C3Vector* posit
     return doodadDef;
 }
 
+bool CMap::FindModelByNumber(uint32_t file, char (&name)[260]) {
+    return CWorldParam::cvar_modernModels->m_intValue && WorldFileNames::Find(file, "m2", name, sizeof(name)) && SFile::FileExists(name);
+}
+
 CMapDoodadDef* CMap::CreateDoodadDef(const char* fileName, const DoodadPlacement& placement, C3Vector* center) {
     const DoodadPlacement* def = &placement;
     STORM_ASSERT(bActive);

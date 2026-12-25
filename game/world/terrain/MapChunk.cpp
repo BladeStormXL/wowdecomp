@@ -760,12 +760,13 @@ void CMapChunk::CreateRefs() {
     for (const uint32_t ref : doodadRefs) {
         const DoodadPlacement& def = tile.doodads[ref];
 
-        // A model named by number is of the newer kind, which waits for its reader: it is held and not made.
-        if (def.file) {
+        char byNumber[260];
+
+        if (def.file && !CMap::FindModelByNumber(def.file, byNumber)) {
             continue;
         }
 
-        CMapDoodadDef* doodadDef = CMap::CreateDoodadDef(tile.Name(def.name), def, &center);
+        CMapDoodadDef* doodadDef = CMap::CreateDoodadDef(def.file ? byNumber : tile.Name(def.name), def, &center);
         STORM_ASSERT(doodadDef);
         CMapBaseObjLink* link = CMap::AllocBaseObjLink(doodadDef);
         link->ref = this;
