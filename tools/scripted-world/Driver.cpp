@@ -494,6 +494,18 @@ std::string ClientModelFile(uint64_t guid) {
     return model && model->m_shared ? model->m_shared->m_fileName : "";
 }
 
+// Whether the model a unit holds, and what hangs on it, is read from the disk.
+bool ClientModelLoaded(uint64_t guid) {
+    CGObject_C* object = FindObject(guid);
+
+    if (!object || (object->m_typeId != ID_UNIT && object->m_typeId != ID_PLAYER)) {
+        return false;
+    }
+
+    CM2Model* model = static_cast<CGUnit_C*>(object)->m_worldModel;
+    return model && model->IsLoaded(0, 1);
+}
+
 int32_t ClientDisplayState(uint64_t guid) {
     CGObject_C* object = FindObject(guid);
     return object && object->m_typeId == ID_GAMEOBJECT ? static_cast<CGGameObject_C*>(object)->m_displayState : -1;

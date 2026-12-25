@@ -408,6 +408,8 @@ uint32_t ClientHealthObserved(uint64_t guid);
 uint32_t ClientModelDisplay(uint64_t guid);
 /// The file of the model a unit holds, as the model names it. Empty without a model.
 std::string ClientModelFile(uint64_t guid);
+/** Whether the model a unit holds, and what hangs on it, is read from the disk. */
+bool ClientModelLoaded(uint64_t guid);
 bool ClientDead(uint64_t guid);
 uint32_t Entities();
 /** Objects the client keeps aside after they went out of range. */

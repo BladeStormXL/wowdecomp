@@ -4,6 +4,7 @@
 #include <cstdio>
 #include <cstring>
 #include <deque>
+#include <functional>
 #include <string_view>
 #include <utility>
 #include "engine/blizzard-core/files/SFile2-Core.h"
@@ -30,7 +31,9 @@ std::deque<std::string> s_texts;
 std::vector<CreatureLooks::LeftOut> s_leftOut;
 // The rows of CreatureDisplayInfoGeosetData by the look they belong to: the look, then the place of the row.
 std::vector<std::pair<uint32_t, uint32_t>> s_geosets;
-CreatureLook s_first;
+// The id of the look that stands for a look without a model: the lowest id of the 3.3.5 file that has a look, else
+// of the newer file. -1: none.
+int32_t s_firstId = -1;
 bool s_newerAlone = false;
 
 // The way back to the 3.3.5 rows: what Watch has seen of each model of the newer file on this map, by the place of
@@ -39,11 +42,47 @@ enum class Drawn : uint8_t { NotAsked, Yes, No };
 std::vector<Drawn> s_drawn;
 std::vector<uint32_t> s_notDrawn;
 
+/// The place of a row of models in the table, or its size for a row that is not one of the table's.
+size_t PlaceOf(const CreatureModelRow& model) {
+    const std::span<const CreatureModelRow> rows = g_creatureModelTable.Rows();
+    const CreatureModelRow* const first = rows.data();
+    const CreatureModelRow* const at = &model;
+
+    if (!std::less<const CreatureModelRow*>()(at, first) && std::less<const CreatureModelRow*>()(at, first + rows.size())) {
+        return static_cast<size_t>(at - first);
+    }
+
+    return rows.size();
+}
+
 /// Whether a model is one of the newer file that was seen not to be drawn on this map.
 bool IsNotDrawn(const CreatureModelRow& model) {
-    const std::span<const CreatureModelRow> rows = g_creatureModelTable.Rows();
-    const size_t at = static_cast<size_t>(&model - rows.data());
+    const size_t at = PlaceOf(model);
     return at < s_drawn.size() && s_drawn[at] == Drawn::No;
+}
+
+const CreatureDisplayRow* NewerDisplay(uint32_t id);
+const CreatureDisplayRow* StockDisplay(uint32_t id);
+
+/// The look an id means in the rows themselves, without the look that stands for one that has no model.
+CreatureLook FindOwn(uint32_t id) {
+    CreatureLook ofNewer, ofStock;
+
+    if (const CreatureDisplayRow* newer = NewerDisplay(id)) {
+        ofNewer = { newer, CreatureLooks::ModelOf(*newer) };
+    }
+
+    if (const CreatureDisplayRow* stock = StockDisplay(id)) {
+        ofStock = { stock, CreatureLooks::ModelOf(*stock) };
+    }
+
+    // The way back: a newer model that is not drawn on this map leaves the id to the 3.3.5 row, where that row has a
+    // model of its own to show.
+    if (ofNewer && ofStock && IsNotDrawn(*ofNewer.model) && !IsNotDrawn(*ofStock.model)) {
+        return ofStock;
+    }
+
+    return ofNewer ? ofNewer : ofStock ? ofStock : CreatureLook();
 }
 
 const char* Keep(std::string_view text) {
@@ -184,7 +223,7 @@ void ListGeosets() {
 void CreatureLooks::Load() {
     s_texts.clear();
     s_leftOut.clear();
-    s_first = {};
+    s_firstId = -1;
     ForgetMap();
     ListGeosets();
 
@@ -205,8 +244,7 @@ void CreatureLooks::Load() {
         ConsoleWriteA("Creatures: %u models and %u looks are read from the newer files", DEFAULT_COLOR, newerModels, newerDisplays);
     }
 
-    // A look of the 3.3.5 file whose model has no row is like an id that has no look: who asks gets none, and takes
-    // the first look in its place.
+    // A look of the 3.3.5 file whose model has no row in either file: Find gives the first look in its place.
     for (const std::span<const CreatureDisplayRow> rows : { g_creatureDisplayTable.Rows(), g_creatureDisplayTable.Shadowed() }) {
         for (const CreatureDisplayRow& row : rows) {
             if (g_creatureDisplayTable.KindOf(row) == SourceKind::Stock && !ModelOf(row)) {
@@ -225,15 +263,18 @@ void CreatureLooks::Load() {
         ConsoleWriteA("Creatures: %u %s (%s%s)", WARNING_COLOR, leftOut.rows, leftOut.reason.c_str(), ids.c_str(), leftOut.rows > leftOut.examples.size() ? ", ..." : "");
     }
 
-    // The look of an id that has none: the first row of the 3.3.5 file that has its model, as the 3.3.5 client takes
-    // the first row of its table.
+    // The look that stands for one without a model: only its id is kept, and First asks the rows each time.
     for (const SourceKind kind : { SourceKind::Stock, SourceKind::Modern }) {
         for (const std::span<const CreatureDisplayRow> rows : { g_creatureDisplayTable.Rows(), g_creatureDisplayTable.Shadowed() }) {
             for (const CreatureDisplayRow& row : rows) {
-                if (!s_first && g_creatureDisplayTable.KindOf(row) == kind) {
-                    s_first = Find(static_cast<int32_t>(row.id));
+                if (g_creatureDisplayTable.KindOf(row) == kind && (s_firstId < 0 || row.id < static_cast<uint32_t>(s_firstId)) && row.id <= 0x7FFFFFFF && FindOwn(row.id)) {
+                    s_firstId = static_cast<int32_t>(row.id);
                 }
             }
+        }
+
+        if (s_firstId >= 0) {
+            break;
         }
     }
 }
@@ -255,28 +296,18 @@ CreatureLook CreatureLooks::Find(int32_t displayId) {
 
     const uint32_t id = static_cast<uint32_t>(displayId);
 
-    CreatureLook ofNewer, ofStock;
-
-    if (const CreatureDisplayRow* newer = NewerDisplay(id)) {
-        ofNewer = { newer, ModelOf(*newer) };
+    if (const CreatureLook look = FindOwn(id)) {
+        return look;
     }
 
-    if (const CreatureDisplayRow* stock = StockDisplay(id)) {
-        ofStock = { stock, ModelOf(*stock) };
-    }
-
-    // The way back: a newer model that is not drawn on this map leaves the id to the 3.3.5 row, where that row has a
-    // model of its own to show.
-    if (ofNewer && ofStock && IsNotDrawn(*ofNewer.model) && !IsNotDrawn(*ofStock.model)) {
-        return ofStock;
-    }
-
-    return ofNewer ? ofNewer : ofStock ? ofStock : CreatureLook();
+    // A look the 3.3.5 file has, whose model has no row in either file, looks like the first look: who reads a look
+    // goes on to its model and counts on finding it. An id no file has stays without a look.
+    return StockDisplay(id) ? First() : CreatureLook();
 }
 
 CreatureLooks::Watched CreatureLooks::Watch(const CreatureModelRow& model, const CM2Model& loaded) {
     const std::span<const CreatureModelRow> rows = g_creatureModelTable.Rows();
-    const size_t at = static_cast<size_t>(&model - rows.data());
+    const size_t at = PlaceOf(model);
 
     if (at >= rows.size() || !IsNewer(model)) {
         return Watched::Settled;
@@ -335,7 +366,7 @@ const CreatureModelRow* CreatureLooks::FindModel(int32_t modelId) {
 }
 
 CreatureLook CreatureLooks::First() {
-    return s_first;
+    return s_firstId < 0 ? CreatureLook() : FindOwn(static_cast<uint32_t>(s_firstId));
 }
 
 bool CreatureLooks::IsNewer(const CreatureDisplayRow& display) {

@@ -32,6 +32,10 @@
 // are the target in turn, walk, carry the character as a mount, and die. -newer-alone 1: nothing of the 3.3.5 files is
 // read for a look of the newer file. -map and -spot: on another map. -ends-newer and -ends-stock: the rows some of
 // the looks must end on, where a model of the newer file that cannot be drawn leaves the look to its 3.3.5 row.
+// -weapon-kit 1: each gets a spell visual with an effect on the weapons. -comes-back 1: they leave the range as soon as
+// their models are read, before it is known whether these can be drawn, and come back a second later; the first look
+// must be one of the newer file that can be drawn: the client asks four times a second at most, so the others, made
+// just after it was asked about the first, leave before it asks about them.
 
 using Formats::SourceKind;
 
@@ -50,6 +54,8 @@ static ArgumentEntry s_map("map");
 static ArgumentEntry s_spot("spot");
 static ArgumentEntry s_endsNewer("ends-newer");
 static ArgumentEntry s_endsStock("ends-stock");
+static ArgumentEntry s_weaponKit("weapon-kit");
+static ArgumentEntry s_comesBack("comes-back");
 
 /// -map <id> -spot <x>,<y>,<z>: where the character stands, in place of the square of the 3.3.5 city.
 static uint32_t PlaceOfScene() {
@@ -284,7 +290,25 @@ static void CheckRows() {
         }
     }
 
-    uint32_t fromNewer = 0, fromStock = 0, none = 0, newerOnNewer = 0, newerOnStock = 0, stockOnNewer = 0, stockRows = 0;
+    uint32_t fromNewer = 0, fromStock = 0, none = 0, newerOnNewer = 0, newerOnStock = 0, stockOnNewer = 0, stockRows = 0, standIns = 0;
+    // The look that stands for one without a model, worked out here: the lowest id of the 3.3.5 file that has its model.
+    CreatureLook first;
+
+    for (const int32_t id : ids) {
+        const CreatureDisplayRow* stock = g_creatureDisplayTable.FindOf(SourceKind::Stock, static_cast<uint32_t>(id));
+        const CreatureDisplayRow* newer = g_creatureDisplayTable.FindOf(SourceKind::Modern, static_cast<uint32_t>(id));
+
+        if (stock && !first) {
+            if (newer && !newer->extendedDisplayInfoId && !stock->extendedDisplayInfoId && ExpectedModel(*newer, true)) {
+                first = { newer, ExpectedModel(*newer, true) };
+            } else if (ExpectedModel(*stock, false)) {
+                first = { stock, ExpectedModel(*stock, false) };
+            }
+        }
+    }
+
+    Check(CreatureLooks::First().display == first.display && CreatureLooks::First().model == first.model, "the look that stands for one without a model is the lowest id of the 3.3.5 file that has its model: %u",
+        first ? first.display->id : 0);
     std::vector<int32_t> wrongLooks, wrongStock, noModelFile, noTexture;
     std::map<uint32_t, uint32_t> modelsOnlyNewer;
 
@@ -301,15 +325,22 @@ static void CheckRows() {
             expected = { stock, ExpectedModel(*stock, false) };
         }
 
-        // A look whose model has no row is no look: who asks takes the first look of the tables in its place.
+        // A look of the 3.3.5 file whose model has no row in either file looks like the first look; one only the
+        // newer file has is no look.
         if (!expected) {
-            expected = {};
+            expected = stock ? first : CreatureLook();
+            standIns += stock ? 1 : 0;
         }
 
         const CreatureLook found = CreatureLooks::Find(id);
 
         if (found.display != expected.display || found.model != expected.model || CreatureLooks::FindDisplay(id) != expected.display || (found && CreatureLooks::ModelOf(*found.display) != found.model)) {
             wrongLooks.push_back(id);
+            continue;
+        }
+
+        // A look that stands for another is counted, and not looked at as the look of this id.
+        if (found && found.display->id != static_cast<uint32_t>(id)) {
             continue;
         }
 
@@ -357,7 +388,7 @@ static void CheckRows() {
     }
 
     Check(wrongLooks.empty(), "the client finds for each id the row the rule gives, with its model: %u looks from the newer file (%u on a model of the newer file, %u on a model only the 3.3.5 file has), %u from the 3.3.5 file "
-        "(%u of them on a model only the newer file has), %u with no look; not so: %s", fromNewer, newerOnNewer, newerOnStock, fromStock, stockOnNewer, none, Ids(wrongLooks).c_str());
+        "(%u of them on a model only the newer file has), %u with no look, %u of the 3.3.5 file without a model that look like the first look; not so: %s", fromNewer, newerOnNewer, newerOnStock, fromStock, stockOnNewer, none, standIns, Ids(wrongLooks).c_str());
     Check(wrongStock.empty(), "what only the 3.3.5 files say is asked from the 3.3.5 row of the look and of its model: %u looks have one; not so: %s", stockRows, Ids(wrongStock).c_str());
 
     for (const auto& [model, looks] : modelsOnlyNewer) {
@@ -491,7 +522,8 @@ static bool PlayBatches() {
 
         for (const Thing& unit : s_batch) {
             s_made++;
-            s_otherModel += ClientModelDisplay(unit.guid) != unit.Get(F_UNIT_DISPLAYID) ? 1 : 0;
+            const CreatureLook look = CreatureLooks::Find(static_cast<int32_t>(unit.Get(F_UNIT_DISPLAYID)));
+            s_otherModel += look && ClientModelDisplay(unit.guid) != look.display->id ? 1 : 0;
 
             if (!HoldsItsFile(unit)) {
                 s_otherFile.push_back(static_cast<int32_t>(unit.Get(F_UNIT_DISPLAYID)));
@@ -530,7 +562,7 @@ static void SceneCreatureRows(Script& script) {
     });
     script.When("a creature of each look was made and let go", PlayBatches, 900000, [] {
         Check(s_made == s_list.size(), "%u creatures were made for %u looks", s_made, static_cast<uint32_t>(s_list.size()));
-        Check(s_otherModel == 0, "each had the look it was made for when it left; not so: %u", s_otherModel);
+        Check(s_otherModel == 0, "each had the look its id means when it left; not so: %u", s_otherModel);
         Check(s_otherFile.empty(), "each held the file its look names when it left; not so: %u (%s)", static_cast<uint32_t>(s_otherFile.size()), Ids(s_otherFile).c_str());
         std::vector<int32_t> notDrawn(CreatureLooks::LastNotDrawn().begin(), CreatureLooks::LastNotDrawn().end());
         Trace("models of the newer file seen not to be drawn on this map: %u (%s)", static_cast<uint32_t>(notDrawn.size()), Ids(notDrawn, 40).c_str());
@@ -593,17 +625,71 @@ static void SceneCreatureLooks(Script& script) {
             const float x = PLACE[0] + ahead[0] * distance - ahead[1] * side;
             const float y = PLACE[1] + ahead[1] * distance + ahead[0] * side;
             s_looks.push_back(MakeLook(940000 + static_cast<uint32_t>(i), 60000 + static_cast<uint32_t>(i), displays[i], x, y, PLACE[3] + 3.14159f));
-            update.Create(s_looks.back());
+
+            if (!i || !atoi(Option("comes-back", "0"))) {
+                update.Create(s_looks.back());
+            }
         }
 
         update.Send();
     });
+
+    if (atoi(Option("comes-back", "0"))) {
+        script.When("the model of the first is read", [] { return !s_looks.empty() && ClientModelLoaded(s_looks[0].guid); }, 20000);
+        script.After(50, "the others appear", [] {
+            Update update;
+
+            for (size_t i = 1; i < s_looks.size(); i++) {
+                update.Create(s_looks[i]);
+            }
+
+            update.Send();
+        });
+    }
+
     script.When("they are there", [] { return std::all_of(s_looks.begin(), s_looks.end(), [](const Thing& unit) { return HasObject(unit.guid); }); }, 20000, [] {
         for (const Thing& unit : s_looks) {
-            Check(CreatureLooks::Find(static_cast<int32_t>(unit.Get(F_UNIT_DISPLAYID))) && ClientModelDisplay(unit.guid) == unit.Get(F_UNIT_DISPLAYID), "%s has the look it was made for", unit.name.c_str());
+            const CreatureLook look = CreatureLooks::Find(static_cast<int32_t>(unit.Get(F_UNIT_DISPLAYID)));
+            Check(look && ClientModelDisplay(unit.guid) == look.display->id, "%s has the look its id means: %u", unit.name.c_str(), look ? look.display->id : 0);
             TraceLook(unit, "is there");
         }
+
+        // -weapon-kit 1: each gets a spell visual that puts an effect on its weapons, which reads the flags of its model.
+        if (atoi(Option("weapon-kit", "0"))) {
+            uint32_t kit = 0;
+
+            for (int32_t i = 0; i < g_spellVisualKitDB.GetNumRecords() && !kit; i++) {
+                const SpellVisualKitRec* rec = g_spellVisualKitDB.GetRecordByIndex(i);
+                kit = g_spellVisualEffectNameDB.GetRecord(rec->m_leftWeaponEffect) && g_spellVisualEffectNameDB.GetRecord(rec->m_rightWeaponEffect) ? static_cast<uint32_t>(rec->m_ID) : 0;
+            }
+
+            Check(kit != 0, "a spell visual with an effect on the weapons: %u", kit);
+
+            for (const Thing& unit : s_looks) {
+                Out out;
+                out.U64(unit.guid).U32(kit);
+                out.Send(SMSG_PLAY_SPELL_VISUAL);
+            }
+        }
     });
+
+    if (atoi(Option("comes-back", "0"))) {
+        script.When("their models are read: they leave", [] { return std::all_of(s_looks.begin(), s_looks.end(), [](const Thing& unit) { return ClientModelLoaded(unit.guid); }); }, 20000, [] {
+            Check(CreatureLooks::LastNotDrawn().empty(), "no model was seen yet not to be drawn");
+            std::vector<uint64_t> guids;
+
+            for (const Thing& unit : s_looks) {
+                guids.push_back(unit.guid);
+            }
+
+            Update().OutOfRange(guids).Send();
+        });
+        script.After(1000, "they come back", [] {
+            Check(CreatureLooks::LastNotDrawn().empty(), "no model was seen not to be drawn while they were away");
+            Check(ObjectsOutOfRange() >= s_looks.size(), "the client kept them aside: %u objects", ObjectsOutOfRange());
+            EachLook([](Thing& unit, Update& update) { update.Create(unit); });
+        });
+    }
 
     for (size_t i = 0; i < 8; i++) {
         // -hold <ms>: how long they stand before anything happens, for a picture.

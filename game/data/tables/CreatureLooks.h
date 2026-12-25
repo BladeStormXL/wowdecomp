@@ -89,7 +89,10 @@ struct LeftOut {
  */
 void Load();
 
-/** The look an id means, with its model. Empty when no file has the look, or when its model has no row. */
+/**
+ * The look an id means, with its model. For a look the 3.3.5 file has whose model has no row in either file, the first
+ * look (First), so its id is not the one asked for. Empty when no file has the id.
+ */
 CreatureLook Find(int32_t displayId);
 
 /** The look alone: Find(displayId).display. Its model is ModelOf of it. */
@@ -101,7 +104,10 @@ const CreatureDisplayRow* FindDisplay(int32_t displayId);
  */
 const CreatureModelRow* FindModel(int32_t modelId);
 
-/** A look that is there, for an id that has none: the first one of the tables that has its model. */
+/**
+ * A look that is there, for an id that has none or whose model has no row: the look of the lowest id of the 3.3.5
+ * file that has its model, else of the newer file. Asked from the rows each time, like any look.
+ */
 CreatureLook First();
 
 /** The model of a look, by the rule above. Null when neither set has a row with a file for it. */
