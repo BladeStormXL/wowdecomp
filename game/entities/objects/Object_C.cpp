@@ -207,44 +207,7 @@ void CGObject_C::AddWorldObject() {
 }
 
 void CGObject_C::UpdateInteractIcon() {
-    if (this->m_interactIcon) {
-        if (this->m_interactIcon->m_attachParent) {
-            this->m_interactIcon->DetachFromParent();
-        }
-
-        this->m_interactIcon->Release();
-        this->m_interactIcon = nullptr;
-    }
-
-    uint32_t index;
-    uint32_t status = this->m_questStatus;
-
-    if (status && (status - QUEST_GIVER_STATUS::QUEST_GIVER_UNKNOWN_2 > 2 || CGMinimapFrame::IsTrackingTrivialQuests())) {
-        index = CGObject_C::s_questStatusIcons[this->m_questStatus];
-    } else {
-        index = this->m_interactIconType;
-
-        if (!index) {
-            return;
-        }
-    }
-
-    if (!index) {
-        return;
-    }
-
-    STORM_ASSERT(index < INTERACTICON_NUMITEMS);
-    STORM_ASSERT(s_interactIconModelInfo[index].model);
-
-    CM2Model* model = World::s_m2Scene->DuplicateModel(CGObject_C::s_interactIconModelInfo[index].model, 0);
-    this->m_interactIcon = model;
-
-    if (model) {
-        model->SetFadeAlpha(CGObject_C::s_interactIconModelInfo[index].scale);
-    }
-
-    this->UpdateInteractIconAttach();
-    this->SetInteractIconVisible(CGGameUI::m_visible);
+    this->m_behaviour->m_updateInteractIcon(*this);
 }
 
 void CGObject_C::UpdateInteractIconScale() {
@@ -399,35 +362,7 @@ void CGObject_C::SetModelFinish(CM2Model* model) {
 }
 
 void CGObject_C::UpdateWorldObject(int32_t skipEntityUpdate) {
-    if (!this->m_worldObject) {
-        return;
-    }
-
-    C44Matrix mat;
-    mat.Translate(this->GetPosition());
-    mat.RotateAroundZ(this->GetFacing());
-    mat.Scale(this->GetTrueScale());
-
-    C3Vector vec(0.0f, 0.0f, 0.0f);
-    CAaBox box(C3Vector(0.0f, 0.0f, 0.0f), C3Vector(0.0f, 0.0f, 0.0f));
-    CAaSphere sphere;
-    sphere.c = C3Vector(0.0f, 0.0f, 0.0f);
-    sphere.r = 0.0f;
-
-    if (this->m_worldModel && this->m_worldModel->IsLoaded(0, 0)) {
-        CM2Model* model = this->m_worldModel;
-
-        if (!(model->m_shared->m_flags & CM2Shared::SHARED_FLAGS::FLAG_MODEL_LOADED)) {
-            model->WaitForLoad(nullptr);
-        }
-
-        CAaBox bounds = model->m_shared->Model().collisionBounds;
-        vec = C3Vector((bounds.t.x + bounds.b.x) * 0.5f, (bounds.t.y + bounds.b.y) * 0.5f, (bounds.t.z + bounds.b.z) * 0.5f);
-        box = this->m_worldModel->GetBoundingBox();
-        sphere = this->m_worldModel->GetBoundingSphere();
-    }
-
-    CMap::ObjectUpdate(this->m_worldObject, mat, box, sphere, vec, skipEntityUpdate, 0xFFFFFFFF);
+    this->m_behaviour->m_updateWorldObject(*this, skipEntityUpdate);
 }
 
 void CGObject_C::ModelLoadedCallback(CM2Model* model, void* arg) {
@@ -466,13 +401,7 @@ void CGObject_C::UpdateDisplayInfo(BOOL force) {
 }
 
 C3Vector CGObject_C::GetNamePosition() const {
-    if (this->m_worldModel->HasAttachment(MODEL_ATTACHMENT_ID::ATTACH_PLAYERNAME)) {
-        return this->m_worldModel->GetAttachmentPosition(MODEL_ATTACHMENT_ID::ATTACH_PLAYERNAME);
-    }
-
-    C3Vector position = this->GetPosition();
-    position.z += this->m_height * this->m_scale * 1.25f;
-    return position;
+    return this->m_behaviour->m_getNamePosition(*this);
 }
 
 const CGBag_C* CGObject_C::GetBag() const {
@@ -484,19 +413,19 @@ CGBag_C* CGObject_C::GetBag() {
 }
 
 C3Vector CGObject_C::GetPosition() const {
-    return this->m_place ? this->m_place->GetPosition(this->m_place->m_position) : C3Vector(0.0f, 0.0f, 0.0f);
+    return this->m_behaviour->m_getPosition(*this);
 }
 
 C3Vector CGObject_C::GetRawPosition() const {
-    return this->m_place ? this->m_place->m_position : this->GetPosition();
+    return this->m_behaviour->m_getRawPosition(*this);
 }
 
 float CGObject_C::GetFacing() const {
-    return this->m_place ? this->m_place->GetFacing() : 0.0f;
+    return this->m_behaviour->m_getFacing(*this);
 }
 
 float CGObject_C::GetRawFacing() const {
-    return this->m_place ? this->m_place->GetRawFacing() : this->GetFacing();
+    return this->m_behaviour->m_getRawFacing(*this);
 }
 
 float CGObject_C::GetScale() const {
@@ -508,13 +437,7 @@ uint64_t CGObject_C::GetTransportGUID() const {
 }
 
 C4Quaternion CGObject_C::GetRotation() const {
-    C4Quaternion rotation;
-    rotation.x = 0.0f;
-    rotation.y = 0.0f;
-    rotation.z = 0.0f;
-    rotation.w = 1.0f;
-    rotation.FromAngleAxis(this->GetFacing(), C3Vector(0.0f, 0.0f, 1.0f));
-    return rotation;
+    return this->m_behaviour->m_getRotation(*this);
 }
 
 void CGObject_C::SetFrameOfReference(const C44Matrix* matrix) {
@@ -522,26 +445,15 @@ void CGObject_C::SetFrameOfReference(const C44Matrix* matrix) {
 }
 
 BOOL CGObject_C::IsQuestGiver() const {
-    return 0;
+    return this->m_behaviour->m_isQuestGiver(*this);
 }
 
 void CGObject_C::RefreshInteractIcon() {
+    this->m_behaviour->m_refreshInteractIcon(*this);
 }
 
 void CGObject_C::UpdateInteractIconAttach() {
-    if (!this->m_interactIcon || !this->m_worldModel || !this->m_worldModel->IsLoaded(0, 0)) {
-        return;
-    }
-
-    if (this->m_interactIcon->m_attachParent) {
-        this->m_interactIcon->DetachFromParent();
-    }
-
-    if (this->m_worldModel->HasAttachment(MODEL_ATTACHMENT_ID::ATTACH_PLAYERNAME)) {
-        this->m_interactIcon->AttachToParent(this->m_worldModel, MODEL_ATTACHMENT_ID::ATTACH_PLAYERNAME, nullptr, 0);
-        this->UpdateInteractIconScale();
-        this->ObjectNameVisibilityChanged();
-    }
+    this->m_behaviour->m_updateInteractIconAttach(*this);
 }
 
 int32_t CGObject_C::GetModelFileName(const char** name) const {
@@ -608,11 +520,11 @@ void CGObject_C::OnSpecialMountAnim() {
 }
 
 BOOL CGObject_C::IsSolidSelectable() const {
-    return 1;
+    return this->m_behaviour->m_isSolidSelectable(*this);
 }
 
 BOOL CGObject_C::IsCollidable(int32_t flags) const {
-    return 1;
+    return this->m_behaviour->m_isCollidable(*this, flags);
 }
 
 BOOL CGObject_C::CanHighlight() const {
@@ -624,7 +536,7 @@ BOOL CGObject_C::CanBeTargetted() const {
 }
 
 int32_t CGObject_C::FloatingTooltip() const {
-    return 0;
+    return this->m_behaviour->m_floatingTooltip(*this);
 }
 
 void CGObject_C::OnRightClick() {
@@ -632,7 +544,7 @@ void CGObject_C::OnRightClick() {
 }
 
 BOOL CGObject_C::IsHighlightSuppressed() const {
-    return 0;
+    return this->m_behaviour->m_isHighlightSuppressed(*this);
 }
 
 C44Matrix CGObject_C::GetMatrix() const {
@@ -676,27 +588,27 @@ void CGObject_C::CleanUpVehicleBoneAnimsBeforeObjectModelChange() {
 }
 
 BOOL CGObject_C::ShouldFadeIn() const {
-    return 1;
+    return this->m_behaviour->m_shouldFadeIn(*this);
 }
 
 float CGObject_C::GetBaseAlpha() const {
-    return 1.0f;
+    return this->m_behaviour->m_getBaseAlpha(*this);
 }
 
 bool CGObject_C::IsTransport() const {
-    return false;
+    return this->m_behaviour->m_isTransport(*this);
 }
 
 BOOL CGObject_C::IsPointInside(const C3Vector& point) const {
-    return 0;
+    return this->m_behaviour->m_isPointInside(*this, point);
 }
 
 int32_t CGObject_C::AddPassenger(CPassenger* passenger, int32_t reason) {
-    return 1;
+    return this->m_behaviour->m_addPassenger(*this, passenger, reason);
 }
 
 float CGObject_C::GetSpeed() const {
-    return -1.0f;
+    return this->m_behaviour->m_getSpeed(*this);
 }
 
 void CGObject_C::PlaySpellVisualKit_PlayAnims(const SpellRec* spell, const SpellVisualKitRec* kit, SPELL_VISUAL_KIT_TYPE type, const C3Vector* position, BOOL playAnim, BOOL harmful, WOWGUID guid, uint32_t effectFadeTime, const SpellVisualRec* visual, uint32_t effectFlags, BOOL hasEffect) {

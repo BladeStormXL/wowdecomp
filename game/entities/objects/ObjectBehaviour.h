@@ -4,8 +4,11 @@
 #include <windows.h>
 #include "game/entities/objects/Object_C.h"
 
+class C3Vector;
 class C44Matrix;
+class C4Quaternion;
 class CM2Model;
+class CPassenger;
 
 /** What every object does, where its kind says nothing else. A kind that only adds to it calls it from its own function. */
 namespace ObjectBase {
@@ -27,6 +30,27 @@ namespace ObjectBase {
     void OnRightClick(CGObject_C& object);
     const char* GetObjectName(const CGObject_C& object);
     int32_t GetPageTextID(const CGObject_C& object, void (*callback)(int32_t, const WOWGUID&, void*, bool));
+    C3Vector GetPosition(const CGObject_C& object);
+    C3Vector GetRawPosition(const CGObject_C& object);
+    float GetFacing(const CGObject_C& object);
+    float GetRawFacing(const CGObject_C& object);
+    C4Quaternion GetRotation(const CGObject_C& object);
+    C3Vector GetNamePosition(const CGObject_C& object);
+    void UpdateWorldObject(CGObject_C& object, int32_t skipEntityUpdate);
+    float GetSpeed(const CGObject_C& object);
+    BOOL ShouldFadeIn(const CGObject_C& object);
+    float GetBaseAlpha(const CGObject_C& object);
+    BOOL IsQuestGiver(const CGObject_C& object);
+    void RefreshInteractIcon(CGObject_C& object);
+    void UpdateInteractIcon(CGObject_C& object);
+    void UpdateInteractIconAttach(CGObject_C& object);
+    BOOL IsSolidSelectable(const CGObject_C& object);
+    BOOL IsCollidable(const CGObject_C& object, int32_t flags);
+    BOOL IsHighlightSuppressed(const CGObject_C& object);
+    int32_t FloatingTooltip(const CGObject_C& object);
+    bool IsTransport(const CGObject_C& object);
+    BOOL IsPointInside(const CGObject_C& object, const C3Vector& point);
+    int32_t AddPassenger(CGObject_C& object, CPassenger* passenger, int32_t reason);
 }
 
 /**
@@ -53,6 +77,27 @@ struct ObjectBehaviour {
     void (*m_onRightClick)(CGObject_C& object) = &ObjectBase::OnRightClick;
     const char* (*m_getObjectName)(const CGObject_C& object) = &ObjectBase::GetObjectName;
     int32_t (*m_getPageTextID)(const CGObject_C& object, void (*callback)(int32_t, const WOWGUID&, void*, bool)) = &ObjectBase::GetPageTextID;
+    C3Vector (*m_getPosition)(const CGObject_C& object) = &ObjectBase::GetPosition;
+    C3Vector (*m_getRawPosition)(const CGObject_C& object) = &ObjectBase::GetRawPosition;
+    float (*m_getFacing)(const CGObject_C& object) = &ObjectBase::GetFacing;
+    float (*m_getRawFacing)(const CGObject_C& object) = &ObjectBase::GetRawFacing;
+    C4Quaternion (*m_getRotation)(const CGObject_C& object) = &ObjectBase::GetRotation;
+    C3Vector (*m_getNamePosition)(const CGObject_C& object) = &ObjectBase::GetNamePosition;
+    void (*m_updateWorldObject)(CGObject_C& object, int32_t skipEntityUpdate) = &ObjectBase::UpdateWorldObject;
+    float (*m_getSpeed)(const CGObject_C& object) = &ObjectBase::GetSpeed;
+    BOOL (*m_shouldFadeIn)(const CGObject_C& object) = &ObjectBase::ShouldFadeIn;
+    float (*m_getBaseAlpha)(const CGObject_C& object) = &ObjectBase::GetBaseAlpha;
+    BOOL (*m_isQuestGiver)(const CGObject_C& object) = &ObjectBase::IsQuestGiver;
+    void (*m_refreshInteractIcon)(CGObject_C& object) = &ObjectBase::RefreshInteractIcon;
+    void (*m_updateInteractIcon)(CGObject_C& object) = &ObjectBase::UpdateInteractIcon;
+    void (*m_updateInteractIconAttach)(CGObject_C& object) = &ObjectBase::UpdateInteractIconAttach;
+    BOOL (*m_isSolidSelectable)(const CGObject_C& object) = &ObjectBase::IsSolidSelectable;
+    BOOL (*m_isCollidable)(const CGObject_C& object, int32_t flags) = &ObjectBase::IsCollidable;
+    BOOL (*m_isHighlightSuppressed)(const CGObject_C& object) = &ObjectBase::IsHighlightSuppressed;
+    int32_t (*m_floatingTooltip)(const CGObject_C& object) = &ObjectBase::FloatingTooltip;
+    bool (*m_isTransport)(const CGObject_C& object) = &ObjectBase::IsTransport;
+    BOOL (*m_isPointInside)(const CGObject_C& object, const C3Vector& point) = &ObjectBase::IsPointInside;
+    int32_t (*m_addPassenger)(CGObject_C& object, CPassenger* passenger, int32_t reason) = &ObjectBase::AddPassenger;
 };
 
 /** The table of an object of no kind. */
