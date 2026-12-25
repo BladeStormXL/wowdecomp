@@ -149,6 +149,8 @@ struct TranslatedPrograms::Worker {
         ModernPrograms::TranslateOptions options;
         /// With `mutex` held; the words are not touched any more once it is set.
         bool done = false;
+        /// Of the thread alone: how many times the memory was not enough for it.
+        uint32_t shortages = 0;
         std::vector<uint32_t> spirv;
     };
 
@@ -399,13 +401,28 @@ void TranslatedPrograms::Worker::Run() {
         lock.unlock();
         const auto start = std::chrono::steady_clock::now();
         bool good = false;
+        bool again = false;
 
         try {
             good = this->Make(file, entry, made, reason);
+        } catch (const std::bad_alloc& error) {
+            // That says nothing of the program: it is tried again once there may be memory.
+            file = {};
+            ModernPrograms::ReleaseTranslatorMemory();
+            reason = error.what();
+            again = ++entry.shortages < MOST_SHORTAGES;
         } catch (const std::exception& error) {
-            // Most often without memory: a program less, which nobody has to have.
             file = {};
             reason = error.what();
+        }
+
+        if (again) {
+            entry.spirv = {};
+            lock.lock();
+            this->lastReason = reason;
+            this->queue.push_back(&entry);
+            this->work.wait_for(lock, AFTER_SHORTAGE, [this] { return this->stop; });
+            continue;
         }
 
         if (!good) {
