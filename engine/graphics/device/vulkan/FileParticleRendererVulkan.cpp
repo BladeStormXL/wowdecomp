@@ -60,7 +60,8 @@ static_assert(VERTEX_SCENE_REGISTER < Modern::RECORD_BLOCK_ADDRESSES);
 Modern::ModelQuality QualityOf(const Modern::BuildingQuality& quality) {
     Modern::ModelQuality models;
     models.shadows = quality.shadows;
-    models.occlusion = quality.occlusion;
+    // A particle is blended: the passes over the screen do not know it, so it reads no mask of theirs.
+    models.occlusion = false;
     models.localLights = quality.localLights;
     models.lightCells = quality.lightCells;
     models.fullLight = quality.fullLight;
