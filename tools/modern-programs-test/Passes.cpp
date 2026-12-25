@@ -5,8 +5,10 @@
 #include <cmath>
 #include <cstdio>
 #include <cstring>
+#include <limits>
 #include <map>
 #include <set>
+#include <vector>
 #include "engine/graphics/device/modern-programs/Building.h"
 #include "engine/graphics/device/modern-programs/Container.h"
 #include "engine/graphics/device/modern-programs/Ground.h"
@@ -62,6 +64,7 @@ PassSettings AllOff() {
     settings.ssao = 0;
     settings.shadowMaps = 0;
     settings.localLights = false;
+    settings.depthReadLater = false;
     return settings;
 }
 
@@ -102,7 +105,7 @@ std::set<Picture> Made(const PassSettings& settings, uint32_t width, uint32_t he
 void CheckPictures() {
     std::array<PictureDescription, PICTURES> pictures;
 
-    Expect(!NeedsPrepass(AllOff()) && !NeedsShadowMask(AllOff()), "nothing is needed with everything off");
+    Expect(!NeedsPrepass(AllOff(), 1920, 1080) && !NeedsShadowMask(AllOff(), 1920, 1080), "nothing is needed with everything off");
     Expect(DescribePictures(AllOff(), 1920, 1080, pictures) == 0 && PictureBytes(AllOff(), 1920, 1080) == 0, "no picture with everything off");
 
     // The defaults: all but the motion.
@@ -136,6 +139,24 @@ void CheckPictures() {
         "the mask");
     Expect(by[Picture::LightImage].bytes == screen * 8 && by[Picture::LightImage].neutral[0] == 0.0f && by[Picture::LightImage].writer == PASS_LIGHT_IMAGE, "the light image");
 
+    // Who writes and who reads each picture, all of them.
+    constexpr uint32_t ALONE = PASS_OCCLUSION;
+    constexpr std::array<std::pair<uint32_t, uint32_t>, PICTURES> PASSES = { {
+        { PASS_PREPASS, PASS_OCCLUSION | PASS_SHADOW_MASK | PASS_LIGHT_IMAGE | PASS_LATER },
+        { PASS_PREPASS, PASS_OCCLUSION | PASS_SHADOW_MASK | PASS_LIGHT_IMAGE },
+        { PASS_PREPASS, 0 },
+        { PASS_OCCLUSION, ALONE }, { PASS_OCCLUSION, ALONE }, { PASS_OCCLUSION, ALONE }, { PASS_OCCLUSION, ALONE },
+        { PASS_OCCLUSION, ALONE }, { PASS_OCCLUSION, ALONE }, { PASS_OCCLUSION, ALONE }, { PASS_OCCLUSION, ALONE }, { PASS_OCCLUSION, ALONE },
+        { PASS_OCCLUSION, PASS_SHADOW_MASK },
+        { PASS_SHADOW_MASK, PASS_COLOURS },
+        { PASS_LIGHT_IMAGE, PASS_COLOURS },
+    } };
+
+    for (uint32_t i = 0; i < PICTURES; i++) {
+        const PictureDescription one = DescribePicture(static_cast<Picture>(i), best);
+        ExpectOf(one.picture == static_cast<Picture>(i) && one.writer == PASSES[i].first && one.readers == PASSES[i].second, "who writes and who reads a picture", i);
+    }
+
     uint64_t sum = 0;
 
     for (uint32_t i = 0; i < count; i++) {
@@ -167,6 +188,41 @@ void CheckPictures() {
     settings = AllOff();
     settings.shadowMaps = 1;
     Expect(Made(settings, 64, 64) == std::set<Picture>{ Picture::LinearDepth, Picture::Normals, Picture::ShadowMask }, "the pictures of the shadow alone");
+
+    // A later reader of the depth asks for the prepass by itself, and the normals come with it.
+    PassSettings later = AllOff();
+    later.depthReadLater = true;
+    Expect(NeedsPrepass(later, 64, 64) && !NeedsShadowMask(later, 64, 64), "a later reader of the depth needs the prepass and no mask");
+    Expect(Made(later, 64, 64) == std::set<Picture>{ Picture::LinearDepth, Picture::Normals } && PictureBytes(later, 64, 64) == 64 * 64 * 8, "the pictures of a later reader of the depth alone");
+
+    // Under the smallest size the occlusion is off, in everything that has a size.
+    PassSettings alone = AllOff();
+    alone.ssao = 4;
+    std::array<OcclusionDraw, MAX_OCCLUSION_DRAWS> draws;
+    SceneFrame small = SomeFrame();
+    Bytes bytes(SHADOW_MASK_BYTES);
+    SunShadows noMaps;
+
+    for (const auto& [width, height] : { std::pair<uint32_t, uint32_t>{ 14, 14 }, { 14, 3 }, { 1, 14 }, { 1, 1 } }) {
+        small.frame.width = width;
+        small.frame.height = height;
+        ExpectOf(Made(alone, width, height).empty() && !NeedsPrepass(alone, width, height) && !NeedsShadowMask(alone, width, height), "no occlusion on a screen too small", width);
+        ExpectOf(PlanOcclusion(alone, width, height, draws) == 0 && !FillOcclusion(small, { 1.0f, 1.0f }, alone, {}, 0, bytes), "no plan and no block of the occlusion on a screen too small", width);
+        ExpectOf(FillShadowMask(small, alone, noMaps, bytes) && WordAt(bytes, 144 * ROW) == 0, "the mask reads no occlusion on a screen too small", width);
+        ExpectOf(Made(best, width, height) == std::set<Picture>{ Picture::LinearDepth, Picture::Normals, Picture::ShadowMask, Picture::LightImage }, "the other pictures on a screen too small", width);
+    }
+
+    for (const auto& [width, height] : { std::pair<uint32_t, uint32_t>{ 15, 1 }, { 1, 15 }, { 16, 16 } }) {
+        small.frame.width = width;
+        small.frame.height = height;
+        ExpectOf(Made(alone, width, height).count(Picture::HalfDepth3) == 1 && NeedsPrepass(alone, width, height) && NeedsShadowMask(alone, width, height), "the occlusion from the smallest size on", width);
+        ExpectOf(PlanOcclusion(alone, width, height, draws) != 0 && FillOcclusion(small, { 1.0f, 1.0f }, alone, {}, 0, bytes), "the plan and the block from the smallest size on", width);
+        ExpectOf(FillShadowMask(small, alone, noMaps, bytes) && WordAt(bytes, 144 * ROW) == 1, "the mask reads the occlusion from the smallest size on", width);
+    }
+
+    Expect(SMALLEST_OCCLUSION_SIDE == 15, "the smallest size is the one the header names");
+    DescribePictures(alone, 15, 1, pictures);
+    Expect(pictures[2].picture == Picture::HalfDepth0 && pictures[2].width == 8 && pictures[2].width >> (pictures[2].levels - 1) == 1, "the last level of a half depth exists at the smallest size");
     settings.motion = true;
     Expect(Made(settings, 64, 64).count(Picture::Motion) == 1, "the motion with its switch");
     Expect(Made([] { PassSettings off = AllOff(); off.motion = true; return off; }(), 64, 64).empty(), "no motion without a prepass");
@@ -346,7 +402,16 @@ void CheckOcclusionBlock() {
     Expect(RowIs(block, 5, 2.0f, 3.0f, 1.25f, 0.875f), "the radius, the strength, the power and the clamp");
     Expect(RowIsNear(block, 6, -1.0f / 200, 1.2f, 0.125f, 1.0f / (2.0f * 1.2f / 0.5f)), "the fade");
     Expect(RowIs(block, 7, 0.9992f, -0.5f, 0.0f, 0.0f), "no adaptive numbers under the last level");
-    Expect(FloatAt(block, 8, 0) == 0.25f && WordAt(block, 8 * ROW + 4) == 3 && FloatAt(block, 8, 2) == 0.5f / 400 && FloatAt(block, 8, 3) == 0.5f / 200, "the edges and the quarter");
+    Expect(FloatAt(block, 8, 0) == 0.25f && WordAt(block, 8 * ROW + 4) == 3 && FloatAt(block, 8, 2) == 1.0f / 200 && FloatAt(block, 8, 3) == 1.0f / 100, "the edges and the quarter");
+    // Quarter 3, second turn: 288 degrees, scaled by 1.091. The signs are what the programs multiply by.
+    Expect(RowIsNear(block, 10, 0.337137f, 1.037603f, 1.037603f, -0.337137f), "a turn with its signs");
+
+    // An odd size: the quarter picture is the half of the half, rounded up twice.
+    SceneFrame odd = frame;
+    odd.frame.width = 1281;
+    odd.frame.height = 721;
+    Bytes oddBlock(OCCLUSION_BYTES);
+    Expect(FillOcclusion(odd, view, settings, values, 0, oddBlock) && FloatAt(oddBlock, 8, 2) == 1.0f / 321 && FloatAt(oddBlock, 8, 3) == 1.0f / 181 && FloatAt(oddBlock, 0, 2) == 1.0f / 641, "the quarter picture of an odd size");
     Expect(RowIs(block, 14, 2.0f, -1.0f, 0.25f, 0.0f), "the normals are read as they were written");
 
     // The turns are rotations times a scale near 1, and no two quarters have the same.
@@ -547,6 +612,39 @@ void CheckLamps() {
     Expect(PlaceLamp(frame, view, lamp, placed) == LampOnScreen::Drawn && Near(placed.place.x, -10.0f), "a lamp to the left");
     Expect(Near(placed.rectangle[0], -1.0f) && Near(placed.rectangle[2], -5.0f / 25) && placed.rectangle[0] < placed.rectangle[2], "its rectangle is on the left and held in the picture");
 
+    // To the right by 6 and up by 4, with a reach of 1: the near side of its ball gives the far edges of the rectangle, the
+    // far side the edges toward the centre.
+    Lamp corner = lamp;
+    corner.place = { 30.0f, 14.0f, 34.0f };
+    corner.start = 0.5f;
+    corner.end = 1.0f;
+    Expect(PlaceLamp(frame, view, corner, placed) == LampOnScreen::Drawn && Near(placed.place.x, 6.0f) && Near(placed.place.y, 4.0f), "a lamp to the right and above");
+    Expect(Near(placed.rectangle[0], 5.0f / 21) && Near(placed.rectangle[2], 7.0f / 19) && Near(placed.rectangle[1], 2.0f * 3 / 21) && Near(placed.rectangle[3], 2.0f * 5 / 19), "its rectangle, from both sides of its ball");
+
+    // Numbers that are none.
+    const float none = std::numeric_limits<float>::quiet_NaN();
+    const float endless = std::numeric_limits<float>::infinity();
+    Bytes refused(LIGHT_IMAGE_LAMP_BYTES);
+
+    for (uint32_t which = 0; which < 6; which++) {
+        Lamp bad = lamp;
+        bad.place.x = which == 0 ? none : bad.place.x;
+        bad.place.z = which == 1 ? endless : bad.place.z;
+        bad.start = which == 2 ? none : bad.start;
+        bad.end = which == 3 ? none : which == 4 ? endless : which == 5 ? 0.0f : bad.end;
+        PlacedLamp badPlaced;
+        ExpectOf(PlaceLamp(frame, view, bad, badPlaced) == LampOnScreen::OutOfView, "a lamp of numbers that are none is out of view", which);
+        ExpectOf(!FillLightImageLamp(bad, badPlaced, refused), "a lamp of numbers that are none has no block", which);
+    }
+
+    Lamp late = lamp;
+    late.start = 7.0f;
+    PlaceLamp(frame, view, late, placed);
+    Bytes held(LIGHT_IMAGE_LAMP_BYTES);
+    Expect(FillLightImageLamp(late, placed, held) && FloatAt(held, 7, 0) == 5.0f && FloatAt(held, 8, 1) == 5.0f && FloatAt(held, 8, 0) > 5.0f && std::isfinite(FloatAt(held, 7, 2)), "a start past the end is held to it");
+    late.start = -3.0f;
+    Expect(FillLightImageLamp(late, placed, held) && FloatAt(held, 7, 0) == 0.0f && FloatAt(held, 7, 2) == 0.2f, "a start under 0 is held to it");
+
     lamp.place = { 0.0f, 20.0f, 30.0f };
     Expect(PlaceLamp(frame, view, lamp, placed) == LampOnScreen::OutOfView, "a lamp behind the eye");
     // In a narrow view the sides do not leave it out: its ball ends before the nearest distance that is drawn.
@@ -644,6 +742,49 @@ void CheckPrepassChoice() {
             "the prepass of a cut out model", entry);
         ExpectOf(!NameMotionPrograms(programs, motion) && motion == ProgramPair(), "no motion is known for what is cut out", entry);
     }
+
+    // The vertices of the prepass, for every shader, count of textures and kind of vertices: the pair of its own reads the
+    // same whatever the shader; what is cut out reads those of its colours.
+    uint32_t listed = 0;
+
+    for (uint32_t shader = 0; shader < 0x8000 + 40; shader = shader == 0x77 ? 0x8000 : shader + 1) {
+        for (uint8_t textures = 1; textures <= 4; textures++) {
+            for (const auto& [vertices, entry] : VERTICES) {
+                ModelMaterial material;
+                material.shader = static_cast<uint16_t>(shader);
+                material.textureCount = textures;
+                ModelKind kind = MakeModelKind(material, vertices, {}, {});
+                std::array<ModelVertexData, MODEL_MAX_VERTEX_INPUTS> ofColours;
+                std::array<ModelVertexData, MODEL_MAX_VERTEX_INPUTS> inputs;
+
+                if (ChooseModelPrograms(kind, programs) != ModelChoice::Chosen) {
+                    continue;
+                }
+
+                const bool bones = vertices == ModelVertices::OneBone || vertices == ModelVertices::FourBones;
+                const std::vector<ModelVertexData> own = bones
+                    ? std::vector<ModelVertexData>{ ModelVertexData::Place, ModelVertexData::Weights, ModelVertexData::Bones, ModelVertexData::Normal, ModelVertexData::Coordinates1 }
+                    : std::vector<ModelVertexData>{ ModelVertexData::Place, ModelVertexData::Normal, ModelVertexData::Coordinates1 };
+                kind.prepass = true;
+                uint32_t count = ListModelVertexInputs(kind, inputs);
+                ExpectOf(ChooseModelPrograms(kind, programs) == ModelChoice::Chosen && programs.vertex.container == "prepassmodel2" && std::ranges::equal(std::span(inputs).first(count), own),
+                    "the vertices of the prepass's own programs", shader);
+
+                kind.blend = ModelBlend::CutOut;
+                count = ListModelVertexInputs(kind, inputs);
+                kind.prepass = false;
+                const uint32_t coloured = ListModelVertexInputs(kind, ofColours);
+                ExpectOf(coloured != 0 && std::ranges::equal(std::span(inputs).first(count), std::span(ofColours).first(coloured)), "what is cut out reads the vertices of its colours", shader);
+
+                kind.prepass = true;
+                kind.blend = ModelBlend::Blended;
+                ExpectOf(ListModelVertexInputs(kind, inputs) == 0, "no vertices for a prepass that is refused", shader);
+                listed++;
+            }
+        }
+    }
+
+    Expect(listed > 1000, "the vertices of the prepass are checked for every shader");
 
     // The quality that takes a layer away takes it away in the prepass too.
     ModelMaterial two;
@@ -813,9 +954,17 @@ uint32_t RunPassFolderChecks(const std::filesystem::path& folder, const Validato
     for (const ModelVertices vertices : { ModelVertices::Still, ModelVertices::OneBone, ModelVertices::FourBones, ModelVertices::InView }) {
         ProgramPair programs;
         ChooseModelPrograms(ModelKindOf(0x0000, ModelBlend::Opaque, vertices), programs);
-        const bool bones = vertices == ModelVertices::OneBone || vertices == ModelVertices::FourBones;
-        const std::set<uint32_t> locations = bones ? std::set<uint32_t>{ 300, 301, 302, 303, 304 } : std::set<uint32_t>{ 300, 301, 302 };
-        wanted.push_back({ programs.vertex, with({ 0, 4 }, locations), { 0, 4, 300 }, false, "a vertex program of the models' prepass" });
+        // Its locations are those of the list, all of them and no more.
+        std::array<ModelVertexData, MODEL_MAX_VERTEX_INPUTS> inputs;
+        const uint32_t count = ListModelVertexInputs(ModelKindOf(0x0000, ModelBlend::Opaque, vertices), inputs);
+        std::set<uint32_t> locations;
+
+        for (uint32_t location = 0; location < count; location++) {
+            locations.insert(300 + location);
+        }
+
+        Expect(count == (vertices == ModelVertices::OneBone || vertices == ModelVertices::FourBones ? 5u : 3u), "how many vertices the models' prepass reads");
+        wanted.push_back({ programs.vertex, with({ 0, 4 }, locations), with({ 0, 4 }, locations), false, "a vertex program of the models' prepass" });
         wanted.push_back({ programs.pixel, {}, {}, false, "the pixel program of the models' prepass" });
     }
 

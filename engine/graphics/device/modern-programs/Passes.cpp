@@ -33,14 +33,17 @@ constexpr uint32_t SSAO_LEVELS = 4;
 constexpr uint32_t SSAO_ADAPTIVE = 4;
 constexpr uint32_t MAX_BLURS = 2;
 
-uint32_t Level(const PassSettings& settings) {
-    return std::min(settings.ssao, SSAO_LEVELS);
+/// The half depths have a last level only from this size on.
+static_assert(((SMALLEST_OCCLUSION_SIDE + 1) / 2) >> (OCCLUSION_DEPTH_LEVELS - 1) == 1 && (SMALLEST_OCCLUSION_SIDE / 2) >> (OCCLUSION_DEPTH_LEVELS - 1) == 0);
+
+uint32_t Level(const PassSettings& settings, uint32_t width, uint32_t height) {
+    return std::max(width, height) < SMALLEST_OCCLUSION_SIDE ? 0 : std::min(settings.ssao, SSAO_LEVELS);
 }
 
 /// The adaptive level reads the layers while it makes them again: it cannot write them itself, so it is smoothed once at least.
-uint32_t Blurs(const PassSettings& settings) {
+uint32_t Blurs(const PassSettings& settings, uint32_t width, uint32_t height) {
     const uint32_t blurs = std::min(settings.ssaoBlur, MAX_BLURS);
-    return Level(settings) == SSAO_ADAPTIVE ? std::max(blurs, 1u) : blurs;
+    return Level(settings, width, height) == SSAO_ADAPTIVE ? std::max(blurs, 1u) : blurs;
 }
 
 uint32_t Maps(const PassSettings& settings) {
@@ -244,17 +247,17 @@ constexpr PictureFacts PICTURE_FACTS[PICTURES] = {
     { Picture::LightImage, "light image", PictureFormat::RGBA16Float, PictureScale::Screen, 1, 1, PASS_LIGHT_IMAGE, PASS_COLOURS, true, { 0.0f, 0.0f, 0.0f, 0.0f } },
 };
 
-/// Whether the settings ask for a picture.
-bool IsMade(Picture picture, const PassSettings& settings) {
-    const uint32_t level = Level(settings);
-    const uint32_t blurs = Blurs(settings);
+/// Whether the settings ask for a picture, on a screen of this size.
+bool IsMade(Picture picture, const PassSettings& settings, uint32_t width, uint32_t height) {
+    const uint32_t level = Level(settings, width, height);
+    const uint32_t blurs = Blurs(settings, width, height);
 
     switch (picture) {
         case Picture::LinearDepth:
         case Picture::Normals:
-            return NeedsPrepass(settings);
+            return NeedsPrepass(settings, width, height);
         case Picture::Motion:
-            return NeedsPrepass(settings) && settings.motion;
+            return NeedsPrepass(settings, width, height) && settings.motion;
         case Picture::HalfDepth0:
         case Picture::HalfDepth1:
         case Picture::HalfDepth2:
@@ -270,7 +273,7 @@ bool IsMade(Picture picture, const PassSettings& settings) {
         case Picture::OcclusionImportanceB:
             return level == SSAO_ADAPTIVE;
         case Picture::ShadowMask:
-            return NeedsShadowMask(settings);
+            return NeedsShadowMask(settings, width, height);
         case Picture::LightImage:
             break;
     }
@@ -299,12 +302,12 @@ Picture HalfDepth(uint32_t quarter) {
 // The settings and the pictures
 // ---------------------------------------------------------------------------------------------------------------
 
-bool NeedsPrepass(const PassSettings& settings) {
-    return Level(settings) > 0 || Maps(settings) > 0 || settings.localLights;
+bool NeedsPrepass(const PassSettings& settings, uint32_t width, uint32_t height) {
+    return NeedsShadowMask(settings, width, height) || settings.localLights || settings.depthReadLater;
 }
 
-bool NeedsShadowMask(const PassSettings& settings) {
-    return Level(settings) > 0 || Maps(settings) > 0;
+bool NeedsShadowMask(const PassSettings& settings, uint32_t width, uint32_t height) {
+    return Level(settings, width, height) > 0 || Maps(settings) > 0;
 }
 
 uint32_t PictureFormatBytes(PictureFormat format) {
@@ -371,7 +374,7 @@ uint32_t DescribePictures(const PassSettings& settings, uint32_t width, uint32_t
     uint32_t count = 0;
 
     for (const PictureFacts& facts : PICTURE_FACTS) {
-        if (!IsMade(facts.picture, settings)) {
+        if (!IsMade(facts.picture, settings, width, height)) {
             continue;
         }
 
@@ -427,13 +430,13 @@ PassView ViewOf(const Matrix& viewToClip) {
 // ---------------------------------------------------------------------------------------------------------------
 
 uint32_t PlanOcclusion(const PassSettings& settings, uint32_t width, uint32_t height, std::span<OcclusionDraw> to) {
-    const uint32_t level = Level(settings);
+    const uint32_t level = Level(settings, width, height);
 
     if (level == 0 || to.size() < MAX_OCCLUSION_DRAWS || width == 0 || height == 0) {
         return 0;
     }
 
-    const uint32_t blurs = Blurs(settings);
+    const uint32_t blurs = Blurs(settings, width, height);
     const bool adaptive = level == SSAO_ADAPTIVE;
     const uint32_t halfWidth = ScaledSize(width, PictureScale::Half);
     const uint32_t halfHeight = ScaledSize(height, PictureScale::Half);
@@ -516,7 +519,7 @@ bool FillOcclusion(const SceneFrame& frame, const PassView& view, const PassSett
     const uint32_t width = frame.frame.width;
     const uint32_t height = frame.frame.height;
 
-    if (width == 0 || height == 0 || quarter >= OCCLUSION_LAYERS) {
+    if (width == 0 || height == 0 || std::max(width, height) < SMALLEST_OCCLUSION_SIDE || quarter >= OCCLUSION_LAYERS) {
         return false;
     }
 
@@ -524,6 +527,8 @@ bool FillOcclusion(const SceneFrame& frame, const PassView& view, const PassSett
     const float h = static_cast<float>(height);
     const float halfW = static_cast<float>(ScaledSize(width, PictureScale::Half));
     const float halfH = static_cast<float>(ScaledSize(height, PictureScale::Half));
+    const float quarterW = static_cast<float>(ScaledSize(width, PictureScale::Quarter));
+    const float quarterH = static_cast<float>(ScaledSize(height, PictureScale::Quarter));
     const float tanX = view.tangentAcross;
     const float tanY = view.tangentUp;
     // A radius of 0 divides, and a fade without a length too.
@@ -541,12 +546,10 @@ bool FillOcclusion(const SceneFrame& frame, const PassView& view, const PassSett
     block.effect = { radius, std::clamp(values.multiplier * values.strength, 0.0f, 10.0f), values.power, values.clamp };
     block.fade = { -1.0f / fade, values.fadeFrom / fade + 1.0f, values.horizon, 1.0f / (radius * 1.2f / tanY) };
     block.precision = { 0.9992f, -1.0f / radius, 0.0f, 0.0f };
-    block.edges = { std::clamp(1.0f - values.sharpness, 0.0f, 1.0f), AsFloat(quarter), 0.5f / halfW, 0.5f / halfH };
+    block.edges = { std::clamp(1.0f - values.sharpness, 0.0f, 1.0f), AsFloat(quarter), 1.0f / quarterW, 1.0f / quarterH };
 
-    if (Level(settings) == SSAO_ADAPTIVE) {
+    if (Level(settings, width, height) == SSAO_ADAPTIVE) {
         // The sum counts one pixel in nine of the quarter picture, each up to 255.
-        const float quarterW = static_cast<float>(ScaledSize(width, PictureScale::Quarter));
-        const float quarterH = static_cast<float>(ScaledSize(height, PictureScale::Quarter));
         block.precision.z = 9.0f / (quarterW * quarterH * 255.0f);
         block.precision.w = values.adaptiveLimit;
     }
@@ -639,7 +642,7 @@ bool FillShadowMask(const SceneFrame& frame, const PassSettings& settings, const
     }
 
     block.sunDirection = TurnedToView(frame.frame.groundToView, frame.frame.light.sunDirection);
-    block.switches = { Level(settings) > 0 ? 1u : 0u, 0, settings.shadowBlendCascades ? 1u : 0u, 0 };
+    block.switches = { Level(settings, frame.frame.width, frame.frame.height) > 0 ? 1u : 0u, 0, settings.shadowBlendCascades ? 1u : 0u, 0 };
     block.points.x = MASK_POINTS;
     return Give(block, to);
 }
@@ -694,6 +697,15 @@ ProgramPair LightImagePrograms() {
     return Screen(LAMP_VERTEX, LAMP_PIXEL);
 }
 
+namespace {
+
+/// A lamp of numbers, that reaches somewhere.
+bool IsLit(const Lamp& lamp, const PlacedLamp& placed) {
+    return std::isfinite(placed.place.x) && std::isfinite(placed.place.y) && std::isfinite(placed.place.z) && std::isfinite(lamp.start) && std::isfinite(lamp.end) && lamp.end > 0.0f;
+}
+
+} // namespace
+
 LampOnScreen PlaceLamp(const SceneFrame& frame, const PassView& view, const Lamp& lamp, PlacedLamp& placed) {
     placed = {};
 
@@ -709,6 +721,11 @@ LampOnScreen PlaceLamp(const SceneFrame& frame, const PassView& view, const Lamp
     placed.place = { inView(0), inView(1), inView(2) };
 
     const float reach = lamp.end;
+
+    if (!IsLit(lamp, placed) || !std::isfinite(view.tangentAcross) || !std::isfinite(view.tangentUp)) {
+        return LampOnScreen::OutOfView;
+    }
+
     const float z = placed.place.z;
     const float tanX = view.tangentAcross;
     const float tanY = view.tangentUp;
@@ -757,16 +774,21 @@ bool FillLightImageScreen(std::span<std::byte> to) {
 }
 
 bool FillLightImageLamp(const Lamp& lamp, const PlacedLamp& placed, std::span<std::byte> to) {
-    const float fall = std::max(lamp.end - lamp.start, SHORTEST_FALL);
+    if (!IsLit(lamp, placed)) {
+        return false;
+    }
+
+    const float start = std::clamp(lamp.start, 0.0f, lamp.end);
+    const float fall = std::max(lamp.end - start, SHORTEST_FALL);
     LampBlock block;
 
     block.depthScale = { 1.0f, 0.0f, 0.0f, 0.0f };
     block.farColour = WithW(lamp.colour, 0.0f);
     block.nearColour = block.farColour;
     block.place = WithW(placed.place, 0.0f);
-    block.fall = { lamp.start, 0.0f, 1.0f / fall, 0.0f };
+    block.fall = { start, 0.0f, 1.0f / fall, 0.0f };
     // The two must differ: the programs divide by their difference.
-    block.colourDistances = { lamp.start + fall, lamp.start, 0.0f, 0.0f };
+    block.colourDistances = { start + fall, start, 0.0f, 0.0f };
     return Give(block, to);
 }
 

@@ -70,15 +70,30 @@ struct PassSettings {
     /// The prepass writes how far each pixel moved. Nothing reads it yet, and nothing here fills what its programs read:
     /// they are only named (NameMotionPrograms). Leave it off.
     bool motion = false;
+    /// Something drawn after the passes reads the linear depth: the soft edges of blended models, water, a fog over the
+    /// screen. It asks for the prepass by itself. Without it, and with nothing else that asks for the prepass, those readers
+    /// get the flat picture of NEUTRAL_DEPTH, the far end everywhere: no edge is softened, water is as deep at its shore
+    /// as anywhere, and such a fog takes every pixel for the farthest: the caller draws them without, or not at all.
+    ///
+    /// The programs of the prepass always write both targets, so the normals are made with the linear depth even when
+    /// only this asks for it: 4 bytes a pixel that nothing reads then.
+    bool depthReadLater = true;
 
     bool operator==(const PassSettings&) const = default;
 };
 
-/// Whether anything reads the prepass: without occlusion, shadow and local lights there is none, and no picture at all.
-bool NeedsPrepass(const PassSettings& settings);
+/// The occlusion works on pictures of half the screen with four levels, which no device makes of a screen whose larger
+/// side is under this. On such a screen the occlusion is off whatever PassSettings::ssao says, everywhere alike: none of
+/// its pictures is described, its plan is empty, FillOcclusion refuses, the mask does not read it, and it asks neither
+/// for the prepass nor for the mask.
+constexpr uint32_t SMALLEST_OCCLUSION_SIDE = 15;
 
-/// Whether the mask is drawn: it carries the occlusion and the shadow of the sun.
-bool NeedsShadowMask(const PassSettings& settings);
+/// Whether anything reads the prepass on a screen of this size: without occlusion, shadow, local lights and a later
+/// reader of the depth there is none, and no picture at all.
+bool NeedsPrepass(const PassSettings& settings, uint32_t width, uint32_t height);
+
+/// Whether the mask is drawn on a screen of this size: it carries the occlusion and the shadow of the sun.
+bool NeedsShadowMask(const PassSettings& settings, uint32_t width, uint32_t height);
 
 // ---------------------------------------------------------------------------------------------------------------
 // The pictures
@@ -316,7 +331,13 @@ struct PassSlots {
 // The programs are those of a published method, adaptive screen space ambient occlusion: the picture is cut in four, one
 // pixel in four each, the occlusion of each quarter is made at half the size, smoothed, and the four are put together.
 //
-// Every draw is three vertices without a stream, numbers 0 to 2, which cover the target; no depth, no blending.
+// Every draw is three vertices without a stream, numbers 0 to 2, which cover the target; no depth, no blending, and no
+// face is culled.
+//
+// The programs that make a layer read the normals with whole pixel numbers and no bound: at an odd size one line and one
+// column past the last, and at level 4 two pixels past each side. What they get there is undefined unless the device was
+// made with robustImageAccess, which bounds these reads: the device must have it on, as it must have
+// fragmentStoresAndAtomics for level 4.
 
 /// The numbers of the occlusion.
 struct OcclusionValues {
@@ -433,7 +454,7 @@ bool FillOcclusionRecord(const SceneFrame& frame, const PassSlots& slots, const 
 // The mask
 // ---------------------------------------------------------------------------------------------------------------
 //
-// One draw of three vertices without a stream over Picture::ShadowMask; no depth, no blending. It reads the normals, the
+// One draw of three vertices without a stream over Picture::ShadowMask; no depth, no blending, no face culled. It reads the normals, the
 // linear depth, the occlusion, and the maps of the sun through a sampler that compares (SceneFrame::shadowMaps and
 // shadowSampler, as SunShadows describes them in Scene.h).
 //
@@ -481,7 +502,7 @@ bool FillShadowMaskVertexRecord(const ShadowMaskBlocks& blocks, std::span<std::b
 // ---------------------------------------------------------------------------------------------------------------
 //
 // Picture::LightImage is cleared to 0, then each lamp adds its light: one draw of a rectangle a lamp, six vertices of a
-// stream, blending one plus one for the colours, no depth. The lamps are those of the lists of LightCells (Scene.h), the
+// stream, blending one plus one for the colours, no depth, no face culled. The lamps are those of the lists of LightCells (Scene.h), the
 // same Lamp records. A pixel gets the lamps of the opaque thing the prepass saw there, whatever its material: the programs
 // of unlit materials do not read the picture.
 //
@@ -492,7 +513,8 @@ ProgramPair LightImagePrograms();
 
 enum class LampOnScreen : uint8_t {
     Drawn,
-    /// It lights nothing in the view: wholly behind the eye or beside the picture.
+    /// It lights nothing in the view: wholly behind the eye or beside the picture, without a reach above 0, or with a
+    /// place, a start or an end that is not a number.
     OutOfView,
     /// Lamp::cone: not written yet.
     Cone,
@@ -523,7 +545,9 @@ constexpr uint32_t LIGHT_IMAGE_RAY_LOCATION = 1;
 bool FillLightImageScreen(std::span<std::byte> to);
 
 /// Pixel stage, a block for each lamp: its place, its colour and how it falls with the distance. It lights rooms and
-/// outside alike: which lamps the newer client keeps out of rooms is not known.
+/// outside alike: which lamps the newer client keeps out of rooms is not known. The start is held between 0 and the end.
+///
+/// @return false as well for a lamp that PlaceLamp leaves out of the view
 bool FillLightImageLamp(const Lamp& lamp, const PlacedLamp& placed, std::span<std::byte> to);
 
 /// The six vertices of the rectangle of a lamp, two triangles.
