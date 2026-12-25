@@ -95,6 +95,10 @@ void begin_thread_allocator_context();
 void end_thread_allocator_context();
 void reset_thread_allocator_context();
 
+// Local change, not upstream: where the 64 KiB blocks and the larger ones come from and go back to, for every thread.
+// malloc and free when never called. To call before the first context begins; take may return null.
+void set_block_functions(void *(*take)(size_t), void (*give)(void *));
+
 template <typename T>
 static inline String to_string(T&& t)
 {
