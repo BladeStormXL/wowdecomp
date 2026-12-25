@@ -55,7 +55,35 @@ namespace ModelFilePrograms {
         uint32_t late = 0;
     };
 
+    /** What draws the batches of a loaded model, where it stands. */
+    struct Drawable {
+        enum class Answer : uint8_t {
+            /// Nothing of it is drawn: no program of the player's files and none of the game.
+            No,
+            /// Some of it is drawn, by one or the other: the counts say how much.
+            Yes,
+            /// The programs of the player's files for it are being made, and those of the game do not draw all of it.
+            NotKnownYet,
+        };
+
+        Answer answer = Answer::No;
+        /// Its batches that are drawn at all: ModelDraws::drawn.
+        uint32_t batches = 0;
+        /// All of them or none: a model goes that way whole. None where the scene does not apply, and while they are being made.
+        uint32_t byFilePrograms = 0;
+        /// Those the programs of the game draw, by an effect or by a formula: all but ModelDraws::leftOut.
+        uint32_t byGamePrograms = 0;
+    };
+
     void SetSource(const Source& source);
+    /**
+     * What can draw a model in a scene, as things are now: it changes with the map, the settings and the files of the player. The
+     * answer for the batches of a file is asked once a frame and shared with Decide.
+     *
+     * @param scene  the one the model is drawn in
+     * @param model  its file is read, and its textures are those it is drawn with
+     */
+    Drawable FindDrawable(const CM2Scene& scene, const CM2Model& model);
     /// What a drawn batch of a newer file asks of the programs, without the pictures.
     ModernPrograms::ModelMaterial MaterialOf(const ModelData& data, const ModelDrawnBatches& drawn, const ModelDrawnBatch& batch);
     /// For the tools: false draws the newer models as without these programs.

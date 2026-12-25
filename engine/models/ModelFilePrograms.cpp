@@ -536,6 +536,102 @@ Modern::ModelMaterial ModelFilePrograms::MaterialOf(const ModelData& data, const
     return material;
 }
 
+namespace {
+
+/**
+ * Whether the programs draw a model of a file in this frame: all its batches one by one, and what the model joined. The answer for
+ * the batches of the file is asked once a frame, with the quality the picture of the frame will have, and kept.
+ */
+ModelRenderer::Kind KindOf(ModelRenderer& renderer, WorldRenderer& world, const CM2Model& model, ModelFileSurfaces& file, int32_t frame) {
+    if (s_qualityFrame != frame && s_source.quality) {
+        ModernPrograms::BuildingQuality quality;
+        ModernPrograms::SceneWays ways;
+        s_source.quality(quality, ways);
+        renderer.SetQuality(quality, ways);
+        s_qualityFrame = frame;
+    }
+
+    if (file.frame != frame) {
+        file.frame = frame;
+        file.kind = ModelRenderer::Kind::Ready;
+        file.hasWords = false;
+
+        for (const ModelFileBatch& batch : file.batches) {
+            const ModelRenderer::Kind kind = renderer.FindKind(batch.material, batch.vertices, batch.namesBones);
+
+            if (kind == ModelRenderer::Kind::Never) {
+                file.kind = kind;
+                break;
+            }
+
+            if (kind == ModelRenderer::Kind::Later) {
+                file.kind = kind;
+            }
+        }
+
+        if (file.kind == ModelRenderer::Kind::Ready && !file.hasGivenTextures) {
+            file.hasWords = FindWords(world, model, file.words);
+        }
+    }
+
+    ModelRenderer::Kind kind = file.kind;
+
+    // What the model joined is drawn another way than the batches of the file one by one.
+    if (model.m_optGeo && kind != ModelRenderer::Kind::Never) {
+        for (const M2BatchRange& range : model.m_optGeo->m_batchRanges) {
+            if (range.m_first >= file.batches.size()) {
+                return ModelRenderer::Kind::Never;
+            }
+
+            const Skinning skinning = SkinningOf(file, range.m_first, range.m_last);
+            const ModelRenderer::Kind joined = skinning.isDrawable ? renderer.FindKind(file.batches[range.m_first].material, skinning.vertices, skinning.namesBones) : ModelRenderer::Kind::Never;
+
+            if (joined == ModelRenderer::Kind::Never) {
+                return joined;
+            }
+
+            if (joined == ModelRenderer::Kind::Later) {
+                kind = joined;
+            }
+        }
+    }
+
+    return kind;
+}
+
+} // namespace
+
+ModelFilePrograms::Drawable ModelFilePrograms::FindDrawable(const CM2Scene& scene, const CM2Model& model) {
+    JOBS_ASSERT_SERIAL();
+    const std::vector<bool>& leftOut = model.m_shared->GetDraws().leftOut;
+    Drawable drawable;
+    drawable.batches = static_cast<uint32_t>(leftOut.size());
+    drawable.byGamePrograms = static_cast<uint32_t>(std::ranges::count(leftOut, false));
+    ModelRenderer* const renderer = s_enabled && s_source.applies ? g_theGxDevicePtr->Models() : nullptr;
+    WorldRenderer* const world = g_theGxDevicePtr->World();
+    ModelRenderer::Kind kind = ModelRenderer::Kind::Never;
+
+    if (renderer && world && renderer->HasPrograms() && s_source.applies(scene)) {
+        ModelFileSurfaces& file = FindFile(*model.m_shared);
+
+        if (file.isDrawn && (!file.isStock || (s_source.stockToo && s_source.stockToo()))) {
+            kind = KindOf(*renderer, *world, model, file, g_theGxDevicePtr->m_frameCount);
+        }
+    }
+
+    if (kind == ModelRenderer::Kind::Ready) {
+        drawable.byFilePrograms = drawable.batches;
+    }
+
+    if (kind == ModelRenderer::Kind::Later && drawable.byGamePrograms < drawable.batches) {
+        drawable.answer = Drawable::Answer::NotKnownYet;
+    } else {
+        drawable.answer = drawable.byFilePrograms || drawable.byGamePrograms ? Drawable::Answer::Yes : Drawable::Answer::No;
+    }
+
+    return drawable;
+}
+
 void ModelFilePrograms::SetSource(const Source& source) {
     s_source = source;
 }
@@ -559,68 +655,13 @@ bool ModelFilePrograms::Decide(const CM2Scene& scene, CM2Model& model) {
         return false;
     }
 
-    // The kinds are judged with the quality the picture of this frame will have.
-    if (s_qualityFrame != frame && s_source.quality) {
-        ModernPrograms::BuildingQuality quality;
-        ModernPrograms::SceneWays ways;
-        s_source.quality(quality, ways);
-        renderer->SetQuality(quality, ways);
-        s_qualityFrame = frame;
-    }
-
     ModelFileSurfaces& file = FindFile(*model.m_shared);
 
     if (!file.isDrawn || (file.isStock && !(s_source.stockToo && s_source.stockToo()))) {
         return false;
     }
 
-    if (file.frame != frame) {
-        file.frame = frame;
-        file.kind = ModelRenderer::Kind::Ready;
-        file.hasWords = false;
-
-        for (const ModelFileBatch& batch : file.batches) {
-            const ModelRenderer::Kind kind = renderer->FindKind(batch.material, batch.vertices, batch.namesBones);
-
-            if (kind == ModelRenderer::Kind::Never) {
-                file.kind = kind;
-                break;
-            }
-
-            if (kind == ModelRenderer::Kind::Later) {
-                file.kind = kind;
-            }
-        }
-
-        if (file.kind == ModelRenderer::Kind::Ready && !file.hasGivenTextures) {
-            file.hasWords = FindWords(*world, model, file.words);
-        }
-    }
-
-    ModelRenderer::Kind kind = file.kind;
-
-    // What the model joined is drawn another way than the batches of the file one by one.
-    if (model.m_optGeo && kind != ModelRenderer::Kind::Never) {
-        for (const M2BatchRange& range : model.m_optGeo->m_batchRanges) {
-            if (range.m_first >= file.batches.size()) {
-                kind = ModelRenderer::Kind::Never;
-                break;
-            }
-
-            const Skinning skinning = SkinningOf(file, range.m_first, range.m_last);
-            const ModelRenderer::Kind joined = skinning.isDrawable ? renderer->FindKind(file.batches[range.m_first].material, skinning.vertices, skinning.namesBones) : ModelRenderer::Kind::Never;
-
-            if (joined == ModelRenderer::Kind::Never) {
-                kind = joined;
-                break;
-            }
-
-            if (joined == ModelRenderer::Kind::Later) {
-                kind = joined;
-            }
-        }
-    }
-
+    const ModelRenderer::Kind kind = KindOf(*renderer, *world, model, file, frame);
     static std::vector<uint32_t> s_words;
     const bool hasWords = kind == ModelRenderer::Kind::Ready && (file.hasGivenTextures ? FindWords(*world, model, s_words) : file.hasWords);
 
