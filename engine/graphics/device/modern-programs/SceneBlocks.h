@@ -138,6 +138,8 @@ static_assert(offsetof(LampRecord, place) == 4 * ROW_BYTES);
 static_assert(offsetof(LampRecord, cone) == 10 * ROW_BYTES);
 static_assert(offsetof(LampRecord, kind) == 11 * ROW_BYTES);
 
+constexpr uint32_t SHADOW_POINT_ROWS = 16;
+
 struct ShadowMapRows {
     /// From view space to the map; the last row divides.
     Row toMap[4];
@@ -151,9 +153,9 @@ struct ShadowMapRows {
 struct ShadowsBlock {
     ShadowMapRows maps[MAX_SHADOW_MAPS];
     Row unread0[6];
-    /// Two points beside the middle one in each row.
-    Row points[2];
-    Row unread1[14];
+    /// Two points beside the middle one in each row: the first two rows for a read of five points, all of them for the
+    /// mask when it reads 32, which it spreads by 4 / (the number of the map + 1).
+    Row points[SHADOW_POINT_ROWS];
     /// x: how many maps; y not 0: the last one is for the rooms.
     Words count;
     Row unread2[95];
