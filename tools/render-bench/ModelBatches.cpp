@@ -186,9 +186,18 @@ class Check {
     const SkeletonData* SkeletonOf(uint32_t id);
     void Skin(const std::string& name, Bytes modelFile, const ModelData& model, bool stock);
     void Compare(const std::string& name, const ModelData& model, const ModelSkin& skin, const ModelDrawnBatches& drawn, const std::vector<ModelBatchSurface>& surfaces);
+    void WriteDigest(const std::string& name, const ModelSkin& skin, const ModelDrawnBatches& drawn, const std::vector<ModelBatchSurface>& surfaces);
     void CountNewer(const std::string& name, const ModelData& model, const ModelDrawnBatches& drawn, const std::vector<ModelBatchSurface>& surfaces);
     void CountEdgeFades(const std::string& name, const ModelData& model, const ModelDrawnBatches& drawn);
 
+    struct CloseFile {
+        void operator()(FILE* file) const {
+            fclose(file);
+        }
+    };
+
+    /// A line for each skin: what its batches are drawn with.
+    std::unique_ptr<FILE, CloseFile> m_batches;
     Formats::FileNames m_names;
     std::map<uint32_t, std::unique_ptr<SkeletonData>> m_skeletons;
     ClientSkin m_client;
@@ -368,6 +377,52 @@ void Check::Compare(const std::string& name, const ModelData& model, const Model
     }
 }
 
+void Check::WriteDigest(const std::string& name, const ModelSkin& skin, const ModelDrawnBatches& drawn, const std::vector<ModelBatchSurface>& surfaces) {
+    ModelDigest digest;
+
+    for (size_t i = 0; i < drawn.batches.size(); i++) {
+        const ModelBatch& batch = drawn.batches[i].batch;
+        digest.Add(drawn.batches[i].place);
+        digest.Add(batch.section);
+        digest.Add(batch.material);
+        digest.Add(batch.color);
+        digest.Add(batch.priority);
+        digest.Add(batch.layer);
+        digest.Add(batch.effect);
+        digest.Add(batch.flags);
+
+        for (const ModelTextureStage& stage : drawn.Stages(batch)) {
+            digest.Add(stage.texture);
+            digest.Add(stage.transform);
+            digest.Add(stage.weight);
+            digest.Add(stage.coordinates);
+            digest.Add(stage.wrap);
+        }
+
+        digest.Add(surfaces[i].shared);
+        digest.Add(surfaces[i].textures[0]);
+        digest.Add(surfaces[i].textures[1]);
+        ModelSurface asked = surfaces[i].surface;
+        asked.boneInfluences = skin.sections[batch.section].boneInfluences;
+        // Any two words: the record says which of them the formula reads.
+        asked.textures[0] = 1;
+        asked.textures[1] = 2;
+        GxVk::MaterialGpu record = {};
+        const std::optional<ModelProgram> program = SetModelMaterial(record, asked);
+        digest.Add(program ? program->formula : UINT32_MAX);
+        digest.Add(program ? program->unread : UINT32_MAX);
+        digest.Add(std::as_bytes(std::span(&record, 1)));
+
+        for (const ModelDrawnBatch& other : drawn.batches) {
+            digest.Add(CanBeJoined(drawn, batch, other.batch, skin.sections));
+        }
+    }
+
+    if (m_batches) {
+        fprintf(m_batches.get(), "%s\t%zu\t%016llx\n", name.c_str(), drawn.batches.size(), static_cast<unsigned long long>(digest.Value()));
+    }
+}
+
 /// What the second number of a record names: the material of the batches whose edges fade.
 void Check::CountEdgeFades(const std::string& name, const ModelData& model, const ModelDrawnBatches& drawn) {
     const std::span<const ModelExtras::EdgeFade> records = model.extras ? model.extras->edgeFades : std::span<const ModelExtras::EdgeFade>();
@@ -508,6 +563,8 @@ void Check::Skin(const std::string& name, Bytes modelFile, const ModelData& mode
     const ModelDrawnBatches drawn = FindDrawnBatches(model, *skin);
     const std::vector<ModelBatchSurface> surfaces = FindBatchSurfaces(model, *skin, drawn, sink.geometry);
 
+    this->WriteDigest(name, *skin, drawn, surfaces);
+
     if (!stock) {
         m_newerSkins++;
         this->CountNewer(name, model, drawn, surfaces);
@@ -526,6 +583,12 @@ void Check::Skin(const std::string& name, Bytes modelFile, const ModelData& mode
 
 bool Check::Run(uint32_t kinds) {
     this->LoadNames();
+    m_batches.reset(fopen("model-batches.txt", "wb"));
+
+    if (!m_batches) {
+        printf("cannot write model-batches.txt\n");
+        return false;
+    }
     std::vector<std::string> names;
     StartupListFiles(".m2", names);
     names.erase(std::unique(names.begin(), names.end()), names.end());
@@ -591,6 +654,8 @@ bool Check::Run(uint32_t kinds) {
 
         m_modelEffects.clear();
     }
+
+    m_batches.reset();
 
     if (kinds & 1) {
         printf("stock: %u models, %u skins, %llu batches: %llu drawn, %llu merged into another, %llu drawn that follow the one before, %llu without a formula, %llu pairs the client may draw as one\n", m_stockModels, m_stockSkins,

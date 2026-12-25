@@ -11,6 +11,9 @@
  * and list by list; for one model in eight the value of every track is asked at several times from both, and must
  * have the same bits.
  *
+ * model-reads.txt, in the run folder, has a line for each model and each skeleton, with a number made of all that was
+ * read of its files. Two builds whose readers give the same write the same file.
+ *
  * Then, for damagedSeconds, reads copies of the files damaged in memory: a reader must refuse or accept each one
  * without reading outside it, and what it accepts must be safe to use. Each copy ends where a page that cannot be
  * read starts.

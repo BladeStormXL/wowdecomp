@@ -12,6 +12,9 @@
  * - for each of its textures the same texture, wrap, transform and coordinates, and the opacity of the batch;
  * - the same surfaces in common with others, and the same formula, unread inputs and record of the material.
  *
+ * model-batches.txt, in the run folder, has a line for each skin, with the count of its drawn batches and a number made of all of the
+ * above. Two builds that draw the same write the same file.
+ *
  * For the newer models it prints how many models and batches ask for each effect, with their textures, coordinates, blends and later
  * weights, and which of them have a formula.
  *

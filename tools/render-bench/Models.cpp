@@ -337,6 +337,26 @@ struct ReadResult {
         }
     }
 
+    /// The members of an asset, then its block when it has one of its own.
+    template <class T>
+    static void AddTo(ModelDigest& digest, const T& asset, const ModelBlock* holder = nullptr) {
+        ReadResult result;
+        result.PutMembers(asset, holder ? *holder : asset.block);
+        digest.Add(std::as_bytes(std::span(result.numbers)));
+
+        if (!holder) {
+            digest.Add(Bytes(asset.block.bytes.get(), asset.block.size), std::bit_cast<uintptr_t>(asset.block.bytes.get()));
+        }
+    }
+
+    static void AddTo(ModelDigest& digest, const ModelData& model) {
+        AddTo<ModelData>(digest, model);
+
+        if (model.ownSkeleton) {
+            AddTo<SkeletonData>(digest, *model.ownSkeleton, &model.block);
+        }
+    }
+
     /// `inOneBlock`: see ModelSameBlock.
     bool Same(const ReadResult& other, std::string& why, std::string& inOneBlock) const {
         if (numbers != other.numbers || blocks.size() != other.blocks.size()) {
@@ -465,7 +485,19 @@ class Check {
     void Others();
     void Threads();
     bool Unreadable(const std::string& name, File& file);
+    void WriteDigest(const std::string& name, ModelDigest& digest);
 
+    struct CloseFile {
+        void operator()(FILE* file) const {
+            fclose(file);
+        }
+    };
+
+    /// A line for each model and each skeleton: what was read of it.
+    std::unique_ptr<FILE, CloseFile> m_reads;
+    /// Of the model, or of the skeleton, that is read now, with its skins and its keys.
+    ModelDigest m_modelDigest;
+    ModelDigest m_skeletonDigest;
     uint32_t m_damagedSeconds;
     uint32_t m_kinds;
     std::string m_samplesFolder;
@@ -635,6 +667,14 @@ const File* Check::KeysFile(const std::string& name, Counts& counts) {
     return &m_keysFiles.emplace(name, std::move(file)).first->second;
 }
 
+void Check::WriteDigest(const std::string& name, ModelDigest& digest) {
+    if (m_reads) {
+        fprintf(m_reads.get(), "%s\t%016llx\n", name.c_str(), U(digest.Value()));
+    }
+
+    digest = ModelDigest();
+}
+
 void Check::Skin(const std::string& skinName, const std::shared_ptr<Context>& context, Counts& counts, bool compare, bool keep) {
     File file;
 
@@ -738,6 +778,9 @@ void Check::Skin(const std::string& skinName, const std::shared_ptr<Context>& co
     }
 
     m_faults += !ModelUse(*skin, sink, model);
+    ReadResult::AddTo(m_modelDigest, *skin);
+    m_modelDigest.Add(std::as_bytes(std::span(sink.vertices)));
+    m_modelDigest.Add(std::as_bytes(std::span(sink.indices)));
 
     if (compare) {
         if (clientReads) {
@@ -805,6 +848,7 @@ void Check::Stock(const std::string& name, File& file, uint32_t index) {
     const ModelData& model = *context->model;
     this->Count(model, file.bytes.size(), seconds, name, m_stock);
     m_faults += !ModelUse(model, m_random);
+    ReadResult::AddTo(m_modelDigest, model);
     const bool values = index % 8 == 0;
 
     if (clientReads) {
@@ -855,6 +899,8 @@ void Check::Stock(const std::string& name, File& file, uint32_t index) {
             }
 
             m_stock.keysRead++;
+            ReadResult::AddTo(m_modelDigest, *modelKeys);
+            ReadResult::AddTo(m_modelDigest, *skeletonKeys);
             m_stock.keysHeld += modelKeys->block.size + skeletonKeys->block.size;
             m_faults += !ModelUse(*modelKeys, model.tracks) || !ModelUse(*skeletonKeys, model.skeleton->tracks);
 
@@ -926,7 +972,9 @@ std::shared_ptr<Skeleton> Check::SkeletonOf(uint32_t id) {
     context->skeleton = skeleton->data;
     context->skeletonFile = skeleton;
     this->Keep(ModelSample::SKELETON, skeleton->file, context);
+    ReadResult::AddTo(m_skeletonDigest, data);
     this->ReadSkeletonKeys(skeleton);
+    this->WriteDigest(skeleton->name, m_skeletonDigest);
     return skeleton;
 }
 
@@ -977,6 +1025,7 @@ void Check::ReadSkeletonKeys(const std::shared_ptr<Skeleton>& entry) {
             }
 
             m_skeletonKeysRead++;
+            ReadResult::AddTo(m_skeletonDigest, *keys);
             m_newer.keysHeld += keys->block.size;
             m_faults += !ModelUse(*keys, data.tracks);
         }
@@ -1029,6 +1078,7 @@ void Check::Newer(const std::string& name, File& file, const ModelFileFacts& fac
     const ModelData& model = *context->model;
     this->Count(model, file.bytes.size(), seconds, name, m_newer);
     m_faults += !ModelUse(model, m_random);
+    ReadResult::AddTo(m_modelDigest, model);
 
     if (model.extras) {
         m_fades.models += !model.extras->edgeFades.empty();
@@ -1149,6 +1199,12 @@ void Check::Newer(const std::string& name, File& file, const ModelFileFacts& fac
             }
 
             m_newer.keysRead++;
+            ReadResult::AddTo(m_modelDigest, *modelKeys);
+
+            if (skeletonKeys) {
+                ReadResult::AddTo(m_modelDigest, *skeletonKeys);
+            }
+
             m_newer.keysHeld += modelKeys->block.size + (skeletonKeys ? skeletonKeys->block.size : 0);
             m_faults += !ModelUse(*modelKeys, model.tracks) || (skeletonKeys && !ModelUse(*skeletonKeys, bones.tracks));
 
@@ -1349,6 +1405,12 @@ bool Check::Run() {
     names.erase(std::unique(names.begin(), names.end()), names.end());
     printf("files of models in the archives: %zu\n", names.size());
     uint32_t index = 0;
+    m_reads.reset(fopen("model-reads.txt", "wb"));
+
+    if (!m_reads) {
+        printf("cannot write model-reads.txt\n");
+        m_faults++;
+    }
 
     for (const std::string& name : names) {
         File file;
@@ -1372,12 +1434,15 @@ bool Check::Run() {
         if (facts.version == Formats::Models::STOCK_VERSION) {
             if (m_kinds & 1) {
                 this->Stock(name, file, index);
+                this->WriteDigest(name, m_modelDigest);
             }
         } else if (m_kinds & 2) {
             this->Newer(name, file, facts, index);
+            this->WriteDigest(name, m_modelDigest);
         }
     }
 
+    m_reads.reset();
     printf("models by version:");
 
     for (const auto& [version, count] : m_versions) {
