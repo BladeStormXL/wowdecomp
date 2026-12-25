@@ -1257,6 +1257,46 @@ int main(int argc, char** argv) {
         Object* item = Create(0xB004, 1);
         uint32_t* chestFade = nullptr;
         uint32_t* itemFade = nullptr;
+
+        // The copy of the model in the world: every kind of object is born with none, keeps what it was last told
+        // through an absence, each entity its own, and an entity that died answers none and takes none.
+        {
+            uint32_t models[4];
+            Object* all[4] = { unit, player, chest, item };
+
+            for (uint32_t i = 0; i < 4; i++) {
+                CHECK(Ecs::ModelOf(all[i]->entity) == nullptr);
+                Ecs::ModelSet(all[i]->entity, &models[i]);
+            }
+
+            Frame();
+            OutOfRange(unit);
+            Frame();
+
+            for (uint32_t i = 0; i < 4; i++) {
+                CHECK(Ecs::ModelOf(all[i]->entity) == &models[i]);
+            }
+
+            Return(unit);
+            Ecs::ModelSet(unit->entity, &models[3]);
+            CHECK(Ecs::ModelOf(unit->entity) == &models[3] && Ecs::ModelOf(player->entity) == &models[1]);
+            Object* brief = Create(0xB006, 3);
+            uint64_t gone = brief->entity;
+            Ecs::ModelSet(gone, &models[0]);
+            CHECK(Ecs::ModelOf(gone) == &models[0]);
+            Destroy(brief);
+            CHECK(Ecs::ModelOf(gone) == nullptr);
+            Ecs::ModelSet(gone, &models[0]);
+            Ecs::ModelSet(0, &models[0]);
+            CHECK(Ecs::ModelOf(gone) == nullptr && Ecs::ModelOf(0) == nullptr);
+
+            for (uint32_t i = 0; i < 4; i++) {
+                Ecs::ModelSet(all[i]->entity, nullptr);
+                CHECK(Ecs::ModelOf(all[i]->entity) == nullptr);
+            }
+
+            CHECK(freed.empty() && s_log.empty());
+        }
         Frame();
 
         // Null from birth, and only units and players have the place for one.

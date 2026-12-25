@@ -114,6 +114,17 @@ namespace Ecs {
     /** How many entities hold a box of this kind now. For checks. */
     uint32_t BoxCount(Box box);
 
+    // ---- The model of an object in the world.
+
+    /**
+     * Notes the model the object shows in the world from now on, null for none: to be called wherever the object changes
+     * the model it keeps, and nowhere else. The entity holds a copy, which the object does not read; it is born with
+     * none. The pointer is not followed here.
+     */
+    void ModelSet(uint64_t entity, void* model);
+    /** The model last noted for the entity, null when it has none or when there is no such entity. */
+    void* ModelOf(uint64_t entity);
+
     // ---- The world of the game: from the object manager of a map to its end.
 
     void WorldEnter(uint32_t mapId);

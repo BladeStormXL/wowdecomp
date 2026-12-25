@@ -923,6 +923,7 @@ void CGObject_C::ReleaseModel() {
     this->m_worldModel->SetEventCallback(nullptr, 0);
     this->m_worldModel->Release();
     this->m_worldModel = nullptr;
+    Ecs::ModelSet(this->m_entity, nullptr);
 }
 
 void CGObject_C::RemoveInteractIcon() {
@@ -1015,6 +1016,7 @@ CM2Model* CGObject_C::SetModelStart(CM2Model* model) {
 
     CM2Model* previous = this->m_worldModel;
     this->m_worldModel = model;
+    Ecs::ModelSet(this->m_entity, model);
     return previous;
 }
 
@@ -1230,7 +1232,8 @@ CGObject_C::CGObject_C(uint32_t time, const CClientObjCreate& create) {
     this->m_observers = nullptr;
 
     ClntObjMgrLinkInNewObject(this);
-    // Port: the entity is born here, the first constructor of the chain, when kind, GUID and fields are there.
+    // Port: the entity is born here, the first constructor of the chain, when kind, GUID and fields are there. It is born
+    // with no model, as the object above; each place that changes the model of the object tells it.
     this->m_entity = Ecs::ObjectBorn(this, this->m_obj->m_guid.m_guid, this->m_typeId, this->m_obj->m_guid == ClntObjMgrGetActivePlayer());
     // Port: how opaque the object is lives in a box of its entity, made here and freed with the entity at the end of the
     // destructor. An object without entity frees it itself.
@@ -1801,6 +1804,7 @@ void CGObject_C::SetModel(CM2Model* model) {
 
     CM2Model* old = this->m_worldModel;
     this->m_worldModel = model;
+    Ecs::ModelSet(this->m_entity, model);
     this->SetModelFinish(old);
 }
 

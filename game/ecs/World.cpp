@@ -167,6 +167,7 @@ namespace Ecs {
         host->transformId = NewComponent(world, sizeof(ext_transform), alignof(ext_transform));
         host->legacyId = NewComponent(world, sizeof(Legacy), alignof(Legacy));
         host->lifeId = NewComponent(world, sizeof(Life), alignof(Life));
+        host->modelId = NewComponent(world, sizeof(ModelCopy), alignof(ModelCopy));
         host->announcedId = ecs_new_low_id(world);
 
         static const ecs_iter_action_t freeBox[NUM_BOXES] = { FreeBoxesOf<BOX_AURAS>, FreeBoxesOf<BOX_CAST>, FreeBoxesOf<BOX_NAME_PLATE>, FreeBoxesOf<BOX_THREAT>, FreeBoxesOf<BOX_COMBAT_ROUND>, FreeBoxesOf<BOX_SOUND>, FreeBoxesOf<BOX_VEHICLE>, FreeBoxesOf<BOX_PASSENGER>, FreeBoxesOf<BOX_EFFECTS>,
@@ -190,6 +191,7 @@ namespace Ecs {
             table = ecs_table_add_id(world, table, host->kindId);
             table = ecs_table_add_id(world, table, host->legacyId);
             table = ecs_table_add_id(world, table, host->lifeId);
+            table = ecs_table_add_id(world, table, host->modelId);
 
             if (typeId != 1 && typeId != 2) {
                 table = ecs_table_add_id(world, table, host->transformId);
@@ -283,6 +285,7 @@ namespace Ecs {
         kind->kind = 1u << typeId;
         kind->flags = self ? EXT_KIND_FLAG_SELF : 0;
         static_cast<Legacy*>(ecs_get_mut_id(world, entity, host->legacyId))->object = object;
+        static_cast<ModelCopy*>(ecs_get_mut_id(world, entity, host->modelId))->model = nullptr;
 
         if (typeId != 1 && typeId != 2) {
             memset(ecs_get_mut_id(world, entity, host->transformId), 0, sizeof(ext_transform));
@@ -551,6 +554,26 @@ namespace Ecs {
 
     uint32_t BoxCount(Box box) {
         return s_host && box < NUM_BOXES ? s_host->boxCounts[box] : 0;
+    }
+
+    // ---- The model of an object in the world
+
+    void ModelSet(uint64_t entity, void* model) {
+        Host* host = s_host;
+
+        if (host && entity && ecs_is_alive(host->world, entity)) {
+            static_cast<ModelCopy*>(ecs_get_mut_id(host->world, entity, host->modelId))->model = model;
+        }
+    }
+
+    void* ModelOf(uint64_t entity) {
+        Host* host = s_host;
+
+        if (!host || !entity || !ecs_is_alive(host->world, entity)) {
+            return nullptr;
+        }
+
+        return static_cast<const ModelCopy*>(ecs_get_id(host->world, entity, host->modelId))->model;
     }
 
     // ---- The world of the game

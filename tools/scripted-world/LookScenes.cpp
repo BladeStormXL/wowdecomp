@@ -432,7 +432,8 @@ static int32_t FlashNeeded(CGUnit_C* unit, bool inRange) {
     return since > flashed->second.lastsMs + 500 && inRange ? 0 : -1;
 }
 
-// The box of the fade: every object has one, of whatever kind, and the world counts one for each object.
+// The box of the fade: every object has one, of whatever kind, and the world counts one for each object. And the copy of
+// its model in the world.
 static void CheckFades() {
     uint32_t objects = 0;
     EachObject([&](CGObject_C* object, bool inRange) {
@@ -440,6 +441,7 @@ static void CheckFades() {
         std::string who = NameOf(object->m_obj->m_guid.m_guid) + (inRange ? "" : " (out of range)");
         Fault(object->m_entity != 0, "%s has an entity", who.c_str());
         Fault(object->m_fade != nullptr, "%s has a box of fade", who.c_str());
+        Fault(Ecs::ModelOf(object->m_entity) == object->m_worldModel, "%s: the model noted for its entity is the one the object shows", who.c_str());
         Fault(Ecs::BoxOf(object->m_entity, Ecs::BOX_FADE) == object->m_fade, "%s: the box of fade of its entity is the one the object points at", who.c_str());
     });
     Fault(Ecs::BoxCount(Ecs::BOX_FADE) == objects, "%u boxes of fade in the world for %u objects", Ecs::BoxCount(Ecs::BOX_FADE), objects);
