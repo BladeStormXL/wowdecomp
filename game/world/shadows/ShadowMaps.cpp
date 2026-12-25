@@ -72,13 +72,20 @@ const float s_steps[CShadowCache::NUM_MAPS] = { 0.0f, 2.0f, 4.0f, 16.0f };
 
 // The maps fitted to the view.
 
-/// Up to which distance along the view the third of four maps is read: as the middle band of the squares around the player.
+/// Up to which distance along the view a map alone is read, at least.
+const float ONLY_SPLIT = 55.0f;
+/// The third of four maps: as the middle band of the squares around the player.
 const float THIRD_SPLIT = 160.0f;
-/// And the second: as the nearest band, and never less than this many times the first split, which follows the camera.
-const float SECOND_SPLIT = 40.0f;
+/// And the second: where the width a soft edge has in the programs of the newer client, two texels, is that of its own pictures.
+/// Never less than this many times the first split, which follows the camera.
+const float SECOND_SPLIT = 55.0f;
 const float SECOND_SPLIT_RATIO = 1.6f;
-/// From this size of a map on, each of four maps ends as many times farther than the one before: a texel then grows by the
-/// same factor wherever two maps meet, and no map is coarser than the band of the squares it stands for.
+/// Two maps are mixed from this share of the distance on up to which the nearer one is read: as FITTED_MIX_FROM of the programs,
+/// the newer ones mix them later.
+const float MIX_FROM = 0.78f;
+/// From this size of a map on, each of four maps ends as many times farther than the one before, with the first where it is
+/// the least: a texel then grows by the same factor wherever two maps meet, and no map is coarser than the band of the squares
+/// it stands for.
 const uint32_t EVEN_SPLITS_SIZE = 4096;
 /// The first split holds the player: its distance from the camera and this much more, between these two, on steps.
 const float PLAYER_ROOM = 8.0f;
@@ -224,6 +231,12 @@ C3Vector s_lastView = C3Vector(0.0f, 0.0f, 0.0f);
 uint32_t s_generation;
 /// The interior map was cleared and nothing was drawn into it since.
 bool s_interiorClear;
+/// With maps fitted to the view: where the interior map is, and the half of its side, as for squares around the player.
+StaticMap s_interior;
+const float INTERIOR_RADIUS = 20.0f;
+/// The light the fitted maps are drawn along. The sun turns a little on each frame, and a map drawn each frame along another
+/// light would have its edges crawl: it waits until the sun has turned by SUN_STEP.
+C3Vector s_heldSun = C3Vector(0.0f, 0.0f, 0.0f);
 
 /// The squares of the maps fitted to the view, as the last plan gave them.
 struct Squares {
@@ -231,7 +244,7 @@ struct Squares {
     float radii[CShadowCache::NUM_MAPS] = {};
     float steps[CShadowCache::NUM_MAPS] = {};
     float slopes[CShadowCache::NUM_MAPS] = {};
-    /// Where each map is first read, along the view.
+    /// Where each map starts to be read, along the view.
     float nearest[CShadowCache::NUM_MAPS] = {};
     C3Vector centers[CShadowCache::NUM_MAPS];
     /// Of the plan, null without one.
@@ -323,6 +336,17 @@ Window FindWindow(const StaticMap& map, const C3Vector& pos) {
     const float x = floorf(std::clamp(Dot(offset, map.right) / map.texel, -limit, limit) + 0.5f);
     const float y = floorf(std::clamp(Dot(offset, map.up) / map.texel, -limit, limit) + 0.5f);
     return { static_cast<int32_t>(x), static_cast<int32_t>(y), map.anchor + map.right * (x * map.texel) + map.up * (y * map.texel), std::max(fabsf(x), fabsf(y)) };
+}
+
+/**
+ * The middle of a map to draw around a point, on the texels of the one before it for the edges of the shadows to stay where
+ * they are. The light may have turned a little since: the texels then turn around the middle of the map before.
+ *
+ * @param map  its axes, its light and its texels, and the middle of the map before it
+ */
+C3Vector FindAnchor(const StaticMap& map, const C3Vector& point) {
+    const C3Vector center = FindWindow(map, point).center;
+    return center + map.sunDir * Dot(point - center, map.sunDir);
 }
 
 /// Puts the window of a map around a point. @return its distance to the middle of the static map, in texels
@@ -732,20 +756,25 @@ void PlaceStatic(uint32_t index, StaticMap& next, const C3Vector& pos, const C3V
     const CShadowBand& band = Band(index);
     const float texel = 2.0f * band.m_radius / static_cast<float>(CShadowCache::s_shadowSize);
     const C3Vector middle = pos + heading * (AHEAD * CShadowCache::s_staticMargin * texel);
-
-    if (map.valid && map.sunDir == sunDir) {
-        // On the texels of the map before it, for the edges of the shadows to stay where they are.
-        const C3Vector center = FindWindow(map, middle).center;
-        next.anchor = center + sunDir * Dot(middle - center, sunDir);
-    } else {
-        next.anchor = middle;
-    }
+    const bool fitted = CShadowCache::IsFitted();
+    const C3Vector turn = sunDir - map.sunDir;
+    const bool isSameGrid = map.valid && (map.sunDir == sunDir || (fitted && Dot(turn, turn) <= SUN_JUMP * SUN_JUMP));
 
     next.sunDir = sunDir;
     next.radius = band.m_radius;
+    next.hint = fitted ? s_squares.down : band.m_dir;
+
+    if (isSameGrid && !fitted) {
+        next.anchor = FindAnchor(map, middle);
+        next.texel = texel;
+        SetAxes(next, next.hint);
+        return;
+    }
+
     next.texel = texel;
-    next.hint = CShadowCache::IsFitted() ? s_squares.down : band.m_dir;
     SetAxes(next, next.hint);
+    next.anchor = map.anchor;
+    next.anchor = isSameGrid ? FindAnchor(next, middle) : middle;
 }
 
 /// Puts a static map just drawn in the place of the one before.
@@ -754,7 +783,15 @@ void TakeStatic(Gathering& gathering, const C3Vector& pos) {
     std::swap(static_cast<StaticMap&>(map), gathering.map);
     map.stale = !map.departed.empty();
     Band(gathering.index).m_dir = map.hint;
-    PlaceWindow(map, pos);
+
+    if (IsKept(gathering.index)) {
+        PlaceWindow(map, pos);
+    } else {
+        // It was drawn itself, around its middle.
+        map.x = map.y = 0;
+        map.center = map.anchor;
+    }
+
     map.valid = true;
     memset(map.clean, 0, sizeof(map.clean));
     map.checked = World::s_m2Scene->m_time;
@@ -972,11 +1009,30 @@ void DrawMoving(CShadowCacheQueryData& data, uint32_t first) {
     }
 }
 
-/// The map of the units inside buildings, read with the matrix of the detail map.
+/// The map of the units inside buildings, read with the matrix of the detail map, or with its own beside fitted maps: those go
+/// with the camera, and stay where they are while nothing of the outside is seen.
 void DrawInterior(const C3Vector& pos) {
-    CShadowBand& band = CShadowCache::s_extDynShadow;
+    const bool fitted = CShadowCache::IsFitted();
+    CShadowBand& band = fitted ? CShadowCache::s_intSquare : CShadowCache::s_extDynShadow;
+    CGxTex* color = TextureGetGxTex(CShadowCache::s_extDynShadow.m_textures[0], 1, nullptr);
+    C3Vector middle = pos;
+
+    if (fitted) {
+        s_interior.sunDir = CShadowCache::s_sunDir;
+        s_interior.radius = INTERIOR_RADIUS;
+        s_interior.texel = 2.0f * INTERIOR_RADIUS / static_cast<float>(CShadowCache::s_shadowSize);
+        SetAxes(s_interior, s_interior.hint);
+        s_interior.anchor = (pos - s_interior.anchor).SquaredMag() > JUMP * JUMP ? pos : FindAnchor(s_interior, pos);
+        middle = s_interior.anchor;
+        band.m_lastPos = middle;
+        band.m_sunDir = s_interior.sunDir;
+        band.m_radius = INTERIOR_RADIUS;
+        band.m_dir = s_interior.hint;
+        CShadowQuery::s_slopeBias = 0.0f;
+    }
+
     CShadowCacheQueryData data;
-    SetFrustum(data, 0, pos, band.m_radius, band.m_dir);
+    SetFrustum(data, 0, middle, band.m_radius, band.m_dir);
     CShadowCache::s_extDynShadowCullRect = data.m_cullRects[0];
     data.m_queryFlags[0] = CShadowCacheQueryData::QUERY_UNITS | CShadowCacheQueryData::QUERY_INTERIOR;
     data.m_lastBand = 0;
@@ -986,8 +1042,7 @@ void DrawInterior(const C3Vector& pos) {
     const bool empty = !buffers.m_untextured.m_count && !buffers.m_textured.m_count;
 
     if (!empty || !s_interiorClear) {
-        CShadowQuery::s_slopeBias = s_squares.slopes[0];
-        CShadowQuery::RenderCallback(data, 0, TextureGetGxTex(band.m_textures[0], 1, nullptr), TextureGetGxTex(CShadowCache::s_intDynShadow, 1, nullptr), band.m_dir);
+        CShadowQuery::RenderCallback(data, 0, color, TextureGetGxTex(CShadowCache::s_intDynShadow, 1, nullptr), band.m_dir);
         s_interiorClear = empty;
     }
 }
@@ -1249,19 +1304,26 @@ bool PlanSquares(const C3Vector& viewer, FrameState& frame, bool jump) {
     values.snap = false;
     const float firstSplit = FirstSplit((viewer - eye).Mag());
     const float reach = std::max(CShadowCache::s_fit.reach, firstSplit);
+    // Up to where each map is read. The far ones have many casters, and one whose square changes is drawn whole at once: where
+    // they end does not follow the camera.
+    float ends[CShadowCache::NUM_MAPS] = { count == 1 ? std::max(ONLY_SPLIT, firstSplit * SECOND_SPLIT_RATIO) : firstSplit };
 
     if (count == CShadowCache::NUM_MAPS) {
-        if (CShadowCache::s_shadowSize >= EVEN_SPLITS_SIZE) {
-            const float ratio = cbrtf(reach / firstSplit);
-            values.splits = { firstSplit, firstSplit * ratio, firstSplit * ratio * ratio, reach };
-        } else {
-            values.splits = { firstSplit, std::max(SECOND_SPLIT, firstSplit * SECOND_SPLIT_RATIO), THIRD_SPLIT, reach };
-        }
+        const bool even = CShadowCache::s_shadowSize >= EVEN_SPLITS_SIZE;
+        ends[2] = even ? cbrtf(LEAST_FIRST_SPLIT * reach * reach) : THIRD_SPLIT;
+        ends[1] = even ? sqrtf(firstSplit * ends[2]) : std::max(SECOND_SPLIT, firstSplit * SECOND_SPLIT_RATIO);
+        ends[3] = reach;
+        std::copy(std::begin(ends), std::end(ends), values.splits.begin());
     } else {
-        // Fewer maps: each as many times farther than the one before.
-        for (uint32_t i = 0; i < count; i++) {
-            values.splits[i] = i + 1 == count ? reach : firstSplit * powf(reach / firstSplit, static_cast<float>(i) / static_cast<float>(count - 1));
+        if (count > 1) {
+            ends[1] = sqrtf(LEAST_FIRST_SPLIT * reach);
+            ends[count - 1] = reach;
         }
+
+        // Whatever the number of maps, the plan takes four distances that grow. With two or three maps it reads the first and
+        // the last of them, with one the second.
+        const float ratio = cbrtf(reach / firstSplit);
+        values.splits = { firstSplit, count == 1 ? ends[0] : firstSplit * ratio, firstSplit * ratio * ratio, reach };
     }
 
     Modern::SunMaps plan;
@@ -1289,13 +1351,15 @@ bool PlanSquares(const C3Vector& viewer, FrameState& frame, bool jump) {
         // On the line of the light through the middle of the square, at the depth of the camera.
         C3Vector center = start + along * Dot(eye - start, along);
         float radius = map.halfSide;
+        float farthest = map.farthest;
         float step = 0.0f;
 
         if (i >= farMap && IsKept(i)) {
             // All that the view holds up to the end of the map, wherever the camera turns: its corners are the farthest. And the step.
-            step = FAR_STEPS[map.farthest < NEAR_SPLIT ? 0 : 1];
+            farthest = ends[i];
+            step = FAR_STEPS[farthest < NEAR_SPLIT ? 0 : 1];
             const float share = (i + 1 == count ? LAST_WHOLE_SHARE : 1.0f) - 2.0f * READ_TEXELS / size;
-            radius = (map.farthest * sqrtf(1.0f + corner) + step * sqrtf(3.0f)) / share;
+            radius = (farthest * sqrtf(1.0f + corner) + step * sqrtf(3.0f)) / share;
             center = C3Vector(floorf(eye.x / step) * step, floorf(eye.y / step) * step, floorf(eye.z / step) * step);
         }
 
@@ -1303,7 +1367,7 @@ bool PlanSquares(const C3Vector& viewer, FrameState& frame, bool jump) {
         s_squares.radii[i] = before >= radius && before * (1.0f - SAME_HALF_SIDE) <= radius ? before : radius * (1.0f + SAME_HALF_SIDE * 0.5f);
         s_squares.steps[i] = step;
         s_squares.slopes[i] = map.slopeBias;
-        s_squares.nearest[i] = map.nearest;
+        s_squares.nearest[i] = i ? CShadowCache::s_splits[i - 1] * MIX_FROM : 0.0f;
         frame.positions[i] = center;
         const C3Vector moved = center - s_squares.centers[i];
         frame.moves[i] = moved.Mag();
@@ -1312,7 +1376,7 @@ bool PlanSquares(const C3Vector& viewer, FrameState& frame, bool jump) {
 
         CShadowBand& band = Band(i);
         band.m_radius = s_squares.radii[i];
-        CShadowCache::s_splits[i] = map.farthest;
+        CShadowCache::s_splits[i] = farthest;
         CShadowCache::s_depthOffsets[i] = DEPTH_OFFSET + DEPTH_OFFSET_TEXELS * 2.0f * band.m_radius / size;
     }
 
@@ -1348,9 +1412,16 @@ void CShadowMaps::Update(const C3Vector& pos, BOOL useCullFrustum) {
     const C3Vector sunDir = CShadowCache::s_sunDir;
     const bool fitted = CShadowCache::IsFitted();
     const uint32_t count = MapCount();
+    const C3Vector turn = sunDir - s_heldSun;
+
+    if (!fitted || Dot(turn, turn) > SUN_STEP * SUN_STEP) {
+        s_heldSun = sunDir;
+    }
+
+    CShadowCache::s_sunDir = s_heldSun;
     FrameState frame;
     std::fill(std::begin(frame.positions), std::end(frame.positions), pos);
-    frame.sunDir = sunDir;
+    frame.sunDir = s_heldSun;
     frame.still = CWorldScene::s_activeWorldView == s_lastView;
     // Fitted maps go with the camera, the others with the viewer.
     C3Vector heading = fitted ? CWorldScene::s_activeWorldView - s_lastView : pos - s_lastPos;
@@ -1392,21 +1463,19 @@ void CShadowMaps::Update(const C3Vector& pos, BOOL useCullFrustum) {
         }
     }
 
-    bool planned = false;
-
-    if (fitted) {
-        planned = PlanSquares(pos, frame, jump);
-    } else {
+    if (!fitted) {
         s_squares = Squares();
         CShadowCache::s_extDynShadow.m_dir = C3Vector(1.0f, 0.0f, 0.0f);
+
+        if (!useCullFrustum) {
+            CShadowCache::s_extDynShadow.m_lastPos = pos;
+            CShadowCache::s_extDynShadow.m_sunDir = sunDir;
+        }
     }
 
-    if (!useCullFrustum || (fitted && !planned)) {
-        // Nothing of the exterior is seen: its maps stay as they are.
-        const C3Vector inside = planned ? frame.positions[0] : fitted ? CShadowCache::s_extDynShadow.m_lastPos : pos;
-        CShadowCache::s_extDynShadow.m_lastPos = inside;
-        CShadowCache::s_extDynShadow.m_sunDir = sunDir;
-        DrawInterior(inside);
+    // Nothing of the exterior is seen: its maps stay as they are, and what fitted ones are read with stays too.
+    if (!useCullFrustum || (fitted && !PlanSquares(pos, frame, jump))) {
+        DrawInterior(pos);
         CShadowCache::s_sunDir = sunDir;
         return;
     }
@@ -1431,7 +1500,7 @@ void CShadowMaps::Update(const C3Vector& pos, BOOL useCullFrustum) {
     }
 
     CShadowCache::s_sunDir = s_maps[0].sunDir;
-    DrawInterior(s_maps[0].center);
+    DrawInterior(fitted ? pos : s_maps[0].center);
 
     const int32_t flags = CShadowCacheQueryData::QUERY_UNITS | CShadowCacheQueryData::QUERY_WORLD_MASK;
     CShadowCacheQueryData detail;

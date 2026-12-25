@@ -81,8 +81,8 @@ void PutShadow(ShadowGpu shadow) {
     Put(shadow.rule);
     Put(shadow.fitted);
 
-    Put(shadow.softByDistance);
-    Put(shadow.softLeast);
+    Put(shadow.softRadius);
+    Put(shadow.spare);
 }
 
 void PutLight(LightGpu light) {

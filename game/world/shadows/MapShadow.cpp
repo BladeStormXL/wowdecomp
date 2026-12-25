@@ -100,7 +100,7 @@ void CShadowQuery::Initialize() {
 
     g_shadowFitView = CVar::Register("shadowFitView", "fit the shadow maps of the sun to what the camera sees, 0 for squares around the player", CVAR_FLAGS::CVAR_ARCHIVE, "1", nullptr, CATEGORY_GRAPHICS, false, nullptr, false);
     g_shadowMaps = CVar::Register("shadowMaps", "the most shadow maps of the sun fitted to the view (1-4)", CVAR_FLAGS::CVAR_ARCHIVE, "4", nullptr, CATEGORY_GRAPHICS, false, nullptr, false);
-    g_shadowTextureSize = CVar::Register("shadowTextureSize", "the most texels on a side of a shadow map of the sun fitted to the view (256-4096)", CVAR_FLAGS::CVAR_ARCHIVE, "4096", nullptr, CATEGORY_GRAPHICS, false, nullptr, false);
+    g_shadowTextureSize = CVar::Register("shadowTextureSize", "the most texels on a side of a shadow map of the sun fitted to the view (256-4096)", CVAR_FLAGS::CVAR_ARCHIVE, "2048", nullptr, CATEGORY_GRAPHICS, false, nullptr, false);
     g_shadowSoft = CVar::Register("shadowSoft", "soft edges of the shadows of the sun (0-1)", CVAR_FLAGS::CVAR_ARCHIVE, "1", nullptr, CATEGORY_GRAPHICS, false, nullptr, false);
 
     CShadowCache::Initialize();
@@ -121,7 +121,9 @@ static ShadowFit FindFit() {
     const EShadowMode mode = CShadowCache::s_shadowMode;
     fit.on = g_shadowFitView->m_intValue != 0 && mode >= SHADOW_MEDIUM_HIGH;
     fit.maps = mode == SHADOW_MEDIUM_HIGH ? 3 : CShadowCache::NUM_MAPS;
-    // As the squares around the player have it at each level, and twice that at the highest.
+    // As the squares around the player have it at each level, and twice that at the highest where shadowTextureSize allows it. The
+    // programs of the newer client count the width of a soft edge in texels: at 2048 it is the one that client shows, 0.2 yards
+    // from 20 to 30 yards on, and at 4096 half of it, which draws every leaf on the ground.
     fit.size = mode >= SHADOW_VERY_HIGH ? 4096 : mode >= SHADOW_HIGH ? 2048 : 1024;
     fit.soft = mode > SHADOW_MEDIUM_HIGH;
     fit.blend = true;
@@ -239,7 +241,7 @@ void CShadowQuery::MatrixCallback(C3Vector& center, float radius, C44Matrix& mat
     matrix.d2 = depth.d2;
 
     // A fitted map is read with the depths it holds, which start at the near plane of the light.
-    if (CShadowCache::IsFitted()) {
+    if (CShadowCache::IsFitted() && band != CShadowCache::INTERIOR_BAND) {
         matrix.d2 = depth.d2 - (1.0f + CShadowCache::s_depthOffsets[band + 1]);
         return;
     }
@@ -419,7 +421,8 @@ void CShadowQuery::RenderCasters(CShadowCacheQueryData& data, int32_t band, CGxT
 
     g_theGxDevicePtr->RsPush();
     GxRsSet(GxRs_Culling, 0);
-    g_theGxDevicePtr->DeviceSetDepthSlopeBias(CShadowQuery::s_slopeBias);
+    // The last one of the fitted maps stays in s_slopeBias once they are no longer in use.
+    g_theGxDevicePtr->DeviceSetDepthSlopeBias(CShadowCache::IsFitted() ? CShadowQuery::s_slopeBias : 0.0f);
     CShaderEffect::SetTexMtx_Identity(0);
 
     C44Matrix projection;

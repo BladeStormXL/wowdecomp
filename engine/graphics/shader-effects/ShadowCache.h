@@ -110,6 +110,12 @@ class CShadowCache {
     static ShadowRenderCallback s_renderCallback;
     static EShadowMode s_shadowMode;
     static C4Vector s_shadowMatrices[12];
+    /// Fitted to the view: the square of the map of the interiors, around the player, and what it is read with. Otherwise it
+    /// is that of the detail map.
+    static CShadowBand s_intSquare;
+    static C4Vector s_intShadowMatrix[3];
+    /// The number of that square for the matrix callback.
+    static constexpr int32_t INTERIOR_BAND = -2;
     /// The number of shadow maps an exterior has: the detail map (s_extDynShadow), then the bands.
     static const uint32_t NUM_MAPS = 4;
     /// The last of them, drawn over several frames: each has a spare static map, to be drawn while the other is in use.

@@ -75,6 +75,10 @@ CShadowBand CShadowCache::s_extShadowBands[3];
 
 C4Vector CShadowCache::s_shadowMatrices[12];
 
+CShadowBand CShadowCache::s_intSquare;
+
+C4Vector CShadowCache::s_intShadowMatrix[3];
+
 HTEXTURE CShadowCache::s_staticShadows[CShadowCache::NUM_MAPS + CShadowCache::NUM_FAR_MAPS];
 
 uint32_t CShadowCache::s_staticMargin;
@@ -97,11 +101,15 @@ float CShadowCache::s_depthOffsets[CShadowCache::NUM_MAPS];
 
 /// The depths a map holds, from the near plane of the light at 1 to its far plane.
 static const float MAP_DEPTHS = 3999.0f;
+/// How far the game's own programs read around a place for a soft edge.
+static const float SOFT_RING_TEXELS = 2.0f;
 /// Maps larger than this are made only when the card has room for this many images of their size.
 static const uint32_t LARGE_MAP_SIZE = 2048;
 static const uint64_t LARGE_MAP_IMAGES = 10;
 /// The card did not take a target while the maps were larger than LARGE_MAP_SIZE: they stay at that size until the client ends.
 static bool s_largeMapsRefused = false;
+/// The size of the maps that were just given back, whose memory still counts as used while the new ones are made; 0 for none.
+static uint32_t s_replacedSize = 0;
 /// GxVideoMemory::targetsOffCard when the maps were made.
 static uint32_t s_targetsOffCard = 0;
 
@@ -344,6 +352,32 @@ void CShadowCache::InitPcfOffsets() {
     CShadowCache::s_pcfOffsets[7].w = 0.0f;
 }
 
+/**
+ * The points the game's own programs read around a place, eight of them of which some take every second one. The game's are a
+ * texel around it, to one side. For a soft edge of fitted maps they are a ring, twice as far.
+ */
+static const float* PcfOffsets() {
+    static C4Vector s_ring[8];
+
+    if (!CShadowCache::IsFitted() || !CShadowCache::s_fit.soft) {
+        return &CShadowCache::s_pcfOffsets[0].x;
+    }
+
+    const float texel = 1.0f / static_cast<float>(CShadowCache::s_shadowSize);
+
+    for (uint32_t i = 0; i < std::size(s_ring); i++) {
+        // Every second one is far out, a quarter of a turn after the one before. Those between them are half as far.
+        const float angle = 0.46f + static_cast<float>(i) * 0.7853982f;
+        const float reach = (i % 2 ? 0.5f : 1.0f) * SOFT_RING_TEXELS * texel;
+        s_ring[i].x = cosf(angle) * reach;
+        s_ring[i].y = sinf(angle) * reach;
+        s_ring[i].z = 0.0f;
+        s_ring[i].w = 0.0f;
+    }
+
+    return &s_ring[0].x;
+}
+
 void CShadowCache::SetShadowMapGenericGlobal() {
     if (CShadowCache::s_recreateTextures) {
         return;
@@ -357,7 +391,7 @@ void CShadowCache::SetShadowMapGenericGlobal() {
 
     GxShaderConstantsSet(GxSh_Vertex, 224, &CShadowCache::s_shadowMatrices[0].x, 12);
     GxShaderConstantsSet(GxSh_Pixel, 4, &CShadowCache::s_sunDirViewSpace.x, 1);
-    GxShaderConstantsSet(GxSh_Pixel, 5, &CShadowCache::s_pcfOffsets[0].x, 8);
+    GxShaderConstantsSet(GxSh_Pixel, 5, PcfOffsets(), 8);
 
     if (mode > SHADOW_MEDIUM) {
         CShadowBand* bands = CShadowCache::s_extShadowBands;
@@ -389,6 +423,11 @@ void CShadowCache::SetShadowMapGenericInterior(int32_t interior) {
         }
     }
 
+    if (CShadowCache::IsFitted()) {
+        // In the place of the first rows of SetShadowMapGenericGlobal.
+        GxShaderConstantsSet(GxSh_Vertex, 224, interior ? &CShadowCache::s_intShadowMatrix[0].x : &CShadowCache::s_shadowMatrices[0].x, 3);
+    }
+
     GxShaderConstantsSet(GxSh_Pixel, 3, &cutoffPlane->x, 1);
     g_theGxDevicePtr->RsSet(GxRs_Texture4, texture);
 }
@@ -405,7 +444,7 @@ void CShadowCache::SetShadowMapTerrain() {
     }
 
     GxShaderConstantsSet(GxSh_Vertex, 37, &CShadowCache::s_shadowMatrices[0].x, 12);
-    GxShaderConstantsSet(GxSh_Pixel, 3, &CShadowCache::s_pcfOffsets[0].x, 8);
+    GxShaderConstantsSet(GxSh_Pixel, 3, PcfOffsets(), 8);
     g_theGxDevicePtr->RsSet(GxRs_Texture5, TextureGetGxTex(CShadowCache::s_extDynShadow.m_textures[CShaderEffect::s_usePcfFiltering], 1, nullptr));
 
     if (mode > SHADOW_MEDIUM) {
@@ -430,7 +469,7 @@ void CShadowCache::SetShadowMapDetailDoodad() {
     GxShaderConstantsSet(GxSh_Vertex, 23, &CShadowCache::s_shadowMatrices[0].x, 12);
     GxShaderConstantsSet(GxSh_Pixel, 3, &CShadowCache::s_cutoffPlaneDefault.x, 1);
     GxShaderConstantsSet(GxSh_Pixel, 4, &CShadowCache::s_sunDirViewSpace.x, 1);
-    GxShaderConstantsSet(GxSh_Pixel, 5, &CShadowCache::s_pcfOffsets[0].x, 8);
+    GxShaderConstantsSet(GxSh_Pixel, 5, PcfOffsets(), 8);
     g_theGxDevicePtr->RsSet(GxRs_Texture4, TextureGetGxTex(CShadowCache::s_extDynShadow.m_textures[CShaderEffect::s_usePcfFiltering], 1, nullptr));
 
     if (mode > SHADOW_MEDIUM) {
@@ -633,6 +672,22 @@ void CShadowCache::RenderBands(CShadowCacheQueryData& data) {
     }
 }
 
+/// The three rows a place is read with, from the matrix of a map.
+static void PutRows(const C44Matrix& matrix, C4Vector* rows) {
+    rows[0].x = matrix.a0;
+    rows[0].y = matrix.b0;
+    rows[0].z = matrix.c0;
+    rows[0].w = matrix.d0;
+    rows[1].x = matrix.a1;
+    rows[1].y = matrix.b1;
+    rows[1].z = matrix.c1;
+    rows[1].w = matrix.d1;
+    rows[2].x = matrix.a2;
+    rows[2].y = matrix.b2;
+    rows[2].z = matrix.c2;
+    rows[2].w = matrix.d2;
+}
+
 void CShadowCache::PostUpdate() {
     if (!CShadowCache::s_matrixCallback || !CShadowCache::s_frustumCallback || !CShadowCache::s_queryCallback || !CShadowCache::s_renderCallback) {
         return;
@@ -656,19 +711,7 @@ void CShadowCache::PostUpdate() {
     CShadowCache::s_sunDir = CShadowCache::s_extDynShadow.m_sunDir;
     CShadowCache::s_matrixCallback(CShadowCache::s_extDynShadow.m_lastPos, CShadowCache::s_extDynShadow.m_radius, matrix, CShadowCache::s_extDynShadow.m_dir, -1);
     matrix = matrix * scale * translate;
-
-    CShadowCache::s_shadowMatrices[0].x = matrix.a0;
-    CShadowCache::s_shadowMatrices[0].y = matrix.b0;
-    CShadowCache::s_shadowMatrices[0].z = matrix.c0;
-    CShadowCache::s_shadowMatrices[0].w = matrix.d0;
-    CShadowCache::s_shadowMatrices[1].x = matrix.a1;
-    CShadowCache::s_shadowMatrices[1].y = matrix.b1;
-    CShadowCache::s_shadowMatrices[1].z = matrix.c1;
-    CShadowCache::s_shadowMatrices[1].w = matrix.d1;
-    CShadowCache::s_shadowMatrices[2].x = matrix.a2;
-    CShadowCache::s_shadowMatrices[2].y = matrix.b2;
-    CShadowCache::s_shadowMatrices[2].z = matrix.c2;
-    CShadowCache::s_shadowMatrices[2].w = matrix.d2;
+    PutRows(matrix, &CShadowCache::s_shadowMatrices[0]);
 
     for (int32_t i = 0; i < 3; i++) {
         CShadowBand& band = CShadowCache::s_extShadowBands[i];
@@ -676,19 +719,18 @@ void CShadowCache::PostUpdate() {
         CShadowCache::s_sunDir = band.m_sunDir;
         CShadowCache::s_matrixCallback(band.m_lastPos, band.m_radius, matrix, band.m_dir, i);
         matrix = matrix * scale * translate;
+        PutRows(matrix, &CShadowCache::s_shadowMatrices[3 + 3 * i]);
+    }
 
-        CShadowCache::s_shadowMatrices[3 + 3 * i].x = matrix.a0;
-        CShadowCache::s_shadowMatrices[3 + 3 * i].y = matrix.b0;
-        CShadowCache::s_shadowMatrices[3 + 3 * i].z = matrix.c0;
-        CShadowCache::s_shadowMatrices[3 + 3 * i].w = matrix.d0;
-        CShadowCache::s_shadowMatrices[4 + 3 * i].x = matrix.a1;
-        CShadowCache::s_shadowMatrices[4 + 3 * i].y = matrix.b1;
-        CShadowCache::s_shadowMatrices[4 + 3 * i].z = matrix.c1;
-        CShadowCache::s_shadowMatrices[4 + 3 * i].w = matrix.d1;
-        CShadowCache::s_shadowMatrices[5 + 3 * i].x = matrix.a2;
-        CShadowCache::s_shadowMatrices[5 + 3 * i].y = matrix.b2;
-        CShadowCache::s_shadowMatrices[5 + 3 * i].z = matrix.c2;
-        CShadowCache::s_shadowMatrices[5 + 3 * i].w = matrix.d2;
+    if (CShadowCache::IsFitted()) {
+        // As the squares around the player are read.
+        CShadowBand& inside = CShadowCache::s_intSquare;
+        scale = C44Matrix();
+        scale.Scale(C3Vector(1.0f, -1.0f, CShadowCache::s_shadowScale));
+        CShadowCache::s_sunDir = inside.m_sunDir;
+        CShadowCache::s_matrixCallback(inside.m_lastPos, inside.m_radius, matrix, inside.m_dir, INTERIOR_BAND);
+        matrix = matrix * scale * translate;
+        PutRows(matrix, CShadowCache::s_intShadowMatrix);
     }
 
     CShadowCache::s_sunDir = sunDir;
@@ -858,9 +900,11 @@ void CShadowCache::Init() {
         // colour target, and the layers the newer programs read them from.
         const GxVideoMemory& memory = g_theGxDevicePtr->m_videoMemory;
         const uint64_t side = CShadowCache::s_shadowSize;
-        const uint64_t needed = LARGE_MAP_IMAGES * side * side * sizeof(uint32_t);
+        const auto taken = [](uint64_t texels) { return LARGE_MAP_IMAGES * texels * texels * sizeof(uint32_t); };
+        // Maps of the same size were just there: there is room for them. Those of another size leave theirs.
+        const bool fits = !memory.budget || s_replacedSize == side || (!memory.isShort && memory.used + taken(side) <= memory.budget + std::min<uint64_t>(taken(s_replacedSize), memory.used));
 
-        if (side > LARGE_MAP_SIZE && (s_largeMapsRefused || (memory.budget && (memory.isShort || memory.used + needed > memory.budget)))) {
+        if (side > LARGE_MAP_SIZE && (s_largeMapsRefused || !fits)) {
             CShadowCache::s_shadowSize = LARGE_MAP_SIZE;
         }
 
@@ -972,8 +1016,10 @@ int32_t CShadowCache::Update(const C3Vector& pos, BOOL useCullFrustum) {
     uint32_t frame = 0;
 
     if (recreate) {
+        s_replacedSize = CShadowCache::s_extDynShadow.m_textures[1] ? CShadowCache::s_shadowSize : 0;
         CShadowCache::Destroy();
         CShadowCache::Init();
+        s_replacedSize = 0;
         recreate = 0;
         CShadowCache::s_recreateTextures = 0;
     }
