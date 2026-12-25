@@ -192,6 +192,7 @@ CM2Shared::CM2Shared(CM2Cache* cache) {
     this->m_fileNameWithoutPath = nullptr;
     this->m_previous = nullptr;
     this->m_next = nullptr;
+    this->m_pathHash = 0;
     this->m_fileNameHash = 0;
     this->m_textures = nullptr;
     this->m_textureCount = 0;
