@@ -345,17 +345,25 @@ bool Translate(std::span<const std::byte> program, const TranslateOptions& optio
 
     if (options.bonesApart && parts.stage == Stage::Vertex) {
         // The translator writes the record as a block at the place the records take; the bones are found through it.
-        const BonesSource sources[] = {
+        const BonesSource ofModel[] = {
             { MODEL_PLACES_REGISTER, MODEL_PLACES_HEADER_ROWS, RECORD_BONES_BYTE, RECORD_FIRST_BONES_BYTE, MODEL_ALONE_BONES_ROW },
             { MODEL_PREVIOUS_PLACES_REGISTER, 0, RECORD_PREVIOUS_BONES_BYTE, RECORD_PREVIOUS_FIRST_BONES_BYTE, MODEL_PREVIOUS_ALONE_BONES_ROW },
+        };
+        const BonesSource ofSunCaster[] = {
+            { SUN_CASTER_PLACES_REGISTER, SUN_CASTER_HEADER_ROWS, RECORD_BONES_BYTE, RECORD_FIRST_BONES_BYTE, SUN_CASTER_HEADER_ROWS },
         };
         BonesPlace bones;
         bones.set = RECORDS_SET;
         bones.binding = RecordsBinding(parts.stage);
-        bones.location = MODEL_BONES_LOCATION;
-        bones.matricesRegister = MODEL_PLACES_REGISTER;
-        bones.matricesRow = MODEL_MATRICES_ROW;
-        bones.sources = sources;
+        bones.location = options.sunCaster ? SUN_CASTER_BONES_LOCATION : MODEL_BONES_LOCATION;
+        bones.matricesRegister = options.sunCaster ? SUN_CASTER_PLACES_REGISTER : MODEL_PLACES_REGISTER;
+        bones.matricesRow = options.sunCaster ? SUN_CASTER_MATRICES_ROW : MODEL_MATRICES_ROW;
+
+        if (options.sunCaster) {
+            bones.sources = ofSunCaster;
+        } else {
+            bones.sources = ofModel;
+        }
 
         BonesResult apart;
 
