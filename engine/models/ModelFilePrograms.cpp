@@ -34,6 +34,8 @@ struct ModelFileBatch {
     /// How many bones a vertex of its section names, 4 at most, and whether none of them moves.
     uint8_t influences = 0;
     bool isStill = true;
+    /// Its vertices name the bones they follow: not so when all follow one bone that a vertex cannot name.
+    bool hasNamedBones = true;
     /// Its programs take the light of the first copy of a draw for all of them.
     bool lightIsOfDraw = false;
     /// Numbers of ModelData::textures, textureTransforms and textureWeights, or NONE: the textures in the order of the batch, the
@@ -73,6 +75,8 @@ struct Skinning {
     Modern::ModelVertices vertices = Modern::ModelVertices::OneBone;
     bool namesBones = false;
     uint16_t bone = 0;
+    /// False when the vertices would have to name a bone that they cannot.
+    bool isDrawable = true;
 };
 
 struct Part {
@@ -156,6 +160,7 @@ ModelFileBatch MakeBatch(const ModelData& data, const ModelSkin& skin, const Mod
     if (!influences) {
         isStill = IsStill(bones, section.bone);
         made.bone = section.bone;
+        made.hasNamedBones = section.bone < MODEL_NAMED_BONES;
     } else {
         std::array<bool, 256> seen = {};
         const size_t first = std::min<size_t>(section.firstVertex, vertices.size());
@@ -203,6 +208,7 @@ Skinning SkinningOf(const ModelFileSurfaces& file, uint32_t first, uint32_t last
     const ModelFileBatch& start = file.batches[first];
     bool isStill = true;
     bool followsOne = true;
+    bool hasNamedBones = true;
     uint32_t influences = 0;
 
     for (uint32_t i = first; i <= std::min<size_t>(last, file.batches.size() - 1); i++) {
@@ -210,11 +216,13 @@ Skinning SkinningOf(const ModelFileSurfaces& file, uint32_t first, uint32_t last
         isStill &= batch.isStill;
         followsOne &= !batch.influences && batch.bone == start.bone;
         influences = std::max<uint32_t>(influences, batch.influences);
+        hasNamedBones &= batch.hasNamedBones;
     }
 
     Skinning skinning;
     skinning.bone = start.bone;
     skinning.namesBones = !isStill && !followsOne;
+    skinning.isDrawable = !skinning.namesBones || hasNamedBones;
     skinning.vertices = skinning.namesBones && influences > 1 ? Modern::ModelVertices::FourBones : Modern::ModelVertices::OneBone;
     return skinning;
 }
@@ -600,7 +608,7 @@ bool ModelFilePrograms::Decide(const CM2Scene& scene, CM2Model& model) {
             }
 
             const Skinning skinning = SkinningOf(file, range.m_first, range.m_last);
-            const ModelRenderer::Kind joined = renderer->FindKind(file.batches[range.m_first].material, skinning.vertices, skinning.namesBones);
+            const ModelRenderer::Kind joined = skinning.isDrawable ? renderer->FindKind(file.batches[range.m_first].material, skinning.vertices, skinning.namesBones) : ModelRenderer::Kind::Never;
 
             if (joined == ModelRenderer::Kind::Never) {
                 kind = joined;
