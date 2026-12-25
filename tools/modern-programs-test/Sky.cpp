@@ -354,12 +354,12 @@ std::vector<float> Rising(uint32_t count) {
 
 void CheckMeshes() {
     // An eye at 0.6 has its horizon at the arc cosine of that, in half turns, and as wide as 0.8.
-    constexpr SkyShape SHAPE = { .domeSegments = 20, .cloudSegments = 12, .eye = 0.6f, .cloudReach = 0.4f };
+    constexpr SkyShape SHAPE = { .domeSegments = 20, .cloudSegments = 12, .eye = 0.6f };
     constexpr float HORIZON = 0.29516724f;
     constexpr float WIDTH = 0.8f;
     constexpr std::array<float, SKY_DOME_HEIGHTS> DOME = { 0.0f, 0.06f, 0.12f, 0.18f, 0.24f, HORIZON, 1.0f };
     constexpr std::array<float, 5> CLOUDS = { 0.0f, 0.07f, 0.14f, 0.21f, HORIZON };
-    constexpr std::array<float, 5> ALPHAS = { 1.0f, 1.0f, 0.75f, 0.5f, 0.0f };
+    constexpr std::array<SkyCloudRing, 5> RINGS = { { { 1.0f, 0.0f }, { 1.0f, 0.15f }, { 0.75f, 0.2f }, { 0.5f, 0.35f }, { 0.0f, 0.4f } } };
     constexpr uint32_t ROWS = CLOUDS.size();
     constexpr float NOT_A_NUMBER = std::numeric_limits<float>::quiet_NaN();
 
@@ -435,21 +435,32 @@ void CheckMeshes() {
         };
 
         const SkyLight light = SomeLight();
-        const std::vector<Vertex> vertices = ValuesOf<Vertex>(Filled(SkyCloudVertices(SHAPE, ROWS) * SKY_CLOUD_VERTEX_BYTES, [&](std::span<std::byte> to) { return FillSkyCloudVertices(SHAPE, light, ALPHAS, { 0.25f, 0.5f }, to); }, "the vertices of the clouds"));
+        const std::vector<Vertex> vertices = ValuesOf<Vertex>(Filled(SkyCloudVertices(SHAPE, ROWS) * SKY_CLOUD_VERTEX_BYTES, [&](std::span<std::byte> to) { return FillSkyCloudVertices(SHAPE, light, RINGS, { 0.25f, 0.5f }, to); }, "the vertices of the clouds"));
         Expect(vertices[0].colour.red == 0.81f && vertices[0].colour.alpha == 0.5f, "the clouds have their colour and their density");
 
         SkyLight linear = light;
         linear.linear = true;
-        const std::vector<Vertex> raised = ValuesOf<Vertex>(Filled(SkyCloudVertices(SHAPE, ROWS) * SKY_CLOUD_VERTEX_BYTES, [&](std::span<std::byte> to) { return FillSkyCloudVertices(SHAPE, linear, ALPHAS, {}, to); }, "the vertices of the clouds"));
+        const std::vector<Vertex> raised = ValuesOf<Vertex>(Filled(SkyCloudVertices(SHAPE, ROWS) * SKY_CLOUD_VERTEX_BYTES, [&](std::span<std::byte> to) { return FillSkyCloudVertices(SHAPE, linear, RINGS, {}, to); }, "the vertices of the clouds"));
         Expect(Near(std::pow(raised[0].colour.red, 2.2f), 0.81f) && Near(std::pow(raised[5].colour.blue, 2.2f), 0.83f) && raised[0].colour.alpha == 0.5f, "in linear light the program of the clouds raises their colour back to what was given");
         Expect(vertices[0].coordinates.x == 0.75f && vertices[0].coordinates.y == 1.0f, "the middle of the picture is over the eye, moved by the drift");
         Expect(vertices.back().colour.alpha == 0.0f && Near(vertices[1 + 2 * SHAPE.cloudSegments].colour.alpha, 0.5f * 0.5f), "each height of the clouds has its alpha");
 
         Bytes memory(SkyCloudVertices(SHAPE, ROWS) * SKY_CLOUD_VERTEX_BYTES);
-        const auto unseen = [&](std::vector<float> alphas) { return !FillSkyCloudVertices(SHAPE, light, alphas, {}, memory); };
+        const auto refusedRings = [&](const std::vector<SkyCloudRing>& rings) { return !FillSkyCloudVertices(SHAPE, light, rings, {}, memory); };
+        const auto unseen = [&](const std::vector<float>& alphas) {
+            std::vector<SkyCloudRing> rings;
+
+            for (const float alpha : alphas) {
+                rings.push_back({ alpha, 0.0f });
+            }
+
+            return refusedRings(rings);
+        };
         Expect(unseen({ 1.0f }) && unseen(Rising(SKY_MOST_CLOUD_ROWS + 1)) && unseen({ 1.0f, 1.5f }) && unseen({ 1.0f, -0.5f }) && unseen({ 1.0f, NOT_A_NUMBER }), "clouds are refused alphas that are no shares");
         Expect(Near(vertices[1 + 3 * SHAPE.cloudSegments].coordinates.y, 1.4f) && Near(vertices[1 + 3 * SHAPE.cloudSegments + SHAPE.cloudSegments / 4].coordinates.x, 1.15f),
-            "the picture reaches as far on the horizon as the shape says");
+            "the picture reaches as far on the horizon as its ring says");
+        Expect(Near(vertices[1].coordinates.y, 1.15f) && Near(vertices[1 + SHAPE.cloudSegments].coordinates.y, 1.2f) && Near(vertices[1 + 2 * SHAPE.cloudSegments].coordinates.y, 1.35f), "each height has the reach it was given");
+        Expect(refusedRings({ { 1.0f, 0.0f }, { 1.0f, NOT_A_NUMBER } }) && refusedRings({ { 1.0f, 0.0f }, { 1.0f, std::numeric_limits<float>::infinity() } }), "clouds are refused a reach that is no number");
     }
 
     // Another shape: the defaults, whose horizon is at a third.
@@ -469,13 +480,12 @@ void CheckMeshes() {
         std::vector<uint16_t> manyIndices(SkyDomeIndices({ .domeSegments = SKY_MOST_SEGMENTS + 1 }));
         const auto takes = [&](const SkyShape& shape) {
             return std::array{ MakeSkyDome(shape, LOWER, manyPlaces, manyIndices), MakeSkyBand(shape, manyPlaces, manyIndices), MakeSkyClouds(shape, CLOUDS, manyPlaces, manyIndices),
-                FillSkyDomeColours(shape, SomeLight(), memory), FillSkyBandColours(shape, SomeLight(), 1.0f, memory), FillSkyCloudVertices(shape, SomeLight(), ALPHAS, {}, memory) };
+                FillSkyDomeColours(shape, SomeLight(), memory), FillSkyBandColours(shape, SomeLight(), 1.0f, memory), FillSkyCloudVertices(shape, SomeLight(), RINGS, {}, memory) };
         };
         const auto refused = [&](const SkyShape& shape) { return takes(shape) == std::array{ false, false, false, false, false, false }; };
         Expect(takes({ .domeSegments = SKY_MOST_SEGMENTS, .cloudSegments = 3, .eye = 0.0f }) == std::array{ true, true, true, true, true, true }, "the bounds of a shape are taken");
-        Expect(refused({ .domeSegments = 0 }) && refused({ .cloudSegments = 0 }) && refused({ .cloudReach = std::numeric_limits<float>::infinity() })
-                && refused({ .domeSegments = 2 }) && refused({ .cloudSegments = SKY_MOST_SEGMENTS + 1 }) && refused({ .domeSegments = SKY_MOST_SEGMENTS + 1 }) && refused({ .eye = 0.95f }) && refused({ .eye = -0.1f })
-                && refused({ .eye = NOT_A_NUMBER }) && refused({ .cloudReach = NOT_A_NUMBER }),
+        Expect(refused({ .domeSegments = 0 }) && refused({ .cloudSegments = 0 }) && refused({ .domeSegments = 2 }) && refused({ .cloudSegments = SKY_MOST_SEGMENTS + 1 }) && refused({ .domeSegments = SKY_MOST_SEGMENTS + 1 }) && refused({ .eye = 0.95f }) && refused({ .eye = -0.1f })
+                && refused({ .eye = NOT_A_NUMBER }),
             "a shape out of its bounds is refused");
     }
 

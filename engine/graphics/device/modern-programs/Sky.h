@@ -289,9 +289,15 @@ struct SkyShape {
     uint32_t cloudSegments = 32;
     /// How far the eye is over the centre of the sphere, 0 to SKY_HIGHEST_EYE: the higher, the flatter the sky over it.
     float eye = 0.5f;
-    /// How far from its middle the picture of the clouds is read at their last height, in repeats of it: at 0.5 the whole
-    /// picture is seen, once.
-    float cloudReach = 0.5f;
+};
+
+/// What the caller chooses for a height of the clouds.
+struct SkyCloudRing {
+    /// How much of the clouds is seen there, 0 to 1.
+    float alpha = 1.0f;
+    /// How far from its middle the picture is read there, in repeats of it: with 0 at the top and 0.5 at the last height the
+    /// whole picture is seen, once. The way from one to the other is how the picture bends over the sky.
+    float reach = 0.0f;
 };
 
 /// The height of the horizon on the sphere: where it is as high as the eye.
@@ -370,16 +376,16 @@ bool MakeSkyClouds(const SkyShape& shape, std::span<const float> heights, std::s
 
 /**
  * What a frame gives the vertices of the clouds, SKY_CLOUD_VERTEX_BYTES each: the colour, and where the picture is read. The
- * programs move no picture, so the drift is in the coordinates. The picture lies flat over the eye: its middle at the
- * top, SkyShape::cloudReach at the last height, and each height as far from the middle as its number says.
+ * programs move no picture, so the drift is in the coordinates. The picture is read around its middle, on a circle for each
+ * height.
  *
- * @param alphas  one for each height given to MakeSkyClouds, 0 to 1: how much of the clouds is seen there
+ * @param rings  one for each height given to MakeSkyClouds
  * @param drift  how far the picture has moved, in repeats of it, along its two axes: speed times time, which the caller keeps
  *               in doubles and brings back to one repeat
- * @return false, with nothing written, for alphas that are too few, too many or not from 0 to 1, for a shape out of its
- *         bounds and for memory under SkyCloudVertices of them
+ * @return false, with nothing written, for rings that are too few or too many, for an alpha not from 0 to 1, for a
+ *         reach that is not finite, for a shape out of its bounds and for memory under SkyCloudVertices of them
  */
-bool FillSkyCloudVertices(const SkyShape& shape, const SkyLight& light, std::span<const float> alphas, Vector2 drift, std::span<std::byte> to);
+bool FillSkyCloudVertices(const SkyShape& shape, const SkyLight& light, std::span<const SkyCloudRing> rings, Vector2 drift, std::span<std::byte> to);
 
 /**
  * The four vertices of a sun or a moon, SKY_PLANET_VERTEX_BYTES each: place, colour, coordinates, at locations 0, 1 and 2.
