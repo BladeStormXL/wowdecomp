@@ -499,6 +499,9 @@ struct Asked {
     uint32_t withCollision = 0;
     uint32_t rays = 0;
     uint32_t hits = 0;
+    /// Sequences played once the file of their keys came, and the calls that said on which bone.
+    uint32_t late = 0;
+    uint32_t lateCalls = 0;
     /// The first that are wrong, and how.
     std::vector<std::string> wrong;
 
@@ -509,8 +512,8 @@ struct Asked {
     }
 
     void Print(const char* kind) const {
-        printf("%s: %u models moved, %u without bones, %u without sequences, %u with more than 256 bones (%u at most); %u with collision, %u of %u rays to their triangles hit\n", kind, this->models, this->withoutBones, this->withoutSequences,
-            this->manyBones, this->mostBones, this->withCollision, this->hits, this->rays);
+        printf("%s: %u models moved, %u without bones, %u without sequences, %u with more than 256 bones (%u at most); %u with collision, %u of %u rays to their triangles hit; %u late sequences played, %u said on which bone\n", kind, this->models, this->withoutBones, this->withoutSequences,
+            this->manyBones, this->mostBones, this->withCollision, this->hits, this->rays, this->late, this->lateCalls);
 
         for (const std::string& line : this->wrong) {
             printf("  WRONG: %s\n", line.c_str());
@@ -560,6 +563,61 @@ void SendRays(CM2Model& model, const ModelData& data, Asked& asked) {
         asked.rays++;
         asked.hits += hit == &model;
     }
+}
+
+/// Plays sequences whose keys are not there yet, on a bone the game knows by a number where there is one: once they come, the bone
+/// reports the one it plays, and what it played before is said to end on that bone.
+void PlayLate(CM2Model& model, const std::string& name, Asked& asked) {
+    constexpr uint32_t TIMES = 4;
+    constexpr uint32_t NOT_SAID = 0xFFFFFFFE;
+    const CM2Shared& shared = *model.m_shared;
+    const SkeletonData& skeleton = *shared.Model().skeleton;
+    uint32_t boneId = M2_KEY_BONE_NONE;
+
+    for (uint32_t i = 1; i < skeleton.bones.Count() && boneId == M2_KEY_BONE_NONE; i++) {
+        const uint32_t id = static_cast<uint32_t>(skeleton.bones.keyBone[i]);
+
+        if (id != M2_KEY_BONE_NONE && skeleton.bones.parent[i] != ModelBones::NO_PARENT && model.FindBone(id) == i) {
+            boneId = id;
+        }
+    }
+
+    static uint32_t s_said;
+    model.SetSequenceCallback([](CM2Model*, uint32_t bone, uint32_t, int32_t interrupted, uint32_t, uint64_t) { s_said = interrupted ? bone : s_said; }, 0);
+    const M2ModelBone& bone = model.m_bones[boneId == M2_KEY_BONE_NONE ? 0 : model.FindBone(boneId)];
+
+    for (uint32_t i = 0, played = 0; i < skeleton.sequences.size() && played < TIMES; i++) {
+        if (shared.GetKeysState(i) != ModelKeysState::Apart) {
+            continue;
+        }
+
+        const bool plays = bone.sequence.m_sequenceIndex != 0xFFFF && !bone.sequence.m_finished;
+        s_said = NOT_SAID;
+        model.SetBoneSequence(boneId, skeleton.sequences[i].id, skeleton.sequences[i].variation, 0, 1.0f, 1, 1);
+        Finish();
+
+        if (shared.GetKeysState(i) != ModelKeysState::Here) {
+            continue;
+        }
+
+        played++;
+        asked.late++;
+        const uint16_t now = bone.sequence.m_sequenceIndex;
+
+        if (now >= skeleton.sequences.size() || skeleton.sequences[now].id != bone.sequenceId || skeleton.sequences[now].variation != bone.variationIndex) {
+            asked.Wrong(name, "a bone reports another sequence than the late one it plays");
+        }
+
+        if (plays) {
+            asked.lateCalls += s_said != NOT_SAID;
+
+            if (s_said != boneId) {
+                asked.Wrong(name, "a late sequence says that what played before ends on another bone");
+            }
+        }
+    }
+
+    model.SetSequenceCallback(nullptr, 0);
 }
 
 /// All that moves, that culls and that collides, of each model of the list.
@@ -618,6 +676,7 @@ void MoveAll(const std::vector<std::string>& names) {
                 }
             }
 
+            PlayLate(*model, name, kind);
             TSGrowableArray<CFacet> facets;
             model->GetCollisionFacets(everywhere, C44Matrix(), facets);
 

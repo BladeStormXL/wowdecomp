@@ -494,8 +494,10 @@ void CM2Shared::LowPrioritySequenceLoadedCallback(void* param) {
         }
 
         CM2Model* model = playback->m_model;
+        // A model without bones plays on the one place it moves with.
+        const uint32_t boneId = playback->m_boneIndex < skeleton.bones.Count() ? static_cast<uint32_t>(skeleton.bones.keyBone[playback->m_boneIndex]) : M2_KEY_BONE_NONE;
 
-        if (model->OnSequenceInterrupted(skeleton.bones.keyBone[playback->m_boneIndex], playback->m_boneIndex)) {
+        if (model->OnSequenceInterrupted(boneId, playback->m_boneIndex)) {
             uint16_t boneIndex = playback->m_boneIndex;
             M2ModelBone* bone = &model->m_bones[boneIndex];
 
