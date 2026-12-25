@@ -28,6 +28,8 @@ add_library(ModernPrograms STATIC
     SpirvModule.h
     SpirvRecords.cpp
     SpirvRecords.h
+    SunMaps.cpp
+    SunMaps.h
     Translate.cpp
     Translate.h
 )

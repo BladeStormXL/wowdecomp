@@ -69,6 +69,14 @@ constexpr uint32_t MODEL_PREVIOUS_PLACES_REGISTER = 2;
 constexpr uint32_t MODEL_ALONE_BONES_ROW = 15;
 constexpr uint32_t MODEL_PREVIOUS_ALONE_BONES_ROW = 3;
 
+/// What TranslateOptions::sunCaster expects of the vertex program that draws a model with bones into a map of the sun: the
+/// input that names the bones of a vertex, the block of the places with the rows before its first copy, and the row that says
+/// how many matrices a copy has. Its programs that draw one copy alone start their bones at the same row.
+constexpr uint32_t SUN_CASTER_BONES_LOCATION = 2;
+constexpr uint32_t SUN_CASTER_PLACES_REGISTER = 0;
+constexpr uint32_t SUN_CASTER_HEADER_ROWS = 12;
+constexpr uint32_t SUN_CASTER_MATRICES_ROW = 11;
+
 /// The byte of the push constants that holds the number of a draw's first record, 4 bytes.
 constexpr uint32_t RECORD_NUMBER_PUSH_OFFSET = 0;
 /// The location on which the vertex stage hands the record number to the pixel stage.

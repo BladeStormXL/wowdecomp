@@ -21,11 +21,14 @@ struct TranslateOptions {
     /// expects is refused. Programs of other stages, and vertex programs without the input of the bones, are what they are
     /// without it.
     bool bonesApart = false;
+    /// With bonesApart: the program is one that draws into the maps of the sun, whose block of the places starts otherwise
+    /// (Layout.h). It reads the bones of this frame alone.
+    bool sunCaster = false;
 
     bool operator==(const TranslateOptions&) const = default;
 
     /// All the options in one number.
-    uint32_t Key() const { return static_cast<uint32_t>(this->form) | (this->bonesApart ? 0x100u : 0u); }
+    uint32_t Key() const { return static_cast<uint32_t>(this->form) | (this->bonesApart ? 0x100u : 0u) | (this->sunCaster ? 0x200u : 0u); }
 };
 
 /**

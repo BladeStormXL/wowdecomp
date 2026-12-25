@@ -14,6 +14,7 @@
 #include "engine/graphics/device/modern-programs/Ground.h"
 #include "engine/graphics/device/modern-programs/Model.h"
 #include "engine/graphics/device/modern-programs/Passes.h"
+#include "engine/graphics/device/modern-programs/SunMaps.h"
 #include "engine/graphics/device/modern-programs/Translate.h"
 #include "tools/modern-programs-test/Blocks.h"
 #include "tools/modern-programs-test/Test.h"
@@ -527,6 +528,7 @@ void CheckMask() {
     Expect(Near(ViewOf(flipped).tangentUp, 1.0f / 2.5f) && ViewOf(flipped).tangentAcross == 1.0f, "a matrix that flips, or has no width, divides by nothing");
 
     PassSettings settings;
+    settings.shadowSoft = false;
     SunShadows shadows;
     shadows.count = 3;
     shadows.size = 1024.0f;
@@ -699,6 +701,604 @@ void CheckLamps() {
     Expect(AddressAt(pixel, 8) == 0x6000 && AddressAt(pixel, 0) == UNREAD && ImageAt(pixel, 1) == 40 && ImageAt(pixel, 2) == 18 && SamplerAt(pixel, 0) == 19, "what a lamp reads");
     const Bytes vertex = Filled(RECORD_BYTES, [&](std::span<std::byte> to) { return FillLightImageVertexRecord(0x7000, UNREAD, to); }, "the vertex record of a lamp");
     Expect(AddressAt(vertex, 8) == 0x7000 && AddressAt(vertex, 0) == UNREAD, "the screen of the lamps in its record");
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// The maps of the sun
+// ---------------------------------------------------------------------------------------------------------------
+
+/// A view that turns about every axis, from an eye in ground space.
+Matrix TurnedView(double eyeX, double eyeY, double eyeZ, double heading, double pitch) {
+    const double forward[3] = { std::cos(pitch) * std::cos(heading), std::cos(pitch) * std::sin(heading), std::sin(pitch) };
+    const double right[3] = { std::sin(heading), -std::cos(heading), 0.0 };
+    const double up[3] = { right[1] * forward[2] - right[2] * forward[1], right[2] * forward[0] - right[0] * forward[2], right[0] * forward[1] - right[1] * forward[0] };
+    const double eye[3] = { eyeX, eyeY, eyeZ };
+    const double* axes[3] = { right, up, forward };
+    Matrix view;
+
+    for (uint32_t axis = 0; axis < 3; axis++) {
+        double move = 0.0;
+
+        for (uint32_t i = 0; i < 3; i++) {
+            view.m[i * 4 + axis] = static_cast<float>(axes[axis][i]);
+            move -= axes[axis][i] * eye[i];
+        }
+
+        view.m[12 + axis] = static_cast<float>(move);
+    }
+
+    return view;
+}
+
+/// A place through a matrix, with all the digits of a double.
+std::array<double, 3> Through(const Matrix& matrix, const std::array<double, 3>& place) {
+    std::array<double, 3> out = {};
+
+    for (uint32_t i = 0; i < 3; i++) {
+        out[i] = place[0] * matrix.m[i] + place[1] * matrix.m[4 + i] + place[2] * matrix.m[8 + i] + matrix.m[12 + i];
+    }
+
+    return out;
+}
+
+/// A place of view space in ground space, for a view that turns and moves.
+std::array<double, 3> ViewToGround(const Matrix& view, const std::array<double, 3>& place) {
+    std::array<double, 3> out = {};
+
+    for (uint32_t i = 0; i < 3; i++) {
+        for (uint32_t axis = 0; axis < 3; axis++) {
+            out[i] += static_cast<double>(view.m[i * 4 + axis]) * (place[axis] - view.m[12 + axis]);
+        }
+    }
+
+    return out;
+}
+
+bool AllFinite(const SunMaps& maps) {
+    for (uint32_t i = 0; i < maps.count; i++) {
+        const SunMap& map = maps.maps[i];
+
+        for (uint32_t n = 0; n < 16; n++) {
+            if (!std::isfinite(map.groundToMap.m[n]) || !std::isfinite(map.viewToMap.m[n])) {
+                return false;
+            }
+        }
+
+        if (!(map.halfSide > 0.0f) || !(map.texel > 0.0f) || !(map.depthRange > 0.0f) || !std::isfinite(map.halfSide) || !std::isfinite(map.depthRange)) {
+            return false;
+        }
+    }
+
+    return true;
+}
+
+/// The corners of the part of a view between two distances, each through the map: the farthest from the middle of the
+/// square, and the least and the most depth.
+struct Held {
+    double side = 0.0;
+    double least = 1.0e30;
+    double most = -1.0e30;
+};
+
+Held HeldCorners(const Matrix& view, const PassView& tangents, const SunMap& map) {
+    Held held;
+
+    for (const double depth : { static_cast<double>(map.nearest), static_cast<double>(map.farthest) }) {
+        for (const double across : { -1.0, 1.0 }) {
+            for (const double up : { -1.0, 1.0 }) {
+                const std::array<double, 3> at = Through(map.groundToMap, ViewToGround(view, { across * tangents.tangentAcross * depth, up * tangents.tangentUp * depth, depth }));
+                held.side = std::max({ held.side, std::abs(at[0]), std::abs(at[1]) });
+                held.least = std::min(held.least, at[2]);
+                held.most = std::max(held.most, at[2]);
+            }
+        }
+    }
+
+    return held;
+}
+
+void CheckSunMaps() {
+    const PassView tangents = { 0.9f, 0.5f };
+    SceneFrame frame = SomeFrame();
+    frame.frame.groundToView = TurnedView(310.5, -120.25, 44.0, 0.7, -0.3);
+    frame.frame.light.sunDirection = { -0.62f, -0.62f, -0.481f };
+    PassSettings settings;
+    const SunMapValues values;
+    SunMaps maps;
+    SunMapPicture picture;
+
+    // The picture.
+    Expect(DescribeSunMaps(settings, picture) && picture.size == 2048 && picture.layers == 4 && picture.format == SunMapFormat::Depth32 && picture.bytes == 64u << 20 && picture.neutral == 1.0f,
+        "the picture of the maps at the highest settings");
+    settings.shadowDepth16 = true;
+    settings.shadowTextureSize = 100;
+    settings.shadowMaps = 9;
+    Expect(DescribeSunMaps(settings, picture) && picture.size == SMALLEST_SHADOW_MAP && picture.layers == 4 && picture.format == SunMapFormat::Depth16 && picture.bytes == 256u * 256 * 4 * 2,
+        "the size and the number of the maps are held in their bounds");
+    settings.shadowTextureSize = 9999;
+    settings.shadowMaps = 0;
+    Expect(!DescribeSunMaps(settings, picture) && picture.bytes == 0 && !PlanSunMaps(frame, tangents, settings, values, {}, maps) && maps.count == 0 && maps.shadows.count == 0, "no map, no picture, no plan");
+    settings.shadowMaps = 3;
+    Expect(DescribeSunMaps(settings, picture) && picture.size == LARGEST_SHADOW_MAP && picture.layers == 3, "the largest map");
+    settings = {};
+
+    // The plan at the highest settings.
+    Expect(PlanSunMaps(frame, tangents, settings, values, {}, maps) && maps.count == 4 && maps.size == 2048 && maps.shadows.count == 4 && maps.shadows.size == 2048.0f && AllFinite(maps), "four maps");
+    Expect(maps.maps[0].farthest == 18.0f && maps.maps[1].farthest == 55.0f && maps.maps[2].farthest == 160.0f && maps.maps[3].farthest == 450.0f, "the splits of four maps");
+    Expect(maps.maps[0].nearest == 0.0f && Near(maps.maps[1].nearest, 18.0f * 0.95f) && Near(maps.maps[3].nearest, 160.0f * 0.95f), "a map starts where the one before is mixed with it");
+    Expect(Near(maps.along.x * maps.across.x + maps.along.y * maps.across.y + maps.along.z * maps.across.z, 0.0f) && Near(maps.along.x * maps.down.x + maps.along.y * maps.down.y + maps.along.z * maps.down.z, 0.0f)
+        && Near(maps.along.x, -0.62f / std::sqrt(0.62f * 0.62f * 2 + 0.481f * 0.481f)), "the axes of the maps");
+
+    for (uint32_t i = 0; i < maps.count; i++) {
+        const SunMap& map = maps.maps[i];
+        const Held held = HeldCorners(frame.frame.groundToView, tangents, map);
+        const bool last = i + 1 == maps.count;
+        // What the readers add: the move along the normal, then the points, the filter and the grid, in texels.
+        const double normal = 0.1 + 0.01 * map.farthest;
+        const double texels = (std::max(4.0 / (i + 1), 1.41421356) + 1.5) * 2.0 / 2048.0;
+        ExpectOf(held.side <= (last ? 0.8 : 1.0) - texels - normal / map.halfSide + 1.0e-5, "the square holds its part of the view with the margins of the readers", i);
+        ExpectOf(held.least >= (last ? 0.1 : 0.0) + normal / map.depthRange - 1.0e-5 && held.most <= (last ? 0.9 : 1.0) - normal / map.depthRange + 1.0e-5, "the depths hold its part of the view", i);
+        ExpectOf(held.least * map.depthRange >= values.casterReach - 1.0e-2, "what casts has its reach before the part of the view", i);
+        // The square is the ball around the part of the view, and these margins: no more, so that a texel is as small as it may be.
+        const double corner = 0.9 * 0.9 + 0.5 * 0.5;
+        const double middle = std::min<double>(map.farthest, (map.nearest + map.farthest) * 0.5 * (1.0 + corner));
+        const double ball = std::sqrt((map.farthest - middle) * (map.farthest - middle) + map.farthest * map.farthest * corner);
+        ExpectOf(std::abs(map.halfSide * ((last ? 0.8 : 1.0) - texels) - (ball + normal)) < 1.0e-4 * ball, "the square is the ball around its part of the view, and the margins", i);
+        ExpectOf(std::abs(map.depthRange * (last ? 0.9 : 1.0) - (2.0 * (ball + normal) + values.casterReach)) < 1.0e-4 * map.depthRange, "the depths are the ball, the reach and the fade", i);
+        ExpectOf(Near(map.texel * 2048.0f, 2.0f * map.halfSide) && map.covers && !map.given, "the texel of a map", i);
+        ExpectOf(SunMapCovers(frame, tangents, settings, map.groundToMap, i, maps.count, map.nearest, map.farthest), "a map of the plan covers", i);
+        // Not larger than it has to be by more than a fifth, the fade of the last one apart.
+        ExpectOf(held.side >= (last ? 0.8 : 1.0) * 0.55, "the square is not made for another view", i);
+
+        // The same map for those who draw into it and those who read it.
+        for (const std::array<double, 3>& inView : { std::array<double, 3>{ 0.0, 0.0, 1.0 }, std::array<double, 3>{ 3.0, -2.0, map.farthest }, std::array<double, 3>{ -7.5, 4.0, map.nearest + 1.0 } }) {
+            const std::array<double, 3> drawn = Through(map.groundToMap, ViewToGround(frame.frame.groundToView, inView));
+            const std::array<double, 3> read = Through(map.viewToMap, inView);
+            ExpectOf(std::abs(drawn[0] - read[0]) < 2.0e-5 && std::abs(drawn[1] - read[1]) < 2.0e-5 && std::abs(drawn[2] - read[2]) < 2.0e-5, "the readers and the draws have one map", i);
+        }
+
+        ExpectOf(maps.shadows.maps[i].fromView && maps.shadows.maps[i].viewToMap.m == map.viewToMap.m && maps.shadows.maps[i].toMap.m == map.groundToMap.m && maps.shadows.maps[i].farthest == map.farthest,
+            "the plan gives the readers its own numbers", i);
+    }
+
+    // One source: the mask and the batches that read the maps get the rows of the plan, as they are.
+    {
+        settings.shadowSoft = false;
+        Bytes mask(SHADOW_MASK_BYTES);
+        Bytes direct(SUN_SHADOWS_BYTES);
+        Expect(FillShadowMask(frame, settings, maps.shadows, mask) && FillSunShadows(frame, maps.shadows, direct) && std::equal(direct.begin(), direct.end(), mask.begin()), "the mask and the direct readers get the same maps");
+
+        for (uint32_t i = 0; i < maps.count; i++) {
+            const Matrix& m = maps.maps[i].viewToMap;
+
+            for (uint32_t row = 0; row < 3; row++) {
+                ExpectOf(RowIs(mask, 6 * i + row, m.m[row], m.m[4 + row], m.m[8 + row], m.m[12 + row]), "a row of the plan in the block of the mask", i * 4 + row);
+            }
+
+            ExpectOf(RowIs(mask, 6 * i + 3, 0.0f, 0.0f, 0.0f, 1.0f) && FloatAt(mask, 6 * i + 5, 0) == maps.maps[i].farthest && FloatAt(mask, 6 * i + 5, 1) == 2048.0f, "the split and the size of a map in the block", i);
+        }
+
+        // Without the numbers from the view, the block goes through ground space and lands within a hundredth of a texel here.
+        SunShadows through = maps.shadows;
+
+        for (SunShadows::Map& map : through.maps) {
+            map.fromView = false;
+        }
+
+        Bytes other(SUN_SHADOWS_BYTES);
+        Expect(FillSunShadows(frame, through, other), "the maps through ground space");
+
+        for (uint32_t row = 0; row < 3; row++) {
+            Expect(std::abs(FloatAt(other, row, 3) - FloatAt(direct, row, 3)) < 1.0e-5f && std::abs(FloatAt(other, row, 0) - FloatAt(direct, row, 0)) < 1.0e-6f, "both ways give the same map near the origin");
+        }
+
+        settings.shadowSoft = true;
+    }
+
+    // The 32 points of the mask, and the five.
+    {
+        Bytes soft(SHADOW_MASK_BYTES);
+        Expect(FillShadowMask(frame, settings, maps.shadows, soft) && WordAt(soft, 145 * ROW) == 32, "the mask reads 32 points at the highest settings");
+        std::set<std::pair<float, float>> points;
+        double sumX = 0.0;
+        double sumY = 0.0;
+        double farthest = 0.0;
+
+        for (uint32_t i = 0; i < 32; i++) {
+            const float x = FloatAt(soft, 30 + i / 2, (i % 2) * 2);
+            const float y = FloatAt(soft, 30 + i / 2, (i % 2) * 2 + 1);
+            points.insert({ x, y });
+            sumX += x;
+            sumY += y;
+            farthest = std::max(farthest, std::sqrt(static_cast<double>(x) * x + static_cast<double>(y) * y) * 2048.0);
+        }
+
+        Expect(points.size() == 32 && farthest <= 1.0 && farthest > 0.9 && std::abs(sumX) * 2048.0 < 2.0 && std::abs(sumY) * 2048.0 < 2.0, "32 points in a disc of one texel, around its middle");
+        settings.shadowSoft = false;
+        Bytes five(SHADOW_MASK_BYTES);
+        Expect(FillShadowMask(frame, settings, maps.shadows, five) && WordAt(five, 145 * ROW) == 5 && RowIs(five, 30, -1.0f / 2048, -1.0f / 2048, 1.0f / 2048, -1.0f / 2048) && RowsAreZero(five, 32, 45),
+            "the mask reads five points without the soft shadows");
+        settings.shadowSoft = true;
+    }
+
+    // Nothing crawls: while the eye moves and turns, a map keeps its size and moves by whole texels of the world.
+    {
+        uint32_t whole = 0;
+        uint32_t loose = 0;
+        SunMapValues unsnapped = values;
+        unsnapped.snap = false;
+
+        for (uint32_t step = 1; step <= 12; step++) {
+            SceneFrame moved = frame;
+            moved.frame.groundToView = TurnedView(310.5 + 0.173 * step, -120.25 - 0.081 * step, 44.0 + 0.05 * step, 0.7 + 0.011 * step, -0.3 + 0.004 * step);
+            SunMaps after;
+            SunMaps free;
+            Expect(PlanSunMaps(moved, tangents, settings, values, {}, after) && PlanSunMaps(moved, tangents, settings, unsnapped, {}, free), "the plan of a view that moved");
+
+            for (uint32_t i = 0; i < maps.count; i++) {
+                ExpectOf(after.maps[i].halfSide == maps.maps[i].halfSide && after.maps[i].groundToMap.m[0] == maps.maps[i].groundToMap.m[0] && after.maps[i].groundToMap.m[5] == maps.maps[i].groundToMap.m[5],
+                    "a map keeps its size and its turn while the eye moves and turns", i);
+
+                for (uint32_t side = 0; side < 2; side++) {
+                    const double texels = (static_cast<double>(after.maps[i].groundToMap.m[12 + side]) - maps.maps[i].groundToMap.m[12 + side]) * 1024.0;
+                    const double freeTexels = (static_cast<double>(free.maps[i].groundToMap.m[12 + side]) - maps.maps[i].groundToMap.m[12 + side]) * 1024.0;
+                    whole += std::abs(texels - std::round(texels)) < 0.02;
+                    loose += std::abs(freeTexels - std::round(freeTexels)) > 0.05;
+                    ExpectOf(std::abs(texels - std::round(texels)) < 0.02, "a map moves by whole texels", i);
+                }
+            }
+        }
+
+        Expect(whole == 12 * 4 * 2 && loose > 12 * 4, "without the grid the maps move by parts of a texel: the check sees it");
+    }
+
+    // The grid lies on the world: another origin for the same eye gives the same maps.
+    {
+        SceneFrame other = frame;
+        other.frame.origin = { 100.0f - 64.5f, 200.0f + 32.25f, 16.0f };
+        other.frame.groundToView = TurnedView(310.5 + 64.5, -120.25 - 32.25, 44.0 - 16.0, 0.7, -0.3);
+        SunMaps same;
+        Expect(PlanSunMaps(other, tangents, settings, values, {}, same), "the plan from another origin");
+
+        for (uint32_t i = 0; i < maps.count; i++) {
+            const std::array<double, 3> here = Through(maps.maps[i].groundToMap, { 300.0, -100.0, 40.0 });
+            const std::array<double, 3> there = Through(same.maps[i].groundToMap, { 300.0 + 64.5, -100.0 - 32.25, 40.0 - 16.0 });
+            // A hundredth of a texel, in the units of the map.
+            ExpectOf(std::abs(here[0] - there[0]) < 2.0e-5 && std::abs(here[1] - there[1]) < 2.0e-5 && std::abs(here[2] - there[2]) < 2.0e-5, "a change of origin moves no map", i);
+        }
+    }
+
+    // Far from the origin: the same eye and the same world, once with the origin at the eye, once 23 000 units away. What the
+    // readers get straight from the view stays the same; what goes through ground space does not.
+    {
+        SceneFrame nearby = frame;
+        SceneFrame distant = frame;
+        // A view along the world's x, as SomeFrame has it, so that the numbers of the far one are exact floats.
+        nearby.frame.groundToView.m = { 0.0f, 0.0f, 1.0f, 0.0f, -1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f };
+        nearby.frame.origin = { 16400.5f, -16380.25f, 100.375f };
+        distant.frame.groundToView.m = { 0.0f, 0.0f, 1.0f, 0.0f, -1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f, -16384.5f, -64.125f, -16384.25f, 1.0f };
+        distant.frame.origin = { 16.25f, 4.25f, 36.25f };
+        SunMaps exact;
+        SunMaps far;
+        Expect(PlanSunMaps(nearby, tangents, settings, values, {}, exact) && PlanSunMaps(distant, tangents, settings, values, {}, far), "the plans of an eye far from the origin");
+
+        const auto worst = [&](const Bytes& block, const Bytes& truth) {
+            double texels = 0.0;
+
+            for (uint32_t row = 0; row < 2; row++) {
+                texels = std::max(texels, std::abs(static_cast<double>(FloatAt(block, row, 3)) - FloatAt(truth, row, 3)) * 1024.0);
+            }
+
+            return texels;
+        };
+
+        Bytes truth(SUN_SHADOWS_BYTES);
+        Bytes straight(SUN_SHADOWS_BYTES);
+        Bytes through(SUN_SHADOWS_BYTES);
+        SunShadows ground = far.shadows;
+
+        for (SunShadows::Map& map : ground.maps) {
+            map.fromView = false;
+        }
+
+        Expect(FillSunShadows(nearby, exact.shadows, truth) && FillSunShadows(distant, far.shadows, straight) && FillSunShadows(distant, ground, through), "the blocks of an eye far from the origin");
+
+        // The product as floats make it, the order this replaced.
+        const Matrix& toMap = far.maps[0].groundToMap;
+        const Matrix& view = distant.frame.groundToView;
+        double floats = 0.0;
+
+        for (uint32_t row = 0; row < 2; row++) {
+            const float x = view.m[0] * toMap.m[row] + view.m[4] * toMap.m[4 + row] + view.m[8] * toMap.m[8 + row];
+            const float y = view.m[1] * toMap.m[row] + view.m[5] * toMap.m[4 + row] + view.m[9] * toMap.m[8 + row];
+            const float z = view.m[2] * toMap.m[row] + view.m[6] * toMap.m[4 + row] + view.m[10] * toMap.m[8 + row];
+            const float move = toMap.m[12 + row] - view.m[12] * x - view.m[13] * y - view.m[14] * z;
+            floats = std::max(floats, std::abs(static_cast<double>(move) - FloatAt(truth, row, 3)) * 1024.0);
+        }
+
+        printf("the nearest map of an eye 23 000 units from the origin, off by texels: straight from the view %.5f, through ground space %.5f, the same in floats %.5f\n", worst(straight, truth),
+            worst(through, truth), floats);
+        Expect(worst(straight, truth) < 0.002, "far from the origin the readers lose nothing");
+        Expect(worst(through, truth) <= floats + 1.0e-9 && worst(through, truth) < 0.25, "through ground space the readers lose what the floats of the map cost, no more");
+    }
+
+    // Fewer maps.
+    settings.shadowMaps = 1;
+    Expect(PlanSunMaps(frame, tangents, settings, values, {}, maps) && maps.count == 1 && maps.maps[0].farthest == 55.0f && HeldCorners(frame.frame.groundToView, tangents, maps.maps[0]).side <= 0.8, "one map reaches the second split and fades");
+    settings.shadowMaps = 2;
+    Expect(PlanSunMaps(frame, tangents, settings, values, {}, maps) && maps.count == 2 && maps.maps[0].farthest == 18.0f && maps.maps[1].farthest == 450.0f, "two maps");
+    settings.shadowMaps = 3;
+    Expect(PlanSunMaps(frame, tangents, settings, values, {}, maps) && maps.count == 3 && maps.maps[0].farthest == 18.0f && Near(maps.maps[1].farthest, 90.0f) && maps.maps[2].farthest == 450.0f, "three maps");
+    settings = {};
+
+    // Smaller maps, five points, no mixing: every square still holds its part.
+    for (const uint32_t size : { 256u, 512u, 1024u }) {
+        PassSettings low;
+        low.shadowTextureSize = size;
+        low.shadowSoft = size != 512;
+        low.shadowBlendCascades = size == 1024;
+        SunMaps small;
+        Expect(PlanSunMaps(frame, tangents, low, values, {}, small) && small.size == size && small.shadows.size == static_cast<float>(size), "the plan of smaller maps");
+
+        for (uint32_t i = 0; i < small.count; i++) {
+            ExpectOf(SunMapCovers(frame, tangents, low, small.maps[i].groundToMap, i, small.count, small.maps[i].nearest, small.maps[i].farthest), "a smaller map covers", size + i);
+            ExpectOf(low.shadowBlendCascades || i == 0 || small.maps[i].nearest == small.maps[i - 1].farthest, "without the mixing a map starts at the split before", size + i);
+        }
+    }
+
+    // Any sun, any view.
+    for (const Vector3& sun : { Vector3{ 0.0f, 0.0f, -1.0f }, Vector3{ 0.0f, 0.0f, 1.0f }, Vector3{ 1.0f, 0.0f, 0.0f }, Vector3{ 0.0f, -1.0f, 0.0f }, Vector3{ 3.0e-4f, 0.0f, -1.0f }, Vector3{ 0.0f, 300.0f, -400.0f } }) {
+        for (const PassView& wide : { PassView{ 0.9f, 0.5f }, PassView{ 1.0e-9f, 1.0e-9f }, PassView{ 1.0e9f, 1.0e9f }, PassView{ 30.0f, 1.0e-3f } }) {
+            SceneFrame any = frame;
+            any.frame.light.sunDirection = sun;
+            SunMaps made;
+            const bool planned = PlanSunMaps(any, wide, settings, values, {}, made) && made.count == 4 && AllFinite(made);
+            Expect(planned, "a plan of numbers for any sun and any view");
+
+            for (uint32_t i = 0; planned && i < made.count; i++) {
+                ExpectOf(SunMapCovers(any, wide, settings, made.maps[i].groundToMap, i, made.count, made.maps[i].nearest, made.maps[i].farthest), "a map covers for any sun and any view", i);
+            }
+        }
+    }
+
+    // What is no number, and what cannot be: no map, and false.
+    {
+        const float nan = std::numeric_limits<float>::quiet_NaN();
+        const float infinite = std::numeric_limits<float>::infinity();
+        const auto refused = [&](const SceneFrame& bad, const PassView& badView, const SunMapValues& badValues) {
+            SunMaps none;
+            none.count = 3;
+            none.shadows.count = 3;
+            return !PlanSunMaps(bad, badView, settings, badValues, {}, none) && none.count == 0 && none.shadows.count == 0;
+        };
+        SceneFrame bad = frame;
+        bad.frame.light.sunDirection = { 0.0f, 0.0f, 0.0f };
+        Expect(refused(bad, tangents, values), "no sun, no map");
+        bad.frame.light.sunDirection = { nan, 0.0f, -1.0f };
+        Expect(refused(bad, tangents, values), "a sun that is no number");
+        bad.frame.light.sunDirection = { infinite, 0.0f, -1.0f };
+        Expect(refused(bad, tangents, values), "a sun without an end");
+        bad = frame;
+        bad.frame.groundToView.m[13] = nan;
+        Expect(refused(bad, tangents, values), "a view that is no number");
+        bad = frame;
+        bad.frame.origin.x = infinite;
+        Expect(refused(bad, tangents, values), "an origin without an end");
+        Expect(refused(frame, { nan, 0.5f }, values) && refused(frame, { 0.9f, infinite }, values) && refused(frame, { 0.0f, 0.5f }, values) && refused(frame, { 0.9f, -0.5f }, values), "tangents that are none");
+        SunMapValues badValues;
+        badValues.splits = { 18.0f, 18.0f, 160.0f, 450.0f };
+        Expect(refused(frame, tangents, badValues), "splits that do not grow");
+        badValues.splits = { 0.0f, 18.0f, 160.0f, 450.0f };
+        Expect(refused(frame, tangents, badValues), "a split at the eye");
+        badValues.splits = { 18.0f, 55.0f, nan, 450.0f };
+        Expect(refused(frame, tangents, badValues), "a split that is no number");
+        badValues = {};
+        badValues.casterReach = nan;
+        Expect(refused(frame, tangents, badValues), "a reach that is no number");
+        badValues.casterReach = -50.0f;
+        SunMaps short_;
+        Expect(PlanSunMaps(frame, tangents, settings, badValues, {}, short_) && AllFinite(short_) && HeldCorners(frame.frame.groundToView, tangents, short_.maps[0]).least >= 0.0, "a reach under 0 is none");
+        Expect(!SunMapCovers(frame, { nan, 0.5f }, settings, short_.maps[0].groundToMap, 0, 4, 0.0f, 18.0f) && !SunMapCovers(frame, tangents, settings, short_.maps[0].groundToMap, 4, 4, 0.0f, 18.0f)
+            && !SunMapCovers(frame, tangents, settings, short_.maps[0].groundToMap, 0, 4, nan, 18.0f) && !SunMapCovers(frame, tangents, settings, short_.maps[0].groundToMap, 0, 4, 20.0f, 18.0f),
+            "what cannot be covered");
+    }
+
+    // A map of the caller: kept from a view a little away it still covers, and is read with its own numbers.
+    {
+        Expect(PlanSunMaps(frame, tangents, settings, values, {}, maps), "the plan again");
+        SceneFrame moved = frame;
+        moved.frame.groundToView = TurnedView(310.5 + 0.2, -120.25 + 0.1, 44.0, 0.7 + 0.003, -0.3);
+        std::array<OwnSunMap, 3> own;
+        own[2].given = true;
+        own[2].groundToMap = maps.maps[2].groundToMap;
+        own[2].farthest = 150.0f;
+        SunMaps kept;
+        Expect(PlanSunMaps(moved, tangents, settings, values, own, kept) && kept.count == 4 && kept.maps[2].given && kept.maps[2].covers && !kept.maps[1].given && !kept.maps[3].given, "a kept map that still covers");
+        Expect(kept.maps[2].farthest == 150.0f && kept.maps[2].groundToMap.m == maps.maps[2].groundToMap.m && Near(kept.maps[3].nearest, 150.0f * 0.95f) && Near(kept.maps[2].halfSide, maps.maps[2].halfSide)
+            && Near(kept.maps[2].depthRange, maps.maps[2].depthRange), "a kept map is taken as it is, with its split");
+
+        for (const std::array<double, 3>& inView : { std::array<double, 3>{ 0.0, 0.0, 60.0 }, std::array<double, 3>{ 30.0, -12.0, 150.0 } }) {
+            const std::array<double, 3> drawn = Through(kept.maps[2].groundToMap, ViewToGround(moved.frame.groundToView, inView));
+            const std::array<double, 3> read = Through(kept.maps[2].viewToMap, inView);
+            Expect(std::abs(drawn[0] - read[0]) < 2.0e-5 && std::abs(drawn[1] - read[1]) < 2.0e-5 && std::abs(drawn[2] - read[2]) < 2.0e-5, "a kept map is read where it was drawn");
+        }
+
+        // From much farther, or turned away, it no longer does.
+        moved.frame.groundToView = TurnedView(310.5 + 60.0, -120.25, 44.0, 0.7, -0.3);
+        Expect(PlanSunMaps(moved, tangents, settings, values, own, kept) && kept.maps[2].given && !kept.maps[2].covers, "a kept map the eye has left");
+        moved.frame.groundToView = TurnedView(310.5, -120.25, 44.0, 0.7 + 1.2, -0.3);
+        Expect(PlanSunMaps(moved, tangents, settings, values, own, kept) && !kept.maps[2].covers, "a kept map the eye has turned away from");
+        // A split under the one before is held above it.
+        own[2].farthest = 10.0f;
+        Expect(PlanSunMaps(frame, tangents, settings, values, own, kept) && kept.maps[2].farthest > kept.maps[1].farthest, "the split of a kept map is past the one before");
+        own[2].farthest = std::numeric_limits<float>::quiet_NaN();
+        Expect(!PlanSunMaps(frame, tangents, settings, values, own, kept) && kept.count == 0, "a kept map that is no number");
+
+        // The margins count: a square that holds the corners and nothing more does not cover.
+        Matrix tight = maps.maps[1].groundToMap;
+        const Held held = HeldCorners(frame.frame.groundToView, tangents, maps.maps[1]);
+
+        for (const uint32_t n : { 0u, 4u, 8u, 12u, 1u, 5u, 9u, 13u }) {
+            tight.m[n] = static_cast<float>(tight.m[n] / held.side * 0.9995);
+        }
+
+        Expect(!SunMapCovers(frame, tangents, settings, tight, 1, 4, maps.maps[1].nearest, maps.maps[1].farthest), "a square without the margins does not cover");
+        // The same square covers as any map but the last, and not as the last, which fades at its edges.
+        Expect(SunMapCovers(frame, tangents, settings, maps.maps[1].groundToMap, 1, 4, maps.maps[1].nearest, maps.maps[1].farthest)
+            && !SunMapCovers(frame, tangents, settings, maps.maps[1].groundToMap, 1, 2, maps.maps[1].nearest, maps.maps[1].farthest), "the last map needs the room of its fade");
+        Expect(SunMapNearest(settings, 0, 99.0f) == 0.0f && Near(SunMapNearest(settings, 2, 100.0f), 95.0f), "where a map is first read");
+    }
+}
+
+void CheckSunCasters() {
+    SceneFrame frame = SomeFrame();
+    frame.frame.groundToView = TurnedView(10.0, 20.0, 30.0, 0.4, -0.2);
+    const PassSettings settings;
+    SunMaps maps;
+    Expect(PlanSunMaps(frame, { 0.9f, 0.5f }, settings, {}, {}, maps), "a plan for what casts");
+    const SunMap& map = maps.maps[1];
+
+    // The programs by kind.
+    struct Pair {
+        SunCasterPlaces places;
+        uint32_t opaque;
+        uint32_t inputs;
+    };
+
+    for (const Pair& pair : { Pair{ SunCasterPlaces::One, 0, 1 }, Pair{ SunCasterPlaces::Numbered, 1, 2 }, Pair{ SunCasterPlaces::Copies, 8, 1 }, Pair{ SunCasterPlaces::CopiesOneBone, 24, 3 },
+             Pair{ SunCasterPlaces::CopiesFourBones, 40, 3 } }) {
+        for (const bool cut : { false, true }) {
+            for (const bool fading : { false, true }) {
+                SunCasterKind kind;
+                kind.places = pair.places;
+                kind.cover = cut ? SunCasterCover::CutOut : SunCasterCover::Opaque;
+                kind.fading = fading;
+                ProgramPair programs;
+                Expect(ChooseSunCasterPrograms(kind, programs) == SunCasterChoice::Chosen && programs.vertex == ProgramName{ "shadowmap", pair.opaque + (cut ? 4u : 0u), Stage::Vertex }
+                    && programs.pixel == ProgramName{ "shadowmapsl", (cut ? 1u : 0u) + (fading ? 2u : 0u), Stage::Pixel }, "the programs of a kind that casts");
+                std::array<SunCasterInput, MAX_SUN_CASTER_INPUTS> inputs;
+                const uint32_t count = ListSunCasterInputs(kind, inputs);
+                Expect(count == pair.inputs + (cut ? 1u : 0u) && inputs[0] == SunCasterInput::Place && (!cut || inputs[count - 1] == SunCasterInput::Coordinates), "the vertices of a kind that casts");
+                Expect(pair.inputs != 2 || inputs[1] == SunCasterInput::PlacementNumber, "the number of a placement comes after the place");
+                Expect(pair.inputs != 3 || (inputs[1] == SunCasterInput::Weights && inputs[SUN_CASTER_BONES_LOCATION] == SunCasterInput::Bones), "the bones are where the translation looks for them");
+                Expect(ListSunCasterInputs(kind, std::span<SunCasterInput>(inputs.data(), MAX_SUN_CASTER_INPUTS - 1)) == 0, "no list without room");
+            }
+        }
+    }
+
+    {
+        SunCasterKind kind;
+        ProgramPair programs = { { "x", 1, Stage::Vertex }, { "y", 2, Stage::Pixel } };
+        std::array<SunCasterInput, MAX_SUN_CASTER_INPUTS> inputs;
+        kind.cover = SunCasterCover::Blended;
+        Expect(ChooseSunCasterPrograms(kind, programs) == SunCasterChoice::Blended && programs == ProgramPair() && ListSunCasterInputs(kind, inputs) == 0, "a blended batch casts nothing");
+        kind.cover = SunCasterCover::CutOut;
+        kind.writesDepth = false;
+        Expect(ChooseSunCasterPrograms(kind, programs) == SunCasterChoice::NoDepth && programs == ProgramPair(), "a batch that writes no depth casts nothing");
+        kind.writesDepth = true;
+        kind.inView = true;
+        Expect(ChooseSunCasterPrograms(kind, programs) == SunCasterChoice::InView && programs == ProgramPair(), "vertices in view space have no program for the maps");
+    }
+
+    // The block: a vertex through its rows lands where the map says.
+    Matrix toGround;
+    toGround.m = { 0.0f, 2.0f, 0.0f, 0.0f, -2.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 2.0f, 0.0f, 15.0f, -4.0f, 6.5f, 1.0f };
+    const auto rowDot = [](const Bytes& block, size_t row, const std::array<double, 3>& place) { return FloatAt(block, row, 0) * place[0] + FloatAt(block, row, 1) * place[1] + FloatAt(block, row, 2) * place[2] + FloatAt(block, row, 3); };
+    const auto through = [&](const Bytes& block, size_t placement, const std::array<double, 3>& vertex) {
+        const std::array<double, 3> ground = { rowDot(block, placement, vertex), rowDot(block, placement + 1, vertex), rowDot(block, placement + 2, vertex) };
+        const std::array<double, 3> sun = { rowDot(block, 3, ground), rowDot(block, 4, ground), rowDot(block, 5, ground) };
+        return std::array<double, 3>{ rowDot(block, 6, sun), rowDot(block, 7, sun), rowDot(block, 8, sun) };
+    };
+    const auto lands = [&](const Bytes& block, size_t placement, const Matrix& placed) {
+        const std::array<double, 3> vertex = { 1.5, -0.5, 2.0 };
+        const std::array<double, 3> at = through(block, placement, vertex);
+        const std::array<double, 3> wanted = Through(map.groundToMap, Through(placed, vertex));
+        return std::abs(at[0] - wanted[0]) < 1.0e-4 && std::abs(at[1] - wanted[1]) < 1.0e-4 && std::abs(at[2] - wanted[2]) < 1.0e-4;
+    };
+
+    const Bytes one = Filled(SUN_CASTER_START_BYTES, [&](std::span<std::byte> to) { return FillSunCaster(map, toGround, to); }, "the block of what casts");
+    Expect(lands(one, 0, toGround) && RowIs(one, 9, 0.0f, 0.0f, 0.0f, 1.0f) && RowsAreZero(one, 10, 10) && WordAt(one, 11 * ROW) == 1, "a vertex lands in the map where the plan says");
+    Expect(Near(FloatAt(one, 3, 0) * FloatAt(one, 3, 0) + FloatAt(one, 3, 1) * FloatAt(one, 3, 1) + FloatAt(one, 3, 2) * FloatAt(one, 3, 2), 1.0f) && Near(FloatAt(one, 6, 0), 1.0f / map.halfSide)
+        && FloatAt(one, 6, 1) == 0.0f && FloatAt(one, 6, 3) == 0.0f && Near(FloatAt(one, 8, 2), 1.0f / map.depthRange), "the turn and the scale of the map are apart");
+    SunMap broken = map;
+    broken.groundToMap.m[0] = broken.groundToMap.m[4] = broken.groundToMap.m[8] = 0.0f;
+    Bytes refusedBlock(SUN_CASTER_START_BYTES, UNTOUCHED);
+    Expect(!FillSunCaster(broken, toGround, refusedBlock) && refusedBlock[0] == UNTOUCHED, "a map without a side fills no block");
+    broken = map;
+    broken.groundToMap.m[12] = std::numeric_limits<float>::quiet_NaN();
+    Expect(!FillSunCaster(broken, toGround, refusedBlock) && refusedBlock[0] == UNTOUCHED, "a map that is no number fills no block");
+
+    // Copies, without and with bones.
+    Matrix second = toGround;
+    second.m[12] = -40.0f;
+    const std::array<Matrix, 2> copies = { toGround, second };
+    std::array<ModelBone, 6> bones;
+
+    for (uint32_t i = 0; i < bones.size(); i++) {
+        bones[i].rows[3] = 1.0f + i;
+    }
+
+    Expect(SunCasterCopiesBytes(SunCasterPlaces::Copies, false, 2, 3) == 192 + 2 * 48 && SunCasterCopiesBytes(SunCasterPlaces::CopiesOneBone, false, 2, 3) == 192 + 2 * 4 * 48
+        && SunCasterCopiesBytes(SunCasterPlaces::CopiesFourBones, false, 2, 0) == 192 + 2 * 2 * 48 && SunCasterCopiesBytes(SunCasterPlaces::CopiesFourBones, true, 2, 3) == 192 + 2 * 48, "the size of the block of copies");
+    const Bytes plain = Filled(SunCasterCopiesBytes(SunCasterPlaces::Copies, false, 2, 0), [&](std::span<std::byte> to) { return FillSunCasterCopies(map, SunCasterPlaces::Copies, false, copies, 0, {}, to); },
+        "the block of copies without bones");
+    Expect(WordAt(plain, 11 * ROW) == 1 && lands(plain, 12, toGround) && lands(plain, 15, second), "a copy lands where its placement says");
+    const Bytes boned = Filled(SunCasterCopiesBytes(SunCasterPlaces::CopiesFourBones, false, 2, 3),
+        [&](std::span<std::byte> to) { return FillSunCasterCopies(map, SunCasterPlaces::CopiesFourBones, false, copies, 3, bones, to); }, "the block of copies with bones");
+    Expect(WordAt(boned, 11 * ROW) == 4 && lands(boned, 12, toGround) && lands(boned, 12 + 12, second) && FloatAt(boned, 15, 3) == 1.0f && FloatAt(boned, 21, 3) == 3.0f && FloatAt(boned, 27, 3) == 4.0f
+        && FloatAt(boned, 33, 3) == 6.0f, "the bones of a copy follow its placement");
+    const Bytes still = Filled(SunCasterCopiesBytes(SunCasterPlaces::CopiesOneBone, false, 2, 0),
+        [&](std::span<std::byte> to) { return FillSunCasterCopies(map, SunCasterPlaces::CopiesOneBone, false, copies, 0, {}, to); }, "the block of copies with no bone to give");
+    Expect(WordAt(still, 11 * ROW) == 2 && RowIs(still, 15, 1.0f, 0.0f, 0.0f, 0.0f) && RowIs(still, 16, 0.0f, 1.0f, 0.0f, 0.0f) && RowIs(still, 17, 0.0f, 0.0f, 1.0f, 0.0f) && lands(still, 18, second),
+        "a model without bones gets one that moves nothing");
+    const Bytes apart = Filled(SunCasterCopiesBytes(SunCasterPlaces::CopiesFourBones, true, 2, 3),
+        [&](std::span<std::byte> to) { return FillSunCasterCopies(map, SunCasterPlaces::CopiesFourBones, true, copies, 3, {}, to); }, "the block of copies with the bones apart");
+    Expect(WordAt(apart, 11 * ROW) == 1 && lands(apart, 15, second), "with the bones apart a copy has one matrix");
+
+    Bytes room(SUN_CASTER_START_BYTES + SUN_CASTER_MAX_MATRICES * SUN_CASTER_MATRIX_BYTES + 96, UNTOUCHED);
+    Expect(!FillSunCasterCopies(map, SunCasterPlaces::CopiesFourBones, true, copies, 3, bones, room) && !FillSunCasterCopies(map, SunCasterPlaces::CopiesFourBones, false, copies, 2, bones, room)
+        && !FillSunCasterCopies(map, SunCasterPlaces::Copies, false, copies, 3, bones, room) && !FillSunCasterCopies(map, SunCasterPlaces::One, false, copies, 0, {}, room)
+        && !FillSunCasterCopies(map, SunCasterPlaces::Copies, false, {}, 0, {}, room) && room[0] == UNTOUCHED, "bones that are not as many as said, and no copy");
+    const std::vector<Matrix> many(SUN_CASTER_MAX_MATRICES + 1);
+    Expect(!FillSunCasterCopies(map, SunCasterPlaces::Copies, false, many, 0, {}, room) && room[0] == UNTOUCHED
+        && FillSunCasterCopies(map, SunCasterPlaces::Copies, false, std::span<const Matrix>(many.data(), SUN_CASTER_MAX_MATRICES), 0, {}, room), "the most matrices a block holds");
+
+    const Bytes numbered = Filled(SUN_CASTER_PLACEMENT_BYTES, [&](std::span<std::byte> to) { return FillSunCasterPlacement(toGround, to); }, "a placement of the buffer");
+    Expect(RowIs(numbered, 0, 0.0f, -2.0f, 0.0f, 15.0f) && RowIs(numbered, 1, 2.0f, 0.0f, 0.0f, -4.0f) && RowIs(numbered, 2, 0.0f, 0.0f, 2.0f, 6.5f) && RowIs(numbered, 3, 0.0f, 0.0f, 0.0f, 1.0f), "the rows of a placement");
+
+    const Bytes fade = Filled(SUN_CASTER_FADE_BYTES, [](std::span<std::byte> to) { return FillSunCasterFade(0.25f, to); }, "the block of a batch that fades");
+    Bytes fadeMore(SUN_CASTER_FADE_BYTES);
+    Expect(RowIs(fade, 0, 0.25f, 0.0f, 0.0f, 0.0f) && FillSunCasterFade(7.0f, fadeMore) && FloatAt(fadeMore, 0, 0) == 1.0f && FillSunCasterFade(-1.0f, fadeMore) && FloatAt(fadeMore, 0, 0) == 0.0f
+        && FillSunCasterFade(std::numeric_limits<float>::quiet_NaN(), fadeMore) && FloatAt(fadeMore, 0, 0) == 1.0f, "the share that is drawn is held between 0 and 1");
+
+    // The records.
+    SunCasterBlocks blocks;
+    blocks.places = 0x3000;
+    blocks.unread = UNREAD;
+    const Bytes vertex = Filled(RECORD_BYTES, [&](std::span<std::byte> to) { return FillSunCasterVertexRecord(blocks, to); }, "the vertex record of what casts");
+    Expect(AddressAt(vertex, 0) == 0x3000 && AddressAt(vertex, 8) == UNREAD && AddressAt(vertex, RECORD_BONES_BYTE) == 0 && AddressAt(vertex, RECORD_FIRST_BONES_BYTE) == 0, "the places in the record");
+    blocks.bones = 0x8000;
+    blocks.firstBones = 0x9004;
+    Bytes withBones(RECORD_BYTES);
+    Expect(FillSunCasterVertexRecord(blocks, withBones) && AddressAt(withBones, RECORD_BONES_BYTE) == 0x8000 && AddressAt(withBones, RECORD_FIRST_BONES_BYTE) == 0x9004, "the bones apart in the record");
+    blocks.firstBones = 0;
+    Expect(!FillSunCasterVertexRecord(blocks, withBones), "the bones without their first ones");
+    blocks.firstBones = 0x9004;
+    blocks.bones = 0x8008;
+    Expect(!FillSunCasterVertexRecord(blocks, withBones), "bones at an address that is no multiple of 16");
+    blocks.bones = 0;
+    blocks.firstBones = 0;
+    const Bytes pixel = Filled(RECORD_BYTES, [&](std::span<std::byte> to) { return FillSunCasterPixelRecord(blocks, 77, 5, 10, to); }, "the pixel record of what casts");
+    Expect(ImageAt(pixel, 0) == 77 && ImageAt(pixel, 1) == 10 && SamplerAt(pixel, 0) == 5 && AddressAt(pixel, 8) == UNREAD, "the picture that cuts, in the record");
+    blocks.fade = 0x6000;
+    Bytes fading(RECORD_BYTES);
+    Expect(FillSunCasterPixelRecord(blocks, 77, 5, 10, fading) && AddressAt(fading, 8) == 0x6000 && AddressAt(fading, 0) == UNREAD, "the block of the fade in the record");
+
+    TranslateOptions options;
+    options.bonesApart = true;
+    TranslateOptions caster = options;
+    caster.sunCaster = true;
+    Expect(options.Key() != caster.Key() && !(options == caster), "a program translated for the maps is kept apart");
 }
 
 ModelKind ModelKindOf(uint16_t shader, ModelBlend blend, ModelVertices vertices) {
@@ -875,6 +1475,8 @@ uint32_t RunPassChecks() {
     CheckOcclusionBlock();
     CheckOcclusionRecords();
     CheckMask();
+    CheckSunMaps();
+    CheckSunCasters();
     CheckLamps();
     CheckPrepassChoice();
     return g_failures;
@@ -996,6 +1598,52 @@ uint32_t RunPassFolderChecks(const std::filesystem::path& folder, const Validato
 
     Expect(files.size() >= 10, "the pixel files of the cut out models are found");
 
+    // What casts into the maps of the sun: every kind has its pair, whose vertex program reads the block of the places and
+    // the vertices of the list, no more and no less, and whose pixel program reads the picture that cuts and the block of
+    // the fade where the kind has them.
+    std::set<uint32_t> casterVertices;
+    std::set<uint32_t> casterBones;
+
+    for (const SunCasterPlaces places : { SunCasterPlaces::One, SunCasterPlaces::Numbered, SunCasterPlaces::Copies, SunCasterPlaces::CopiesOneBone, SunCasterPlaces::CopiesFourBones }) {
+        for (const SunCasterCover cover : { SunCasterCover::Opaque, SunCasterCover::CutOut }) {
+            for (const bool fading : { false, true }) {
+                SunCasterKind kind;
+                kind.places = places;
+                kind.cover = cover;
+                kind.fading = fading;
+                ProgramPair programs;
+                ChooseSunCasterPrograms(kind, programs);
+                std::array<SunCasterInput, MAX_SUN_CASTER_INPUTS> inputs;
+                const uint32_t count = ListSunCasterInputs(kind, inputs);
+                std::set<uint32_t> vertex = { 0 };
+
+                for (uint32_t location = 0; location < count; location++) {
+                    vertex.insert(300 + location);
+                }
+
+                std::set<uint32_t> pixel;
+
+                if (cover == SunCasterCover::CutOut) {
+                    pixel = { 100, 200 };
+                }
+
+                if (fading) {
+                    pixel.insert(1);
+                }
+
+                wanted.push_back({ programs.vertex, vertex, vertex, places == SunCasterPlaces::Numbered, "a vertex program of what casts" });
+                wanted.push_back({ programs.pixel, pixel, pixel, false, "a pixel program of what casts" });
+                casterVertices.insert(programs.vertex.entry);
+
+                if (places == SunCasterPlaces::CopiesOneBone || places == SunCasterPlaces::CopiesFourBones) {
+                    casterBones.insert(programs.vertex.entry);
+                }
+            }
+        }
+    }
+
+    uint32_t castersApart = 0;
+
     std::set<std::pair<std::string_view, uint32_t>> found;
     std::set<uint32_t> capabilities;
     uint32_t checked = 0;
@@ -1013,6 +1661,42 @@ uint32_t RunPassFolderChecks(const std::filesystem::path& folder, const Validato
 
         if (!container.Open(bytes, nullptr)) {
             continue;
+        }
+
+        // The vertex programs of what casts, translated with the bones apart: those with bones read them through the record
+        // and no longer in their block, the others stay as they were.
+        if (SameName("shadowmap", name) && container.ProgramStage() == Stage::Vertex) {
+            for (const uint32_t entry : casterVertices) {
+                std::vector<std::byte> program;
+                Translation plain;
+                Translation apart;
+                TranslateOptions options;
+                options.bonesApart = true;
+                options.sunCaster = true;
+                std::string message;
+                const bool translated = container.Present(entry) && container.Program(entry, program, nullptr) && Translate(program, {}, plain, nullptr) && Translate(program, options, apart, &message);
+                ExpectOf(translated, "a vertex program of what casts translates with the bones apart", entry);
+
+                if (!translated) {
+                    printf("       %s\n", message.c_str());
+                    continue;
+                }
+
+                const bool bones = casterBones.count(entry) != 0;
+                ExpectOf(apart.readsBonesApart == bones && !apart.readsPreviousBonesApart && (bones || apart.spirv == plain.spirv), "only what casts with bones reads them apart", entry);
+                ExpectOf(!validator.Available() || validator.Validate(apart.spirv, message), "a program of what casts is valid with the bones apart", entry);
+                // The same vertices, and still the block: the placements stay in it.
+                const std::set<uint32_t> before = ReadsOf(plain.spirv, Stage::Vertex).places;
+                const std::set<uint32_t> after = ReadsOf(apart.spirv, Stage::Vertex).places;
+                ExpectOf(after.count(0) == 1 && std::set<uint32_t>(before.lower_bound(300), before.end()) == std::set<uint32_t>(after.lower_bound(300), after.end()),
+                    "the bones apart change no vertex of what casts and keep its block", entry);
+                // The layout of a model's block is another: these programs are refused with it, not read wrongly.
+                TranslateOptions model;
+                model.bonesApart = true;
+                Translation wrong;
+                ExpectOf(!bones || !Translate(program, model, wrong, nullptr), "what casts with bones is refused as a model of the colours", entry);
+                castersApart += bones;
+            }
         }
 
         std::set<uint32_t> done;
@@ -1086,6 +1770,7 @@ uint32_t RunPassFolderChecks(const std::filesystem::path& folder, const Validato
         }
     }
 
+    Expect(castersApart == 4, "the four vertex programs of what casts with bones are found");
     printf("pass programs of the folder: %u checked; capabilities:", checked);
 
     for (const uint32_t capability : capabilities) {
