@@ -82,6 +82,11 @@ struct ShadowFit {
     /// The readers take many points around a place, for a soft edge, and mix two maps where they meet.
     bool soft = false;
     bool blend = false;
+    /// How wide a soft edge is across the light, in yards, from a tenth of the shadow to nine tenths: the same whatever the map,
+    /// its size and the distance.
+    float softEdge = 0.0f;
+    /// That of a straight edge read in a disc of radius 1.
+    static constexpr float DISC_EDGE = 1.374f;
     /// The distance along the view at which the last map ends, in yards.
     float reach = 0.0f;
 
@@ -136,6 +141,9 @@ class CShadowCache {
     /// world, with depth maps and an update callback.
     static ShadowFit s_fit;
     static bool IsFitted();
+    /// The depth texture of a map of the outside, the one that is whole. One that is not in use is where the last one is, and has
+    /// none: it is that of the last one.
+    static HTEXTURE GetOutsideMap(uint32_t map);
     /// The update callback draws the maps: they are fitted to the view, or they have static ones.
     static bool UsesUpdateCallback();
     /// The maps in use, the smallest part of the world first. NUM_MAPS unless they are fitted to the view.

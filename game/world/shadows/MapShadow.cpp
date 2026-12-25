@@ -108,6 +108,10 @@ void CShadowQuery::Initialize() {
 
 /// Where the shadows of the sun end, in yards along the view: where the widest square around the player ends.
 static const float REACH = 640.0f;
+/// How wide a soft edge is in the pictures of the newer client, near and far casters alike (ShadowFit::softEdge).
+static const float SOFT_EDGE = 0.22f;
+/// How far around a place the programs read a fitted map, in texels: the widest of their rings, and the filter.
+static const float READ_TEXELS = 6.0f;
 
 /// What the level of the shadows gives of the maps fitted to the view, lowered by each setting of its own.
 static ShadowFit FindFit() {
@@ -137,6 +141,7 @@ static ShadowFit FindFit() {
     }
 
     fit.soft = fit.soft && g_shadowSoft->m_intValue != 0;
+    fit.softEdge = fit.soft ? SOFT_EDGE : 0.0f;
     fit.blend = !s_blend || s_blend->m_intValue != 0;
     return fit;
 }
@@ -303,6 +308,14 @@ void CShadowQuery::FrustumCallback(CFrustum& frustum, C44Matrix& matrix, const C
     CFrustum clip = CWorldScene::s_clipFrustum;
     clip.Transform(view * matrix);
     CAaBox box = CAaBox::Bounding(clip.corners, 8);
+
+    if (CShadowCache::IsFitted()) {
+        // What is seen at the edge is shaded from what is beside it too.
+        const float around = CShadowCache::s_fit.softEdge / (ShadowFit::DISC_EDGE * bounds[1]) + 2.0f * READ_TEXELS / static_cast<float>(CShadowCache::s_shadowSize);
+        box.b = box.b - C3Vector(around, around, 0.0f);
+        box.t = box.t + C3Vector(around, around, 0.0f);
+    }
+
     box.b = C3Vector::Max(box.b, C3Vector(-1.0f, -1.0f, -1.0f));
     box.b = C3Vector::Min(box.b, C3Vector(1.0f, 1.0f, 1.0f));
     box.t = C3Vector::Max(box.t, C3Vector(-1.0f, -1.0f, -1.0f));

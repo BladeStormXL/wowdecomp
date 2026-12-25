@@ -94,6 +94,11 @@ const float MOST_FIRST_SPLIT = 38.0f;
 const float FIRST_SPLIT_STEP = 5.0f;
 /// It comes down a step only when the player is this much inside the step below: a zoom that wavers changes nothing.
 const float FIRST_SPLIT_SLACK = 1.5f;
+/// A far map has room for a camera this far from the viewer, and for one farther by steps, up to the most a player zooms out. One
+/// even farther looks at something else: the far maps then go with it.
+const float CAMERA_ROOM = 30.0f;
+const float CAMERA_ROOM_STEP = 10.0f;
+const float MOST_CAMERA_ROOM = 60.0f;
 /// A far map moves by steps of this many yards: up to this split, and past it.
 const float NEAR_SPLIT = 300.0f;
 const float FAR_STEPS[2] = { 4.0f, 16.0f };
@@ -241,6 +246,8 @@ C3Vector s_heldSun = C3Vector(0.0f, 0.0f, 0.0f);
 /// The squares of the maps fitted to the view, as the last plan gave them.
 struct Squares {
     float firstSplit = 0.0f;
+    /// How far from the viewer the camera may be for the far maps to hold what it sees.
+    float room = 0.0f;
     float radii[CShadowCache::NUM_MAPS] = {};
     float steps[CShadowCache::NUM_MAPS] = {};
     float slopes[CShadowCache::NUM_MAPS] = {};
@@ -1269,10 +1276,12 @@ float FirstSplit(float zoom) {
  * Asks the plan of the maps of the sun for the squares of this frame, and gives them to the maps: where each is, how
  * wide, along which axes, up to where it is read, and the offsets of its readers.
  *
- * A near map takes the square of the plan. A far map takes a square of its own around the camera, wide enough to hold
- * its part of the view whichever way the camera looks: turning then never draws its many casters again.
+ * A near map takes the square of the plan. A far map takes a square of its own around the viewer, wide enough to hold its part
+ * of the view from wherever the camera is around it and whichever way it looks: neither a turn, nor a zoom, nor a wall that
+ * pushes the camera draws its many casters again.
  *
  * @param viewer  the player, or the camera without one
+ * @param jump    the viewer or the camera did not go where it is, it was put there: no map is ahead of another
  * @return false without a plan: no sun, or a view that is none. The maps stay where they were
  */
 bool PlanSquares(const C3Vector& viewer, FrameState& frame, bool jump) {
@@ -1302,7 +1311,8 @@ bool PlanSquares(const C3Vector& viewer, FrameState& frame, bool jump) {
     // The grid is that of the static maps, and of the map before for one that has none.
     Modern::SunMapValues values;
     values.snap = false;
-    const float firstSplit = FirstSplit((viewer - eye).Mag());
+    const float zoom = (viewer - eye).Mag();
+    const float firstSplit = FirstSplit(zoom);
     const float reach = std::max(CShadowCache::s_fit.reach, firstSplit);
     // Up to where each map is read. The far ones have many casters, and one whose square changes is drawn whole at once: where
     // they end does not follow the camera.
@@ -1341,6 +1351,10 @@ bool PlanSquares(const C3Vector& viewer, FrameState& frame, bool jump) {
         }
     }
 
+    // It does not shrink while the last map serves: a wall between the viewer and the camera comes and goes.
+    const bool isNearViewer = zoom <= MOST_CAMERA_ROOM;
+    const C3Vector middle = isNearViewer ? viewer : eye;
+    s_squares.room = std::max({ s_maps[count - 1].valid ? s_squares.room : 0.0f, CAMERA_ROOM, isNearViewer ? ceilf(zoom / CAMERA_ROOM_STEP) * CAMERA_ROOM_STEP : 0.0f });
     s_squares.firstSplit = firstSplit;
     s_squares.down = down;
     const float corner = seen.tangentAcross * seen.tangentAcross + seen.tangentUp * seen.tangentUp;
@@ -1355,12 +1369,12 @@ bool PlanSquares(const C3Vector& viewer, FrameState& frame, bool jump) {
         float step = 0.0f;
 
         if (i >= farMap && IsKept(i)) {
-            // All that the view holds up to the end of the map, wherever the camera turns: its corners are the farthest. And the step.
+            // All that the view holds up to the end of the map, wherever the camera is: its corners are the farthest. And the step.
             farthest = ends[i];
             step = FAR_STEPS[farthest < NEAR_SPLIT ? 0 : 1];
             const float share = (i + 1 == count ? LAST_WHOLE_SHARE : 1.0f) - 2.0f * READ_TEXELS / size;
-            radius = (farthest * sqrtf(1.0f + corner) + step * sqrtf(3.0f)) / share;
-            center = C3Vector(floorf(eye.x / step) * step, floorf(eye.y / step) * step, floorf(eye.z / step) * step);
+            radius = (farthest * sqrtf(1.0f + corner) + s_squares.room + step * sqrtf(3.0f)) / share;
+            center = C3Vector(floorf(middle.x / step) * step, floorf(middle.y / step) * step, floorf(middle.z / step) * step);
         }
 
         const float before = s_squares.radii[i];
@@ -1426,8 +1440,10 @@ void CShadowMaps::Update(const C3Vector& pos, BOOL useCullFrustum) {
     // Fitted maps go with the camera, the others with the viewer.
     C3Vector heading = fitted ? CWorldScene::s_activeWorldView - s_lastView : pos - s_lastPos;
     const float moved = heading.Mag();
-    const bool jump = moved > JUMP;
-    heading = moved > 0.0f && !jump ? heading * (1.0f / moved) : C3Vector(0.0f, 0.0f, 0.0f);
+    // A wall pulls the camera to the player at once, and a fast turn swings it: only the player tells a jump.
+    const bool jump = (pos - s_lastPos).Mag() > JUMP;
+    const bool isPut = jump || moved > JUMP;
+    heading = moved > 0.0f && !isPut ? heading * (1.0f / moved) : C3Vector(0.0f, 0.0f, 0.0f);
     std::fill(std::begin(frame.headings), std::end(frame.headings), heading);
     std::fill(std::begin(frame.moves), std::end(frame.moves), moved);
     s_lastView = CWorldScene::s_activeWorldView;
@@ -1474,7 +1490,7 @@ void CShadowMaps::Update(const C3Vector& pos, BOOL useCullFrustum) {
     }
 
     // Nothing of the exterior is seen: its maps stay as they are, and what fitted ones are read with stays too.
-    if (!useCullFrustum || (fitted && !PlanSquares(pos, frame, jump))) {
+    if (!useCullFrustum || (fitted && !PlanSquares(pos, frame, isPut))) {
         DrawInterior(pos);
         CShadowCache::s_sunDir = sunDir;
         return;

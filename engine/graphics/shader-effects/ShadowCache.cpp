@@ -172,6 +172,17 @@ bool CShadowCache::IsFitted() {
         && CShadowCache::s_updateCallback;
 }
 
+HTEXTURE CShadowCache::GetOutsideMap(uint32_t map) {
+    map = std::min(map, CShadowCache::s_mapCount - 1);
+
+    if (!map) {
+        return CShadowCache::s_extDynShadow.m_textures[CShaderEffect::s_usePcfFiltering];
+    }
+
+    const CShadowBand& band = CShadowCache::s_extShadowBands[map - 1];
+    return band.m_textures[band.m_current];
+}
+
 uint32_t CShadowCache::FirstFarMap() {
     const uint32_t count = CShadowCache::s_mapCount;
     const uint32_t first = count > CShadowCache::NUM_FAR_MAPS ? count - CShadowCache::NUM_FAR_MAPS : std::min(count, 1u);
@@ -394,10 +405,9 @@ void CShadowCache::SetShadowMapGenericGlobal() {
     GxShaderConstantsSet(GxSh_Pixel, 5, PcfOffsets(), 8);
 
     if (mode > SHADOW_MEDIUM) {
-        CShadowBand* bands = CShadowCache::s_extShadowBands;
-        g_theGxDevicePtr->RsSet(GxRs_Texture5, TextureGetGxTex(bands[0].m_textures[bands[0].m_current], 1, nullptr));
-        g_theGxDevicePtr->RsSet(GxRs_Texture6, TextureGetGxTex(bands[1].m_textures[bands[1].m_current], 1, nullptr));
-        g_theGxDevicePtr->RsSet(GxRs_Texture7, TextureGetGxTex(bands[2].m_textures[bands[2].m_current], 1, nullptr));
+        g_theGxDevicePtr->RsSet(GxRs_Texture5, TextureGetGxTex(CShadowCache::GetOutsideMap(1), 1, nullptr));
+        g_theGxDevicePtr->RsSet(GxRs_Texture6, TextureGetGxTex(CShadowCache::GetOutsideMap(2), 1, nullptr));
+        g_theGxDevicePtr->RsSet(GxRs_Texture7, TextureGetGxTex(CShadowCache::GetOutsideMap(3), 1, nullptr));
     }
 }
 
@@ -448,10 +458,9 @@ void CShadowCache::SetShadowMapTerrain() {
     g_theGxDevicePtr->RsSet(GxRs_Texture5, TextureGetGxTex(CShadowCache::s_extDynShadow.m_textures[CShaderEffect::s_usePcfFiltering], 1, nullptr));
 
     if (mode > SHADOW_MEDIUM) {
-        CShadowBand* bands = CShadowCache::s_extShadowBands;
-        g_theGxDevicePtr->RsSet(GxRs_Texture6, TextureGetGxTex(bands[0].m_textures[bands[0].m_current], 1, nullptr));
-        g_theGxDevicePtr->RsSet(GxRs_Texture7, TextureGetGxTex(bands[1].m_textures[bands[1].m_current], 1, nullptr));
-        g_theGxDevicePtr->RsSet(GxRs_Texture8, TextureGetGxTex(bands[2].m_textures[bands[2].m_current], 1, nullptr));
+        g_theGxDevicePtr->RsSet(GxRs_Texture6, TextureGetGxTex(CShadowCache::GetOutsideMap(1), 1, nullptr));
+        g_theGxDevicePtr->RsSet(GxRs_Texture7, TextureGetGxTex(CShadowCache::GetOutsideMap(2), 1, nullptr));
+        g_theGxDevicePtr->RsSet(GxRs_Texture8, TextureGetGxTex(CShadowCache::GetOutsideMap(3), 1, nullptr));
     }
 }
 
@@ -473,10 +482,9 @@ void CShadowCache::SetShadowMapDetailDoodad() {
     g_theGxDevicePtr->RsSet(GxRs_Texture4, TextureGetGxTex(CShadowCache::s_extDynShadow.m_textures[CShaderEffect::s_usePcfFiltering], 1, nullptr));
 
     if (mode > SHADOW_MEDIUM) {
-        CShadowBand* bands = CShadowCache::s_extShadowBands;
-        g_theGxDevicePtr->RsSet(GxRs_Texture5, TextureGetGxTex(bands[0].m_textures[bands[0].m_current], 1, nullptr));
-        g_theGxDevicePtr->RsSet(GxRs_Texture6, TextureGetGxTex(bands[1].m_textures[bands[1].m_current], 1, nullptr));
-        g_theGxDevicePtr->RsSet(GxRs_Texture7, TextureGetGxTex(bands[2].m_textures[bands[2].m_current], 1, nullptr));
+        g_theGxDevicePtr->RsSet(GxRs_Texture5, TextureGetGxTex(CShadowCache::GetOutsideMap(1), 1, nullptr));
+        g_theGxDevicePtr->RsSet(GxRs_Texture6, TextureGetGxTex(CShadowCache::GetOutsideMap(2), 1, nullptr));
+        g_theGxDevicePtr->RsSet(GxRs_Texture7, TextureGetGxTex(CShadowCache::GetOutsideMap(3), 1, nullptr));
     }
 }
 
@@ -978,7 +986,10 @@ void CShadowCache::Init() {
         if (CShadowCache::s_shadowMode > SHADOW_MEDIUM) {
             for (uint32_t i = 0; i < 3; i++) {
                 CShadowBand& band = CShadowCache::s_extShadowBands[i];
-                band.m_textures[0] = TextureCreate(GxTex_2d, size, size, 0, format, format, flags, nullptr, ShadowCacheTextureCallback, "ShadowCache", 0);
+
+                if (i + 1 < CShadowCache::s_mapCount) {
+                    band.m_textures[0] = TextureCreate(GxTex_2d, size, size, 0, format, format, flags, nullptr, ShadowCacheTextureCallback, "ShadowCache", 0);
+                }
 
                 if (CShadowCache::s_shadowMode < SHADOW_VERY_HIGH && !fitted) {
                     band.m_textures[1] = TextureCreate(GxTex_2d, size, size, 0, format, format, flags, nullptr, ShadowCacheTextureCallback, "ShadowCache", 0);

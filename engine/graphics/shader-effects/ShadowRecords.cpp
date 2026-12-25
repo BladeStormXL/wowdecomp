@@ -16,11 +16,6 @@ constexpr uint32_t ROWS = 3;
 /// In ShadowGpu::fitted, after the number of maps.
 constexpr uint32_t FITTED_SOFT = 8;
 constexpr uint32_t FITTED_MIX = 16;
-/// How wide a soft edge is across the light, in yards, from a tenth of the shadow to nine tenths, whatever the map, its size and
-/// the distance.
-constexpr float SOFT_EDGE = 0.22f;
-/// That of a straight edge read in a disc of radius 1.
-constexpr float DISC_EDGE = 1.374f;
 
 /**
  * The client has all of a shadow from the space of the camera. Each row, plane or direction there gives a number for a point:
@@ -75,16 +70,6 @@ void Between(const float* to, const float* from, float* between) {
     }
 }
 
-/// The texture of a map of the outside, the one that is whole.
-HTEXTURE OutsideMap(uint32_t map) {
-    if (!map) {
-        return CShadowCache::s_extDynShadow.m_textures[CShaderEffect::s_usePcfFiltering];
-    }
-
-    const CShadowBand& band = CShadowCache::s_extShadowBands[map - 1];
-    return band.m_textures[band.m_current];
-}
-
 } // namespace
 
 ShadowNumbers AddShadowRecords(WorldRenderer& renderer, const C44Matrix& view) {
@@ -124,14 +109,14 @@ ShadowNumbers AddShadowRecords(WorldRenderer& renderer, const C44Matrix& view) {
         inside.fitted = 1;
     }
 
-    outside.maps[0] = MapWord(renderer, OutsideMap(0));
+    outside.maps[0] = MapWord(renderer, CShadowCache::GetOutsideMap(0));
 
     if (fitted) {
         const ShadowFit& fit = CShadowCache::s_fit;
         outside.fitted = CShadowCache::s_mapCount | (fit.soft ? FITTED_SOFT : 0) | (fit.blend ? FITTED_MIX : 0);
         std::copy(std::begin(CShadowCache::s_splits), std::end(CShadowCache::s_splits), outside.cutoff);
 
-        outside.softRadius = SOFT_EDGE / DISC_EDGE;
+        outside.softRadius = fit.softEdge / ShadowFit::DISC_EDGE;
     }
 
     if (rule == GXVK_SHADOW_NEAR) {
@@ -139,7 +124,7 @@ ShadowNumbers AddShadowRecords(WorldRenderer& renderer, const C44Matrix& view) {
     } else {
         // The maps hold the buildings too, whose shadow falls at any height: nothing is cut.
         for (uint32_t i = 1; i < CShadowCache::NUM_MAPS; i++) {
-            outside.maps[i] = MapWord(renderer, OutsideMap(i));
+            outside.maps[i] = MapWord(renderer, CShadowCache::GetOutsideMap(i));
         }
     }
 
@@ -170,7 +155,7 @@ BuildingSunMaps FindSunMaps(const C44Matrix& view) {
     }
 
     for (uint32_t map = 0; map < sun.count; map++) {
-        const HTEXTURE texture = OutsideMap(map);
+        const HTEXTURE texture = CShadowCache::GetOutsideMap(map);
         sun.textures[map] = texture ? TextureGetGxTex(texture, 1, nullptr) : nullptr;
 
         for (uint32_t row = 0; row < ROWS; row++) {
