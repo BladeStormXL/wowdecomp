@@ -24,6 +24,7 @@
 #include "engine/graphics/device/modern-programs/ScreenFog.h"
 #include "engine/graphics/device/modern-programs/Sky.h"
 #include "engine/graphics/device/modern-programs/SunMaps.h"
+#include "engine/graphics/device/modern-programs/Water.h"
 #include "engine/graphics/device/modern-programs/Translate.h"
 #include "tools/modern-programs-test/Test.h"
 
@@ -394,6 +395,20 @@ void AskPasses(Names& names) {
 
     names.AddWithMotion(ShadowMaskPrograms(), NO_BONES);
     names.AddWithMotion(LightImagePrograms(), NO_BONES);
+}
+
+/// The water: every setting, levels past the highest too, against what a caller has.
+void AskWater(Names& names) {
+    for (uint32_t bits = 0; bits < 16; bits++) {
+        for (uint32_t levels = 0; levels < 6 * 6 * 5 * 5; levels++) {
+            const WaterSettings settings = { levels % 6, levels / 6 % 6, levels / 36 % 5, levels / 180 % 5 };
+            const WaterChoice choice = ChooseWater(settings, { Bit(bits, 0), Bit(bits, 1) }, Bit(bits, 2), Bit(bits, 3));
+
+            if (choice.drawn) {
+                names.AddWithMotion(choice.programs, NO_BONES);
+            }
+        }
+    }
 }
 
 /// The sky: every plan of every setting, with all a frame can have.
@@ -893,6 +908,7 @@ uint32_t RunListChecks() {
     AskPasses(g_names);
     AskFog(g_names);
     AskSky(g_names);
+    AskWater(g_names);
     printf("list: %.0f million programs asked of the functions that choose, in %.0f ms\n", static_cast<double>(g_names.asked) / 1e6, Milliseconds(start));
 
     for (const RecordForm form : FORMS) {
