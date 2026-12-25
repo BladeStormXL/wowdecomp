@@ -1243,7 +1243,16 @@ static void WriteDamagedArchive(const char* path) {
     }
 }
 
+// An error the client would show in a window, a failed assertion among them: said here, and the test is over.
+static int32_t STORMAPI ErrorEnds(uint32_t, const char* error, const char* file, int32_t line, const char* description) {
+    printf("  FAIL %s, %s line %d: %s\nRESULT FAIL: stopped by an error of the client\n", error, file ? file : "no file", line, description);
+    fflush(stdout);
+    TerminateProcess(GetCurrentProcess(), 3);
+    return 0;
+}
+
 int wmain(int argc, wchar_t** argv) {
+    SErrRegisterHandler(ErrorEnds);
     wchar_t self[MAX_PATH];
     GetModuleFileNameW(nullptr, self, MAX_PATH);
     s_folder = self;

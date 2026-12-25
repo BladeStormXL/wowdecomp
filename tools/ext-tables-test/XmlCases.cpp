@@ -33,6 +33,12 @@ static const ext_lua_api& s_lua = ExtensionTables::g_lua;
 // ---- The device
 
 struct SilentDevice : CGxDevice {
+    // Every device makes plain textures: the client counts on having one of each it asks for.
+    SilentDevice() {
+        this->m_caps.m_texTarget[GxTex_2d] = 1;
+        this->m_caps.m_texMaxSize[GxTex_2d] = 1024;
+    }
+
     void IRsSendToHw(EGxRenderState) override {}
     void* DeviceWindow() override { return nullptr; }
     void DeviceReadPixels(CiRect&, TSGrowableArray<CImVector>&) override {}
@@ -716,10 +722,9 @@ static void DestroyedCases() {
 
     Case("xml: a texture replaced during its load, the other one kept");
     {
-        // The value texture of a ColorSelect needs a device that makes textures.
         struct Place { const char* frame; const char* element; const char* methods; };
 
-        for (const Place& place : { Place{ "Button", "NormalTexture", "NormalTexture" }, Place{ "Button", "PushedTexture", "PushedTexture" }, Place{ "Button", "DisabledTexture", "DisabledTexture" }, Place{ "Button", "HighlightTexture", "HighlightTexture" }, Place{ "CheckButton", "CheckedTexture", "CheckedTexture" }, Place{ "CheckButton", "DisabledCheckedTexture", "DisabledCheckedTexture" }, Place{ "Slider", "ThumbTexture", "ThumbTexture" }, Place{ "StatusBar", "BarTexture", "StatusBarTexture" }, Place{ "ColorSelect", "ColorWheelTexture", "ColorWheelTexture" }, Place{ "ColorSelect", "ColorWheelThumbTexture", "ColorWheelThumbTexture" }, Place{ "ColorSelect", "ColorValueThumbTexture", "ColorValueThumbTexture" } }) {
+        for (const Place& place : { Place{ "Button", "NormalTexture", "NormalTexture" }, Place{ "Button", "PushedTexture", "PushedTexture" }, Place{ "Button", "DisabledTexture", "DisabledTexture" }, Place{ "Button", "HighlightTexture", "HighlightTexture" }, Place{ "CheckButton", "CheckedTexture", "CheckedTexture" }, Place{ "CheckButton", "DisabledCheckedTexture", "DisabledCheckedTexture" }, Place{ "Slider", "ThumbTexture", "ThumbTexture" }, Place{ "StatusBar", "BarTexture", "StatusBarTexture" }, Place{ "ColorSelect", "ColorWheelTexture", "ColorWheelTexture" }, Place{ "ColorSelect", "ColorWheelThumbTexture", "ColorWheelThumbTexture" }, Place{ "ColorSelect", "ColorValueTexture", "ColorValueTexture" }, Place{ "ColorSelect", "ColorValueThumbTexture", "ColorValueThumbTexture" } }) {
             for (uint32_t when = EXT_XML_BEFORE; when <= EXT_XML_WHOLE; when++) {
                 uint64_t dead = 0;
                 uint64_t other = 0;
