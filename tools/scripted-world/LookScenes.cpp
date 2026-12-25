@@ -737,8 +737,8 @@ static void SceneLooks(Script& script) {
     Step(script, 3000, "the friend draws its weapons", [] { Sheath(s_friend, 1); });
     Step(script, 3000, "the friend takes its bow", [] { Sheath(s_friend, 2); });
     Step(script, 3000, "the friend puts its weapons away", [] { Sheath(s_friend, 0); });
-    Step(script, 3000, "the server has the character draw its weapons", [] { Sheath(g_server.player, 1); });
-    Step(script, 3000, "the server has the character put them away", [] { Sheath(g_server.player, 0); });
+    // Not the character: what its client does when the server changes how it carries its weapons hangs on bytes beside
+    // the old value, which are not the same in two runs.
     Step(script, 3000, "the guard draws its weapons and goes out of range", [] {
         Sheath(s_guard, 1);
         Update().OutOfRange({ s_guard.guid }).Send();
