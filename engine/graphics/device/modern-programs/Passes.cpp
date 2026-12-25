@@ -279,10 +279,15 @@ bool IsMade(Picture picture, const PassSettings& settings, uint32_t width, uint3
         case Picture::ShadowMask:
             return NeedsShadowMask(settings, width, height);
         case Picture::LightImage:
+            return settings.localLights;
+        case Picture::FogGrid:
+        case Picture::FogGridKeptA:
+        case Picture::FogGridKeptB:
             break;
     }
 
-    return settings.localLights;
+    // Those of the fog are described apart.
+    return false;
 }
 
 uint64_t BytesOf(const PictureDescription& description) {
@@ -292,7 +297,7 @@ uint64_t BytesOf(const PictureDescription& description) {
         pixels += static_cast<uint64_t>(std::max(description.width >> level, 1u)) * std::max(description.height >> level, 1u);
     }
 
-    return pixels * description.layers * PictureFormatBytes(description.format);
+    return pixels * description.layers * description.depth * PictureFormatBytes(description.format);
 }
 
 Picture HalfDepth(uint32_t quarter) {
@@ -342,10 +347,13 @@ uint32_t ScaledSize(uint32_t screen, PictureScale scale) {
         case PictureScale::Half:
             return half;
         case PictureScale::Quarter:
+            return (half + 1) / 2;
+        case PictureScale::Own:
             break;
     }
 
-    return (half + 1) / 2;
+    // Not a size of the screen.
+    return 0;
 }
 
 PictureDescription DescribePicture(Picture picture, const PassSettings& settings) {
