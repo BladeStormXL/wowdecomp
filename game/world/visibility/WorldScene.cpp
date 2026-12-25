@@ -97,6 +97,7 @@
 #include "game/world/terrain/MapLowDetail.h"
 #include "game/world/buildings/MapObjGroup.h"
 #include "game/world/terrain/MapRenderChunk.h"
+#include "game/world/terrain/GroundDraw.h"
 #include "game/world/terrain/TerrainChunkNumbers.h"
 #include "game/world/weather/MapWeather.h"
 #include "game/world/liquid/Particulate.h"
@@ -2660,8 +2661,44 @@ void CWorldScene::RenderChunksSinglePass() {
     STORM_ASSERT(renderChunkNormalList.Head() == NULL);
 }
 
+/** Has a chunk drawn by RenderChunks: made ready, and put in the list of its layers. */
+static void AddRenderChunk(CMapChunk& chunk) {
+    chunk.PrepareBatch();
+    CMapRenderChunk* renderChunk = chunk.m_renderChunk;
+
+    if (!renderChunk) {
+        return;
+    }
+
+    uint32_t layerCount = (renderChunk->m_batchFlags & CMapRenderChunk::BATCH_FLAGS::BATCH_LAYER_TEXTURES_LOADED) ? renderChunk->m_nLayers : 0;
+    uint32_t variant = 0;
+
+    if (layerCount) {
+        uint32_t flags = renderChunk->m_layerFlags;
+        variant = (flags & CMapRenderChunk::RENDER_FLAGS::FLAG_UNLIT_LAYERS) ? ((flags & CMapRenderChunk::RENDER_FLAGS::FLAG_SPECULAR) | 2) >> 1 : (flags >> 1) & 2;
+    }
+
+#ifdef WOWDECOMP_DEBUG_FEATURES
+    // Debug feature: the zone display (debugZones). With Enable_ZoneBounds, a chunk outside the
+    // player's zone goes to render list 20, which CWorldScene::RenderChunksZoneDebug draws with
+    // CMapRenderChunk::RenderZoneDebug; the release build keeps that pass but never fills the list.
+    // 0.9.1 made the same test per chunk in CMapChunk::RenderLayers.
+    if ((CWorld::enables & Enables::Enable_ZoneBounds) && !ZoneDebugIsInCurrentZone(chunk.sphere.c.x, chunk.sphere.c.y)) {
+        CWorldScene::sortTable.visRenderChunkList[ZONE_DEBUG_RENDER_LIST][0].LinkToTail(renderChunk);
+        return;
+    }
+#endif
+
+    CWorldScene::sortTable.visRenderChunkList[layerCount][variant].LinkToTail(renderChunk);
+}
+
 void CWorldScene::RenderChunks() {
     PROFILE_ZONE_N("Terrain");
+
+    for (CMapChunk* chunk : GroundDraw::Draw()) {
+        AddRenderChunk(*chunk);
+    }
+
     g_theGxDevicePtr->RsPush();
     CMapRenderChunk::s_fogColor = *reinterpret_cast<CImVector*>(&g_theGxDevicePtr->m_appRenderStates[GxRs_FogColor].mValue.m_data.i[0]);
 
@@ -2718,6 +2755,9 @@ void CWorldScene::RenderChunks() {
     CWorldScene::RenderChunksSinglePass();
     CWorldScene::RenderChunksSolid();
     CWorldScene::RenderChunksZoneDebug();
+#ifdef WOWDECOMP_DEBUG_FEATURES
+    GroundDraw::CheckView();
+#endif
 
     for (int32_t i = 0; i < 5; i++) {
         g_theGxDevicePtr->m_xforms[i].Identity();
@@ -2987,30 +3027,12 @@ void CWorldScene::CullChunks(CSortEntry* sortEntry, uint32_t index) {
                 if (chunk->data->holes != TERRAIN_ALL_HOLES) {
                     CWorldScene::s_chunksRendered++;
                     TerrainChunkNumbers::InView(chunk->number);
-                    chunk->RenderPrep();
 
-                    CMapRenderChunk* renderChunk = chunk->m_renderChunk;
-
-                    if (renderChunk) {
-                        uint32_t layerCount = (renderChunk->m_batchFlags & CMapRenderChunk::BATCH_FLAGS::BATCH_LAYER_TEXTURES_LOADED) ? renderChunk->m_nLayers : 0;
-                        uint32_t variant = 0;
-
-                        if (layerCount) {
-                            uint32_t flags = renderChunk->m_layerFlags;
-                            variant = (flags & CMapRenderChunk::RENDER_FLAGS::FLAG_UNLIT_LAYERS) ? ((flags & CMapRenderChunk::RENDER_FLAGS::FLAG_SPECULAR) | 2) >> 1 : (flags >> 1) & 2;
-                        }
-
-#ifdef WOWDECOMP_DEBUG_FEATURES
-                        // Debug feature: the zone display (debugZones). With Enable_ZoneBounds, a chunk outside the
-                        // player's zone goes to render list 20, which CWorldScene::RenderChunksZoneDebug draws with
-                        // CMapRenderChunk::RenderZoneDebug; the release build keeps that pass but never fills the list.
-                        // 0.9.1 made the same test per chunk in CMapChunk::RenderLayers.
-                        if ((CWorld::enables & Enables::Enable_ZoneBounds) && !ZoneDebugIsInCurrentZone(chunk->sphere.c.x, chunk->sphere.c.y)) {
-                            CWorldScene::sortTable.visRenderChunkList[ZONE_DEBUG_RENDER_LIST][0].LinkToTail(chunk->m_renderChunk);
-                        } else
-#endif
-                        CWorldScene::sortTable.visRenderChunkList[layerCount][variant].LinkToTail(chunk->m_renderChunk);
+                    if (!GroundDraw::Keep(*chunk)) {
+                        AddRenderChunk(*chunk);
                     }
+
+                    chunk->PrepareDetailDoodads();
                 }
 
                 if (occlude) {
@@ -3192,6 +3214,7 @@ void CWorldScene::Render(const C3Vector& cameraPos, float time
     CWorldScene::s_unused_CD8774 = 0;
     CWorldScene::s_chunksRendered = 0;
     TerrainChunkNumbers::StartView();
+    GroundDraw::StartView();
     CWorldScene::nDoodadsRendered = 0;
     CWorldScene::s_unused_CD8624 = 0;
     CWorldScene::frustumStack[CWorldScene::frustumIndex].CalcPlanesFromCorners(CWorldScene::s_frustumCorners);

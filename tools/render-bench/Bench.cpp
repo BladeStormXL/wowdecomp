@@ -19,7 +19,6 @@
 #include "engine/ui/script/FrameScript.h"
 #include "engine/graphics/device/CGxDevice.h"
 #include "engine/graphics/device/Gx.h"
-#include "engine/graphics/device/GroundRenderer.h"
 #include "engine/graphics/device/GxPerf.h"
 #include "engine/graphics/device/WorldRenderer.h"
 #include "engine/graphics/util/GxuLight.h"
@@ -43,8 +42,10 @@
 #include "game/world/buildings/BuildingDraw.h"
 #include "game/world/WorldParam.h"
 #include "game/world/shadows/shadow.h"
+#include "game/world/terrain/GroundDraw.h"
 #include "game/app/WowSysMessageOutput.h"
 #include "tools/render-bench/Buildings.h"
+#include "tools/render-bench/ModelBatches.h"
 #include "tools/render-bench/ModelLoads.h"
 #include "tools/render-bench/ModelPoses.h"
 #include "tools/render-bench/Models.h"
@@ -124,7 +125,8 @@ static const char USAGE[] =
     "                     game, then pictures of them with those of its programs\n"
     "  -particles 2       compares the quads of all the emitters of each scene, after its picture\n"
     "  -plain <n>         each n-th emitter of the scenes has one colour in place of its texture\n"
-    "  -device 1          no scene: small drawings with one right answer for the depth bias and the occlusion queries\n"
+    "  -device 1          no scene: small drawings with one right answer for the depth bias, the buffers of a model and the\n"
+    "                     occlusion queries\n"
     "  -tables 1          no scene: prints what the client holds of the tables it reads as rows, from which files, and\n"
     "                     writes those files under <out>\\tables\n"
     "  -light-places <maps>  no scene: the light of ten places of each map at four hours, beside a second rule, written to\n"
@@ -144,6 +146,7 @@ static const char USAGE[] =
     "                     and all that is asked of it are written to model-poses.txt, to compare two builds\n"
     "  -groups <n>        no scene: each n-th model of the archives, three copies drawn in groups, compared with the same drawn one by\n"
     "                     one by the programs of the game; needs the debug features\n"
+    "  -decals 1          circles of selected units and footprints on the ground ahead of the camera of each scene\n"
     "  A scene: name map x y z yaw pitch time [weather=rain|snow|sand] [effect=<ID of ScreenEffect.dbc>]\n"
     "           [view=<left>,<right>,<bottom>,<top>]\n"
     "    map: its ID or its folder's name; yaw: degrees from north to west; pitch: degrees up; time: HH:MM\n"
@@ -167,6 +170,10 @@ static const char USAGE[] =
     "  is read again by all the threads of the processor at once; with 4 added, the files\n"
     "  kept for the damaged copies are written to the run folder. Exit code 4 for an unknown chunk, a difference\n"
     "  without a reason or an unsafe copy\n"
+    "RenderBench64 -data <Data folder> -model-batches 1|2|3|6 [-run <folder>]\n"
+    "  1: compares what each batch of the stock models is drawn with, from the client's own structures, with what the\n"
+    "  client draws today; 2: counts what the batches of the newer models ask for; 3: both; 6: 2 and the\n"
+    "  effects of each model. Exit code 4 for a difference\n"
     "RenderBench64 -data <Data folder> -buildings <seconds> [-run <folder>]\n"
     "  reads every building of the archives with the client's readers and prints the counts and the refusals, then\n"
     "  reads damaged copies of them for that many seconds; draws nothing. Exit code 4 when a file was refused\n"
@@ -183,7 +190,6 @@ static const char USAGE[] =
     "  can be repeated\n"
     "  -building-list <file>: more of them, one a line\n"
     "  -old-buildings 1: the newer buildings are drawn with the client's own programs, to compare\n"
-    "  -own-ground 1: so is the ground of the newer maps, even where the game has the programs of the newer client\n"
     "  -occlusion 0: nothing is left out because the ground or a hidden wall stands in front of it\n"
     "  -portals 0: the groups are drawn whatever the portals between them say; needs the debug features\n"
     "  -memory 1: prints the memory in use before each building is opened, and once the last is closed\n"
@@ -345,17 +351,20 @@ struct Options {
     /// Reads the models in place of drawing; seconds of damaged copies, and which versions (Models.h).
     int32_t models = -1;
     uint32_t modelKinds = 3;
+    /// Follows what the models are drawn with in place of drawing (ModelBatches.h): which versions; 0 for none.
+    uint32_t modelBatches = 0;
     /// Buildings drawn alone, in place of the scenes.
     std::vector<std::string> building;
     /// Buildings drawn alone from inside their first liquid.
     std::vector<std::string> buildingLiquid;
     int32_t oldBuildings = 0;
-    int32_t ownGround = 0;
     int32_t portals = 1;
     bool occlusion = true;
     int32_t memory = 0;
     int32_t firstSight = 0;
     int32_t unready = 0;
+    /// Circles and footprints on the ground of each scene.
+    int32_t decals = 0;
     /// Yards a second forward, left and up, degrees a second to the left.
     float move[4] = {};
 };
@@ -407,6 +416,9 @@ static WorldClouds s_clouds;
 /** Of the last frame, and since when there are some; 0 for none. */
 static UnreadyDraws s_unready;
 static double s_unreadyStart;
+/** How many chunks the renderer of the ground gave back in the last frame, and since when it is as many. */
+static uint32_t s_groundLeft;
+static double s_groundSince;
 /** Frames since the camera started to move. */
 static uint32_t s_moveFrames;
 static std::vector<Frame> s_frames;
@@ -553,6 +565,14 @@ static void WriteResults(const Scene& scene) {
     // Of the last frame.
     if (const ModelGroups::Counts& groups = ModelGroups::LastCounts(); groups.elements || groups.left) {
         printf("; %u batches of models in %u groups, %u of one, %u of these of joined parts; %u batches left to the game's programs", groups.elements, groups.groups, groups.alone, groups.joined, groups.left);
+    }
+
+    // Of the last frame too.
+    if (const GroundDraw::Counts& ground = GroundDraw::LastView(); ground.visible) {
+        printf("; ground: %u chunks in view, %u drawn from the card, %u given back, %u for the older drawing", ground.visible, ground.drawn, ground.left, ground.others);
+#ifdef WOWDECOMP_DEBUG_FEATURES
+        printf(", %u faults so far", GroundDraw::Faults());
+#endif
     }
 
     putchar('\n');
@@ -772,11 +792,8 @@ static void OpenScene() {
     }
 
     BuildingDraw::SetEnabled(!s_options.oldBuildings);
-
-    if (GroundRenderer* const ground = g_theGxDevicePtr->Ground()) {
-        ground->UseOwnPrograms(s_options.ownGround != 0);
-    }
     WorldSetPortals(s_options.portals);
+    WorldSetDecals(s_options.decals != 0);
     WorldSetOcclusion(s_options.occlusion);
     const int32_t mapId = WorldFindMap(scene.map.c_str());
     const C3Vector position(scene.position[0], scene.position[1], scene.position[2]);
@@ -805,6 +822,7 @@ static void OpenScene() {
     s_held = false;
     s_unready = {};
     s_unreadyStart = 0.0;
+    s_groundLeft = 0;
     s_moveFrames = 0;
     SetStep(STEP_LOAD);
     s_longestFrame = 0.0;
@@ -819,7 +837,10 @@ static void OpenScene() {
 
 /** Whether the last frame was not yet what the scene looks like. */
 static bool WaitsForDraws() {
-    return !s_options.unready && (s_unready.plainer || s_unready.leftOut);
+    // Those whose textures are read become fewer. Others stay with the older drawing for good, and look right there.
+    constexpr double GROUND_SEC = 2.0;
+    const bool ground = s_groundLeft && ClockRealSeconds() - s_groundSince < GROUND_SEC;
+    return !s_options.unready && (s_unready.plainer || s_unready.leftOut || ground);
 }
 
 /** Puts the camera where the path of -move has it on this frame. */
@@ -1211,6 +1232,12 @@ void __real__Z14GxScenePresentv();
 /** The linker's --wrap: every present comes here (CMakeLists.txt). */
 void __wrap__Z14GxScenePresentv() {
     s_unready = g_theGxDevicePtr->World() ? g_theGxDevicePtr->World()->Unready() : UnreadyDraws();
+
+    if (const uint32_t left = GroundDraw::LastView().left; left != s_groundLeft) {
+        s_groundLeft = left;
+        s_groundSince = ClockRealSeconds();
+    }
+
     s_held = s_takePicture && WaitsForDraws();
     const bool picture = s_takePicture && !s_held;
 
@@ -1469,6 +1496,13 @@ static int RunEngine() {
         StartupCloseData();
         s_step = STEP_DONE;
         return read ? EXIT_DONE : EXIT_SCENE;
+    }
+
+    if (s_options.modelBatches) {
+        const bool same = ModelBatchesCheck(s_options.modelBatches);
+        StartupCloseData();
+        s_step = STEP_DONE;
+        return same ? EXIT_DONE : EXIT_SCENE;
     }
 
     if (s_options.buildings >= 0) {
@@ -1958,8 +1992,6 @@ static int Run(int argc, char** argv) {
             }
         } else if (option == "-old-buildings") {
             s_options.oldBuildings = atoi(value);
-        } else if (option == "-own-ground") {
-            s_options.ownGround = atoi(value);
         } else if (option == "-portals") {
             s_options.portals = atoi(value);
 
@@ -1979,6 +2011,8 @@ static int Run(int argc, char** argv) {
             s_options.models = std::max(atoi(value), 0);
         } else if (option == "-model-kinds") {
             s_options.modelKinds = static_cast<uint32_t>(atoi(value));
+        } else if (option == "-model-batches") {
+            s_options.modelBatches = static_cast<uint32_t>(atoi(value)) & 7;
         } else if (option == "-buildings") {
             s_options.buildings = std::max(atoi(value), 0);
         } else if (option == "-tables") {
@@ -2005,6 +2039,8 @@ static int Run(int argc, char** argv) {
             s_options.queries = static_cast<uint32_t>(atoi(value));
         } else if (option == "-pictures") {
             s_options.pictures = static_cast<uint32_t>(std::max(atoi(value), 1));
+        } else if (option == "-decals") {
+            s_options.decals = atoi(value);
         } else if (option == "-formula") {
             s_options.formula = static_cast<uint32_t>(std::max(atoi(value), 1));
         } else if (option == "-shadows") {

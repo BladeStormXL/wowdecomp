@@ -94,7 +94,7 @@ static bool GroupModelsCallback(CVar* var, const char* oldValue, const char* val
 }
 
 CVar* M2RegisterGroupModels() {
-    static constexpr char DEFAULT_VALUE[] = "0";
+    static constexpr char DEFAULT_VALUE[] = "1";
     return CVar::Register("M2GroupModels", "draw the models that share a file together", CVAR_FLAGS::CVAR_NONE, DEFAULT_VALUE, GroupModelsCallback, CATEGORY_GRAPHICS, false, nullptr, false);
 }
 

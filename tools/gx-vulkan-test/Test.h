@@ -48,6 +48,8 @@ class WorldTables;
 
 /// WorldPipelines.cpp: the pipelines of our world programs, and what these draw.
 void CheckWorldPipelines(Test& test);
+/// ModelDrawnBatches.cpp: which batches of a stock skin are drawn as one.
+void CheckModelDrawnBatches();
 /// ModelMaterials.cpp: the records of the models of a file.
 void CheckModelMaterials();
 /// WorldTables.cpp: the tables our world programs read.

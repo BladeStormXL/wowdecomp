@@ -10,10 +10,13 @@
  */
 struct ModelSurface {
     /// M2Batch::m_shader and m_textureCount, as CM2Shared leaves them: its special numbers stand for two textures. As in
-    /// CM2Shared::GetEffect a count of 0 does too, both of them missing.
+    /// CM2Shared::GetEffect a count of 0 does too, both of them missing. Those of a newer batch are ModelBatch::effect and stageCount.
     uint16_t shader = 0;
+    /// The number is one of a newer client (a ModelBatch without F_STOCK_EFFECT), which gives the same ones another meaning.
+    bool newer = false;
     uint32_t textureCount = 1;
-    /// Whether the file has its only texture read with other coordinates than the first ones (M2Data::textureCoordCombos).
+    /// Whether the file has its only texture read with other coordinates than the first ones (M2Data::textureCoordCombos). The number
+    /// of a newer batch says it.
     bool secondCoordinates = false;
     M2BLEND blend = M2BLEND_OPAQUE;
     /// M2Material::m_flags.
@@ -46,6 +49,9 @@ uint32_t FindUnreadBones(uint32_t boneInfluences);
  * the flags the formula reads. GXVK_MODEL_COORDINATES_MOVED says which matrices the parameters have to hold: the programs of the
  * game leave some of the file's out.
  *
- * @return nothing for a combiner that none of the game's own files asks for, which is left to the programs of the game
+ * A newer batch has a formula where one of those the stock models use does what its effect asks.
+ *
+ * @return nothing for a combiner that none of the game's own files asks for, which is left to the programs of the game, and for a newer
+ *         batch no formula draws, which those programs do not draw either
  */
 std::optional<ModelProgram> SetModelMaterial(GxVk::MaterialGpu& record, const ModelSurface& surface);

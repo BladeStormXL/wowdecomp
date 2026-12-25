@@ -84,6 +84,8 @@ enum BATCHES : uint32_t {
     BROKEN,
     /// Without a formula.
     ODD,
+    /// The same, of a newer client.
+    NEWER,
 };
 
 static const ModelBatchSurface BATCH_SURFACES[] = {
@@ -93,6 +95,7 @@ static const ModelBatchSurface BATCH_SURFACES[] = {
     { { .shader = 0x4011, .textureCount = 2, .moves = { true, true } }, { GLOW, SKIN } },
     { { .shader = 0x4011, .textureCount = 2 }, { SKIN, ModelBatchSurface::MISSING } },
     { { .shader = 0x20 }, { SKIN } },
+    { { .shader = 0x8013, .newer = true }, { SKIN } },
 };
 
 /// Those of a set: the formula is not in a record, so BROKEN has the one of BODY.
@@ -124,7 +127,9 @@ static void CheckSharing() {
     };
     Expect(words(first, BODY, red[0], 0) && words(first, ARMOR, red[1], red[0]), "a record names the textures of its batch");
     Expect(words(first, BROKEN, red[0], 0), "and none for one past the end of the file's");
-    Expect(!NumberOf(materials, first, ODD), "a batch without a formula has no record");
+    Expect(!NumberOf(materials, first, ODD) && !NumberOf(materials, first, NEWER), "a batch without a formula has no record");
+    Expect(materials.LeftOut() == 1 && materials.Find(*first, NEWER, 4).leftOut && !materials.Find(*first, ODD, 4).leftOut && !materials.Find(*first, BODY, 4).leftOut,
+        "and one of a newer client is to be left out: the programs of the game are not for it");
 
     const ModelMaterialSet* const other = materials.Acquire(keeper, blue);
     Expect(other && other != first && NumberOf(materials, other, BODY) != body && words(other, BODY, blue[0], 0), "another skin has other records");

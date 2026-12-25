@@ -613,6 +613,7 @@ int main(int count, char** arguments) {
         CheckBlends(test);
         CheckWorldPipelines(test);
         CheckGamePipelines(test, std::string(folder) + "GxVulkanTest\\pipelines.list");
+        CheckModelDrawnBatches();
         CheckModelMaterials();
         CheckGround(test);
         CheckPlayerGround(test, count > 1 ? arguments[1] : nullptr);

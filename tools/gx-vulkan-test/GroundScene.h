@@ -262,7 +262,7 @@ class Scene {
     std::span<const uint32_t> Prepare(const Camera& camera, std::span<const uint32_t> visible) {
         GroundTables tables;
         tables.view = this->m_tables.Resolve(this->m_tables.AddView(camera.View()));
-        tables.light = this->m_hasLight ? this->m_tables.Resolve(this->m_tables.AddLight(this->m_light, {})) : 0;
+        tables.light = this->m_hasLight ? this->m_tables.Resolve(this->m_tables.AddLight(this->m_light, this->m_locals)) : 0;
         tables.tables = this->m_tables.Root();
         tables.layerSampler = this->m_repeats;
         tables.clampSampler = this->m_clamps;
@@ -364,6 +364,8 @@ class Scene {
     /// What Prepare says of the target, where a check wants something else than the one Draw has.
     uint32_t m_width = 0;
     VkFormat m_format = VK_FORMAT_UNDEFINED;
+    /// Relative to the origin of the camera. They need a light.
+    std::vector<LocalLightGpu> m_locals;
     /// What programs of others read. The light of the place says nothing until a check sets it, nor do the fogs.
     GroundLight m_placeLight;
     std::vector<GroundFog> m_fogs = { { .weight = 0.75f }, { .weight = 0.25f } };

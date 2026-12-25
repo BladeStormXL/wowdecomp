@@ -27,8 +27,12 @@ struct ModelBatchSurface {
  * What an element is drawn with by our own programs.
  */
 struct ModelMaterial {
-    /// 0 for a batch without a formula: the programs of the game draw it.
+    /// 0 for a batch without a formula: the programs of the game draw it, unless it is leftOut.
     MaterialNumber number;
+    /// Nothing draws it: the effect of a newer file no formula has, which the programs of the game must not be given either. Whoever draws
+    /// must ask it of every batch, goes past one that has it, and counts it (WorldRenderer::CountLeftOut). It is also for the batches that
+    /// are transparent or project their texture: these go to the programs of the game without CM2Model::GetMaterial being called.
+    bool leftOut = false;
     ModelProgram program;
     /// The rows of the parameters: GXVK_MODEL_ROWS, then two for each texture whose coordinates move.
     uint32_t rows = 0;
@@ -107,6 +111,11 @@ class ModelMaterials {
         return std::ranges::equal(set.m_words, words);
     }
 
+    /// How many of the batches nothing draws: ModelMaterial::leftOut.
+    uint32_t LeftOut() const {
+        return static_cast<uint32_t>(std::ranges::count(this->m_batches, true, &Batch::leftOut));
+    }
+
     size_t SetCount() const {
         return this->m_sets.size();
     }
@@ -116,6 +125,7 @@ class ModelMaterials {
 
     struct Batch {
         uint32_t record = NO_RECORD;
+        bool leftOut = false;
         ModelProgram program;
         uint64_t shared = 0;
     };
