@@ -8,6 +8,7 @@ add_executable(ModernProgramsTest EXCLUDE_FROM_ALL
     Compiled.cpp
     Compiler.cpp
     Damaged.cpp
+    Grass.cpp
     Ground.cpp
     Made.cpp
     Model.cpp
@@ -18,6 +19,7 @@ add_executable(ModernProgramsTest EXCLUDE_FROM_ALL
     Sky.cpp
     Threads.cpp
     Validator.cpp
+    Water.cpp
 )
 
 target_link_libraries(ModernProgramsTest
