@@ -6,6 +6,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <map>
+#include "engine/console/ConsoleVar.h"
 #include "engine/models/M2Model.h"
 #include "game/data/db/DBClient.h"
 #include "game/data/records/SpellRec.h"
@@ -13,10 +14,12 @@
 #include "game/ecs/Ecs.h"
 #include "game/entities/effects/Effect_C.h"
 #include "game/entities/manager/ObjectMgrClient.h"
+#include "game/entities/objects/DynamicObject.h"
 #include "game/entities/objects/Object_C.h"
 #include "game/entities/objects/Types.h"
 #include "game/entities/units/AuraData.h"
 #include "game/entities/units/Types.h"
+#include "game/entities/units/Unit_C.h"
 #include "game/network/Types.h"
 #include "game/spells/Types.h"
 #include "game/sound/SoundInterface2.h"
@@ -33,6 +36,7 @@
  * "spell-visual-show"   the spells of -spells, each by a caster on a target, held at the moment of -moment for a picture.
  * "spell-visual-cases"  what must leave nothing behind: a cast cut short, a death, an aura with a mount, a missile
  *                       whose target or whose caster goes, people who go in the middle of a cast or of a channel.
+ * "spell-visual-rules"  on whom a row shows and how often: impacts, places, auras, two casters, areas; when a cast is seen.
  */
 
 static const float PLACE[4] = { -8833.38f, 628.63f, 94.01f, 0.6f };
@@ -823,3 +827,387 @@ static void SceneSpellVisualCases(Script& script) {
 }
 
 static SceneEntry s_spellVisualCases("spell-visual-cases", "newer visuals of spells when a cast is cut short, a caster dies or goes, an aura meets a mount, a missile loses its target or its caster: nothing left behind", SceneSpellVisualCases);
+
+// ---- Scene "spell-visual-rules"
+
+namespace {
+
+struct Rules {
+    uint32_t impact = 0;       // no speed, an impact row for the caster and one for the target
+    uint32_t impactCaster = 0; // no speed, no other impact row than one for the caster
+    uint32_t impactPlace = 0;  // no speed, an impact row at a place, with a model
+    uint32_t cast = 0;         // a cast time, and an animation held while it lasts
+    uint32_t castAnim = 0;
+    uint32_t auraCaster = 0;   // an aura row for the caster alone
+    uint32_t auraBoth = 0;     // an aura row for the caster and one for the target
+    uint32_t area = 0;         // an area with a looped sound and a model
+    uint32_t thrownArea = 0;   // an area of a spell with speed
+    Thing ground;
+    Thing late;
+    float place[3] = {};
+    uint32_t before = 0;
+    uint32_t held = 0;
+    uint32_t casts = 0;
+};
+
+Rules s_rules;
+
+uint32_t RowsOf(const SpellVisualRow& visual, uint32_t start, int32_t target) {
+    uint32_t count = 0;
+
+    for (const SpellVisualEventRow& row : g_spellVisualEventTable.Rows()) {
+        count += row.visualId == visual.id && row.startEvent == start && (!target || row.targetType == target) ? 1 : 0;
+    }
+
+    return count;
+}
+
+bool HasEffectOfType(const SpellVisualRow& visual, uint32_t start, uint32_t type, bool loopedSound, int32_t target = 0) {
+    for (const SpellVisualEventRow& row : g_spellVisualEventTable.Rows()) {
+        if (row.visualId != visual.id || row.startEvent != start || (target && row.targetType != target)) {
+            continue;
+        }
+
+        for (const SpellVisualKitEffectRow& effect : g_spellVisualKitEffectTable.Rows()) {
+            if (effect.kitId == static_cast<uint32_t>(row.kitId) && effect.effectType == type && (!loopedSound || SI2::IsSoundKitLooping(static_cast<int32_t>(effect.effect)))) {
+                return true;
+            }
+        }
+    }
+
+    return false;
+}
+
+void FindRules() {
+    Rules& rules = s_rules;
+    rules = Rules();
+
+    for (int32_t index = 0; index < g_spellDB.GetNumRecords(); index++) {
+        SpellRec spell;
+        const SpellVisualRow* visual = g_spellDB.GetRecordByIndex(index, &spell) ? NewerVisuals::Of(&spell) : nullptr;
+
+        if (!visual) {
+            continue;
+        }
+
+        const uint32_t id = static_cast<uint32_t>(spell.m_ID);
+        const uint32_t onCaster = RowsOf(*visual, Event::EVENT_IMPACT, SpellVisualEventRow::TARGET_CASTER);
+        const uint32_t onTarget = RowsOf(*visual, Event::EVENT_IMPACT, SpellVisualEventRow::TARGET_TARGET);
+        const uint32_t atPlace = RowsOf(*visual, Event::EVENT_IMPACT, SpellVisualEventRow::TARGET_AREA);
+        const uint32_t impacts = RowsOf(*visual, Event::EVENT_IMPACT, 0);
+        const bool none = spell.m_speed == 0.0f;
+
+        if (!rules.impact && none && onCaster == 1 && onTarget == 1 && impacts == 2 && HasEffectOfType(*visual, Event::EVENT_IMPACT, SpellVisualKitEffectRow::TYPE_MODEL_ATTACH, false)) {
+            rules.impact = id;
+        }
+
+        if (!rules.impactCaster && none && onCaster == 1 && impacts == 1) {
+            rules.impactCaster = id;
+        }
+
+        if (!rules.impactPlace && none && atPlace == 1 && impacts == 1 && HasEffectOfType(*visual, Event::EVENT_IMPACT, SpellVisualKitEffectRow::TYPE_MODEL_ATTACH, false)) {
+            rules.impactPlace = id;
+        }
+
+        if (!rules.cast && SpellRec::GetCastTime(&spell, 0, 0, 1) > 0 && NewerVisuals::CastingAnim(&spell, true, &rules.castAnim)) {
+            rules.cast = id;
+        }
+
+        const uint32_t auras = RowsOf(*visual, Event::EVENT_AURA_START, 0);
+
+        if (RowsOf(*visual, Event::EVENT_AURA_START, SpellVisualEventRow::TARGET_CASTER) == 1 && HasEffectOfType(*visual, Event::EVENT_AURA_START, SpellVisualKitEffectRow::TYPE_MODEL_ATTACH, false, SpellVisualEventRow::TARGET_CASTER)) {
+            if (!rules.auraCaster && auras == 1) {
+                rules.auraCaster = id;
+            } else if (!rules.auraBoth && auras == 2 && RowsOf(*visual, Event::EVENT_AURA_START, SpellVisualEventRow::TARGET_TARGET) == 1) {
+                rules.auraBoth = id;
+            }
+        }
+
+        if (HasEffectOfType(*visual, Event::EVENT_AREA_START, SpellVisualKitEffectRow::TYPE_MODEL_ATTACH, false)) {
+            if (!rules.area && HasEffectOfType(*visual, Event::EVENT_AREA_START, SpellVisualKitEffectRow::TYPE_SOUND, true)) {
+                rules.area = id;
+            }
+
+            if (!rules.thrownArea && spell.m_speed > 5.0f) {
+                rules.thrownArea = id;
+            }
+        }
+    }
+
+    Trace("spells of the rules: impact %u, impact on the caster alone %u, impact at a place %u, cast with animation %u of %u, aura on the caster %u, aura on both %u, area %u, thrown area %u", rules.impact, rules.impactCaster, rules.impactPlace,
+        rules.castAnim, rules.cast, rules.auraCaster, rules.auraBoth, rules.area, rules.thrownArea);
+    Check(rules.impact && rules.impactCaster && rules.impactPlace && rules.cast && rules.auraCaster && rules.auraBoth && rules.area, "the data has a spell for each rule but the thrown area, which it may lack");
+}
+
+/// How many models and sounds the rows of this moment started and still hold on the object, of one kind of target or of any.
+uint32_t Held(uint64_t guid, uint32_t start, int32_t target) {
+    CGObject_C* object = Object(guid);
+    uint32_t count = 0;
+
+    for (const CEffect* effect = object ? object->m_effectList : nullptr; effect; effect = effect->m_next) {
+        if (effect->m_newerEvent && effect->m_newerEvent->startEvent == start && (!target || effect->m_newerEvent->targetType == target) && !(effect->m_flags & CEffect::EFFECT_FLAGS::EFFECT_DESTROY_PENDING)) {
+            count++;
+        }
+    }
+
+    return count;
+}
+
+uint32_t Torso(uint64_t guid) {
+    CGUnit_C* unit = static_cast<CGUnit_C*>(Object(guid));
+    return unit ? unit->GetCurrentTorsoAnimId() : 0;
+}
+
+uint32_t KitsStarted() {
+    return NewerVisuals::Counted().events;
+}
+
+const SpellVisualRow& VisualOf(uint32_t id) {
+    SpellRec spell;
+    g_spellDB.GetRecord(static_cast<int32_t>(id), &spell);
+    return *NewerVisuals::Of(&spell);
+}
+
+// The same packet as SendGo, with who was missed and the place the spell was cast at.
+void SendGoAt(uint64_t caster, uint8_t castCount, uint32_t spell, const std::vector<uint64_t>& hits, const std::vector<uint64_t>& misses, const float* place, uint32_t serverTime) {
+    Out out;
+    out.Packed(caster).Packed(caster).U8(castCount).U32(spell).U32(PendingSpellCastData::CAST_NONE).U32(serverTime);
+    out.U8(static_cast<uint8_t>(hits.size()));
+
+    for (uint64_t hit : hits) {
+        out.U64(hit);
+    }
+
+    out.U8(static_cast<uint8_t>(misses.size()));
+
+    for (uint64_t miss : misses) {
+        out.U64(miss).U8(MISS_RESIST);
+    }
+
+    const uint64_t target = !hits.empty() ? hits[0] : !misses.empty() ? misses[0] : 0;
+    out.U32(static_cast<uint32_t>(SPELL_TARGET_TYPE::TARGET_FLAG_UNIT) | (place ? static_cast<uint32_t>(SPELL_TARGET_TYPE::TARGET_FLAG_DEST_LOCATION) : 0)).Packed(target);
+
+    if (place) {
+        out.Packed(0).F32(place[0]).F32(place[1]).F32(place[2]).U8(0);
+    }
+
+    out.Send(SMSG_SPELL_GO);
+}
+
+Thing MakeArea(uint64_t guid, uint32_t spell, const float* place, uint32_t castTime) {
+    Thing area;
+    area.guid = guid;
+    area.typeId = ID_DYNAMICOBJECT;
+    area.place = s_cases.a.place;
+    area.place.x = place[0];
+    area.place.y = place[1];
+    area.place.z = place[2];
+    area.SetGuid(F_GUID, guid).Set(F_TYPE, TYPE_OBJECT | TYPE_DYNAMICOBJECT).Set(F_ENTRY, spell).SetFloat(F_SCALE, 1.0f);
+    area.SetGuid(OBJECT_END + CGDynamicObjectData::DYNAMICOBJECT_CASTER, s_cases.a.guid).Set(OBJECT_END + CGDynamicObjectData::DYNAMICOBJECT_BYTES, 1);
+    area.Set(OBJECT_END + CGDynamicObjectData::DYNAMICOBJECT_SPELLID, spell).SetFloat(OBJECT_END + CGDynamicObjectData::DYNAMICOBJECT_RADIUS, 8.0f);
+    area.Set(OBJECT_END + CGDynamicObjectData::DYNAMICOBJECT_CASTTIME, castTime);
+    return area;
+}
+
+/// What an area started that is not over yet, and of it the models that are in the map.
+uint32_t OfAreas(bool shown) {
+    uint32_t count = 0;
+
+    for (const CEffect* effect = CEffect::FirstOrphan(); effect; effect = effect->m_next) {
+        if (effect->m_newerName || effect->m_newerEvent || effect->m_newerCaster) {
+            count += !shown || (effect->m_mapEntity && effect->m_model && effect->m_model->IsLoaded(0, 0)) ? 1 : 0;
+        }
+    }
+
+    return count;
+}
+
+} // namespace
+
+static void SceneSpellVisualRules(Script& script) {
+    BuildPlayer(0, 1519, PLACE[0], PLACE[1], PLACE[2], PLACE[3]);
+    StepsEnterWorld(script);
+    script.After(500, "four people", [] {
+        s_cases = Cases();
+        MakeFour();
+        Update().Create(s_cases.a).Create(s_cases.b).Create(s_cases.c).Create(s_cases.d).Send();
+    });
+    script.When("they are there", [] { return HasObject(s_cases.a.guid) && HasObject(s_cases.b.guid) && HasObject(s_cases.c.guid) && HasObject(s_cases.d.guid); }, 20000, [] {
+        FindCases();
+        FindRules();
+        // Ahead of the character, away from the four.
+        const float ahead[2] = { std::cos(PLACE[3]), std::sin(PLACE[3]) };
+        s_rules.place[0] = PLACE[0] + ahead[0] * 11.0f;
+        s_rules.place[1] = PLACE[1] + ahead[1] * 11.0f;
+        s_rules.place[2] = PLACE[2];
+
+        // The runs have the sound off, and a sound that does not start leaves no effect. The output is none either way.
+        if (CVar* sound = CVar::Lookup("Sound_EnableAllSound")) {
+            sound->Set("1", true, false, false, true);
+        }
+    });
+
+    // ---- The animation of a cast begins with the cast.
+    script.After(1500, "A starts a cast of 5 s with an animation", [] {
+        SendSpellStart(s_cases.a.guid, ++s_cases.casts, s_rules.cast, 5000, s_cases.b.guid);
+    });
+    script.After(200, "200 ms later", [] {
+        Check(Torso(s_cases.a.guid) == s_rules.castAnim, "A plays animation %u of its cast (%u)", s_rules.castAnim, Torso(s_cases.a.guid));
+        SendSpellFailure(s_cases.a.guid, s_cases.casts, s_rules.cast, static_cast<uint8_t>(SpellCastResult::SPELL_FAILED_INTERRUPTED));
+    });
+
+    // ---- On whom an impact shows, and how often.
+    script.After(1500, "a spell without speed of A hits three others", [] {
+        s_rules.before = KitsStarted();
+        SendGoAt(s_cases.a.guid, ++s_cases.casts, s_rules.impact, { s_cases.b.guid, s_cases.c.guid, s_cases.d.guid }, {}, nullptr, ClockNow());
+    });
+    script.After(60, "after the hits", [] {
+        const uint32_t cast = RowsOf(VisualOf(s_rules.impact), Event::EVENT_CAST, 0);
+        Check(Held(s_cases.a.guid, Event::EVENT_IMPACT, 0) == 0, "no impact shows on A, who hit the others (%u)", Held(s_cases.a.guid, Event::EVENT_IMPACT, 0));
+        Check(Held(s_cases.b.guid, Event::EVENT_IMPACT, SpellVisualEventRow::TARGET_TARGET) > 0 && Held(s_cases.c.guid, Event::EVENT_IMPACT, SpellVisualEventRow::TARGET_TARGET) > 0, "the impact shows on B and on C");
+        Check(KitsStarted() - s_rules.before == cast + 3, "%u kits of the cast and one on each of the three: %u", cast, KitsStarted() - s_rules.before);
+    });
+    script.After(3000, "the same spell hits A himself", [] {
+        SendGoAt(s_cases.a.guid, ++s_cases.casts, s_rules.impact, { s_cases.a.guid }, {}, nullptr, ClockNow());
+    });
+    script.After(60, "after the hit", [] {
+        Check(Held(s_cases.a.guid, Event::EVENT_IMPACT, SpellVisualEventRow::TARGET_CASTER) > 0 && Held(s_cases.a.guid, Event::EVENT_IMPACT, SpellVisualEventRow::TARGET_TARGET) == 0, "the row for the caster shows on A, not the one for the target");
+    });
+    script.After(3000, "a spell whose impact is for the caster alone hits three others", [] {
+        s_rules.before = KitsStarted();
+        SendGoAt(s_cases.a.guid, ++s_cases.casts, s_rules.impactCaster, { s_cases.b.guid, s_cases.c.guid, s_cases.d.guid }, {}, nullptr, ClockNow());
+    });
+    script.After(60, "after the hits", [] {
+        const uint32_t cast = RowsOf(VisualOf(s_rules.impactCaster), Event::EVENT_CAST, 0);
+        Check(KitsStarted() - s_rules.before == cast + 1, "%u kits of the cast and one impact for the whole cast: %u", cast, KitsStarted() - s_rules.before);
+    });
+
+    // ---- A place: once for the cast, where the spell was cast, hits or not.
+    script.After(1500, "a spell with an impact at a place is cast at a place and hits three", [] {
+        s_rules.before = KitsStarted();
+        SendGoAt(s_cases.a.guid, ++s_cases.casts, s_rules.impactPlace, { s_cases.b.guid, s_cases.c.guid, s_cases.d.guid }, {}, s_rules.place, ClockNow());
+    });
+    script.After(60, "after the hits", [] {
+        const uint32_t cast = RowsOf(VisualOf(s_rules.impactPlace), Event::EVENT_CAST, 0);
+        Check(KitsStarted() - s_rules.before == cast + 1, "%u kits of the cast and one at the place: %u", cast, KitsStarted() - s_rules.before);
+        CGObject_C* object = Object(s_cases.a.guid);
+        bool there = false;
+
+        for (const CEffect* effect = object ? object->m_effectList : nullptr; effect; effect = effect->m_next) {
+            if (effect->m_newerName && effect->m_newerEvent && effect->m_newerEvent->targetType == SpellVisualEventRow::TARGET_AREA) {
+                there = std::fabs(effect->m_position.x - s_rules.place[0]) < 0.1f && std::fabs(effect->m_position.y - s_rules.place[1]) < 0.1f;
+            }
+        }
+
+        Check(there, "its model is at the place of the cast, not on those it hit");
+    });
+
+    // ---- A missed target has its missile, and no impact.
+    script.After(1500, "a spell with a missile misses D", [] {
+        s_rules.before = NewerVisuals::Counted().missiles;
+        SendGoAt(s_cases.a.guid, ++s_cases.casts, s_cases.missile, {}, { s_cases.d.guid }, nullptr, ClockNow());
+    });
+    script.After(300, "in flight", [] { Check(NewerVisuals::Counted().missiles > s_rules.before && NewerVisuals::Waiting() == 1, "a missile flies to D: %u", NewerVisuals::Counted().missiles - s_rules.before); });
+    script.When("it arrived", [] { return NewerVisuals::Waiting() == 0; }, 8000, [] { Check(Held(s_cases.d.guid, Event::EVENT_IMPACT, 0) == 0, "no impact shows on D, who was missed"); });
+
+    // ---- The rows of an aura.
+    script.After(500, "B has an aura of A whose row is for the caster alone, and another with a row for each", [] {
+        SendAuras(s_cases.b.guid, { { 0, s_rules.auraCaster, BUFF, 80, 1, s_cases.a.guid, 60000 }, { 1, s_rules.auraBoth, BUFF, 80, 1, s_cases.a.guid, 60000 } }, false);
+    });
+    script.After(1000, "the auras show", [] {
+        Check(Held(s_cases.a.guid, Event::EVENT_AURA_START, 0) == 0, "nothing of the auras of B is on A (%u)", Held(s_cases.a.guid, Event::EVENT_AURA_START, 0));
+        Check(Held(s_cases.b.guid, Event::EVENT_AURA_START, SpellVisualEventRow::TARGET_TARGET) > 0 && Held(s_cases.b.guid, Event::EVENT_AURA_START, SpellVisualEventRow::TARGET_CASTER) == 0, "the row for the target alone is on B");
+        SendAuras(s_cases.b.guid, { { 0, 0, 0, 0, 0, 0, 0 }, { 1, 0, 0, 0, 0, 0, 0 } }, false);
+        SendAuras(s_cases.a.guid, { { 0, s_rules.auraCaster, BUFF, 80, 1, s_cases.a.guid, 60000 }, { 1, s_rules.auraBoth, BUFF, 80, 1, s_cases.a.guid, 60000 } }, false);
+    });
+    script.After(1000, "A has them of himself", [] {
+        Check(Lasting(s_cases.b.guid) == 0, "nothing is left on B (%u)", Lasting(s_cases.b.guid));
+        Check(Held(s_cases.a.guid, Event::EVENT_AURA_START, SpellVisualEventRow::TARGET_CASTER) > 1 && Held(s_cases.a.guid, Event::EVENT_AURA_START, SpellVisualEventRow::TARGET_TARGET) == 0, "the rows for the caster are on A, not the one for the target");
+        SendAuras(s_cases.a.guid, { { 0, 0, 0, 0, 0, 0, 0 }, { 1, 0, 0, 0, 0, 0, 0 } }, false);
+    });
+    script.After(500, "B has the same aura of A and of C", [] {
+        Clean("the auras of A removed");
+        SendAuras(s_cases.b.guid, { { 0, s_cases.aura, BUFF, 80, 1, s_cases.a.guid, 60000 }, { 1, s_cases.aura, BUFF, 80, 1, s_cases.c.guid, 60000 } }, false);
+    });
+    script.After(500, "the one of A ends", [] {
+        s_rules.held = Lasting(s_cases.b.guid);
+        SendAuras(s_cases.b.guid, { { 0, 0, 0, 0, 0, 0, 0 } }, false);
+    });
+    script.After(500, "the one of C stays", [] {
+        Check(s_rules.held > 0 && Lasting(s_cases.b.guid) == s_rules.held, "B still shows the aura of C: %u, %u before", Lasting(s_cases.b.guid), s_rules.held);
+        SendAuras(s_cases.b.guid, { { 1, 0, 0, 0, 0, 0, 0 } }, false);
+    });
+
+    // ---- Two channel the same spell on one.
+    script.After(500, "A and C channel the same spell on B", [] {
+        Clean("both auras removed");
+
+        for (Thing* unit : { &s_cases.a, &s_cases.c }) {
+            SetChannelFields(*unit, s_cases.channel, s_cases.b.guid);
+            SendChannelStart(unit->guid, s_cases.channel, 20000);
+        }
+    });
+    script.After(1000, "A stops", [] {
+        s_rules.held = Lasting(s_cases.b.guid);
+        SendChannelUpdate(s_cases.a.guid, 0);
+        SetChannelFields(s_cases.a, 0, 0);
+    });
+    script.After(1000, "C goes on", [] {
+        Check(s_rules.held > 1 && Lasting(s_cases.b.guid) == s_rules.held / 2, "B keeps what C channels on it: %u of %u", Lasting(s_cases.b.guid), s_rules.held);
+        SendChannelUpdate(s_cases.c.guid, 0);
+        SetChannelFields(s_cases.c, 0, 0);
+    });
+
+    // ---- A person who comes with an aura, on a mount: the models of both come after the aura.
+    script.After(500, "someone comes on a mount, with an aura", [] {
+        Clean("both channels ended");
+        s_rules.late = MakePlayer(6409, "Caselate", s_rules.place[0], s_rules.place[1], s_rules.place[2], PLACE[3]);
+        s_rules.late.Set(F_UNIT_MOUNTDISPLAYID, CreatureDisplay(5));
+        Update().Create(s_rules.late).Send();
+        SendAuras(s_rules.late.guid, { { 0, s_cases.aura, BUFF, 80, 1, s_cases.a.guid, 60000 } }, false);
+    });
+    script.After(4000, "the models are there", [] {
+        Check(Lasting(s_rules.late.guid) > 0, "the aura shows on who came with it (%u)", Lasting(s_rules.late.guid));
+        Update().OutOfRange({ s_rules.late.guid }).Send();
+    });
+
+    // ---- An area: a dynamic object.
+    script.After(500, "an area", [] {
+        s_rules.ground = MakeArea(0xF100000000000077ull, s_rules.area, s_rules.place, ClockNow());
+        Update().Create(s_rules.ground).Send();
+    });
+    script.After(4000, "the area after 4 s", [] {
+        Check(Lasting(s_rules.ground.guid) > 1 && OfAreas(true) > 0, "the area holds a model and a looped sound (%u), and %u of its models are in the map", Lasting(s_rules.ground.guid), OfAreas(true));
+        SendDestroy(s_rules.ground.guid, false);
+    });
+    script.After(200, "the area is gone", [] { Check(!HasObject(s_rules.ground.guid), "the area is gone; %u of its effects play their end", OfAreas(false)); });
+    script.When("nothing of it is left", [] { return OfAreas(false) == 0; }, 5000);
+    script.After(500, "a thrown area", [] {
+        if (s_rules.thrownArea) {
+            const uint32_t now = ClockNow();
+            SendGoAt(s_cases.d.guid, 1, s_rules.thrownArea, {}, {}, s_rules.place, now);
+            s_rules.ground = MakeArea(0xF100000000000078ull, s_rules.thrownArea, s_rules.place, now);
+            s_rules.ground.SetGuid(OBJECT_END + CGDynamicObjectData::DYNAMICOBJECT_CASTER, s_cases.d.guid);
+            Update().Create(s_rules.ground).Send();
+        }
+    });
+    script.After(100, "while it flies", [] { Check(!s_rules.thrownArea || Effects(s_rules.ground.guid) == 0, "nothing of the area shows before the spell lands (%u)", Effects(s_rules.ground.guid)); });
+    script.After(5000, "it landed", [] {
+        Check(!s_rules.thrownArea || Lasting(s_rules.ground.guid) > 0, "the area shows (%u)", Lasting(s_rules.ground.guid));
+
+        if (s_rules.thrownArea) {
+            Update().OutOfRange({ s_rules.ground.guid }).Send();
+        }
+    });
+    script.When("nothing of it is left", [] { return OfAreas(false) == 0; }, 5000);
+    script.After(500, "the end", [] {
+        Clean("the rules");
+        Check(NewerVisuals::Waiting() == 0 && Ecs::BoxCount(Ecs::BOX_NEWER_VISUALS) == 0, "nothing waits: %u objects, %u boxes", NewerVisuals::Waiting(), Ecs::BoxCount(Ecs::BOX_NEWER_VISUALS));
+        TraceCounts("of the scene");
+        Check(InWorld(), "still in the world");
+    });
+    StepsLogout(script);
+    StepsQuit(script);
+}
+
+static SceneEntry s_spellVisualRules("spell-visual-rules", "newer visuals of spells: on whom an impact and an aura show and how often, the animation of a cast, two casters of one spell, areas", SceneSpellVisualRules);
