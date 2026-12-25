@@ -36,6 +36,9 @@ constexpr uint32_t LARGEST_SHADOW_MAP = 4096;
 /// The grid of a map is counted from a point of the world that lies on steps of this many of its texels.
 constexpr uint32_t SUN_GRID_ANCHOR_TEXELS = 16384;
 
+/// SunMapValues::softEdge is held under this.
+constexpr float LARGEST_SOFT_EDGE = 1.0f;
+
 enum class SunMapFormat : uint8_t {
     /// 32 bits with a point, 4 bytes a texel.
     Depth32,
@@ -83,6 +86,22 @@ struct SunMapValues {
     /// keeps the edges stiller between two steps. When the eye passes from one such point to the next the grid is laid anew,
     /// once: the edges move by a part of a texel on that frame.
     bool snap = true;
+    /// With PassSettings::shadowSoft: how wide the edge of a shadow is, across the light, from 10 to 90 percent of it.
+    ///
+    /// The mask reads its 32 points in a disc counted in texels, 4 / (the number of the map + 1) of them in radius, with one
+    /// table for all the maps: no number of its block gives a map a width of its own. The size of the texel does. A map whose
+    /// texels are too small for this width gets a larger square, and so larger texels; the maps before and after it stay as
+    /// they are, and all those that can reach the width have the same. The points stay as close to each other as the program
+    /// has them, so a wider edge shows no more grain. The square then holds more of what casts, which costs draws.
+    ///
+    /// A map whose texels are already larger keeps the square and the edge it has without this: the edge is never narrower
+    /// than asked, and wider in the far maps and in small ones (SunMap::edge says how wide). 0: every map as the program and
+    /// the splits make it, its edge narrower the larger PassSettings::shadowTextureSize is. Held under LARGEST_SOFT_EDGE.
+    ///
+    /// The default is measured in the newer client, with three maps of 2048 and its soft shadows on: 0.19 to 0.25 at 30 from
+    /// the eye, 0.16 to 0.28 at 20 to 24, the same whether what casts is 1 or 270 away. Nothing was measured nearer than 20
+    /// or farther than 35: that the near ground takes the same width is a choice made here.
+    float softEdge = 0.22f;
 };
 
 /// A map the caller made itself, for instance one it keeps while it still covers its part of the view.
@@ -123,6 +142,9 @@ struct SunMap {
     /// it a lit slope shadows itself, in bands. Its price: a shadow starts that many texels away from the foot of what
     /// casts it. For a map of the caller it is what a map of the plan with this texel would have.
     float slopeBias = 0.0f;
+    /// How wide the mask makes the edge of a shadow in this map, as SunMapValues::softEdge counts it. For a map of the caller
+    /// it is what its texel gives: nothing makes its square larger.
+    float edge = 0.0f;
     /// It is the caller's.
     bool given = false;
     /// It holds all its part of the view with the margins the readers need (SunMapCovers). Always true for a map of the plan;
@@ -152,7 +174,8 @@ struct SunMaps {
  * ball does not change while the eye moves and turns, so neither does the size of a texel, and the square moves by whole
  * texels of the world (SunMapValues::snap): Frame::origin may change freely. The square is larger than the ball by what the readers add: the move
  * of a place along its normal (a tenth of a unit, plus a hundredth of its distance), the points read around a place, one texel
- * for the grid, and for the last map the tenth at each edge where it fades.
+ * for the grid, and for the last map the tenth at each edge where it fades. With PassSettings::shadowSoft it may be larger
+ * still, for the width of the edges (SunMapValues::softEdge).
  *
  * Along the sun a map starts SunMapValues::casterReach before the ball and ends behind it; the last one keeps a tenth of its
  * depths free at both ends, where it fades.
