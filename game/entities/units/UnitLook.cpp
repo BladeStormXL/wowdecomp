@@ -45,7 +45,11 @@
 #include "game/entities/objects/Object_C.h"
 #include "game/entities/objects/Types.h"
 #include "game/entities/objects/WGUID.h"
-#include "game/entities/players/Player_C.h"
+#include "game/entities/players/Player.h"
+#include "game/entities/players/PlayerLook.h"
+#include "game/entities/players/PlayerSpells.h"
+#include "game/entities/players/PlayerState.h"
+#include "game/entities/players/Players.h"
 #include "game/entities/units/Types.h"
 #include "game/entities/units/Unit.h"
 #include "game/entities/units/UnitAnimation.h"
@@ -537,7 +541,7 @@ uint32_t Units::GetVoiceSex(Unit unit) {
     }
 
     if (unit->m_obj->m_type & TYPE_PLAYER) {
-        return static_cast<const CGPlayer_C*>(unit.Object())->m_player->sex;
+        return Player::From(unit).PlayerData().sex;
     }
 
     return unit.Fields().sex;
@@ -700,16 +704,16 @@ void Units::SetCharacterModel(Unit unit, CM2Model* model) {
     unit->SetModelFinish(oldModel);
 }
 
-static CharacterPreferences PreferencesOf(const CGPlayer_C& player) {
+static CharacterPreferences PreferencesOf(Player player) {
     CharacterPreferences preferences;
     preferences.m_raceID = player.Fields().raceID;
     preferences.m_sexID = player.Fields().sex;
     preferences.m_classId = player.Fields().classId;
-    preferences.m_skinID = player.m_player->skinID;
-    preferences.m_faceId = player.m_player->faceID;
-    preferences.m_hairStyleId = player.m_player->hairStyleID;
-    preferences.m_hairColorId = player.m_player->hairColorID;
-    preferences.m_facialHairId = player.m_player->facialHairStyleID;
+    preferences.m_skinID = player.PlayerData().skinID;
+    preferences.m_faceId = player.PlayerData().faceID;
+    preferences.m_hairStyleId = player.PlayerData().hairStyleID;
+    preferences.m_hairColorId = player.PlayerData().hairColorID;
+    preferences.m_facialHairId = player.PlayerData().facialHairStyleID;
     return preferences;
 }
 
@@ -721,7 +725,7 @@ const CreatureModelRow* Units::ModelOfLook(Unit unit, const CreatureDisplayRow& 
         return model;
     }
 
-    return CharacterChoices::BodyOf(unit->m_obj->m_guid.m_guid, PreferencesOf(*static_cast<const CGPlayer_C*>(unit.Object())), model);
+    return CharacterChoices::BodyOf(unit->m_obj->m_guid.m_guid, PreferencesOf(Player::From(unit)), model);
 }
 
 /// Another body: the model is read, and the character is dressed at once, for it not to be missing in between.
@@ -745,7 +749,7 @@ CharacterSubject Units::SubjectOf(Unit player) {
     return { CharacterSubject::Kind::Itself, player->m_obj->m_guid.m_guid, player.Object(), &RemakeUnit, &ShowUnitInFrames };
 }
 
-int32_t Units::InitializeExtendedDisplay(Unit unit, CGPlayer_C* player, BOOL hasDisplayInfo) {
+int32_t Units::InitializeExtendedDisplay(Unit unit, Player player, BOOL hasDisplayInfo) {
     ComponentData data;
 
     if (hasDisplayInfo) {
@@ -759,15 +763,15 @@ int32_t Units::InitializeExtendedDisplay(Unit unit, CGPlayer_C* player, BOOL has
     data.preferences.m_classId = unit.Fields().classId;
 
     if (player) {
-        data.preferences.m_skinID = player->m_player->skinID;
-        data.preferences.m_faceId = player->m_player->faceID;
-        data.preferences.m_hairStyleId = player->m_player->hairStyleID;
-        data.preferences.m_hairColorId = player->m_player->hairColorID;
-        data.preferences.m_facialHairId = player->m_player->facialHairStyleID;
+        data.preferences.m_skinID = player.PlayerData().skinID;
+        data.preferences.m_faceId = player.PlayerData().faceID;
+        data.preferences.m_hairStyleId = player.PlayerData().hairStyleID;
+        data.preferences.m_hairColorId = player.PlayerData().hairColorID;
+        data.preferences.m_facialHairId = player.PlayerData().facialHairStyleID;
     } else {
         const bool dressed = data.SetCreature(*unit.State().m_appearance->m_displayInfoExtra);
 
-        if (CGPlayer_C::IsXRayVisionActive() && Units::UsesNpcBakedTexture(unit)) {
+        if (Players::IsXRayVisionActive() && Units::UsesNpcBakedTexture(unit)) {
             data.flags &= ~ComponentData::DATA_FLAGS::NPC_SKIN;
         } else if (!dressed) {
             return 0;
@@ -894,7 +898,7 @@ int32_t Units::InitializeComponent(Unit unit) {
     }
 
     if (Units::HasBakedNpcTexture(unit)) {
-        Units::InitializeExtendedDisplay(unit, static_cast<CGPlayer_C*>(unit.Object()), 1);
+        Units::InitializeExtendedDisplay(unit, Player::From(unit), 1);
     } else if (unit.State().m_appearance->m_displayInfoExtra) {
         int32_t result = Units::InitializeExtendedDisplay(unit, nullptr, 1);
 
@@ -902,7 +906,7 @@ int32_t Units::InitializeComponent(Unit unit) {
             return result;
         }
     } else if ((unit->m_obj->m_type & TYPE_PLAYER) && (unit.State().m_appearance->m_modelData->flags & CreatureModelDataRec::MODEL_FLAGS::IS_PLAYER_MODEL)) {
-        Units::InitializeExtendedDisplay(unit, static_cast<CGPlayer_C*>(unit.Object()), 0);
+        Units::InitializeExtendedDisplay(unit, Player::From(unit), 0);
     } else if (const CharacterModelRow* character = CharacterLooks::OfBody(unit.State().m_appearance->m_modelData)) {
         // A creature that is a character of a newer model with nothing said of it: such a model shows nothing without
         // the choices, and takes the first ones.
@@ -916,8 +920,8 @@ int32_t Units::InitializeComponent(Unit unit) {
         unit.State().m_appearance->m_characterComponent->Init(&data, nullptr);
     }
 
-    if (!(unit->m_obj->m_type & TYPE_PLAYER) || !static_cast<CGPlayer_C*>(unit.Object())->RefreshVisibleItems()) {
-        if ((!CGPlayer_C::IsXRayVisionActive() || !Units::UsesNpcBakedTexture(unit)) && unit.State().m_appearance->m_characterComponent && unit.State().m_appearance->m_displayInfoExtra) {
+    if (!(unit->m_obj->m_type & TYPE_PLAYER) || !Players::RefreshVisibleItems(Player::From(unit))) {
+        if ((!Players::IsXRayVisionActive() || !Units::UsesNpcBakedTexture(unit)) && unit.State().m_appearance->m_characterComponent && unit.State().m_appearance->m_displayInfoExtra) {
             for (uint32_t i = 0; i < CreatureExtraRow::ITEMS; i++) {
                 int32_t displayId = unit.State().m_appearance->m_displayInfoExtra->items[i];
 
@@ -995,7 +999,7 @@ float Units::GetScaledModelScale(Unit unit, const CreatureDisplayRow* displayInf
 
 int32_t Units::UpdateUnitCollisionBox(Unit unit, int32_t skipFitCheck, BOOL force) {
     if (unit->m_obj->m_type & TYPE_PLAYER) {
-        return static_cast<CGPlayer_C*>(unit.Object())->UpdateUnitCollisionBox(skipFitCheck, force);
+        return Players::UpdateUnitCollisionBox(Player::From(unit), skipFitCheck, force);
     }
 
     const CreatureDisplayRow* displayInfo;

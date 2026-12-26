@@ -12,7 +12,11 @@
 #include "engine/storm/storm.h"
 #include "game/spells/SpellEnums.h"
 #include "game/spells/Spell_C.h"
-#include "game/entities/players/Player_C.h"
+#include "game/entities/objects/WGUID.h"
+#include "game/entities/players/Player.h"
+#include "game/entities/players/PlayerState.h"
+#include "game/entities/players/Players.h"
+#include "game/network/Types.h"
 #include "game/entities/manager/ObjectMgrClient.h"
 #include <cstdint>
 #include "engine/ui/script/FrameScript_Object.h"
@@ -102,7 +106,7 @@ int32_t Packet_SMSG_STABLE_RESULT(void* param, NETMESSAGE msgId, uint32_t time, 
 
         case STABLE_RESULT_UNKNOWN_8:
         case STABLE_RESULT_UNKNOWN_9: {
-            CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
+            Player player = ClntObjMgrGetActivePlayerObj();
 
             if (CGStableInfo::m_stableMaster || (player && Units::HasAuraEffect(player, SPELL_AURA_OPEN_STABLE))) {
                 CDataStore list;
@@ -405,7 +409,7 @@ static int32_t Script_GetStablePetFoodTypes(lua_State* L) {
 }
 
 static int32_t Script_ClosePetStables(lua_State* L) {
-    CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
+    Player player = ClntObjMgrGetActivePlayerObj();
 
     if (player) {
         Units::CancelOpenStable(player);
@@ -416,7 +420,7 @@ static int32_t Script_ClosePetStables(lua_State* L) {
 }
 
 static int32_t Script_StablePet(lua_State* L) {
-    CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
+    Player player = ClntObjMgrGetActivePlayerObj();
 
     if (CGStableInfo::m_stableMaster || (player && Units::HasAuraEffect(player, SPELL_AURA_OPEN_STABLE))) {
         WDataStore msg;
@@ -435,9 +439,9 @@ static int32_t Script_UnstablePet(lua_State* L) {
         return 0;
     }
 
-    CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
+    Player player = ClntObjMgrGetActivePlayerObj();
 
-    if (!player || player->Fields().unitFieldCharm || player->Fields().unitFieldSummon) {
+    if (!player || player.Fields().unitFieldCharm || player.Fields().unitFieldSummon) {
         return 0;
     }
 
@@ -458,7 +462,7 @@ static int32_t Script_UnstablePet(lua_State* L) {
 }
 
 static int32_t Script_BuyStableSlot(lua_State* L) {
-    CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
+    Player player = ClntObjMgrGetActivePlayerObj();
 
     if (!player || !CGStableInfo::m_stableMaster || CGStableInfo::m_numSlots == 4) {
         return 0;
@@ -466,7 +470,7 @@ static int32_t Script_BuyStableSlot(lua_State* L) {
 
     StableSlotPricesRec* price = g_stableSlotPricesDB.GetRecord(CGStableInfo::m_numSlots + 1);
 
-    if (price && player->GetCoinage() >= static_cast<uint32_t>(price->m_cost)) {
+    if (price && Players::GetCoinage(player) >= static_cast<uint32_t>(price->m_cost)) {
         WDataStore msg;
         msg.Put(static_cast<uint32_t>(CMSG_BUY_STABLE_SLOT));
         msg.Put(CGStableInfo::m_stableMaster.m_guid);

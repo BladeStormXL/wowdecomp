@@ -8,7 +8,9 @@
 #include "game/entities/manager/ObjectMgrClient.h"
 #include "game/entities/objects/ObjectFade.h"
 #include "game/entities/objects/Types.h"
-#include "game/entities/players/Player_C.h"
+#include "game/entities/objects/WGUID.h"
+#include "game/entities/players/Player.h"
+#include "game/entities/players/PlayerState.h"
 #include "game/entities/units/AuraData.h"
 #include "game/entities/units/Types.h"
 #include <cstdint>
@@ -864,7 +866,7 @@ static void StepsStart(Script& script) {
         std::string loaded;
         Check(LuaGlobal("ScriptedWorldLooks_Loaded", loaded) && loaded == "loaded", "the addon ScriptedWorldLooks is loaded (run.sh --addon <tools/scripted-world/addon/ScriptedWorldLooks>)");
         SetUp();
-        Log("measure: an object is %u bytes, a unit %u, a player %u", static_cast<uint32_t>(sizeof(CGObject_C)), static_cast<uint32_t>(sizeof(CGObject_C) + sizeof(UnitState)), static_cast<uint32_t>(sizeof(CGPlayer_C)));
+        Log("measure: an object is %u bytes, a unit %u, a player %u", static_cast<uint32_t>(sizeof(CGObject_C)), static_cast<uint32_t>(sizeof(CGObject_C) + sizeof(UnitState)), static_cast<uint32_t>(sizeof(CGObject_C) + sizeof(PlayerState)));
     });
     StepsPeople(script);
 }

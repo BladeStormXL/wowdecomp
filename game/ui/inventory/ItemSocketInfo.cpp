@@ -12,7 +12,11 @@
 #include "game/entities/manager/ObjectMgrClient.h"
 #include "game/entities/items/Items.h"
 #include "game/data/cache/DBCacheInstances.h"
-#include "game/entities/players/Player_C.h"
+#include "game/entities/objects/WGUID.h"
+#include "game/entities/players/Player.h"
+#include "game/entities/players/PlayerItems.h"
+#include "game/entities/players/PlayerState.h"
+#include "game/entities/players/Players.h"
 #include <cstdint>
 #include "engine/ui/script/FrameScript_Object.h"
 #include "third-party/lua-5.1/src/lua.h"
@@ -221,8 +225,8 @@ bool CGItemSocketInfo::IsSocketItemRefundable() {
         return false;
     }
 
-    CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
-    return static_cast<int32_t>(purchase->m_purchasePlayedTime + ItemPurchaseData::REFUND_PERIOD_SECONDS - player->GetPlayedTime()) > 0;
+    Player player = ClntObjMgrGetActivePlayerObj();
+    return static_cast<int32_t>(purchase->m_purchasePlayedTime + ItemPurchaseData::REFUND_PERIOD_SECONDS - Players::GetPlayedTime(player)) > 0;
 }
 
 void CGItemSocketInfo::LeaveWorld() {
@@ -230,10 +234,10 @@ void CGItemSocketInfo::LeaveWorld() {
 }
 
 void CGItemSocketInfo::UpdateItem(WOWGUID item) {
-    CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
+    Player player = ClntObjMgrGetActivePlayerObj();
 
     if (player) {
-        player->CountEquippedGems();
+        Players::CountEquippedGems(player);
     }
 
     if (item == CGItemSocketInfo::m_socketItem) {
@@ -258,10 +262,10 @@ void CGItemSocketInfo::RemoveItem(WOWGUID item) {
         }
     }
 
-    CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
+    Player player = ClntObjMgrGetActivePlayerObj();
 
     if (player) {
-        player->CountEquippedGems();
+        Players::CountEquippedGems(player);
     }
 }
 

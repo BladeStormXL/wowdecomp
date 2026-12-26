@@ -52,4 +52,6 @@ namespace Units {
     void CheckApplyPeriodicClientTriggers(Unit unit);
     bool CheckSelfResurrect(Unit unit);
     extern uint32_t s_spellInterruptTrackingMask;
+    /** Whether one may fly here. A player needs to have learned it where the continent asks for that. */
+    bool IsInFlyableZone(Unit unit, int32_t checkContinent);
 }

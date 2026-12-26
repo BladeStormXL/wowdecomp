@@ -21,7 +21,10 @@
 #include "game/ui/framework/ScriptEvents.h"
 #include "third-party/lua-5.1/src/lua.h"
 #include "third-party/lua-5.1/src/lauxlib.h"
-#include "game/entities/players/Player_C.h"
+#include <windows.h>
+#include "engine/storm/stpl.h"
+#include "game/entities/players/Player.h"
+#include "game/entities/players/Players.h"
 #include "game/data/records/SpellIconRec.h"
 #include "game/data/cache/DBCacheInstances.h"
 #include "game/data/names/NameCache.h"
@@ -1131,9 +1134,9 @@ static int32_t Script_GetCategoryNumAchievements(lua_State* L) {
             }
         }
 
-        CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
+        Player player = ClntObjMgrGetActivePlayerObj();
 
-        if (player && achievement->m_faction != -1 && achievement->m_faction != player->GetPVPFactionIndex() && !inspected) {
+        if (player && achievement->m_faction != -1 && achievement->m_faction != Players::GetPVPFactionIndex(player) && !inspected) {
             continue;
         }
 
@@ -1187,9 +1190,9 @@ static int32_t Script_GetNumCompletedAchievements(lua_State* L) {
             continue;
         }
 
-        CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
+        Player player = ClntObjMgrGetActivePlayerObj();
 
-        if (player && achievement->m_faction != -1 && achievement->m_faction != player->GetPVPFactionIndex()) {
+        if (player && achievement->m_faction != -1 && achievement->m_faction != Players::GetPVPFactionIndex(player)) {
             continue;
         }
 
@@ -1437,9 +1440,9 @@ static int32_t Script_GetComparisonCategoryNumAchievements(lua_State* L) {
             continue;
         }
 
-        CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(CGAchievementInfo::m_inspect, TYPE_PLAYER, __FILE__, __LINE__));
+        Player player = Player::Find(CGAchievementInfo::m_inspect);
 
-        if (player && achievement->m_faction != -1 && achievement->m_faction != player->GetPVPFactionIndex()) {
+        if (player && achievement->m_faction != -1 && achievement->m_faction != Players::GetPVPFactionIndex(player)) {
             continue;
         }
 
@@ -1469,9 +1472,9 @@ static int32_t Script_GetNumComparisonCompletedAchievements(lua_State* L) {
             continue;
         }
 
-        CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(CGAchievementInfo::m_inspect, TYPE_PLAYER, __FILE__, __LINE__));
+        Player player = Player::Find(CGAchievementInfo::m_inspect);
 
-        if (player && achievement->m_faction != -1 && achievement->m_faction != player->GetPVPFactionIndex()) {
+        if (player && achievement->m_faction != -1 && achievement->m_faction != Players::GetPVPFactionIndex(player)) {
             continue;
         }
 
@@ -1668,9 +1671,9 @@ static int32_t Script_GetAchievementInfo(lua_State* L) {
 
             for (int32_t i = 0; i < g_achievementDB.GetNumRecords() && id == -1; i++) {
                 AchievementRec* achievement = g_achievementDB.GetRecordByIndex(i);
-                CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
+                Player player = ClntObjMgrGetActivePlayerObj();
 
-                if (player && achievement->m_faction != -1 && achievement->m_faction != player->GetPVPFactionIndex()) {
+                if (player && achievement->m_faction != -1 && achievement->m_faction != Players::GetPVPFactionIndex(player)) {
                     continue;
                 }
 
@@ -2281,7 +2284,7 @@ static int32_t Script_GetAchievementLink(lua_State* L) {
     int32_t index = 0;
     uint32_t criteriaBits[4] = { 0, 0, 0, 0 };
     CLIENT_ACHIEVEMENTS* done = GetCompletedAchievement(achievement->m_id);
-    CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
+    Player player = ClntObjMgrGetActivePlayerObj();
     ACHIEVEMENT* source = s_achievements.Ptr(id, HASHKEY_NONE());
 
     if (source->m_rec->m_sharesCriteria) {

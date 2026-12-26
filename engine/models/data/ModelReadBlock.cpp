@@ -942,7 +942,8 @@ std::unique_ptr<ModelData> BlockReader::Read() {
     m_model->vertexCount = vertices.count;
     m_tracks.source = m_source;
     m_tracks.arena = &m_arena;
-    m_tracks.sequences = m_model->skeleton->sequences;
+    // The lists of the model are for the sequences of its own skeleton file. One past them is not for the first of the parent.
+    m_tracks.sequences = m_model->skeleton->sequences.first(m_model->skeleton->sequences.size() - m_model->skeleton->parentSequences.size());
     m_tracks.loopCount = static_cast<uint32_t>(m_model->skeleton->globalLoops.size());
     m_tracks.counts = &m_model->tracks;
     m_tracks.notes = &m_notes;

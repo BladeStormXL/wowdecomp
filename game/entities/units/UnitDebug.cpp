@@ -9,7 +9,8 @@
 #include "game/entities/units/Unit.h"
 #include "game/entities/units/UnitCombat_C.h"
 #include "game/entities/units/UnitState.h"
-#include "game/entities/players/Player_C.h"
+#include "game/entities/objects/WGUID.h"
+#include "game/entities/players/PlayerState.h"
 #include "game/entities/game-objects/GameObjects.h"
 #include "game/entities/game-objects/ShipPath.h"
 #include "engine/console/ConsoleCommand.h"
@@ -605,7 +606,7 @@ int32_t Units::GetDebugStateInfo(Unit unit, ATTACKROUNDINFO* info) {
 // / HideBounds, drawn through the Gxu debug-draw module).
 static bool s_boundsPresent;
 
-void CGPlayer_C::TogglePlayerBounds() {
+void Players::TogglePlayerBounds() {
     CGObject_C* player = ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__);
     CM2Model* model = player ? player->GetObjectModel() : nullptr;
 

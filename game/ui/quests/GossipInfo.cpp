@@ -12,7 +12,11 @@
 #include "engine/math/crandom.h"
 #include "game/data/cache/DBCacheInstances.h"
 #include "game/data/cache/NPCText.h"
-#include "game/entities/players/Player_C.h"
+#include "game/entities/objects/WGUID.h"
+#include "game/entities/players/Player.h"
+#include "game/entities/players/PlayerQuests.h"
+#include "game/entities/players/PlayerSkills.h"
+#include "game/entities/players/Players.h"
 #include <windows.h>
 #include "game/entities/objects/Object_C.h"
 #include "game/entities/units/Types.h"
@@ -117,7 +121,7 @@ void CGGossipInfo::SetGossipText(int32_t textId) {
     }
 
     s_textPending = 0;
-    CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
+    Player player = ClntObjMgrGetActivePlayerObj();
     CGObject_C* object = ClntObjMgrObjectPtr(s_gossip, TYPE_OBJECT, __FILE__, __LINE__);
 
     if (!player || !object) {
@@ -193,7 +197,7 @@ void CGGossipInfo::SetGossipText(int32_t textId) {
     QuestParserParseText(text->m_text[index][female], buffer, sizeof(buffer), playerGuid, nullptr, 0);
     uint32_t language = text->m_language[index];
     uint32_t skill = 0;
-    player->GetLanguageSkill(language, skill);
+    Players::GetLanguageSkill(player, language, skill);
     CGChat::TranslateMessage(language, skill, buffer, s_gossipText, sizeof(s_gossipText), 0, 1);
     FrameScript_SignalEvent(SCRIPT_EVENT_GOSSIP_SHOW, nullptr);
 }
@@ -362,9 +366,9 @@ BOOL CGQuestInfo::IsLowLevel(int32_t level) {
         return 0;
     }
 
-    uint32_t band = static_cast<int32_t>(static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__))->Fields().unitFieldLevel) / 5;
+    uint32_t band = static_cast<int32_t>(ClntObjMgrGetActivePlayerObj().Fields().unitFieldLevel) / 5;
     int32_t range = band < 20 ? s_questGreenRange[band] : 8;
-    return level + range < static_cast<int32_t>(static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__))->Fields().unitFieldLevel);
+    return level + range < static_cast<int32_t>(ClntObjMgrGetActivePlayerObj().Fields().unitFieldLevel);
 }
 
 void CGGossipInfo::SelectGossipOption(int32_t index, const char* code, int32_t confirmed) {
@@ -388,9 +392,9 @@ void CGGossipInfo::SelectGossipOption(int32_t index, const char* code, int32_t c
         return;
     }
 
-    CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
+    Player player = ClntObjMgrGetActivePlayerObj();
 
-    if (player && option.m_boxMoney > player->GetCoinage()) {
+    if (player && option.m_boxMoney > Players::GetCoinage(player)) {
         CGGameUI::DisplayError(ERR_NOT_ENOUGH_MONEY);
         return;
     }
@@ -429,9 +433,9 @@ void CGGossipInfo::SelectGossipAvailableQuest(int32_t index) {
             WOWGUID gossip = CGGossipInfo::s_gossip;
 
             if (quest.m_icon != QUEST_LIST_TYPE_TURN_IN) {
-                CGPlayer_C::QueryQuest(gossip, quest.m_questID);
+                Players::QueryQuest(gossip, quest.m_questID);
             } else {
-                CGPlayer_C::CompleteQuest(gossip, quest.m_questID);
+                Players::CompleteQuest(gossip, quest.m_questID);
             }
         }
 
@@ -455,7 +459,7 @@ void CGGossipInfo::SelectGossipActiveQuest(int32_t index) {
 
         if (found == index && ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__)) {
             WOWGUID gossip = CGGossipInfo::s_gossip;
-            CGPlayer_C::CompleteQuest(gossip, quest.m_questID);
+            Players::CompleteQuest(gossip, quest.m_questID);
         }
 
         found++;

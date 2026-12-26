@@ -15,7 +15,9 @@
 #include "game/data/db/DBClient.h"
 #include "game/data/records/SpellIconRec.h"
 #include "game/data/records/SpellRec.h"
-#include "game/entities/players/Player_C.h"
+#include "game/entities/objects/WGUID.h"
+#include "game/entities/players/Player.h"
+#include "game/entities/players/Players.h"
 #include <cstdint>
 #include "engine/math/CImVector.h"
 #include "game/entities/units/Types.h"
@@ -169,14 +171,14 @@ void CGNamePlateFrame::HideCastBar() {
     this->m_castFadeTime = 0.0f;
 }
 
-static int32_t GetAdjustedLevel(CGPlayer_C* player, Unit unit) {
+static int32_t GetAdjustedLevel(Player player, Unit unit) {
     int32_t level = static_cast<int32_t>(unit.Fields().unitFieldLevel);
 
     if (level <= 0 || !player) {
         return level;
     }
 
-    if (!player->m_player->inebriation && !player->m_player->playerFakeInebriation) {
+    if (!player.PlayerData().inebriation && !player.PlayerData().playerFakeInebriation) {
         return level;
     }
 
@@ -184,7 +186,7 @@ static int32_t GetAdjustedLevel(CGPlayer_C* player, Unit unit) {
         return level;
     }
 
-    level -= CMath::fuint_n(player->GetDrunknessTurnValue() * 5.0f);
+    level -= CMath::fuint_n(Players::GetDrunknessTurnValue(player) * 5.0f);
 
     return level >= 1 ? level : 1;
 }
@@ -350,7 +352,7 @@ void CGNamePlateFrame::UpdateColorDisplay(Unit unit) {
 }
 
 void CGNamePlateFrame::UpdateLevelDisplay(Unit unit) {
-    CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
+    Player player = ClntObjMgrGetActivePlayerObj();
 
     if (!player) {
         return;
@@ -358,7 +360,7 @@ void CGNamePlateFrame::UpdateLevelDisplay(Unit unit) {
 
     int32_t level = GetAdjustedLevel(player, unit);
 
-    if (Units::IsBossMob(unit) || ((Units::UnitReaction(unit, player) > UNIT_REACTION_HOSTILE || !CGPlayer_C::UnitIsTrivial(unit)) && Units::IsHatedTowards(unit, player) && static_cast<int32_t>(player->Fields().unitFieldLevel) <= level - 10)) {
+    if (Units::IsBossMob(unit) || ((Units::UnitReaction(unit, player) > UNIT_REACTION_HOSTILE || !Players::UnitIsTrivial(unit)) && Units::IsHatedTowards(unit, player) && static_cast<int32_t>(player.Fields().unitFieldLevel) <= level - 10)) {
         this->m_levelText->m_shown = 0;
         this->m_levelText->HideThis();
         this->m_targetingFrameSkull->m_shown = 1;
@@ -374,7 +376,7 @@ void CGNamePlateFrame::UpdateLevelDisplay(Unit unit) {
         return;
     }
 
-    this->m_levelText->SetVertexColor(*GetDifficultyColor(level, player->Fields().unitFieldLevel));
+    this->m_levelText->SetVertexColor(*GetDifficultyColor(level, player.Fields().unitFieldLevel));
 
     char text[32];
     SStrPrintf(text, sizeof(text), "%d", level);

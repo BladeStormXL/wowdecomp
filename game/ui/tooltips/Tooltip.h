@@ -67,7 +67,7 @@ enum ITEM_ENCHANTMENT_EFFECT : int32_t;
 class CImVector;
 class CSimpleFontString;
 
-class CGPlayer_C;
+class Player;
 class ItemNameCache_C;
 class ItemSetRec;
 class ItemStats_C;
@@ -96,7 +96,7 @@ int32_t GetScalingStatBudget(const ScalingStatValuesRec* values, uint32_t flags)
 int32_t GetScalingStatArmor(const ScalingStatValuesRec* values, uint32_t flags);
 void GetScalingStatDamage(const ScalingStatValuesRec* values, uint32_t flags, float* minDamage, float* maxDamage);
 int32_t GetFeralAttackPower(const ItemStats_C* stats, float damage);
-int32_t GetEnchantmentConditionText(CGPlayer_C* player, const SpellItemEnchantmentRec* enchant, char* buffer, uint32_t size, int32_t newline);
+int32_t GetEnchantmentConditionText(Player player, const SpellItemEnchantmentRec* enchant, char* buffer, uint32_t size, int32_t newline);
 bool ResolveItemSetItem(ItemSetTooltipData* data, int32_t pass, int32_t itemId, int32_t slot);
 void TooltipUnitNameCallback(int32_t id, const WOWGUID& guid, void* param, bool success);
 void TooltipCorpseCallback(int32_t id, const WOWGUID& guid, void* param, bool success);

@@ -15,7 +15,13 @@
 #include "game/spells/SpellTable.h"
 #include "game/data/cache/ItemStats.h"
 #include "game/entities/items/Items.h"
-#include "game/entities/players/Player_C.h"
+#include <windows.h>
+#include "game/entities/appearance/Types.h"
+#include "game/entities/items/Bag_C.h"
+#include "game/entities/objects/WGUID.h"
+#include "game/entities/players/Player.h"
+#include "game/entities/players/PlayerSkills.h"
+#include "game/entities/players/PlayerState.h"
 #include "game/entities/manager/ObjectMgrClient.h"
 #include "game/ui/framework/ScriptEvents.h"
 #include <cstdio>
@@ -328,7 +334,7 @@ void CGTradeSkillInfo::RefreshList(int32_t full) {
         return;
     }
 
-    CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
+    Player player = ClntObjMgrGetActivePlayerObj();
     WOWGUID none = WOWGUID();
     NameCache* name = g_nameDBCache.GetRecord(CGTradeSkillInfo::m_playerGuid.m_guid, none, nullptr, nullptr, false);
 
@@ -377,7 +383,7 @@ void CGTradeSkillInfo::RefreshList(int32_t full) {
             return;
         }
 
-        spells = player->GetTradeSkillSpells(CGTradeSkillInfo::m_skillLineID);
+        spells = Players::GetTradeSkillSpells(player, CGTradeSkillInfo::m_skillLineID);
 
         if (!spells) {
             return;
@@ -393,11 +399,11 @@ void CGTradeSkillInfo::RefreshList(int32_t full) {
 
     CGTradeSkillInfo::m_numDisplayEntries = count;
 
-    CGPlayer_C* activePlayer = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
+    Player activePlayer = ClntObjMgrGetActivePlayerObj();
     int32_t skillRank;
 
     if (activePlayer && CGTradeSkillInfo::m_playerGuid == activePlayer->m_obj->m_guid) {
-        skillRank = activePlayer->m_player->m_playerSkillInfo[activePlayer->GetSkillIndex(CGTradeSkillInfo::m_skillLineID)].m_rank;
+        skillRank = activePlayer.PlayerData().m_playerSkillInfo[Players::GetSkillIndex(activePlayer, CGTradeSkillInfo::m_skillLineID)].m_rank;
     } else {
         skillRank = CGTradeSkillInfo::m_skillRank;
     }
@@ -445,7 +451,7 @@ void CGTradeSkillInfo::RefreshList(int32_t full) {
                     continue;
                 }
 
-                int32_t available = player ? player->m_bag.GetItemTypeCount(spell.m_reagent[m], BAG_SEARCH_NONE) / spell.m_reagentCount[m] : 0;
+                int32_t available = player ? player.State().m_items.m_bag.GetItemTypeCount(spell.m_reagent[m], BAG_SEARCH_NONE) / spell.m_reagentCount[m] : 0;
 
                 if (numAvailable == -1 || numAvailable >= available) {
                     numAvailable = available;
@@ -804,13 +810,13 @@ uint32_t CGTradeSkillInfo::GetInvSlotFilter() {
 }
 
 int32_t CGTradeSkillInfo::GetSkillMaxRank() {
-    CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
+    Player player = ClntObjMgrGetActivePlayerObj();
 
     if (!player || CGTradeSkillInfo::m_playerGuid != player->m_obj->m_guid) {
         return CGTradeSkillInfo::m_skillMaxRank;
     }
 
-    return player->GetSkillMaxRank(player->GetSkillIndex(CGTradeSkillInfo::m_skillLineID));
+    return Players::GetSkillMaxRank(player, Players::GetSkillIndex(player, CGTradeSkillInfo::m_skillLineID));
 }
 
 int32_t QSortSkills(const void* a, const void* b) {
@@ -877,7 +883,7 @@ int32_t QSortSkills(const void* a, const void* b) {
 }
 
 bool CGTradeSkillInfo::GetTradeSkillListLink(int32_t spellId, char* buffer, uint32_t bufferSize) {
-    CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
+    Player player = ClntObjMgrGetActivePlayerObj();
 
     if (!player) {
         return false;
@@ -903,9 +909,9 @@ bool CGTradeSkillInfo::GetTradeSkillListLink(int32_t spellId, char* buffer, uint
         return false;
     }
 
-    int32_t index = player->GetSkillIndex(skillLine->m_ID);
-    uint32_t value = player->GetSkillValue(index);
-    uint32_t maxRank = player->GetSkillMaxRank(index);
+    int32_t index = Players::GetSkillIndex(player, skillLine->m_ID);
+    uint32_t value = Players::GetSkillValue(player, index);
+    uint32_t maxRank = Players::GetSkillMaxRank(player, index);
     SStrPrintf(buffer, bufferSize, "|cffffd000|Htrade:%d:%d:%d:%I64X:", spellId, value, maxRank, player->m_obj->m_guid.m_guid);
 
     uint32_t chars = count / 6;
@@ -918,8 +924,8 @@ bool CGTradeSkillInfo::GetTradeSkillListLink(int32_t spellId, char* buffer, uint
         return false;
     }
 
-    int32_t race = player->Fields().raceID;
-    int32_t classId = player->Fields().classId;
+    int32_t race = player.Fields().raceID;
+    int32_t classId = player.Fields().classId;
     uint8_t bits = 0;
     uint8_t bit = 0;
     char* out = &buffer[SStrLen(buffer)];
@@ -1762,11 +1768,11 @@ static int32_t Script_GetTradeSkillLine(lua_State* L) {
     }
 
     lua_pushstring(L, skillLine->m_displayName_lang);
-    CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
+    Player player = ClntObjMgrGetActivePlayerObj();
     int32_t rank;
 
     if (player && CGTradeSkillInfo::m_playerGuid == player->m_obj->m_guid) {
-        rank = player->GetSkillValue(player->GetSkillIndex(CGTradeSkillInfo::m_skillLineID));
+        rank = Players::GetSkillValue(player, Players::GetSkillIndex(player, CGTradeSkillInfo::m_skillLineID));
     } else {
         rank = CGTradeSkillInfo::m_skillRank;
     }
@@ -2275,8 +2281,8 @@ static int32_t Script_GetTradeSkillReagentInfo(lua_State* L) {
                 }
 
                 lua_pushnumber(L, spell.m_reagentCount[i]);
-                CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
-                lua_pushnumber(L, player ? player->m_bag.GetItemTypeCount(itemId, BAG_SEARCH_NONE) : 0.0);
+                Player player = ClntObjMgrGetActivePlayerObj();
+                lua_pushnumber(L, player ? player.State().m_items.m_bag.GetItemTypeCount(itemId, BAG_SEARCH_NONE) : 0.0);
                 return 4;
             }
         }
@@ -2298,7 +2304,7 @@ static int32_t Script_GetTradeSkillTools(lua_State* L) {
     int32_t count = 0;
     uint32_t index = static_cast<uint32_t>(lua_tonumber(L, 1)) - 1;
     TradeSkillInfo* info = index < CGTradeSkillInfo::m_numDisplayEntries ? CGTradeSkillInfo::m_displayList.m_data[index] : nullptr;
-    CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
+    Player player = ClntObjMgrGetActivePlayerObj();
 
     if (!info || !player) {
         return 0;
@@ -2346,7 +2352,7 @@ static int32_t Script_GetTradeSkillTools(lua_State* L) {
                 lua_checkstack(L, 2);
                 lua_pushstring(L, stats->m_name[0]);
 
-                if (player->m_bag.FindItemOfType(spell.m_totem[i], BAG_SEARCH_NONE)) {
+                if (player.State().m_items.m_bag.FindItemOfType(spell.m_totem[i], BAG_SEARCH_NONE)) {
                     lua_pushnumber(L, 1.0);
                 } else {
                     lua_pushnil(L);
@@ -2363,7 +2369,7 @@ static int32_t Script_GetTradeSkillTools(lua_State* L) {
                 lua_checkstack(L, 2);
                 lua_pushstring(L, category->m_name);
 
-                if (player->m_bag.FindTotemCategory(spell.m_requiredTotemCategoryID[i], BAG_SEARCH_NONE)) {
+                if (player.State().m_items.m_bag.FindTotemCategory(spell.m_requiredTotemCategoryID[i], BAG_SEARCH_NONE)) {
                     lua_pushnumber(L, 1.0);
                 } else {
                     lua_pushnil(L);

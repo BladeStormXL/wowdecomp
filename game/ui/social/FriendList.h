@@ -75,7 +75,7 @@ struct IgnoreInfo {
     uint8_t m_flags;
 };
 
-class CGPlayer_C;
+class Player;
 
 struct WhoResult {
     char m_name[48];
@@ -147,8 +147,8 @@ class FriendList {
     FriendInfo* GetFriend(WOWGUID guid);
     void SendWho(const char* filter);
     int32_t DoLocalWho();
-    bool AllMatchFilter(CGPlayer_C* player);
-    static bool __stdcall MatchesFilter(CGPlayer_C* player, const char* filter);
+    bool AllMatchFilter(Player player);
+    static bool __stdcall MatchesFilter(Player player, const char* filter);
     FriendInfo* ClearRecruitAFriend(WOWGUID guid);
     uint32_t GetNumFriends();
     uint32_t GetNumIgnores();

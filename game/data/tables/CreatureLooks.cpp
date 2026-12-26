@@ -16,6 +16,7 @@
 #include "engine/services/WorldFileNames.h"
 #include "game/data/tables/CharacterLooks.h"
 #include "game/data/tables/ClientTables.h"
+#include "game/data/tables/ItemLooks.h"
 
 // See CreatureLooks.h.
 
@@ -230,6 +231,7 @@ void ListGeosets() {
 
 void CreatureLooks::Load() {
     CharacterLooks::Load();
+    ItemLooks::Load();
     s_texts.clear();
     s_leftOut.clear();
     s_firstId = -1;

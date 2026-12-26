@@ -44,6 +44,15 @@ Formats::Table<CharacterItemGeosetRow> g_characterItemGeosetTable;
 Formats::Table<CreatureChoiceRow> g_creatureChoiceTable;
 Formats::Table<HelmetGeosetRow> g_helmetGeosetTable;
 Formats::Table<TextureFileRow> g_textureFileTable;
+Formats::Table<ItemDisplayRow> g_itemDisplayTable;
+Formats::Table<ItemBodyTextureRow> g_itemBodyTextureTable;
+Formats::Table<ItemModelTextureRow> g_itemModelTextureTable;
+Formats::Table<ItemModelWearerRow> g_itemModelWearerTable;
+Formats::Table<ItemTextureWearerRow> g_itemTextureWearerTable;
+Formats::Table<ModelFileRow> g_modelFileTable;
+Formats::Table<ItemAppearanceRow> g_itemAppearanceTable;
+Formats::Table<ItemModifiedAppearanceRow> g_itemModifiedAppearanceTable;
+Formats::Table<ItemRaceRow> g_itemRaceTable;
 Formats::Table<SpellVisualRow> g_spellVisualTable;
 Formats::Table<SpellVisualKitRow> g_spellVisualKitTable;
 Formats::Table<SpellVisualKitModelAttachRow> g_spellVisualKitModelAttachTable;
@@ -184,6 +193,15 @@ void ClientTables::Load() {
     g_creatureChoiceTable = {};
     g_helmetGeosetTable = {};
     g_textureFileTable = {};
+    g_itemDisplayTable = {};
+    g_itemBodyTextureTable = {};
+    g_itemModelTextureTable = {};
+    g_itemModelWearerTable = {};
+    g_itemTextureWearerTable = {};
+    g_modelFileTable = {};
+    g_itemAppearanceTable = {};
+    g_itemModifiedAppearanceTable = {};
+    g_itemRaceTable = {};
 
     if (!g_characterModelTable.Rows().empty()) {
         LoadTable(g_characterRaceModelTable, locale, false, {});
@@ -205,6 +223,19 @@ void ClientTables::Load() {
         LoadTable(g_creatureChoiceTable, locale, false, {});
         LoadTable(g_helmetGeosetTable, locale, false, {});
         LoadTable(g_textureFileTable, locale, false, {});
+        // What they wear, from the newer files alone.
+        LoadTable(g_itemDisplayTable, locale, false, {});
+
+        if (!g_itemDisplayTable.Rows().empty()) {
+            LoadTable(g_itemBodyTextureTable, locale, false, {});
+            LoadTable(g_itemModelTextureTable, locale, false, {});
+            LoadTable(g_itemModelWearerTable, locale, false, {});
+            LoadTable(g_itemTextureWearerTable, locale, false, {});
+            LoadTable(g_modelFileTable, locale, false, {});
+            LoadTable(g_itemAppearanceTable, locale, false, {});
+            LoadTable(g_itemModifiedAppearanceTable, locale, false, {});
+            LoadTable(g_itemRaceTable, locale, false, {});
+        }
     }
 
     // The newer visuals of spells, from their newer files alone. Without SpellVisual.db2 no spell names a newer

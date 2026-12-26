@@ -111,6 +111,8 @@ class CM2Shared {
     std::unique_ptr<const ModelDraws> m_draws;
     /// What its batches ask of the programs of the player's files, null until ModelFilePrograms asks.
     std::shared_ptr<ModelFileSurfaces> m_fileSurfaces;
+    /// Its bones move although nothing in the file says so: FollowOtherBones.
+    bool m_followsOtherBones = false;
 
     static void LoadFailedCallback(void* param);
     static void LoadSucceededCallback(void* param);
@@ -122,6 +124,11 @@ class CM2Shared {
     ~CM2Shared();
     uint32_t AddRef();
     int32_t CallbackWhenLoaded(CM2Model* model);
+    /**
+     * Says that the bones of a model of the file take their matrices from those of another model: then none of them stands still, and
+     * the vertices are drawn by the bones they name. For all the models of the file from now on.
+     */
+    void FollowOtherBones();
     void CancelAllDeferredSequences();
     /// Gives back the memory of the card. The next draw takes it again.
     void DestroyBuffers();

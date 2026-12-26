@@ -11,7 +11,8 @@
 #include "game/ui/framework/Types.h"
 #include <cstdint>
 #include "engine/ui/script/FrameScript_Object.h"
-#include "game/entities/players/Player_C.h"
+#include "game/entities/objects/WGUID.h"
+#include "game/entities/players/Player.h"
 #include "third-party/lua-5.1/src/lua.h"
 #include "third-party/lua-5.1/src/lauxlib.h"
 #include "game/network/Types.h"
@@ -221,9 +222,9 @@ static int32_t Script_CanSignPetition(lua_State* L) {
 
     if (petition) {
         if (petition->m_staticType == CGPetition::STATIC_TYPE_GUILD || petition->m_staticType == CGPetition::STATIC_TYPE_ARENA) {
-            CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
+            Player player = ClntObjMgrGetActivePlayerObj();
 
-            if ((petition->m_staticType == CGPetition::STATIC_TYPE_GUILD && player && player->m_player->playerGuildid) || static_cast<int32_t>(CGPetitionInfo::m_numPetitionNames) >= static_cast<int32_t>(petition->m_maxSignatures)) {
+            if ((petition->m_staticType == CGPetition::STATIC_TYPE_GUILD && player && player.PlayerData().playerGuildid) || static_cast<int32_t>(CGPetitionInfo::m_numPetitionNames) >= static_cast<int32_t>(petition->m_maxSignatures)) {
                 canSign = 0;
             }
         }
@@ -323,7 +324,7 @@ static int32_t Script_OfferPetition(lua_State* L) {
         return 0;
     }
 
-    CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
+    Player player = ClntObjMgrGetActivePlayerObj();
 
     if (!player) {
         return 0;
@@ -356,7 +357,7 @@ static int32_t Script_OfferPetition(lua_State* L) {
         return 0;
     }
 
-    if (!petition->m_staticType && static_cast<CGPlayer_C*>(target.Object())->m_player->playerGuildid) {
+    if (!petition->m_staticType && Player::From(target).PlayerData().playerGuildid) {
         CGGameUI::DisplayError(ERR_ALREADY_IN_GUILD_S, Units::GetUnitName(target, nullptr, 1));
         return 0;
     }
