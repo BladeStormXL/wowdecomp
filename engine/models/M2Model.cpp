@@ -1935,7 +1935,7 @@ void CM2Model::SetExtraModels(std::span<const ExtraModel> models) {
 
         for (const ExtraModelTexture& texture : wanted.textures) {
             CStatus status;
-            const HTEXTURE file = texture.file.empty() ? TextureCreateSolid(CImVector(0, 0, 0, 0)) : TextureCreate(texture.file.c_str(), CGxTexFlags(GxTex_LinearMipLinear, 1, 1, 0, 0, 0, 1), &status, 0);
+            const HTEXTURE file = texture.file.empty() ? TextureCreateSolid(CImVector(texture.plain, texture.plain, texture.plain, texture.plain)) : TextureCreate(texture.file.c_str(), CGxTexFlags(GxTex_LinearMipLinear, 1, 1, 0, 0, 0, 1), &status, 0);
             model->ReplaceTexture(texture.kind, file);
 
             if (file) {

@@ -11,8 +11,11 @@ struct SkeletonData;
 struct ExtraModelTexture {
     /// ModelTexture::kind.
     uint32_t kind = 0;
-    /// The path of its file. Empty: the look has none for this kind, and what it is laid over shows as it is.
+    /// The path of its file. Empty: the look has none for this kind, and it is `plain` all over.
     std::string file;
+    /// All channels of the texture, without a file: 0 where the model adds it, 128 where it multiplies twice by it, 255 where it multiplies by
+    /// it leaves what it is laid over as it is.
+    uint8_t plain = 0;
 
     bool operator==(const ExtraModelTexture&) const = default;
 };
