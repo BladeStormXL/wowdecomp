@@ -7,6 +7,7 @@
 #include <string>
 #include "engine/base/SIMD.h"
 
+class CM2Shared;
 class ModelGeometryStore;
 struct ModelData;
 struct ModelSkeletonFile;
@@ -80,4 +81,35 @@ class ModelFileLoad {
     private:
     /// How many bones a draw may name: it chooses among the skins of a file of the original.
     const uint32_t m_namedBones;
+};
+
+/**
+ * What it takes to load a lower level of detail of a file that is read: the skin is read as one of ModelFileLoad, then Read runs on the
+ * thread that parses it. The vertices of the level are in the file of the model, whose bytes nothing has kept: Read reads them again.
+ */
+struct ModelLevelLoad {
+    ModelLevelLoad();
+    /// On the main thread: the geometry goes with it.
+    ~ModelLevelLoad();
+    ModelLevelLoad(const ModelLevelLoad&) = delete;
+    ModelLevelLoad& operator=(const ModelLevelLoad&) = delete;
+
+    /// The argument is the load.
+    static void Read(void* load);
+
+    /// Who asked, and for which level: for the main thread.
+    CM2Shared* shared = nullptr;
+    uint32_t level = 0;
+
+    std::string fileName;
+    std::string skinFileName;
+    ModelFileBytes skinFile;
+    std::shared_ptr<const ModelData> model;
+    /// The skeleton of `model` may belong to it.
+    std::shared_ptr<ModelSkeletonFile> skeletonFile;
+
+    /// Of Read.
+    std::string refusal;
+    std::unique_ptr<const ModelSkin> skin;
+    std::unique_ptr<ModelGeometryStore> geometry;
 };

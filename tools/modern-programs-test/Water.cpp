@@ -498,6 +498,16 @@ void CheckPixelBlock() {
     other.fogGrid = false;
     const Bytes turned = filled(frame, other, best, liquid, light);
     Expect(RowIs(turned, 26, 0.5f, 0.5f, 0.5f, 0.5f) && RowIs(turned, 9, 0, 0, 0, 0), "the other way up, and without the fog grid");
+    SceneFrame sized = frame;
+    sized.frame.width = 8;
+    sized.frame.height = 4;
+    other.viewportShift = 0.5f;
+    Expect(RowIs(filled(sized, other, best, liquid, light), 26, 0.5f, 0.5f, 0.5625f, 0.625f), "a viewport half a pixel off: the middle of the pixel is read");
+    other.viewportShift = NO_NUMBER;
+    Expect(RowIs(filled(sized, other, best, liquid, light), 26, 0.5f, 0.5f, 0.5f, 0.5f), "a shift that is no number moves nothing");
+    sized.frame.width = 0;
+    other.viewportShift = 0.5f;
+    Expect(RowIs(filled(sized, other, best, liquid, light), 26, 0.5f, 0.5f, 0.5f, 0.625f), "a screen without a width moves nothing across");
 
     // Fogs: none still counts one, so that the program that mixes them never draws nothing; five are four.
     SceneFrame bare = frame;

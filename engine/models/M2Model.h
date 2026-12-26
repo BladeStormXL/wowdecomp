@@ -9,6 +9,7 @@
 #include "engine/models/Types.h"
 #include "engine/graphics/device/Types.h"
 #include "engine/models/Attachment.h"
+#include "engine/models/DetailLevels.h"
 #include <cstring>
 #include "engine/models/M2Light.h"
 #include "engine/models/M2Shared.h"
@@ -43,6 +44,7 @@ struct ModelBatch;
 class ModelBoneSets;
 struct ModelData;
 struct ModelDrawnBatch;
+struct ModelEmitter;
 struct ModelMaterial;
 class ModelMaterialSet;
 struct ModelSection;
@@ -317,6 +319,15 @@ class CM2Model {
     /// What it said the last time it was asked, however long ago.
     enum class FilePrograms : uint8_t { NotAsked, No, Yes };
     FilePrograms m_lastFilePrograms;
+    /// How its levels of detail are chosen, and what CM2Scene::ChooseLevels chose last for the main view: CM2Shared::m_level is the one it shows.
+    DetailLevels::Kind m_detailKind = DetailLevels::Kind::Entity;
+    uint8_t m_wantedLevel = 0;
+    /// ShowLevel: the programs of the player's files were not ready for the level it asks for so many times in a row, and are not asked again
+    /// before this frame of the device.
+    uint8_t m_levelTries = 0;
+    int32_t m_nextLevelTry = 0;
+    /// OptimizeVisibleGeometry was asked for what it shows now. m_optGeo is null when a level has nothing to join.
+    bool m_joinsVisible = false;
     /// The poses its look gives to some of its bones: SetBoneSets. Null for a model without any.
     std::unique_ptr<ModelBoneSets> m_boneSets;
     /// Set while the model is an extra one of the look of its parent: SetExtraModels.
@@ -378,6 +389,20 @@ class CM2Model {
      * @return false when there is no memory for them
      */
     bool PlaceBones(const ModelSection& section, uint32_t& firstBone);
+    /// How far the surface of the model is, about: one may stand beside a large tree and see it whole. What hangs on a model is as far as it is.
+    float DistanceTo(const C3Vector& eye) const;
+    /**
+     * The level of detail a view shows the model at. It changes nothing: any thread may ask, for any view.
+     *
+     * @param shown  the level the same view shows it at, 0 for one that keeps nothing
+     */
+    uint32_t LevelIn(const DetailLevels::Values& values, const DetailLevels::View& view, DetailLevels::Kind kind, float distance, uint32_t shown) const;
+    /// Has the main view show a level of detail once it is there. Of a model that is initialized and of a newer file, on the main thread.
+    void ShowLevel(uint32_t wanted);
+    /// Has it drawn from another level of its file: nothing else of it changes.
+    void PointAtLevel(CM2Shared& file);
+    /// Whether an emitter of its file gives nothing at the level of detail that is shown.
+    bool IsMuted(const ModelEmitter& emitter) const;
     void DetachAllChildrenById(uint32_t id);
     void DetachFromParent();
     /// The place of the bone with a meaning, the first bone for M2_KEY_BONE_NONE; 0xFFFF for none.

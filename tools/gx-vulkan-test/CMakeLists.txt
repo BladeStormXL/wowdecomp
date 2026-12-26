@@ -20,6 +20,7 @@ add_executable(GxVulkanTest EXCLUDE_FROM_ALL
     PlayerGround.cpp
     ProgramPacks.cpp
     Smoothing.cpp
+    WaterPlaces.cpp
     WorldPipelines.cpp
     WorldTables.cpp
     ${GX_VULKAN}/Bindless.cpp
@@ -95,6 +96,8 @@ wowdecomp_add_hlsl(GxVulkanTest Blends.hlsl ENTRY LayerPs PROFILE ps_6_6)
 wowdecomp_add_hlsl(GxVulkanTest Blends.hlsl ENTRY LayerJoinedPs PROFILE ps_6_6)
 wowdecomp_add_hlsl(GxVulkanTest ReadDepth.hlsl ENTRY ReadDepthPs PROFILE ps_6_6)
 wowdecomp_add_hlsl(GxVulkanTest ReadScreen.hlsl ENTRY ReadScreenPs PROFILE ps_6_6)
+wowdecomp_add_hlsl(GxVulkanTest ReadFromClip.hlsl ENTRY ReadFromClipVs PROFILE vs_6_6)
+wowdecomp_add_hlsl(GxVulkanTest ReadFromClip.hlsl ENTRY ReadFromClipPs PROFILE ps_6_6)
 wowdecomp_add_hlsl(GxVulkanTest ReadTables.hlsl ENTRY ReadTables PROFILE cs_6_6)
 wowdecomp_add_hlsl(GxVulkanTest ${CMAKE_SOURCE_DIR}/engine/graphics/device/world-programs/World.hlsl ENTRY WorldVs PROFILE vs_6_6)
 wowdecomp_add_hlsl(GxVulkanTest ${CMAKE_SOURCE_DIR}/engine/graphics/device/world-programs/World.hlsl ENTRY WorldPs PROFILE ps_6_6)

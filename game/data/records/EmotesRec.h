@@ -1,7 +1,6 @@
 #pragma once
 
 #include <cstdint>
-#include "engine/formats/tables/StockRows.h"
 
 // Observed Emotes.dbc flag uses; independent of the special-procedure selector/mask.
 enum EMOTE_FLAGS : int32_t {
@@ -28,31 +27,7 @@ enum EMOTESPECPROCS : int32_t {
     EMOTESPECPROC_NUMSPECPROCS = 3,
 };
 
-// Bitset indexed by EMOTESPECPROCS, separate from EmotesRec::m_EmoteFlags.
+// Bitset indexed by EMOTESPECPROCS, separate from EMOTE_FLAGS.
 enum EMOTESPECPROC_MASK : uint32_t {
     allEmoteFlags = (1u << EMOTESPECPROC_NUMSPECPROCS) - 1u,
-};
-
-class EmotesRec {
-    public:
-    int32_t m_ID;
-    const char* m_emoteSlashCommand;
-    int32_t m_animID;
-    EMOTE_FLAGS m_EmoteFlags;
-    EMOTESPECPROCS m_EmoteSpecProc;
-    int32_t m_EmoteSpecProcParam;
-    int32_t m_eventSoundID;
-
-    static constexpr const char* STOCK_FILE = "DBFilesClient\\Emotes.dbc";
-
-    static consteval auto StockColumns() {
-        return Formats::StockList(
-            Formats::Id(&EmotesRec::m_ID),
-            &EmotesRec::m_emoteSlashCommand,
-            &EmotesRec::m_animID,
-            &EmotesRec::m_EmoteFlags,
-            &EmotesRec::m_EmoteSpecProc,
-            &EmotesRec::m_EmoteSpecProcParam,
-            &EmotesRec::m_eventSoundID);
-    }
 };

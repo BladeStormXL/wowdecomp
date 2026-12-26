@@ -217,6 +217,16 @@ class CWorldScene {
     };
 
     static bool IsBeyondFadeDistance(const C3Vector& position, uint32_t fadeLevel);
+    /// How much of a doodad is still seen, for its size on the screen: from 1, whole, to 0. The older maps leave none out for that.
+    static float ShareSeen(const CMapDoodadDef& doodad, float distance);
+    /**
+     * Whether a doodad is too small on the screen to be drawn: the one answer of the picture and of the shadows.
+     *
+     * @param nearer  yards the eye may be nearer than \p view
+     */
+    static bool IsLeftOutForSize(const CMapDoodadDef& doodad, const C3Vector& view, float nearer);
+    /// Whether the picture leaves out a doodad, for its distance or for its size: it casts no shadow either.
+    static bool IsLeftOut(const CMapDoodadDef& doodad);
     static Liquid::CRenderer* s_liquidRenderer;
     static TSExplicitList<CWFrustum, offsetof(CWFrustum, link)> frustumFreeList;
     static int32_t frustumIndex;

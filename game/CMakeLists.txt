@@ -79,6 +79,7 @@ add_library(DB STATIC
     data/dbc/DBClient.cpp
     data/dbc/RecordTable.cpp
     data/dbc/sdbItemSubclass.cpp
+    data/db2/Animations.cpp
     data/db2/CharacterLooks.cpp
     data/db2/ClientTables.cpp
     data/db2/CreatureLooks.cpp

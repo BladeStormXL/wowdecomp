@@ -20,6 +20,7 @@
 #include "engine/graphics/device/gpu-resources/CGxTexFlags.h"
 #include "engine/graphics/device/gpu-resources/CGxVertexPC.h"
 #include "engine/graphics/util/GxuLight.h"
+#include "engine/models/DetailLevels.h"
 #include "engine/models/M2Light.h"
 #include "engine/models/M2Model.h"
 #include "engine/models/M2Scene.h"
@@ -739,6 +740,8 @@ void CMap::PrepareMapObjDefs(bool addToScene) {
         waitLoad = 0;
     }
 
+    const DetailLevels::Values& details = DetailLevels::Read();
+    const DetailLevels::View view = { .eye = World::s_currentWorldPos };
     CMapObjDef* mapObjDef = CMap::mapObjDefHash.m_fulllist.Head();
 
     while (mapObjDef) {
@@ -804,6 +807,11 @@ void CMap::PrepareMapObjDefs(bool addToScene) {
             if (!(group->IsLoaded())) {
                 CWorldScene::s_barrier.AddBarrierMapObjDefGroup(defGroup, 50.0f);
                 continue;
+            }
+
+            if (mapObj->root->levels > 1) {
+                const uint32_t wanted = DetailLevels::GroupLevel(details, view, CMath::sqrt_(groupDist), mapObj->root->levels, defGroup->detailLevel);
+                defGroup->detailLevel = mapObj->AskGroupLevel(defGroup->groupNum, wanted, defGroup->detailLevel);
             }
 
             if (mapObjDef->flags & MAPOBJ_FLAG_DISABLED) {

@@ -3,6 +3,7 @@
 #include <string>
 #include <vector>
 #include "engine/formats/tables/Table.h"
+#include "game/data/db2/AnimationRows.h"
 #include "game/data/db2/CharacterRows.h"
 #include "game/data/db2/CreatureRows.h"
 #include "game/data/db2/GroundEffectRows.h"
@@ -51,6 +52,9 @@ extern Formats::Table<CreatureDisplayRow> g_creatureDisplayTable;
 extern Formats::Table<CreatureDisplayGeosetRow> g_creatureDisplayGeosetTable;
 /// The creatures made like the character of a player, of both kinds of file.
 extern Formats::Table<CreatureExtraRow> g_creatureExtraTable;
+/// The animations and the emotes, of both kinds of file. Animations.h says which row an id means and what it says.
+extern Formats::Table<AnimationRow> g_animationTable;
+extern Formats::Table<EmoteRow> g_emoteTable;
 /// The looks of characters, from newer files alone: empty without them. CharacterLooks.h follows them.
 extern Formats::Table<CharacterModelRow> g_characterModelTable;
 extern Formats::Table<CharacterRaceModelRow> g_characterRaceModelTable;

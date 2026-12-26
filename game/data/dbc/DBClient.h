@@ -5,7 +5,6 @@
 #include "game/data/records/AchievementRec.h"
 #include "game/data/records/Achievement_CategoryRec.h"
 #include "game/data/records/Achievement_CriteriaRec.h"
-#include "game/data/records/AnimationDataRec.h"
 #include "game/data/records/AreaGroupRec.h"
 #include "game/data/records/AreaPOIRec.h"
 #include "game/data/records/AreaTableRec.h"
@@ -52,7 +51,6 @@
 #include "game/data/records/DungeonMapChunkRec.h"
 #include "game/data/records/DurabilityCostsRec.h"
 #include "game/data/records/DurabilityQualityRec.h"
-#include "game/data/records/EmotesRec.h"
 #include "game/data/records/EmotesTextRec.h"
 #include "game/data/records/EmotesTextDataRec.h"
 #include "game/data/records/EmotesTextSoundRec.h"
@@ -263,7 +261,6 @@ extern const char* g_localeNames[NUM_DB_LOCALES];
 extern RecordTable<AchievementRec> g_achievementDB;
 extern RecordTable<Achievement_CriteriaRec> g_achievement_CriteriaDB;
 extern RecordTable<Achievement_CategoryRec> g_achievement_CategoryDB;
-extern RecordTable<AnimationDataRec> g_animationDataDB;
 extern RecordTable<AreaGroupRec> g_areaGroupDB;
 extern RecordTable<AreaPOIRec> g_areaPOIDB;
 extern RecordTable<AreaTableRec> g_areaTableDB;
@@ -310,7 +307,6 @@ extern RecordTable<DungeonMapRec> g_dungeonMapDB;
 extern RecordTable<DungeonMapChunkRec> g_dungeonMapChunkDB;
 extern RecordTable<DurabilityCostsRec> g_durabilityCostsDB;
 extern RecordTable<DurabilityQualityRec> g_durabilityQualityDB;
-extern RecordTable<EmotesRec> g_emotesDB;
 extern RecordTable<EmotesTextDataRec> g_emotesTextDataDB;
 extern RecordTable<EmotesTextSoundRec> g_emotesTextSoundDB;
 extern RecordTable<EmotesTextRec> g_emotesTextDB;

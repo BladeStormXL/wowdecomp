@@ -8,8 +8,20 @@
 #include "engine/graphics/device/WaterRenderer.h"
 #include "engine/graphics/device/vulkan/GroundPipelines.h"
 #include "engine/graphics/device/vulkan/PlayerPrograms.h"
+#include "engine/graphics/device/vulkan/ViewportRect.h"
 
 class CGxDeviceVulkan;
+
+namespace GxVk {
+
+/// A view of the water as the draws of the device have it: the clip space turned over (TurnOver), and the half pixel of the viewport.
+inline ModernPrograms::WaterView WaterOnTargets(ModernPrograms::WaterView view) {
+    view.clipUpIsPictureTop = false;
+    view.viewportShift = ViewportRect::HALF_PIXEL;
+    return view;
+}
+
+} // namespace GxVk
 
 /**
  * Draws the water in the passes of the Vulkan device, between its other draws.

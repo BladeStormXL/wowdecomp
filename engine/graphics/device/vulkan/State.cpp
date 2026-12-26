@@ -983,9 +983,7 @@ bool CGxDeviceVulkan::ISyncVertexBuffers(VkCommandBuffer commands) {
  * centres those of Direct3D 9.
  */
 VkViewport CGxDeviceVulkan::IViewport() {
-    const ViewportRect rect(this->m_viewport, this->m_targets.width, this->m_targets.height, this->m_targets.backBuffer);
-    const VkViewport viewport = { rect.x + 0.5f, rect.y + 0.5f, rect.width, rect.height, this->m_viewport.z.l, this->m_viewport.z.h };
-    return viewport;
+    return ViewportRect(this->m_viewport, this->m_targets.width, this->m_targets.height, this->m_targets.backBuffer).ForDraws(this->m_viewport.z.l, this->m_viewport.z.h);
 }
 
 /**

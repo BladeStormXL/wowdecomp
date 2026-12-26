@@ -607,6 +607,7 @@ int main(int count, char** arguments) {
         CheckBuildings(test, count > 1 ? arguments[1] : nullptr);
         CheckGrass(test, count > 1 ? arguments[1] : nullptr);
         CheckSmoothing(test, count > 1 ? arguments[1] : nullptr);
+        CheckWaterPlaces(test);
         CheckDrawCost(test);
         LeaveWorldTables(test, tables);
         printf("  %u pipelines made in %.2f ms\n", test.pipelines.m_created, test.pipelines.m_createdMs);

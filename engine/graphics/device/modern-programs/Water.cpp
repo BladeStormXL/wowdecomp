@@ -427,7 +427,9 @@ bool FillWaterPixel(const SceneFrame& frame, const WaterView& view, const WaterC
         block.eyeToClip[MATRIX_MOVE_ROW] = { 2.0f, 2.0f, 0.0f, 1.0f };
     }
 
-    block.toPicture = { 0.5f, view.clipUpIsPictureTop ? -0.5f : 0.5f, 0.5f, 0.5f };
+    // The shift is down the picture whichever way the clip space goes.
+    const auto middle = [&](uint32_t pixels) { return 0.5f + (pixels ? NumberOr(view.viewportShift, 0.0f) / static_cast<float>(pixels) : 0.0f); };
+    block.toPicture = { 0.5f, view.clipUpIsPictureTop ? -0.5f : 0.5f, middle(frame.frame.width), middle(frame.frame.height) };
     // Nobody raises this one.
     block.reflected = choice.reflectionServed >= 1 ? WithW(NumbersOr(light.reflected, 0.0f), 0.0f) : Row{};
 
