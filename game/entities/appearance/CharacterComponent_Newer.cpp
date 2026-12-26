@@ -8,6 +8,7 @@
 #include <vector>
 #include "engine/base/Handle.h"
 #include "engine/base/Status.h"
+#include "engine/blizzard-core/files/SFile2-Core.h"
 #include "engine/graphics/device/CGxDevice.h"
 #include "engine/graphics/device/Gx.h"
 #include "engine/graphics/device/gpu-resources/CGxTexFlags.h"
@@ -17,6 +18,7 @@
 #include "engine/models/M2Shared.h"
 #include "engine/models/data/ModelData.h"
 #include "engine/models/ModelBoneSets.h"
+#include "engine/services/WorldFileNames.h"
 #include "game/data/db/DBClient.h"
 #include "game/data/records/HelmetGeosetVisDataRec.h"
 #include "game/data/records/ItemDisplayInfoRec.h"
@@ -170,6 +172,7 @@ NewerCharacter::~NewerCharacter() {
     Forget(this->nextWorn);
     Forget(this->pieces);
     Forget(this->nextPieces);
+    Forget(this->choicePieces);
     this->ForgetNextBody();
 
     if (this->baked) {
@@ -382,6 +385,32 @@ void CCharacterComponent::ChooseNewer() {
     for (const uint32_t file : newer.look.parts.boneSets) {
         newer.boneSets.push_back(ModelBoneSetFile::Of(file));
     }
+
+    std::vector<NewerCharacter::Piece> before = std::exchange(newer.choicePieces, {});
+
+    for (const CharacterExtraModel& part : newer.look.parts.models) {
+        NewerCharacter::Piece piece;
+        char path[260];
+        WorldFileNames::Find(part.file, "m2", path, sizeof(path));
+        piece.file = SFile::FileExists(path) ? this->m_data.model2->m_scene->CreateModel(path, CM2Model::INSTANCE_INITIALIZE_ON_DEMAND) : nullptr;
+
+        if (!piece.file) {
+            continue;
+        }
+
+        piece.file->m_runtimeFlags &= ~(M2_FLAGS::M2_DRAW_ENABLED | M2_FLAGS::M2_PARTICLES_ENABLED);
+
+        for (const CharacterExtraTexture& texture : part.textures) {
+            if (HTEXTURE picture = OpenTexture(texture.file.c_str())) {
+                piece.pictures.push_back({ texture.type, picture, {} });
+            }
+        }
+
+        newer.choicePieces.push_back(std::move(piece));
+    }
+
+    // After the next ones: a file of both stays read.
+    NewerCharacter::Forget(before);
 }
 
 bool CCharacterComponent::FilesLoaded(bool wait) {
@@ -426,6 +455,12 @@ bool CCharacterComponent::FilesLoaded(bool wait) {
     for (const NewerCharacter::Piece& one : this->m_newer->nextPieces) {
         read(one.pictures);
         readModel(*one.file, one.path);
+    }
+
+    // The character is shown without one that cannot be read.
+    for (const NewerCharacter::Piece& one : this->m_newer->choicePieces) {
+        read(one.pictures);
+        loaded &= one.file->IsLoaded(wait, 0) != 0 || one.file->m_shared->GetLoadState() == ModelLoadState::Refused;
     }
 
     for (const std::shared_ptr<ModelBoneSetFile>& file : this->m_newer->boneSets) {
