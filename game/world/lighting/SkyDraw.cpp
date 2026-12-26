@@ -40,6 +40,8 @@ constexpr float WHOLE_BOX = 0.99f;
 /// How far the sun and the moons are from the eye, in yards, and from which height on they are whole.
 constexpr float PLANET_DISTANCE = 12.0f;
 constexpr float PLANET_FADE_HEIGHT = 0.4f / PLANET_DISTANCE;
+/// How far under the horizon the glow of the sun is gone, a little before the sun is where it stays all night, 100 degrees from the top.
+constexpr float LOWEST_SUN = 0.16f;
 /// One step of a picture of 8 bits a colour.
 constexpr float DITHER = 1.0f / 255.0f;
 
@@ -191,6 +193,18 @@ void LightRings(ViewSky& view, float withGlow) {
     view.picture.ringColours = view.ringColours;
 }
 
+/**
+ * The glow is around the sun that is seen, not where the light of the world comes from, which never rises as high. It goes as the sun
+ * sinks under the horizon, and is gone where that one waits for the morning.
+ */
+void PlaceGlow(ModernPrograms::SkyLight& light) {
+    const C3Vector way = DayNight::g_planets.m_sun.m_pos - DayNight::g_dnInfo.cameraPos;
+    light.towardSun = { way.x / PLANET_DISTANCE, way.y / PLANET_DISTANCE, way.z / PLANET_DISTANCE };
+    const float left = std::clamp(1.0f + light.towardSun.z / LOWEST_SUN, 0.0f, 1.0f);
+    light.glowStrength *= left;
+    light.glowStrengthBelow *= left;
+}
+
 /// The picture of a texture, null while it is loading.
 CGxTex* FindTexture(HTEXTURE texture) {
     return texture ? TextureGetGxTex(texture, 0, nullptr) : nullptr;
@@ -244,8 +258,8 @@ void FillInputs(ViewSky& view) {
     ModernPrograms::SkyInputs& inputs = picture.inputs;
     ModernPrograms::SkyLight& light = inputs.light;
     light.colours = FindColours(info);
-    light.towardSun = { -state.sunDirection.x, -state.sunDirection.y, -state.sunDirection.z };
     LightRings(view, ReadCovers(state, light));
+    PlaceGlow(light);
     light.dither = DITHER;
 
     const DayNight::SkyParts shown = DayNight::ShownInSky();
