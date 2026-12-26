@@ -1482,8 +1482,9 @@ void CM2Scene::MakeModelElements(CM2Model* model, M2ElementWriter& writer) {
         const int32_t isAbove = oneSide ? this->m_liquidTypeId == 0 : above;
         const int32_t isBelow = oneSide ? this->m_liquidTypeId != 0 : below;
 
-        // A sky writes no depth: its batches are drawn one after the other, blended or not.
+        // A sky writes no depth: its batches are drawn one after the other, what is not blended first.
         const bool ofSky = filePrograms && ModelFilePrograms::IsSky();
+        const bool isFirst = ofSky && transparent < 1;
 
         // What writes no depth is drawn among what is blended, whatever its blend.
         if (ofSky || (filePrograms && material.flags & (ModelFileMaterial::F_NO_DEPTH_TEST | ModelFileMaterial::F_NO_DEPTH_WRITE))) {
@@ -1621,10 +1622,8 @@ void CM2Scene::MakeModelElements(CM2Model* model, M2ElementWriter& writer) {
             element->m_depth = FLT_MAX;
         }
 
-        // By their priorities alone, then as the file has them.
-        if (ofSky) {
-            element->m_sortDepth = 0.0f;
-            element->m_depth = static_cast<float>(batches.size() - i);
+        if (isFirst) {
+            element->m_sortDepth = FLT_MAX;
         }
 
         if (element->m_type == M2_ELEMENT_DOODAD_BATCH) {
