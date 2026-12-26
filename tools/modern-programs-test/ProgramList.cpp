@@ -396,7 +396,7 @@ void AskPasses(Names& names) {
     names.AddWithMotion(LightImagePrograms(), NO_BONES);
 }
 
-/// The water: every setting, levels past the highest too, against what a caller has.
+/// The decals: shaders these programs cannot do too, and the setting off.
 void AskDecals(Names& names) {
     for (const uint32_t shader : { 0x0000, 0x0010, 0x0011, 0x4010, 0x4014, 0x8001 }) {
         for (uint32_t blend = 0; blend <= 8; blend++) {
@@ -421,6 +421,7 @@ void AskDecals(Names& names) {
     }
 }
 
+/// The water: every setting, levels past the highest too, against what a caller has.
 void AskWater(Names& names) {
     for (uint32_t bits = 0; bits < 16; bits++) {
         for (uint32_t levels = 0; levels < 6 * 6 * 5 * 5; levels++) {
