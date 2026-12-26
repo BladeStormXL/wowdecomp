@@ -304,6 +304,10 @@ class Lawn {
             }
         }
 
+        for (Modern::GrassInstance& plant : plants) {
+            std::ranges::copy(this->m_colour, plant.colour.begin());
+        }
+
         const uint32_t added = this->m_grass.AddChunk({ chunk.corner, plants, std::span(runs).first(planted.runs), Modern::GRASS_FULL_DENSITY, heights, normals });
 
         if (added == GrassRenderer::NONE) {
@@ -430,6 +434,8 @@ class Lawn {
     std::vector<GrassChunkDrawn> m_shown;
     uint64_t m_lampStamp = 1;
     bool m_bakedShadow = false;
+    /// Of the ground, red, green, blue: 127 changes nothing.
+    std::array<uint8_t, 3> m_colour = { 127, 127, 127 };
     double m_worst = 0.0;
 };
 
@@ -704,6 +710,13 @@ void CheckFolder(Test& test, const fs::path& folder) {
         (bakedShadow ? shaded : sunny) = Look(test);
     }
 
+    Lawn red(test, programs);
+    red.m_colour = { 254, 60, 0 };
+    isReady &= red.WaitForPrograms() && red.AddAll();
+    red.Show();
+    const Seen tinted = Look(test);
+    printf("  on ground of a colour %u %u %u, on plain ground %u %u %u\n", tinted.red, tinted.green, tinted.blue, plain.red, plain.green, plain.blue);
+    Expect(tinted.red > plain.red && tinted.green < plain.green && tinted.blue < tinted.green, "they take the colour of the ground");
     printf("  a lawn of %u pixels: red %u, with a lamp %u, in the sun %u, in a baked shadow %u\n", plain.pixels, plain.red, lit.red, sunny.red, shaded.red);
     Expect(isReady && plain.pixels > SIDE * SIDE / 8 && plain.red > 10, "the programs of the player draw the plants");
     Expect(lit.red > plain.red, "a lamp lights them");
