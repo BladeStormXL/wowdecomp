@@ -2,6 +2,7 @@
 #include "game/world/shadows/ShadowMaps.h"
 
 #include <algorithm>
+#include <bit>
 #include <cmath>
 #include <cstdint>
 #include <cstring>
@@ -507,7 +508,7 @@ uint64_t GatherDoodad(CMapDoodadDef* doodad, Gathering& gathering) {
     // What casts nothing, not what casts: another level of detail alone, with fewer batches, does not have the map drawn again.
     const uint64_t left = model->GetDrawnBatches().size() - (buffers.m_untextured.m_count - untextured) - (buffers.m_textured.m_count - textured);
     const uint64_t missing = buffers.m_textured.m_count - textured - LoadedTextures(buffers.m_textured, textured, gathering.map.lacked);
-    const uint64_t hash = Mix(Mix(reinterpret_cast<uintptr_t>(model), left), missing);
+    const uint64_t hash = Mix(Mix(std::bit_cast<uintptr_t>(model), left), missing);
     return Mix(hash, model->m_worldTransform);
 }
 
