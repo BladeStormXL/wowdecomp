@@ -63,6 +63,7 @@
 #include "game/world/terrain/CMapArea.h"
 #include "game/world/map/MapBaseObj.h"
 #include "game/world/terrain/CMapChunk.h"
+#include "game/world/terrain/CoarseGroundKeep.h"
 #include "game/world/terrain/GrassDraw.h"
 #include "game/world/terrain/GroundDraw.h"
 #include "game/world/liquid/MapChunkLiquid.h"
@@ -91,6 +92,7 @@ void CMap::Unload() {
     CWorldScene::ResetEntitySets();
     CMap::PurgeMaps();
     GroundDraw::Unload();
+    CoarseGroundKeep::Unload();
     MapFogs::Unload();
     GrassDraw::Unload();
     CMap::s_lowDetail.Unload();

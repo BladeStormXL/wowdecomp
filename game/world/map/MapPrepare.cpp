@@ -30,21 +30,28 @@
 #include "engine/graphics/device/gpu-resources/CGxShader.h"
 
 bool CMap::TileFileName(int32_t tileX, int32_t tileY, TILE_FILE kind, char* out, size_t outSize) {
-    static const char* const PARTS[] = { "", "_tex0", "_obj0", "_obj1" };
+    static const char* const PARTS[] = { "", "_tex0", "_obj0", "_obj1", "_lod", "", "_n" };
+    const bool isPicture = kind == TILE_FILE_FAR_PICTURE || kind == TILE_FILE_FAR_NORMALS;
+    const char* const extension = isPicture ? "blp" : "adt";
     out[0] = 0;
 
     if (CMap::s_map.filesByNumber) {
         const TerrainMap::TileFiles& files = CMap::s_map.tileFiles[tileY * TERRAIN_TILES_PER_SIDE + tileX];
-        const uint32_t ids[] = { files.root, files.textures, files.objects, files.farObjects };
+        const uint32_t ids[] = { files.root, files.textures, files.objects, files.farObjects, files.coarseGround, files.farPicture, files.farNormals };
 
         if (!ids[kind]) {
             return false;
         }
 
         // The tables of names name models, textures and sounds. A tile they do not name keeps its usual name.
-        if (WorldFileNames::Find(ids[kind], "adt", out, outSize)) {
+        if (WorldFileNames::Find(ids[kind], extension, out, outSize)) {
             return true;
         }
+    }
+
+    if (isPicture) {
+        SStrPrintf(out, outSize, "World\\MapTextures\\%s\\%s_%d_%d%s.blp", CMap::mapName, CMap::mapName, tileX, tileY, PARTS[kind]);
+        return true;
     }
 
     SStrPrintf(out, outSize, "%s\\%s_%d_%d%s.adt", CMap::mapPath, CMap::mapName, tileX, tileY, PARTS[kind]);

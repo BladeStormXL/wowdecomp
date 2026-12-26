@@ -101,22 +101,22 @@ inline constexpr std::array FAR_OBJECTS_RULES{
 };
 
 inline constexpr std::array LOD_RULES{
-    Row("MVER", 0, 0, "Version", ChunkMark::Checked, "no file read so far has one: its size is not proved, and not checked"),
-    Row("MLHD", 0, 0, "LodHeader", ChunkMark::NotReadYet, "the far view, in the last step; no file read so far has one: its size is not proved, and not checked"),
-    Row("MLVH", 0, 0, "LodHeights", ChunkMark::NotReadYet, "the far view, in the last step; no file read so far has one: its size is not proved, and not checked"),
-    Row("MLLL", 0, 0, "LodLevels", ChunkMark::NotReadYet, "the far view, in the last step; no file read so far has one: its size is not proved, and not checked"),
-    Row("MLND", 0, 0, "LodQuadTree", ChunkMark::NotReadYet, "the far view, in the last step; no file read so far has one: its size is not proved, and not checked"),
-    Row("MLVI", 0, 0, "LodIndices", ChunkMark::NotReadYet, "the far view, in the last step; no file read so far has one: its size is not proved, and not checked"),
-    Row("MLSI", 0, 0, "LodSkirtIndices", ChunkMark::NotReadYet, "the far view, in the last step; no file read so far has one: its size is not proved, and not checked"),
-    Row("MLLD", 0, 0, "LodLiquidMaps", ChunkMark::NotReadYet, "the far view, in the last step"),
-    Row("MLLN", 0, 0, "LodLiquidHeader", ChunkMark::NotReadYet, "the far view, in the last step; no file read so far has one: its size is not proved, and not checked"),
-    Row("MLLI", 0, 0, "LodLiquidIndices", ChunkMark::NotReadYet, "the far view, in the last step; no file read so far has one: its size is not proved, and not checked"),
-    Row("MLLV", 0, 0, "LodLiquidVertices", ChunkMark::NotReadYet, "the far view, in the last step; no file read so far has one: its size is not proved, and not checked"),
-    Row("MBMH", 0, 0, "BlendMeshHeaders", ChunkMark::NotReadYet, "the far view, in the last step; no file read so far has one: its size is not proved, and not checked"),
-    Row("MBBB", 0, 0, "BlendMeshBounds", ChunkMark::NotReadYet, "the far view, in the last step; no file read so far has one: its size is not proved, and not checked"),
-    Row("MBMI", 0, 0, "BlendMeshIndices", ChunkMark::NotReadYet, "the far view, in the last step; no file read so far has one: its size is not proved, and not checked"),
-    Row("MBNV", 0, 0, "BlendMeshVertices", ChunkMark::NotReadYet, "the far view, in the last step; no file read so far has one: its size is not proved, and not checked"),
-    Row("MBMB", 0, 0, "BlendMeshBatches", ChunkMark::NotReadYet, "the far view, in the last step; no file read so far has one: its size is not proved, and not checked"),
+    Row("MVER", 0, 4, "Version", ChunkMark::Checked, ""),
+    Row("MLHD", 0, 28, "LodHeader", ChunkMark::Checked, "the lowest and the highest of what the file has: found again from the heights"),
+    Row("MLVH", 4, 0, "LodHeights", ChunkMark::Held, ""),
+    Row("MLLL", 20, 0, "LodLevels", ChunkMark::Checked, ""),
+    Row("MLND", 24, 0, "LodQuadTree", ChunkMark::Held, ""),
+    Row("MLVI", 2, 0, "LodIndices", ChunkMark::Held, ""),
+    Row("MLSI", 2, 0, "LodSkirtIndices", ChunkMark::NotNeeded, "the file has skirts on the sides of the tile alone: the reader makes them for every square"),
+    Row("MLLD", 0, 0, "LodLiquidMaps", ChunkMark::Held, ""),
+    Row("MLLN", 0, 24, "LodLiquidHeader", ChunkMark::Held, ""),
+    Row("MLLI", 2, 0, "LodLiquidIndices", ChunkMark::Held, ""),
+    Row("MLLV", 12, 0, "LodLiquidVertices", ChunkMark::Held, ""),
+    Row("MBMH", 28, 0, "BlendMeshHeaders", ChunkMark::NotNeeded, "the meshes that blend a building into the ground are drawn by programs to come: nothing reads them yet"),
+    Row("MBBB", 28, 0, "BlendMeshBounds", ChunkMark::NotNeeded, "the meshes that blend a building into the ground are drawn by programs to come: nothing reads them yet"),
+    Row("MBMI", 2, 0, "BlendMeshIndices", ChunkMark::NotNeeded, "the meshes that blend a building into the ground are drawn by programs to come: nothing reads them yet"),
+    Row("MBNV", 44, 0, "BlendMeshVertices", ChunkMark::NotNeeded, "the meshes that blend a building into the ground are drawn by programs to come: nothing reads them yet"),
+    Row("MBMB", 20, 0, "BlendMeshBatches", ChunkMark::NotNeeded, "the meshes that blend a building into the ground are drawn by programs to come: nothing reads them yet"),
 };
 
 inline constexpr std::array MAP_RULES{

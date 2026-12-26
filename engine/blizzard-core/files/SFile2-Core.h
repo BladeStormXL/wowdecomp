@@ -220,6 +220,18 @@ bool ScanDirForFileSystemHash(const char* directory);
 
 }
 
+/** While it lives, a read of this thread that fails says so to its caller, instead of ending the program. It puts back what held before. */
+class SFileFailingReads {
+    public:
+    SFileFailingReads();
+    ~SFileFailingReads();
+    SFileFailingReads(const SFileFailingReads&) = delete;
+    SFileFailingReads& operator=(const SFileFailingReads&) = delete;
+
+    private:
+    bool m_before;
+};
+
 int32_t STORMAPI SFileCloseFile(SFileImpl* file);
 uint32_t STORMAPI SFileGetFileSize(SFileImpl* file, uint32_t* sizeHigh);
 int32_t STORMAPI SFileAuthenticateArchiveEx(SArchive* archive, uint32_t* result, const uint8_t* modulus, uint32_t modulusSize, const uint8_t* exponent, uint32_t exponentSize);

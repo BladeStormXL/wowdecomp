@@ -326,6 +326,10 @@ struct TerrainMap {
         uint32_t objects = 0;
         uint32_t farObjects = 0;
         uint32_t textures = 0;
+        /// The ground seen from far (CoarseGround.h), its picture and the picture of its normals.
+        uint32_t coarseGround = 0;
+        uint32_t farPicture = 0;
+        uint32_t farNormals = 0;
     };
 
     uint32_t flags = 0;
