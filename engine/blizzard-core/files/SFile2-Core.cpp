@@ -393,6 +393,14 @@ void STORMAPI SFile::SetReadFatal(bool fatal) {
     static_cast<System_SFile2::SFileFatalInfo&>(System_SFile2::s_fatalInfo).m_fatal = fatal;
 }
 
+SFileFailingReads::SFileFailingReads() : m_before(static_cast<System_SFile2::SFileFatalInfo&>(System_SFile2::s_fatalInfo).m_fatal) {
+    SFile::SetReadFatal(false);
+}
+
+SFileFailingReads::~SFileFailingReads() {
+    SFile::SetReadFatal(m_before);
+}
+
 const char* SFile::GetErrorDetails() {
     return Blizzard::Debug::ErrorStackAsText(Blizzard::File::GetLastErrorStack());
 }
