@@ -8,10 +8,13 @@ set(EXT_TABLES_TEST_OUTPUT ${CMAKE_BINARY_DIR}/bin/ext-tables-test)
 
 add_executable(ExtTablesTest EXCLUDE_FROM_ALL
     ExtTablesTest.cpp
+    EmoteCases.cpp
     LooksCases.cpp
     ProgressCases.cpp
     ShaderCases.cpp
     XmlCases.cpp
+    # The files the cases of the emotes read are made in code.
+    ${CMAKE_SOURCE_DIR}/tools/formats-test/Built.cpp
     $<TARGET_OBJECTS:WowClientMain>
     # The icon of the client, which its windows load.
     ${CMAKE_SOURCE_DIR}/resources/warcraftxl.rc

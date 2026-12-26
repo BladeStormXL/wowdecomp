@@ -413,8 +413,8 @@ enum UNIT_REACTION : int32_t {
     // UNIT_REACTION_AMIABLE = UNIT_REACTION_FRIENDLY,
 };
 
-// Rows of AnimationData, also used by m_behaviorID for the base behavior.
-// ANIM_COUNT is the missing-record/out-of-range result; INVALID_ANIMATION is -1.
+// Rows of AnimationData, also the behaviors of its rows. Newer files and models have more, up to 65535.
+// ANIM_COUNT is the missing-record/out-of-range result: one past the greatest id a model can hold. INVALID_ANIMATION is -1.
 enum ANIMATION_ID {
     ANIM_STAND = 0,
     ANIM_DEATH = 1,
@@ -922,7 +922,7 @@ enum ANIMATION_ID {
     ANIM_CARRIED_2H = 503,
     ANIM_FLY_CARRY_2H = 504,
     ANIM_FLY_CARRIED_2H = 505,
-    ANIM_COUNT = 506,
+    ANIM_COUNT = 0x10000,
     INVALID_ANIMATION = -1,
 };
 

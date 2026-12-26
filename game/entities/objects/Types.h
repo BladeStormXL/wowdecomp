@@ -95,7 +95,7 @@ enum UNIT_PET_FLAGS : uint8_t {
     UNIT_PET_FLAG_UNKNOWN_7 = 0x80,
 };
 
-// CGUnitData::m_animTier and AnimationDataRec::m_behaviorTier.
+// CGUnitData::m_animTier and AnimationRow::behaviorTier.
 // The target's fallback table maps SWIM/SUBMERGED to ground; only HOVER/FLY
 // participate in the explicit ground/air transition predicate.
 enum ANIMATION_TIER : uint8_t {
