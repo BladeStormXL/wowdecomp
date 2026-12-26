@@ -881,8 +881,9 @@ void TestStockRows() {
     CHECK(StockFault<StockThing>(other) == table + ": Cannot read string table");
     // A text outside of the texts, in the language read alone. The last text may lack its zero.
     CHECK(StockFault<StockThing>(StockThings(16)).empty() && StockFault<StockThing>(StockThings(17)).empty());
-    CHECK(StockFault<StockThing>(StockThings(18)) == table + ": Cannot read string table (record 0 names a text outside of it)");
-    CHECK(!StockFault<StockThing>(whole, 3).empty() && !StockFault<StockThing>(whole, 16).empty());
+    CHECK(ReadStockRows(StockThings(17), 2, read, fault) && read.strayTexts == 0);
+    CHECK(ReadStockRows(StockThings(18), 2, read, fault) && read.strayTexts == 2 && std::string_view(read.rows[1].name).empty() && std::string_view(read.rows[1].icons[0]) == "one" && read.rows[1].range.most == 2.0f);
+    CHECK(ReadStockRows(whole, 3, read, fault) && read.strayTexts == 2 && !StockFault<StockThing>(whole, 16).empty());
     // Without records, the rest of the header says nothing.
     CHECK(StockFault<StockThing>(StockFile(0, 9, 9, {}, "")).empty());
 }

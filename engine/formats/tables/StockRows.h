@@ -64,6 +64,7 @@ struct StockCursor {
     uint32_t number = 0; ///< of the record in the file
     uint32_t language = 0;
     std::span<const char> texts; ///< the texts of the file, a zero at the end
+    uint32_t strayTexts = 0;     ///< the columns that named none of them
 
     template <class Value>
     void Take(Value& value) {
@@ -71,15 +72,13 @@ struct StockCursor {
         this->at += sizeof(value);
     }
 
-    /// False when the column names no text of the file.
-    bool TakeText(const char*& text) {
+    /// A column that names no text of the file gives an empty one, and is counted.
+    void TakeText(const char*& text) {
         uint32_t offset = 0;
         this->Take(offset);
-        if (offset >= this->texts.size()) {
-            return false;
-        }
-        text = this->texts.data() + offset;
-        return true;
+        const bool found = offset < this->texts.size();
+        text = found ? this->texts.data() + offset : "";
+        this->strayTexts += !found;
     }
 };
 
@@ -108,19 +107,15 @@ struct StockColumn {
 
     Member Row::*member;
 
-    bool Read(Row& row, StockCursor& from) const {
+    void Read(Row& row, StockCursor& from) const {
         if constexpr (std::is_same_v<Member, const char*>) {
-            return from.TakeText(row.*member);
+            from.TakeText(row.*member);
         } else if constexpr (std::is_same_v<std::remove_extent_t<Member>, const char*>) {
             for (const char*& text : row.*member) {
-                if (!from.TakeText(text)) {
-                    return false;
-                }
+                from.TakeText(text);
             }
-            return true;
         } else {
             from.Take(row.*member);
-            return true;
         }
     }
 };
@@ -137,10 +132,7 @@ struct StockRowNumber {
 
     int32_t Row::*member;
 
-    bool Read(Row& row, StockCursor& from) const {
-        row.*member = static_cast<int32_t>(from.number);
-        return true;
-    }
+    void Read(Row& row, StockCursor& from) const { row.*member = static_cast<int32_t>(from.number); }
 };
 
 /// A text with a column for each language and one for its flags: the member is the text of the language of the client.
@@ -151,11 +143,11 @@ struct StockLocalised {
 
     const char* Row::*member;
 
-    bool Read(Row& row, StockCursor& from) const {
-        StockCursor text = from;
-        text.at += from.language * sizeof(uint32_t);
-        from.at += SHAPE.rowSize;
-        return text.TakeText(row.*member);
+    void Read(Row& row, StockCursor& from) const {
+        const std::byte* const next = from.at + SHAPE.rowSize;
+        from.at += from.language * sizeof(uint32_t);
+        from.TakeText(row.*member);
+        from.at = next;
     }
 };
 
@@ -191,8 +183,10 @@ struct StockColumnList {
 
     std::tuple<First, Others...> columns;
 
-    bool Read(Row& row, StockCursor from) const {
-        return std::apply([&](const auto&... column) { return (column.Read(row, from) && ...); }, this->columns);
+    /// Returns how many of its texts are not in the file.
+    uint32_t Read(Row& row, StockCursor from) const {
+        std::apply([&](const auto&... column) { (column.Read(row, from), ...); }, this->columns);
+        return from.strayTexts;
     }
 
     int32_t IdOf(const Row& row) const { return row.*(std::get<0>(this->columns).member); }
@@ -232,11 +226,13 @@ template <StockRow Row>
 struct StockRows {
     std::vector<Row> rows;
     std::vector<char> texts;
+    uint32_t strayTexts = 0; ///< the columns that name a text outside of the file: those are empty
 };
 
 /**
  * Fills the rows from a whole file, which may go afterwards. A text is asked from the file only for the language read: the
- * columns of the others are not looked at. False when the file is refused, and `into` is then empty.
+ * columns of the others are not looked at. One that lies outside of the file is an empty text, and `strayTexts` counts it.
+ * False when the file is refused, and `into` is then empty.
  */
 template <StockRow Row>
 bool ReadStockRows(Bytes file, uint32_t language, StockRows<Row>& into, ReadReport& fault) {
@@ -260,9 +256,7 @@ bool ReadStockRows(Bytes file, uint32_t language, StockRows<Row>& into, ReadRepo
     read.rows.resize(parts.rows);
     for (uint32_t number = 0; number < parts.rows; ++number) {
         const size_t place = static_cast<size_t>(number) * COLUMNS.SHAPE.rowSize;
-        if (!COLUMNS.Read(read.rows[number], { parts.records.data() + place, number, language, read.texts })) {
-            return fault.Refuse(std::string(Row::STOCK_FILE) + ": Cannot read string table (record " + std::to_string(number) + " names a text outside of it)", PlaceIn(file, parts.records) + place);
-        }
+        read.strayTexts += COLUMNS.Read(read.rows[number], { parts.records.data() + place, number, language, read.texts });
     }
     into = std::move(read);
     return true;

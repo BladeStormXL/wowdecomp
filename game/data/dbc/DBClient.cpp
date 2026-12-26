@@ -2,8 +2,10 @@
 #include <algorithm>
 #include <atomic>
 #include <iterator>
+#include <system_error>
 #include <thread>
 #include <vector>
+#include "engine/base/Processor.h"
 #include "engine/console/IConsole.h"
 #include "engine/storm/storm.h"
 #include "engine/storm/stpl.h"
@@ -262,13 +264,27 @@ RecordTable<SoundFilterElemRec> g_soundFilterElemDB;
 RecordTable<LightIntBandRec> g_lightIntBandDB;
 RecordTable<LightFloatBandRec> g_lightFloatBandDB;
 
+/** What came of reading a table on any thread, for the main one to tell. */
+struct StockReading {
+    const char* file = nullptr;
+    Formats::ReadReport fault;
+    uint32_t strayTexts = 0;
+};
+
+template <class Row>
+static void ReadInto(RecordTable<Row>& table, StockReading& reading) {
+    reading.file = Row::STOCK_FILE;
+    table.Read(reading.fault);
+    reading.strayTexts = table.GetStrayTexts();
+}
+
 template <auto& TABLE>
-static bool ReadTable(Formats::ReadReport& fault) {
-    return TABLE.Read(fault);
+static void ReadTable(StockReading& reading) {
+    ReadInto(TABLE, reading);
 }
 
 // Every table the client reads at its start.
-static constexpr bool (*STOCK_TABLES[])(Formats::ReadReport& fault) = {
+static constexpr void (*STOCK_TABLES[])(StockReading& reading) = {
     &ReadTable<g_achievementDB>,
     &ReadTable<g_achievement_CriteriaDB>,
     &ReadTable<g_achievement_CategoryDB>,
@@ -507,18 +523,24 @@ static constexpr bool (*STOCK_TABLES[])(Formats::ReadReport& fault) = {
 
 // Each table is a file of its own and touches no other: every processor takes the next one until none is left.
 static void ReadStockTables() {
-    std::vector<Formats::ReadReport> faults(std::size(STOCK_TABLES));
+    std::vector<StockReading> readings(std::size(STOCK_TABLES));
     std::atomic<size_t> next = 0;
     const auto read = [&] {
         for (size_t table = next++; table < std::size(STOCK_TABLES); table = next++) {
-            STOCK_TABLES[table](faults[table]);
+            STOCK_TABLES[table](readings[table]);
         }
     };
-
+    // More of them gain next to nothing: the archives are read one at a time.
+    static constexpr uint32_t MOST_HELPERS = 8;
     std::vector<std::thread> helpers;
 
-    for (size_t i = 1; i < std::min<size_t>(std::thread::hardware_concurrency(), std::size(STOCK_TABLES)); i++) {
-        helpers.emplace_back(read);
+    for (uint32_t i = 0; i < std::min(Processor::GetWorkerCount(), MOST_HELPERS); i++) {
+        try {
+            helpers.emplace_back(read);
+        } catch (const std::system_error&) {
+            // The system has no more threads: those that started do the work with this one.
+            break;
+        }
     }
 
     read();
@@ -527,9 +549,13 @@ static void ReadStockTables() {
         helper.join();
     }
 
-    for (const Formats::ReadReport& fault : faults) {
-        if (fault.Refused()) {
-            StockFiles::Refuse(fault);
+    for (const StockReading& reading : readings) {
+        if (reading.fault.Refused()) {
+            StockFiles::Refuse(reading.fault);
+        }
+
+        if (reading.strayTexts) {
+            ConsoleWriteA("%s names %u texts it does not have: they are empty", WARNING_COLOR, reading.file, reading.strayTexts);
         }
     }
 }

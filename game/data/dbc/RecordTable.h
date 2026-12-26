@@ -36,6 +36,11 @@ class RecordTable {
     /** Read, for a table the client does not go on without. */
     void Load();
 
+    /** How many texts of the rows the file does not have: they are empty. */
+    uint32_t GetStrayTexts() const {
+        return this->m_read.strayTexts;
+    }
+
     std::span<T> Rows() {
         return this->m_read.rows;
     }
