@@ -24,14 +24,24 @@ bool GrassRendererVulkan::HasPrograms(const ModernPrograms::GrassSettings& setti
     return isReady;
 }
 
+bool GrassRendererVulkan::CanRecord() {
+    this->m_canRecord = this->m_device.m_context && this->m_device.m_world->CanRecord();
+    return this->m_canRecord;
+}
+
+void GrassRendererVulkan::Clear() {
+    JOBS_ASSERT_SERIAL();
+    this->m_grass.Clear();
+}
+
 uint32_t GrassRendererVulkan::AddModel(const GrassModel& model) {
     JOBS_ASSERT_SERIAL();
-    return this->m_device.m_context && this->m_device.m_world->CanRecord() ? this->m_grass.AddModel(model) : NONE;
+    return this->CanRecord() ? this->m_grass.AddModel(model) : NONE;
 }
 
 uint32_t GrassRendererVulkan::AddChunk(const GrassChunkPlants& chunk) {
     JOBS_ASSERT_SERIAL();
-    return this->m_device.m_context && this->m_device.m_world->CanRecord() ? this->m_grass.AddChunk(chunk) : NONE;
+    return this->CanRecord() ? this->m_grass.AddChunk(chunk) : NONE;
 }
 
 void GrassRendererVulkan::RemoveChunk(uint32_t chunk) {
@@ -42,7 +52,7 @@ void GrassRendererVulkan::RemoveChunk(uint32_t chunk) {
 bool GrassRendererVulkan::Prepare(const GrassView& view) {
     JOBS_ASSERT_SERIAL();
 
-    if (!this->m_device.m_world->CanRecord()) {
+    if (!this->CanRecord()) {
         return false;
     }
 

@@ -10,7 +10,6 @@
 #include "engine/graphics/device/modern-programs/Model.h"
 #include "engine/graphics/device/vulkan/Bindless.h"
 #include "engine/graphics/device/vulkan/TranslatedPrograms.h"
-#include "engine/graphics/device/world-programs/GrassRecords.h"
 #include "engine/graphics/device/world-programs/GroundRecords.h"
 
 namespace GxVk {
@@ -203,7 +202,7 @@ void Grass::Destroy() {
     this->m_plantRuns = {};
     this->m_groundRuns = {};
     this->m_input.clear();
-    this->m_isChosen = this->m_isReady = this->m_isUsed = false;
+    this->m_isChosen = this->m_isReady = this->m_isUsed = this->m_isRefused = this->m_isFull = false;
     this->m_unusedSince.reset();
     this->m_submission = 0;
     this->m_programs.reset();
@@ -254,6 +253,11 @@ void Grass::ReleaseMemory() {
     this->m_chunks = {};
     this->m_freeChunks = {};
     this->m_slicesOf = {};
+    this->m_chunkRecords = {};
+    this->m_sliceRecords = {};
+    this->m_blockRecords = {};
+    this->m_modelRecords = {};
+    this->m_nextInput = {};
     this->m_input = {};
     this->m_chunkCount = this->m_vertexCount = this->m_indexCount = 0;
     // The numbers start again: nothing of the old memory is written any more.
@@ -264,6 +268,12 @@ void Grass::ReleaseMemory() {
     this->m_isChosen = this->m_isReady = false;
     this->m_unusedSince.reset();
     this->m_memory++;
+}
+
+void Grass::Clear() {
+    if (this->m_context && this->HasMemory()) {
+        this->ReleaseMemory();
+    }
 }
 
 void Grass::Update(std::chrono::steady_clock::time_point now) {
@@ -432,6 +442,8 @@ static TargetFormats LampTargets(bool isGround) {
 }
 
 bool Grass::HasPrograms(const Modern::GrassSettings& settings, const TargetFormats& targets) {
+    this->m_isRefused = false;
+
     if (!this->m_context || !this->m_programs || !Modern::HasGrass(settings)) {
         return false;
     }
@@ -441,6 +453,7 @@ bool Grass::HasPrograms(const Modern::GrassSettings& settings, const TargetForma
 
     // Without the programs of the plants nothing else is of use.
     if (isRefused) {
+        this->m_isRefused = true;
         return false;
     }
 
@@ -472,8 +485,14 @@ uint32_t Grass::AddModel(const GrassModel& model) {
     const uint32_t indices = static_cast<uint32_t>(model.indices.size() / 3 * 3);
     constexpr uint32_t MOST_NUMBERS = 1u << 22;
 
-    if (!this->m_context || !vertices || !indices || this->m_models.size() == MOST_MODELS || std::ranges::any_of(model.indices, [vertices](uint16_t index) { return index >= vertices; })) {
+    this->m_isFull = false;
+
+    if (!this->m_context || !vertices || !indices || std::ranges::any_of(model.indices, [vertices](uint16_t index) { return index >= vertices; })) {
         return NONE;
+    }
+
+    if (this->m_models.size() == MOST_MODELS) {
+        return this->Fill();
     }
 
     this->WaitOnce();
@@ -482,14 +501,14 @@ uint32_t Grass::AddModel(const GrassModel& model) {
 
     if (!this->m_vertices.Reserve(*this->m_context, *this->m_frames, this->m_vertexCount + vertices, MOST_NUMBERS)
         || !this->m_indices.Reserve(*this->m_context, *this->m_frames, firstIndex + indices + 1, MOST_NUMBERS)) {
-        return NONE;
+        return this->Fill();
     }
 
     if (!this->m_indexCount) {
         const std::span<uint8_t> to = this->m_indices.Write(*this->m_frames, 0, GROUND_INDICES * sizeof(uint16_t));
 
         if (to.empty()) {
-            return NONE;
+            return this->Fill();
         }
 
         std::array<uint16_t, GROUND_INDICES> ground;
@@ -516,7 +535,7 @@ uint32_t Grass::AddModel(const GrassModel& model) {
     const std::span<uint8_t> toIndices = this->m_indices.Write(*this->m_frames, firstIndex, indices * sizeof(uint16_t));
 
     if (toVertices.empty() || toIndices.empty()) {
-        return NONE;
+        return this->Fill();
     }
 
     memcpy(toVertices.data(), model.vertices.data(), toVertices.size());
@@ -541,7 +560,9 @@ uint32_t Grass::AddModel(const GrassModel& model) {
 uint32_t Grass::AddChunk(const GrassChunkPlants& given) {
     const uint32_t plants = static_cast<uint32_t>(given.plants.size());
 
-    if (!this->m_context || !plants || plants > MOST_PLANTS) {
+    this->m_isFull = false;
+
+    if (!this->m_context || !plants) {
         return NONE;
     }
 
@@ -560,7 +581,7 @@ uint32_t Grass::AddChunk(const GrassChunkPlants& given) {
     chunk.firstPlant = this->m_plantRuns.Take(plants, *this->m_frames);
 
     if (!chunk.firstPlant) {
-        return NONE;
+        return this->Fill();
     }
 
     const std::span<uint8_t> to = this->m_plants.Reserve(*this->m_context, *this->m_frames, chunk.firstPlant + plants, MOST_PLANTS)
@@ -568,7 +589,7 @@ uint32_t Grass::AddChunk(const GrassChunkPlants& given) {
 
     if (to.empty()) {
         this->m_plantRuns.Return(chunk.firstPlant, plants);
-        return NONE;
+        return this->Fill();
     }
 
     memcpy(to.data(), given.plants.data(), to.size());
@@ -656,7 +677,8 @@ bool Grass::Choose(const GrassPass& pass, const std::array<VkPipeline, 4>& culle
         slices.clear();
     }
 
-    std::vector<GrassChunkGpu> chunks;
+    std::vector<GrassChunkGpu>& chunks = this->m_chunkRecords;
+    chunks.clear();
 
     for (const GrassChunkDrawn& drawn : pass.view.chunks) {
         if (drawn.chunk >= this->m_chunks.size() || !this->m_chunks[drawn.chunk].firstPlant) {
@@ -696,9 +718,12 @@ bool Grass::Choose(const GrassPass& pass, const std::array<VkPipeline, 4>& culle
         }
     }
 
-    std::vector<GrassSliceGpu> slices;
-    std::vector<GrassBlockGpu> blocks;
-    std::vector<GrassModelGpu> models;
+    std::vector<GrassSliceGpu>& slices = this->m_sliceRecords;
+    std::vector<GrassBlockGpu>& blocks = this->m_blockRecords;
+    std::vector<GrassModelGpu>& models = this->m_modelRecords;
+    slices.clear();
+    blocks.clear();
+    models.clear();
     uint32_t plants = 0;
 
     for (uint32_t number = 0; number < this->m_modelsDrawn.size(); number++) {
@@ -748,8 +773,8 @@ bool Grass::Choose(const GrassPass& pass, const std::array<VkPipeline, 4>& culle
     sight.eye[2] = eye.z;
     sight.farthest = Modern::GrassFadeEnd(pass.view.settings);
 
-    std::vector<std::byte> input;
-    input.reserve(this->m_input.size());
+    std::vector<std::byte>& input = this->m_nextInput;
+    input.clear();
     std::array<VkDeviceSize, 5> places;
     Append<GrassSliceGpu>(input, slices);
     places[0] = input.size();
@@ -782,7 +807,7 @@ bool Grass::Choose(const GrassPass& pass, const std::array<VkPipeline, 4>& culle
     }
 
     memcpy(to.data(), input.data(), input.size());
-    this->m_input = std::move(input);
+    std::swap(this->m_input, input);
 
     const VkDeviceAddress work = this->m_work.Memory().address;
     GrassCullPush push = {};
@@ -1159,6 +1184,7 @@ bool Grass::DrawLamps(const GrassPass& pass, const Modern::GrassLampPlan& plan, 
 
 bool Grass::Prepare(const GrassPass& pass, const TargetFormats& targets) {
     this->m_counts.draws = this->m_counts.plants = 0;
+    this->m_isFull = false;
 
     if (!this->m_context || !this->m_programs || !pass.scene || (this->m_submission == this->m_frames->Current() && this->m_isReady)) {
         return false;
@@ -1173,7 +1199,12 @@ bool Grass::Prepare(const GrassPass& pass, const TargetFormats& targets) {
     bool isRefused = false;
     this->m_pipeline = this->FindPipeline(Work::Plants, Modern::ChooseGrassPrograms(pass.view.settings, { false, false }, this->m_ways), targets, isRefused);
 
-    if (!this->m_pipeline || !this->FindCullers(cullers) || !this->MakeCommon()) {
+    if (!this->m_pipeline || !this->FindCullers(cullers)) {
+        return false;
+    }
+
+    if (!this->MakeCommon()) {
+        this->Fill();
         return false;
     }
 
@@ -1181,6 +1212,7 @@ bool Grass::Prepare(const GrassPass& pass, const TargetFormats& targets) {
     this->MoveOrigin(pass.scene->frame.frame.origin);
 
     if (!this->Choose(pass, cullers)) {
+        this->Fill();
         return false;
     }
 
@@ -1223,6 +1255,7 @@ bool Grass::Prepare(const GrassPass& pass, const TargetFormats& targets) {
     const Modern::GrassSlots slots = { this->m_pictureSlots[2], this->m_pictureSlots[0], this->m_pictureSlots[1] };
 
     if (!this->FillRecords(pass, plan, slots)) {
+        this->Fill();
         return false;
     }
 

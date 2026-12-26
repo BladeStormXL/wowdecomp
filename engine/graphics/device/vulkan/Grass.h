@@ -13,6 +13,7 @@
 #include "engine/graphics/device/vulkan/GroundMemory.h"
 #include "engine/graphics/device/vulkan/GroundPipelines.h"
 #include "engine/graphics/device/vulkan/PlayerPrograms.h"
+#include "engine/graphics/device/world-programs/GrassRecords.h"
 
 namespace GxVk {
 
@@ -55,10 +56,13 @@ class Grass {
     // As GrassRenderer has them.
 
     bool HasPrograms(const ModernPrograms::GrassSettings& settings, const TargetFormats& targets);
+    bool IsRefused() const { return this->m_isRefused; }
     uint64_t MemoryNumber() const { return this->m_memory; }
+    void Clear();
     uint32_t AddModel(const GrassModel& model);
     uint32_t AddChunk(const GrassChunkPlants& chunk);
     void RemoveChunk(uint32_t chunk);
+    bool IsFull() const { return this->m_isFull; }
     bool Prepare(const GrassPass& pass, const TargetFormats& targets);
     /// The parts of the last view, in the submission it was made ready in: each is drawn with one culling.
     uint32_t PartCount() const { return this->CanDraw() ? static_cast<uint32_t>(this->m_parts.size()) : 0; }
@@ -139,6 +143,11 @@ class Grass {
     bool CanDraw() const { return this->m_context && this->m_isReady && this->m_submission == this->m_frames->Current(); }
     void WaitOnce();
     bool HasMemory() const;
+    /// Answers for a lack of room.
+    uint32_t Fill() {
+        this->m_isFull = true;
+        return GrassRenderer::NONE;
+    }
     void ReleaseMemory();
     /// For who goes by the handles of buffers that may be given again: every set is written before it is bound.
     void ForgetSets();
@@ -172,6 +181,8 @@ class Grass {
     /// The ways of the last scene, which the programs are asked for with before there is one.
     ModernPrograms::SceneWays m_ways = { ModernPrograms::LightSource::Cells, true };
 
+    bool m_isRefused = false;
+    bool m_isFull = false;
     uint64_t m_memory = 1;
     std::vector<Model> m_models;
     std::vector<Chunk> m_chunks;
@@ -193,6 +204,12 @@ class Grass {
     CardArray m_drawn;
     CardArray m_draws;
     std::vector<std::vector<Slice>> m_slicesOf;
+    // Of the view being made, kept for their memory.
+    std::vector<GrassChunkGpu> m_chunkRecords;
+    std::vector<GrassSliceGpu> m_sliceRecords;
+    std::vector<GrassBlockGpu> m_blockRecords;
+    std::vector<GrassModelGpu> m_modelRecords;
+    std::vector<std::byte> m_nextInput;
     std::vector<std::byte> m_input;
     /// m_drawn holds the plants of m_input.
     bool m_isChosen = false;

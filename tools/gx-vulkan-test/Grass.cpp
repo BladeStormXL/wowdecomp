@@ -175,12 +175,15 @@ class Lawn {
     static constexpr uint32_t CHUNKS_DOWN = 4;
     static constexpr uint32_t PLANTS = 512;
     static constexpr uint32_t MODELS = 3;
+    static constexpr std::array<uint8_t, MODELS> REDS = { 255, 170, 85 };
+    static constexpr float ORIGIN_STEP = 256.0f;
     /// Far from the middle of the world, where a place in one float is rounded.
     static constexpr Modern::Vector3 EYE = { -8212.0f, 5120.0f, 82.0f };
 
     Lawn(Test& test, std::shared_ptr<TranslatedPrograms> programs) : m_test(test) {
         test.MakeTargets(SIDE, SIDE);
         this->m_buildings.Create(test.context, test.frames, test.bindless, test.pipelines, programs);
+        this->m_programs = programs;
         this->m_grass.Create(test.context, test.frames, test.bindless, test.pipelines, programs);
         Modern::BuildingFrame& scene = this->m_picture.frame;
         SamplerDesc sampler;
@@ -199,7 +202,10 @@ class Lawn {
         scene.frame.viewToClip.m[15] = 0.0f;
         scene.frame.light.skyAmbient = scene.frame.light.horizonAmbient = scene.frame.light.groundAmbient = { 0.2f, 0.2f, 0.2f };
         this->m_picture.ways = { Modern::BuildingLightSource::Cells, false };
-        this->MakeWhite();
+        for (uint32_t i = 0; i < REDS.size(); i++) {
+            this->MakePicture(i);
+        }
+
         this->Look(EYE);
         this->m_settings.groundEffectDist = 60.0f;
         this->m_settings.groundEffectFade = 50.0f;
@@ -210,31 +216,40 @@ class Lawn {
         this->m_test.frames.Finish();
         this->m_grass.Destroy();
         this->m_buildings.Destroy();
-        this->m_test.bindless.RemoveImage(this->m_whiteSlot);
-        this->m_test.context.DestroyImage(this->m_white);
+        for (uint32_t i = 0; i < REDS.size(); i++) {
+            this->m_test.bindless.RemoveImage(this->m_slots[i]);
+            this->m_test.context.DestroyImage(this->m_images[i]);
+        }
     }
 
     Lawn(const Lawn&) = delete;
     Lawn& operator=(const Lawn&) = delete;
 
-    void MakeWhite() {
+    /// A picture of one colour: how red it is differs, and the first one is white.
+    void MakePicture(uint32_t number) {
         ImageDesc desc;
         desc.format = VK_FORMAT_R8G8B8A8_UNORM;
         desc.usage = VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT;
-        this->m_white = this->m_test.context.CreateImage(desc);
+        Image& image = this->m_images[number];
+        image = this->m_test.context.CreateImage(desc);
         const VkCommandBuffer uploads = this->m_test.frames.Uploads();
-        Transition(uploads, this->m_white, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, VK_PIPELINE_STAGE_2_ALL_TRANSFER_BIT, VK_ACCESS_2_TRANSFER_WRITE_BIT);
-        const VkClearColorValue white = { { 1.0f, 1.0f, 1.0f, 1.0f } };
+        Transition(uploads, image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, VK_PIPELINE_STAGE_2_ALL_TRANSFER_BIT, VK_ACCESS_2_TRANSFER_WRITE_BIT);
+        const VkClearColorValue colour = { { static_cast<float>(REDS[number]) / 255.0f, 1.0f, 1.0f, 1.0f } };
         const VkImageSubresourceRange all = { VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1 };
-        vkCmdClearColorImage(uploads, this->m_white.handle, this->m_white.layout, &white, 1, &all);
-        Transition(uploads, this->m_white, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL, VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT, VK_ACCESS_2_SHADER_SAMPLED_READ_BIT);
-        this->m_whiteSlot = this->m_test.bindless.AddImage(this->m_white.view);
+        vkCmdClearColorImage(uploads, image.handle, image.layout, &colour, 1, &all);
+        Transition(uploads, image, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL, VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT, VK_ACCESS_2_SHADER_SAMPLED_READ_BIT);
+        this->m_slots[number] = this->m_test.bindless.AddImage(image.view);
     }
 
     void Look(const Modern::Vector3& eye) {
         Modern::Frame& frame = this->m_picture.frame.frame;
         frame.groundToView.m = { 0.0f, 0.0f, 1.0f, 0.0f, -1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f };
         frame.origin = eye;
+
+        // As the plants have it: it stays until the eye is a step away.
+        if (std::max({ std::fabs(eye.x - this->m_origin.x), std::fabs(eye.y - this->m_origin.y), std::fabs(eye.z - this->m_origin.z) }) > ORIGIN_STEP) {
+            this->m_origin = { std::round(eye.x / ORIGIN_STEP) * ORIGIN_STEP, std::round(eye.y / ORIGIN_STEP) * ORIGIN_STEP, std::round(eye.z / ORIGIN_STEP) * ORIGIN_STEP };
+        }
     }
 
     /// @return whether every model has its number
@@ -364,7 +379,7 @@ class Lawn {
         std::array<uint32_t, MODELS> pictures;
 
         for (uint32_t i = 0; i < MODELS; i++) {
-            pictures[i] = this->m_hasPicture[i] ? this->m_whiteSlot : 0;
+            pictures[i] = this->m_hasPicture[i] ? this->m_slots[this->m_isColoured ? i : 0] : 0;
         }
 
         return this->m_grass.Prepare({ view, this->m_buildings.Scene(), pictures }, this->Targets());
@@ -426,8 +441,12 @@ class Lawn {
     Buildings m_buildings;
     BuildingPicture m_picture;
     Grass m_grass;
-    Image m_white;
-    uint32_t m_whiteSlot = 0;
+    std::shared_ptr<TranslatedPrograms> m_programs;
+    std::array<Image, MODELS> m_images;
+    std::array<uint32_t, MODELS> m_slots = {};
+    /// Each model has a picture of its own.
+    bool m_isColoured = false;
+    Modern::Vector3 m_origin;
     std::array<bool, MODELS> m_hasPicture = { true, true, true };
     Modern::GrassSettings m_settings;
     std::vector<Chunk> m_chunks;
@@ -479,11 +498,9 @@ bool HasRightPlants(Lawn& lawn, uint32_t density, uint32_t& drawn) {
                     const bool may = inside > -reach - 0.01f && distance < farthest + reach + 0.01f;
                     const bool is = at < chosen.size() && std::memcmp(&chosen[at].normal, &plant.normal, sizeof(plant) - sizeof(plant.place)) == 0;
                     // The next one on the card is this one when both are at the same place.
-                    const float originX = std::round(eye.x / 256.0f) * 256.0f;
-                    const float originY = std::round(eye.y / 256.0f) * 256.0f;
-                    const float originZ = std::round(eye.z / 256.0f) * 256.0f;
-                    const bool same = is && std::fabs(chosen[at].place[0] + originX - x - eye.x) < 0.01f && std::fabs(chosen[at].place[1] + originY - y - eye.y) < 0.01f
-                        && std::fabs(chosen[at].place[2] + originZ - z - eye.z) < 0.01f;
+                    const Modern::Vector3& origin = lawn.m_origin;
+                    const bool same = is && std::fabs(chosen[at].place[0] + origin.x - x - eye.x) < 0.01f && std::fabs(chosen[at].place[1] + origin.y - y - eye.y) < 0.01f
+                        && std::fabs(chosen[at].place[2] + origin.z - z - eye.z) < 0.01f;
 
                     if ((must && !same) || (same && !may)) {
                         printf("  model %u, plant %zu of %zu: at %.2f %.2f %.2f from the eye, %s\n", model, at, chosen.size(), x, y, z, same ? "is there" : "is missing");
@@ -614,6 +631,115 @@ void CheckChoice(Test& test, const Files& files) {
     Expect(s_logLines == lines, "the card has nothing to say to it");
 }
 
+/// The record of each draw: with pictures of their own, all models together show at each pixel what one of them shows there alone.
+void CheckRecords(Test& test, const Files& files) {
+    Lawn lawn(test, MakePrograms(files));
+    lawn.m_isColoured = true;
+    lawn.WaitForPrograms();
+    lawn.AddAll();
+    std::array<std::vector<uint8_t>, Lawn::MODELS + 1> pictures;
+
+    for (uint32_t shown = 0; shown <= Lawn::MODELS; shown++) {
+        for (uint32_t model = 0; model < Lawn::MODELS; model++) {
+            lawn.m_hasPicture[model] = shown == model || shown == Lawn::MODELS;
+        }
+
+        lawn.Show();
+
+        for (uint32_t i = 0; i < SIDE * SIDE; i++) {
+            pictures[shown].push_back(test.Pixel(i % SIDE, i / SIDE)[2]);
+        }
+    }
+
+    std::array<uint32_t, Lawn::MODELS> pixels = {};
+    uint32_t wrong = 0;
+
+    for (uint32_t i = 0; i < SIDE * SIDE; i++) {
+        const uint8_t red = pictures[Lawn::MODELS][i];
+        const auto model = std::ranges::find(Lawn::REDS, red);
+
+        if (model != Lawn::REDS.end()) {
+            pixels[model - Lawn::REDS.begin()]++;
+            wrong += pictures[model - Lawn::REDS.begin()][i] != red;
+        } else {
+            wrong += red != 0;
+        }
+    }
+
+    printf("  the models cover %u, %u and %u pixels\n", pixels[0], pixels[1], pixels[2]);
+    Expect(!wrong && std::ranges::min(pixels) > 100, "each model is drawn with its own picture");
+}
+
+/// The places on the card are relative to an origin that moves with the eye.
+void CheckOrigin(Test& test, const Files& files) {
+    Lawn lawn(test, MakePrograms(files));
+    lawn.WaitForPrograms();
+    lawn.AddAll();
+    lawn.m_settings.groundEffectDist = 400.0f;
+    lawn.m_settings.groundEffectFade = 390.0f;
+    uint32_t first = 0;
+    uint32_t away = 0;
+    uint32_t back = 0;
+    const Modern::Vector3 before = lawn.m_origin;
+    const bool isRight = lawn.Show() && HasRightPlants(lawn, Modern::GRASS_FULL_DENSITY, first);
+    lawn.Look({ Lawn::EYE.x - 240.0f, Lawn::EYE.y, Lawn::EYE.z });
+    const Modern::Vector3 after = lawn.m_origin;
+    const bool isFarRight = lawn.Show() && HasRightPlants(lawn, Modern::GRASS_FULL_DENSITY, away) && Look(test).pixels;
+    lawn.Look(Lawn::EYE);
+    const bool isBackRight = lawn.Show() && HasRightPlants(lawn, Modern::GRASS_FULL_DENSITY, back);
+    Expect(before.x != after.x && after.x == lawn.m_origin.x && isRight && isFarRight && isBackRight && first && away && first == back, "plants in sight stay where they are as the origin of the places moves");
+}
+
+void CheckMadeAgain(Test& test, const Files& files) {
+    Lawn lawn(test, MakePrograms(files));
+    lawn.WaitForPrograms();
+    lawn.AddAll();
+    lawn.Show();
+    const uint32_t pixels = Look(test).pixels;
+    const uint64_t number = lawn.m_grass.MemoryNumber();
+    lawn.m_grass.Clear();
+    const bool isCleared = !lawn.m_grass.Counts().bytes && lawn.m_grass.MemoryNumber() != number;
+    test.frames.Finish();
+    lawn.m_grass.Destroy();
+    lawn.m_grass.Create(test.context, test.frames, test.bindless, test.pipelines, lawn.m_programs);
+    lawn.m_chunks.clear();
+    lawn.m_shown.clear();
+    uint32_t plants = 0;
+    const bool isReady = lawn.WaitForPrograms() && lawn.AddAll() && lawn.Show();
+    Expect(isCleared && isReady && HasRightPlants(lawn, Modern::GRASS_FULL_DENSITY, plants) && Look(test).pixels == pixels && lawn.m_grass.MemoryNumber() != number, "destroyed and made again they are the same");
+}
+
+#ifdef WOWDECOMP_DEBUG_FEATURES
+/// A card that has no memory for a while, for one thing after the other.
+void CheckRefusals(Test& test, const Files& files) {
+    std::string refused;
+    test.context.m_refuses = [&refused](const char* name) { return name && refused == name; };
+
+    for (const char* const name : { "Grass vertices", "Grass indices", "Grass plants", "Grass choice", "Grass in sight", "Grass draws", "Grass pixel records", "Grass vertex records" }) {
+        Lawn lawn(test, MakePrograms(files));
+        lawn.WaitForPrograms();
+        refused = name;
+        bool isAdded = lawn.AddModels();
+        bool isFull = !isAdded && lawn.m_grass.IsFull();
+        isAdded = isAdded && lawn.AddChunk(0);
+        isFull |= !isAdded && lawn.m_grass.IsFull();
+        const bool isDrawn = isAdded && lawn.Prepare();
+        isFull |= isAdded && !isDrawn && lawn.m_grass.IsFull();
+        test.frames.Submit();
+        refused.clear();
+        lawn.m_grass.Clear();
+        lawn.m_chunks.clear();
+        lawn.m_shown.clear();
+        uint32_t plants = 0;
+        printf("  without %s\n", name);
+        Expect(isFull && !isDrawn, "the caller hears that there is no room");
+        Expect(lawn.AddAll() && !lawn.m_grass.IsFull() && lawn.Show() && HasRightPlants(lawn, Modern::GRASS_FULL_DENSITY, plants), "and all is right once there is");
+    }
+
+    test.context.m_refuses = nullptr;
+}
+#endif
+
 void CheckMemory(Test& test, const Files& files) {
     Lawn lawn(test, MakePrograms(files));
     lawn.WaitForPrograms();
@@ -737,7 +863,13 @@ void CheckGrass(Test& test, const char* folder) {
 
     CheckNothing(test);
     CheckChoice(test, files);
+    CheckRecords(test, files);
+    CheckOrigin(test, files);
+    CheckMadeAgain(test, files);
     CheckMemory(test, files);
+#ifdef WOWDECOMP_DEBUG_FEATURES
+    CheckRefusals(test, files);
+#endif
     CheckLampPicture(test, files);
 
     if (folder) {

@@ -88,14 +88,20 @@ class GrassRenderer {
 
     /// Whether the plants can be drawn: false as long as the programs or their pipelines are on their way, and without them. It asks for them.
     virtual bool HasPrograms(const ModernPrograms::GrassSettings& settings) = 0;
+    /// Whether the last answer of HasPrograms was no for good: a program is not among the files, or the driver refused it.
+    virtual bool IsRefused() const = 0;
     /// Another number once all models and chunks are gone: the memory was given back, or the device lost. All are to be added again.
     virtual uint64_t Memory() const = 0;
-    /// @return its number, NONE without room; small, and never another before Memory changes
+    /// Gives all back at once: Memory changes.
+    virtual void Clear() = 0;
+    /// @return its number, NONE without room and for one with an index past its vertices; small, and never another before Memory changes
     virtual uint32_t AddModel(const GrassModel& model) = 0;
     /// @return its number, NONE without room, and for one without a plant
     virtual uint32_t AddChunk(const GrassChunkPlants& chunk) = 0;
     /// Its number may be given again at once.
     virtual void RemoveChunk(uint32_t chunk) = 0;
+    /// Whether the last AddModel, AddChunk or Prepare said no for want of memory or of numbers: who asks again at once gets the same answer.
+    virtual bool IsFull() const = 0;
     /**
      * Makes a view ready. One in a submission.
      *
