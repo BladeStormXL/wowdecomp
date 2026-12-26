@@ -501,7 +501,8 @@ void Units::PlayEmoteStateSound(Unit unit, const C3Vector* position) {
     if (emote && Emotes::ProcedureOf(*emote) == EMOTESPECPROC_EMOTESTATEHANDLER) {
         int32_t sound = Emotes::SoundOf(*emote);
 
-        if (sound != Emotes::StockSoundOf(*emote) && !SI2::SoundKitExists(sound)) {
+        // A newer row without a sound is silent; the older sound only stands for one that is not in the files.
+        if (sound && sound != Emotes::StockSoundOf(*emote) && !SI2::SoundKitExists(sound)) {
             sound = Emotes::StockSoundOf(*emote);
         }
 

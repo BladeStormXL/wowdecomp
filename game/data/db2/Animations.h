@@ -31,8 +31,9 @@ const char* NameOf(uint32_t id);
 int32_t BehaviorOf(uint32_t id);
 /**
  * The animation that is this behaviour in this form (ANIMATION_TIER). An id whose own row has a form other than the
- * first is given back as it is; without such a row, the lowest id of the behaviour in the form. An id past those of the
- * 3.3.5 file that no row describes is its own first form.
+ * first is given back as it is, and so is an id past those of the 3.3.5 file whose row has the form asked for, whatever
+ * its behaviour; without such a row, the lowest id of the behaviour in the form. An id past those of the 3.3.5 file that
+ * no row describes is its own first form.
  */
 bool FindForm(uint32_t behavior, int32_t tier, uint32_t* id);
 

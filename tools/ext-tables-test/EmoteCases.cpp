@@ -190,6 +190,17 @@ static void Both() {
     CHECK(Emotes::FirstTalk(EMOTE_FLAG_TALK) == Emotes::Find(1) && !Emotes::FirstTalk(EMOTE_FLAG_QUESTION));
 }
 
+/// An id past those of the 3.3.5 file whose row names another behaviour is still itself in its own form; an older id is not.
+static void NewerForms() {
+    Case("emotes: newer rows of a behaviour that is another id");
+    CHECK(Load(g_animationTable, { StockAnimations(), NewerAnimations({ { 1861, 0, 0, 1860, 0 }, { 1863, 0, 3, 1860, 0 }, { 3, 0, 0, ANIM_WALK, 0 } }) }));
+    uint32_t id = 0;
+    CHECK(Animations::FindForm(1861, 0, &id) && id == 1861 && !Animations::FindForm(1861, 3, &id));
+    CHECK(Animations::FindForm(1863, 3, &id) && id == 1863);
+    CHECK(Animations::FindForm(1860, 0, &id) && id == 1861 && Animations::FindForm(1860, 3, &id) && id == 1863);
+    CHECK(!Animations::FindForm(3, 0, &id) && Animations::FindForm(ANIM_WALK, 0, &id) && id == ANIM_WALK);
+}
+
 static void LongChains() {
     Case("emotes: a chain through every id, and one that comes back at its end");
     std::vector<Newer> rows;
@@ -271,6 +282,7 @@ static void Damaged() {
 void EmoteCases() {
     StockAlone();
     Both();
+    NewerForms();
     LongChains();
     Damaged();
     Load(g_animationTable, {});

@@ -1060,6 +1060,18 @@ BOOL Units::ChooseSpecialIdleAnim(Unit unit, uint32_t selectionMask, uint32_t* a
     return TRUE;
 }
 
+/// The emote of the state the unit is in; null when it has none, or drops it while the player talks to it.
+static const EmoteRow* StateInForce(Unit unit) {
+    const uint32_t state = unit.Fields().unitNpcEmotestate;
+    const EmoteRow* emote = state ? Emotes::Find(state) : nullptr;
+
+    if (emote && CGGameUI::m_interactTarget == unit->m_obj->m_guid && Emotes::Has(*emote, EMOTE_FLAGS::EMOTE_FLAG_SUPPRESS_STATE_ON_INTERACTION)) {
+        return nullptr;
+    }
+
+    return emote;
+}
+
 BOOL Units::ChooseEmoteAnim(Unit unit, uint32_t selectionMask, uint32_t* anim) {
     uint32_t state = unit.State().m_animation.m_animFlags;
 
@@ -1067,15 +1079,9 @@ BOOL Units::ChooseEmoteAnim(Unit unit, uint32_t selectionMask, uint32_t* anim) {
         return (selectionMask & ANIM_SELECTION_FLAGS::EMOTE) == 0;
     }
 
-    int32_t emoteState = unit.Fields().unitNpcEmotestate;
+    const EmoteRow* emote = StateInForce(unit);
 
-    if (!emoteState) {
-        return (selectionMask & ANIM_SELECTION_FLAGS::EMOTE) == 0;
-    }
-
-    const EmoteRow* emote = Emotes::Find(emoteState);
-
-    if (!emote || (CGGameUI::m_interactTarget == unit->m_obj->m_guid && Emotes::Has(*emote, EMOTE_FLAGS::EMOTE_FLAG_SUPPRESS_STATE_ON_INTERACTION))) {
+    if (!emote) {
         return (selectionMask & ANIM_SELECTION_FLAGS::EMOTE) == 0;
     }
 
@@ -1092,10 +1098,28 @@ BOOL Units::ChooseEmoteAnim(Unit unit, uint32_t selectionMask, uint32_t* anim) {
     return TRUE;
 }
 
-/// Whether the unit can show what an emote names: an emote is over for who dies or fights.
+/// Whether the unit can show what an emote names: an emote is over for who dies, is shown as dead or fights.
 static bool CanShowEmoteKit(Unit unit) {
-    return unit->m_worldModel && unit->m_worldModel->IsLoaded(0, 0) && !Units::IsDeadOrAttachmentDying(unit) && !Units::IsInCombat(unit)
+    return unit->m_worldModel && unit->m_worldModel->IsLoaded(0, 0) && !Units::IsDeadOrAttachmentDying(unit) && !(unit.Fields().unitDynamicFlags & UNIT_DYNAMIC_FLAGS::UNIT_DYNFLAG_DEAD) && !Units::IsInCombat(unit)
         && !(unit.Fields().unitFieldFlags & UNIT_FLAGS::UNIT_FLAG_IN_COMBAT);
+}
+
+/// How long the animation of the torso lasts, in the variation the model took.
+static uint32_t TorsoAnimLength(Unit unit) {
+    CM2Model* model = unit->m_worldModel;
+    const int32_t split = unit.State().m_animation.m_splitBone;
+    const uint32_t bone = split != -1 && model->GetBoneSequenceId(split) != INVALID_ANIMATION ? static_cast<uint32_t>(split) : M2_KEY_BONE_NONE;
+    uint32_t variation = 0;
+    uint32_t taken = model->GetBoneSequenceAnimId(bone, &variation);
+
+    if (taken == INVALID_ANIMATION) {
+        taken = model->GetBoneSequenceId(bone);
+    }
+
+    M2SequenceInfo info;
+    info.Clear();
+    model->GetSequenceInfo(taken, variation, info);
+    return info.m_duration;
 }
 
 void Units::ShowEmoteKitOnce(Unit unit, const EmoteRow& emote) {
@@ -1119,14 +1143,13 @@ void Units::UpdateEmoteKit(Unit unit) {
     }
 
     RunningNewerVisuals::Emotes shown = NewerVisuals::EmotesOf(unit);
-    const uint32_t state = unit.Fields().unitNpcEmotestate;
 
-    if (!state && shown.Nothing()) {
+    if (!unit.Fields().unitNpcEmotestate && shown.Nothing()) {
         return;
     }
 
     const bool can = CanShowEmoteKit(unit);
-    const EmoteRow* emote = can && state ? Emotes::Find(state) : nullptr;
+    const EmoteRow* emote = can ? StateInForce(unit) : nullptr;
     shown.held = emote ? emote->visualKitId : 0;
 
     const uint32_t playing = Units::GetCurrentTorsoAnimId(unit);
@@ -1137,12 +1160,9 @@ void Units::UpdateEmoteKit(Unit unit) {
     }
 
     if (shown.next && playing == shown.nextAnim) {
-        M2SequenceInfo info;
-        info.Clear();
-        unit->m_worldModel->GetSequenceInfo(playing, 0, info);
         shown.once = shown.next;
         shown.onceAnim = playing;
-        shown.onceUntil = now + info.m_duration;
+        shown.onceUntil = now + TorsoAnimLength(unit);
         shown.next = 0;
     } else if (!can || (shown.once != shown.next && (playing != shown.onceAnim || static_cast<int32_t>(now - shown.onceUntil) >= 0))) {
         // It is over with its animation. One that stands for an animation the model lacks may go on for ever: its own
@@ -1439,6 +1459,8 @@ void Units::PlayEmoteAnimation(Unit unit, uint32_t emote) {
     }
 
     if (Units::GetCurrentTorsoAnimId(unit) == static_cast<uint32_t>(anim)) {
+        // Nothing to play: the unit stands and so does the emote, or it plays this already. Its kit is still to be shown.
+        Units::ShowEmoteKitOnce(unit, *rec);
         return;
     }
 
