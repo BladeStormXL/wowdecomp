@@ -20,7 +20,12 @@
 #include "game/ui/support/Tutorial.h"
 #include "game/ui/chat/ChatFrame.h"
 #include "game/data/names/NameCache.h"
-#include "game/entities/units/Unit_C.h"
+#include <windows.h>
+#include "game/entities/units/Types.h"
+#include "game/entities/units/UnitNamePlate.h"
+#include "game/entities/units/UnitNames.h"
+#include "game/entities/units/UnitReactions.h"
+#include "game/entities/units/Units.h"
 #include "engine/platform/TimeManager.h"
 #include <malloc.h>
 #include "engine/event/Event.h"

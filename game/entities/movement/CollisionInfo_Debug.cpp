@@ -5,7 +5,8 @@
 #include "game/entities/objects/WGUID.h"
 #include <cstdarg>
 #include <cstdio>
-#include "game/entities/units/Unit_C.h"
+#include <cstdint>
+#include "game/entities/units/UnitMoves.h"
 #include "game/world/World.h"
 #include "engine/graphics/device/Gx.h"
 #include "engine/graphics/device/gpu-resources/CGxVertexPC.h"

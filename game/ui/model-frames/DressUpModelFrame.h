@@ -4,7 +4,9 @@
 #include <cstdint>
 #include "engine/memory/CDataAllocator.h"
 #include "game/ui/model-frames/CharacterModelBase.h"
-#include "game/entities/units/Unit_C.h"
+#include "engine/models/M2Model.h"
+#include "game/entities/units/Unit.h"
+#include "game/entities/units/UnitState.h"
 
 class CCharacterComponent;
 class CSimpleFrame;

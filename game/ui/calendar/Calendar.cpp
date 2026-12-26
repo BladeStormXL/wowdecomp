@@ -14,7 +14,7 @@
 #include "game/data/records/FactionTemplateRec.h"
 #include "game/data/records/LfgDungeonsRec.h"
 #include "game/ui/group/LFGInfo.h"
-#include "game/entities/units/Unit_C.h"
+#include <windows.h>
 #include "game/entities/units/Unit.h"
 #include "game/entities/manager/ObjectMgrClient.h"
 #include "game/ui/framework/Types.h"

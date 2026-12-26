@@ -8,7 +8,8 @@
 #include "game/spells/Spell_C.h"
 #include "game/data/cache/ItemStats.h"
 #include "game/entities/players/Player_C.h"
-#include "game/entities/units/Unit_C.h"
+#include <cstdint>
+#include "engine/base/Types.h"
 #include "game/entities/items/VisibleItem_C.h"
 #include "game/entities/manager/ObjectMgrClient.h"
 #include "game/ui/character/PaperDollInfoFrame.h"

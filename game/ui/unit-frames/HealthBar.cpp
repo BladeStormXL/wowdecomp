@@ -1,7 +1,8 @@
 #include "game/ui/unit-frames/HealthBar.h"
 #include "engine/ui/regions/CSimpleTexture.h"
 #include "engine/math/CImVector.h"
-#include "game/entities/units/Unit_C.h"
+#include <cstdint>
+#include "game/entities/units/Types.h"
 #include "game/entities/units/Unit.h"
 #include "game/entities/manager/ObjectMgrClient.h"
 

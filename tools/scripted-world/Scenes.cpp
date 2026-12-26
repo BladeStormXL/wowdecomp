@@ -16,7 +16,9 @@
 #include "game/entities/objects/Types.h"
 #include "game/entities/units/AuraData.h"
 #include "game/entities/units/Types.h"
-#include "game/entities/units/Unit_C.h"
+#include <cstdint>
+#include "engine/math/C3Vector.h"
+#include "game/entities/units/Unit.h"
 #include "game/network/Types.h"
 #include "game/world/World.h"
 #include "tools/scripted-world/Fields.h"

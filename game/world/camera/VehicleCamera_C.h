@@ -6,7 +6,9 @@
 #include "game/entities/objects/WGUID.h"
 #include "engine/math/C3Vector.h"
 #include "game/entities/effects/Missile_C.h"
-#include "game/entities/units/Unit_C.h"
+#include "game/entities/objects/Object_C.h"
+#include "game/entities/units/Unit.h"
+#include "game/entities/units/UnitFacing.h"
 
 class CGObject_C;
 class Unit;

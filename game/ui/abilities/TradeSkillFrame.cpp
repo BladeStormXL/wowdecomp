@@ -1,4 +1,5 @@
 #include "game/ui/abilities/TradeSkillFrame.h"
+#include "game/entities/units/UnitSpellRules.h"
 #include "engine/ui/script/FrameScript.h"
 #include "game/ui/framework/Types.h"
 #include "game/spells/Spell_C.h"

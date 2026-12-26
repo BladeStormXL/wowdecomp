@@ -101,7 +101,7 @@ counts and the first 32 lines of each.
 | `SkyCloudLayers` | untested: 0 or 1 cloud layers; 3.3.5 has a single layer, so this turns the clouds off or on (`DNClouds::m_enabled`) |
 | `SkyCloudDensity` | untested: overrides the cloud density, 0..1; 0 gives it back to the sky data |
 
-## Units / combat (`game/entities/units/Unit_C_Debug.cpp`, DEBUG)
+## Units / combat (`game/entities/units/UnitDebug.cpp`, DEBUG)
 
 | Command | Status | Notes |
 |---|---|---|
@@ -149,6 +149,6 @@ In the release build, these functions are bound to the shared return-0 stub.
 ## 0.8 / 0.9.1 debug features not ported
 
 - `showfootprints`: already a retail 3.3.5 CVar (`CWorldParam::ShowFootprintsCallback`).
-- The movement speed and turn rate cheats (0.9.1 `CGUnit_C::OnAllSpeedChangeCheat` / `OnTurnRateChangeCheat`):
+- The movement speed and turn rate cheats (0.9.1 `OnAllSpeedChangeCheat` / `OnTurnRateChangeCheat`):
   they read the speed from the gamepad axes and send server cheat opcodes, so they need server support.
 - The collision toggle (`CMovement::ToggleCollision`): a pending move action the server sends.

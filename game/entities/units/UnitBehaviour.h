@@ -4,6 +4,7 @@
 #include <windows.h>
 #include "game/entities/objects/ObjectBehaviour.h"
 #include "game/entities/units/Types.h"
+#include "game/entities/units/Unit.h"
 
 class CGUnitVirtualItem;
 class ItemDisplayInfoRec;
@@ -152,3 +153,7 @@ constexpr UnitBehaviour::UnitBehaviour() {
 
 /** The table of a unit that is not a player. */
 extern const UnitBehaviour g_unitBehaviour;
+
+inline const UnitBehaviour& Unit::Behaviour() const {
+    return static_cast<const UnitBehaviour&>(*this->m_object->m_behaviour);
+}

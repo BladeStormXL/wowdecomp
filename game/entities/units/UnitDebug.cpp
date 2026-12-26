@@ -1,5 +1,14 @@
+#include "game/entities/units/UnitDebug.h"
 #include "game/app/DebugFeatures.h"
-#include "game/entities/units/Unit_C.h"
+#include <cstdint>
+#include <windows.h>
+#include "engine/math/C3Vector.h"
+#include "engine/math/CImVector.h"
+#include "game/entities/movement/Movement.h"
+#include "game/entities/objects/Object_C.h"
+#include "game/entities/units/Unit.h"
+#include "game/entities/units/UnitCombat_C.h"
+#include "game/entities/units/UnitState.h"
 #include "game/entities/players/Player_C.h"
 #include "game/entities/game-objects/GameObjects.h"
 #include "game/entities/game-objects/ShipPath.h"
@@ -25,110 +34,81 @@
 static CVar* s_cvDebugTargetPath;
 
 // Debug feature: console command "CombatDebugForceActionOn".
-// 0.5.3 reference: CCommand_ForceActionSet (0x005E17C0).
-// TODO: not implemented; the 0.5.3 code is not compatible with the 3.3.5 codebase.
+// Not written yet.
 static int32_t CCommand_ForceActionSet(const char* command, const char* arguments) {
     return 1;
 }
 
 // Debug feature: console command "CombatDebugForceActionOff".
-// 0.5.3 reference: CCommand_ForceActionUnset (0x005E1920).
-// TODO: not implemented; the 0.5.3 code is not compatible with the 3.3.5 codebase.
+// Not written yet.
 static int32_t CCommand_ForceActionUnset(const char* command, const char* arguments) {
     return 1;
 }
 
 // Debug feature: console command "CombatDebugForceActionOtherOn".
-// 0.5.3 reference: CCommand_ForceActionOnOtherSet (0x005E1970).
-// TODO: not implemented; the 0.5.3 code is not compatible with the 3.3.5 codebase.
+// Not written yet.
 static int32_t CCommand_ForceActionOnOtherSet(const char* command, const char* arguments) {
     return 1;
 }
 
 // Debug feature: console command "CombatDebugForceActionOtherOff".
-// 0.5.3 reference: CCommand_ForceActionOnOtherUnset (0x005E19C0).
-// TODO: not implemented; the 0.5.3 code is not compatible with the 3.3.5 codebase.
+// Not written yet.
 static int32_t CCommand_ForceActionOnOtherUnset(const char* command, const char* arguments) {
     return 1;
 }
 
 // Debug feature: console command "CombatDebugShowFlags".
-// 0.5.3 reference: CCommand_ForceActionShowFlags (0x005E1A00).
-// TODO: not implemented; the 0.5.3 code is not compatible with the 3.3.5 codebase.
+// Not written yet.
 static int32_t CCommand_ForceActionShowFlags(const char* command, const char* arguments) {
     return 1;
 }
 
 // Debug feature: console command "DumpDeathHoldLogs".
-// 0.5.3 reference: CCommand_DumpDeathHoldLogs (0x005E1530).
-// TODO: not implemented; the 0.5.3 code is not compatible with the 3.3.5 codebase.
+// Not written yet.
 static int32_t CCommand_DumpDeathHoldLogs(const char* command, const char* arguments) {
     return 1;
 }
 
 // Debug feature: console command "playercombatlogdebug".
-// 0.5.3 reference: DebugCombatLogHandler (0x0061D670).
-// TODO: not implemented; the 0.5.3 code is not compatible with the 3.3.5 codebase.
+// Not written yet.
 static int32_t DebugCombatLogHandler(const char* command, const char* arguments) {
     return 1;
 }
 
 // Debug feature: combat force-action flags display.
-// 0.5.3 reference: ShowForceActionFlags (0x005DE6F0).
-// TODO: not implemented; the 0.5.3 code is not compatible with the 3.3.5 codebase.
+// Not written yet.
 static void ShowForceActionFlags() {
 }
 
 // Debug feature: combat debug log.
-// 0.5.3 reference: UnitCombatDebugLogEnable (0x0061D730).
-// TODO: not implemented; the 0.5.3 code is not compatible with the 3.3.5 codebase.
+// Not written yet.
 void UnitCombatDebugLogEnable(BOOL enable) {
 }
 
-// 0.5.3 reference: UnitDebugCombatLogOnEnable (0x0061CD50).
-// TODO: not implemented; the 0.5.3 code is not compatible with the 3.3.5 codebase.
+// Not written yet.
 void UnitDebugCombatLogOnEnable(BOOL enable) {
 }
 
 // Debug feature: unit pathing display.
-// 0.5.3 reference: Units::RenderDebugPathing (0x005FD3E0), fed by Units::OnMonsterMove (0x005F8EF0). No later
-// client keeps it: 3.3.5 retail strips it, and the 4.1 symbol build has no pathing display either.
+// It draws the path of the movement spline of a unit (CMoveSpline, built by Units::OnMonsterMove):
+//   - a flying spline: a green solid sphere at each control point and a line strip through the unit and the samples of
+//     the curve;
+//   - a spline on the ground, or a unit that has stopped: projected circles, green at the start the server told, red
+//     at every point.
+// A ground spline is [lead-in extrapolated behind the start, start, path points..., end, end again], so the start the
+// server told is point 1. The circles are queued here and drawn by RenderDebugPathingCircles during the world render,
+// where the client draws its selection circles. A stopped unit has no spline left: a copy of the last one is kept for
+// the units shown (DebugPathLast). Points of a unit on a transport are moved to world space with its matrix.
 //
-// 0.5.3 kept the path of every SMSG_MONSTER_MOVE in the unit: m_serverLoc, the start position the message carries, and
-// m_debugPathPoints, every point of the spline it built (lead-in points included). For a flying spline (move flag
-// 0x200, the Catmull-Rom splines taxi flights use) it also appended the unit position and the curve itself, sampled
-// with C3Spline::Frame by arc length every 1 / (3 x length), about every third of a yard; m_numDebugPathNodes counts
-// the points before the samples. RenderDebugPathing then drew, with DebugTargetPath set:
-//   - flying spline in progress: a green solid sphere of radius 0.5 (ModelCreateSolidSphere, CImVector 0xFF00FF00)
-//     at each control point, and a line strip (GxPrim_LineStrip, depth tested) through the unit and the samples;
-//   - otherwise (ground moves, or the unit stopped): projected selection circles (SetCircleRenderStates +
-//     ProjectTex2d, 1 x 1 yard, 2 yards deep, fade 0.5), green at m_serverLoc, then red at every stored point, so
-//     they lie on the ground. No spheres and no line.
+// On the ground:
+//   - The circles are centered on the ground below each point (World::Intersect against the collision geometry):
+//     the points of a server can lie more than the half depth of a circle under it, where nothing would be drawn.
+//   - A white line from the start to the end lies on the ground, sampled every yard.
+//   - Small green spheres stand at the points, inside their circles.
 //
-// 3.3.5 keeps no copy of the move, but the unit's movement spline (CMoveSpline, built from the same message by
-// Units::OnMonsterMove) holds the same points and the same Catmull-Rom curve (C3Spline_CatmullRom in
-// MODE_CATMULLROM for flying splines, MODE_LINEAR for ground ones). A ground spline is
-//   [lead-in extrapolated behind the start, start, path points..., end, end again],
-// so the server location is point 1. This draws from it: spheres and the sampled curve through the Gxu debug-draw
-// module for a Catmull-Rom spline, projected circles for a linear one (queued here, drawn by
-// RenderDebugPathingCircles during the world render, where the client draws its selection circles). 3.3.5 does not
-// keep the path of a stopped unit, so this keeps a copy of the last spline for the shown units (DebugPathLast) and
-// draws its circles once the spline is done, as 0.5.3 drew the stored path of a stopped unit. Spline points of a unit
-// on a transport are transport-local and are moved to world space with the transport matrix.
-//
-// Port changes to the ground display (0.5.3, 0.8 and 0.9.1 all drew it with circles only):
-//   - The circles are centered on the ground below each point (World::Intersect against the collision geometry)
-//     rather than on the point: 3.3.5 server paths can sit more than the circle's 1 yard half-depth under the ground,
-//     and then the projection finds no terrain to draw on.
-//   - A white line from the start to the end, draped on the ground (sampled every yard and dropped onto the collision
-//     geometry), since 1 yard additive circles on a 3.3.5 spline's few points are hard to follow. 0.5.3 had the
-//     server's dense debug path for that.
-//   - Small green spheres at the path points, inside their circles (half spheres, being centered on the ground).
-//
-// Port addition: transports. A transport (boat, zeppelin) is a game object moving along its ShipPath, the TaxiPath
-// curve a ship builds (ShipPath::BuildLegs), not a unit spline. While the active player
-// rides one, the legs of its path on the current map are drawn like a flying spline: green spheres at the control
-// points and a white line along the curve, sampled every 2 yards.
+// Transports: a boat or a zeppelin is a game object moving along the curve its ship builds (ShipPath::BuildLegs), not
+// a unit spline. While the active player rides one, the legs of its path on the current map are drawn like a flying
+// spline: green spheres at the control points and a white line along the curve, sampled every 2 yards.
 
 // A projected circle, for this frame's queue and for a kept path.
 struct DebugPathCircle {
@@ -136,11 +116,10 @@ struct DebugPathCircle {
     CImVector m_color;
 };
 
-static const uint32_t DEBUG_PATH_GREEN = 0xFF00FF00; // 0.5.3 m_serverLoc circle and spheres
-static const uint32_t DEBUG_PATH_RED = 0xFFFF0000; // 0.5.3 path point circles
+static const uint32_t DEBUG_PATH_GREEN = 0xFF00FF00; // the start, and the spheres
+static const uint32_t DEBUG_PATH_RED = 0xFFFF0000; // the points
 
-// The last path of a shown unit, still drawn after the spline is done (0.5.3 kept m_serverLoc and m_debugPathPoints
-// in the unit until the next move message): its circles and, for a ground path, the line draped on the ground.
+// The last path of a shown unit, still drawn after the spline is done: its circles and, for a ground path, the line draped on the ground.
 // Positions are world space, or transport-local for a path on a transport.
 struct DebugPathLast {
     WOWGUID m_guid;
@@ -158,8 +137,8 @@ static const float DEBUG_PATH_GROUND_BELOW = 10.0f; // to this far below it
 static const float DEBUG_PATH_GROUND_FAR = 60.0f; // then, on a miss, from this far above to this far below
 static const float DEBUG_PATH_DRAPE_LIFT = 0.1f; // the line sits this far above the ground
 
-// The sampled curve of a flying spline, kept while the same spline (unit, spline id, point count) is shown: 0.5.3
-// sampled once per move message, and a taxi flight's curve runs to thousands of samples.
+// The sampled curve of a flying spline, kept while the same spline (unit, spline id, point count) is shown:
+// the curve of a taxi flight runs to thousands of samples.
 struct DebugPathCurve {
     WOWGUID m_guid;
     uint32_t m_splineId;
@@ -168,7 +147,7 @@ struct DebugPathCurve {
 };
 
 static const uint32_t DEBUG_PATH_CURVES = 4; // locked target and player, with room to spare
-static const uint32_t DEBUG_PATH_MAX_SAMPLES = 0x4000; // port cap (0.5.3 had none)
+static const uint32_t DEBUG_PATH_MAX_SAMPLES = 0x4000;
 static DebugPathCurve s_debugPathCurves[DEBUG_PATH_CURVES];
 static uint32_t s_debugPathCurveNext;
 static DebugPathLast s_debugPathLast[DEBUG_PATH_CURVES];
@@ -284,8 +263,8 @@ static void RememberDebugPath(const WOWGUID& guid, CMoveSpline* spline, const WO
         return;
     }
 
-    // Ground positions are looked up for a ground path in world space only: a flying path ends in the air (0.5.3 drew
-    // its circles there too, where they find nothing to project on), and a transport deck is not below a
+    // Ground positions are looked up for a ground path in world space only: a flying path ends in the air,
+    // where nothing can be drawn on, and a transport deck is not below a
     // transport-local point until the point is moved.
     bool ground = path.GetSplineMode() != MODE_CATMULLROM && !transportGuid;
     last->m_ground = path.GetSplineMode() != MODE_CATMULLROM;
@@ -309,7 +288,7 @@ static void RememberDebugPath(const WOWGUID& guid, CMoveSpline* spline, const WO
         }
     }
 
-    // 0.5.3: green at the server location, then red at every point.
+    // Green at the server location, then red at every point.
     AddDebugPathCircle(last->m_circles, centers.m_data[count > 1 ? 1 : 0], DEBUG_PATH_GREEN);
 
     for (uint32_t i = 0; i < count; i++) {
@@ -345,7 +324,7 @@ static void RememberDebugPath(const WOWGUID& guid, CMoveSpline* spline, const WO
         misses += DrapeDebugPath(last->m_draped.m_data, last->m_draped.m_count);
     }
 
-    // Port diagnostic: a server path the ground lookups could not follow (out of the loaded map, or far from the
+    // A server path the ground lookups could not follow (out of the loaded map, or far from the
     // terrain), with the end's server height and the height drawn.
     if (misses) {
         const C3Vector& end = path.Point(count - 2);
@@ -371,8 +350,7 @@ static void DrawDebugPathStrip(const C3Vector* points, uint32_t count, const C44
     }
 }
 
-// Sphere radii: the 0.5.3 flying display's ModelCreateSolidSphere(0.5), and a smaller port marker for ground paths, whose
-// 0.5.3 circles are 1 yard across: a 0.5 sphere centered on the ground would cover its circle completely.
+// The spheres of a path on the ground are smaller: its circles are 1 yard across, and a 0.5 sphere centered on the ground would cover its circle completely.
 static const float DEBUG_PATH_SPHERE_RADIUS = 0.5f;
 static const float DEBUG_PATH_GROUND_SPHERE_RADIUS = 0.15f;
 
@@ -534,7 +512,7 @@ void Units::RenderDebugPathing(Unit unit) {
             QueueDebugPathCircle(point, circle.m_color);
         }
 
-        // Port addition: small green spheres at the ground path's points, from the start (circle 2, point 1) to the
+        // Small green spheres at the ground path's points, from the start (circle 2, point 1) to the
         // end (point count - 2), inside their circles. Centered on the ground, they show as half spheres.
         for (uint32_t i = 2; last->m_ground && i + 1 < last->m_circles.m_count; i++) {
             C3Vector point = last->m_circles.m_data[i].m_position;
@@ -565,16 +543,13 @@ void Units::RenderDebugPathing(Unit unit) {
         DrawDebugPathSphere(point);
     }
 
-    // The line strip through the samples. 0.5.3 also stored the unit position at the time of the message after the
-    // control points, as one more sphere node (m_numDebugPathNodes is the point count plus one, and the strip starts
-    // after it); in 3.3.5 that position is the spline's point 1, which already has its sphere.
+    // The line strip through the samples.
     const TSGrowableArray<C3Vector>& samples = SampleDebugPathCurve(unit->m_obj->m_guid, spline);
     DrawDebugPathStrip(samples.m_data, samples.m_count, onTransport ? &transport : nullptr);
 }
 
-// The 0.5.3 circles: SetCircleRenderStates and a projected 1 x 1 yard box, 2 yards deep, centered on the circle's
-// position (0.5.3 built it from the point minus (0.5, 0.5, 1) to the point plus (0.5, 0.5, 1)), fade 0.5. ProjectTex::Render2d is the
-// 3.3.5 form of ProjectTex2d; its query and polygon offset are the ones the selection circles use. Called by
+// The circles: SetCircleRenderStates and a projected 1 x 1 yard box, 2 yards deep, centered on the circle's
+// position, fade 0.5. The query and the polygon offset are those of the selection circles. Called by
 // CGWorldFrame::OnWorldRender right after the selection circles.
 void RenderDebugPathingCircles() {
     if (!s_debugPathCircles.m_count) {
@@ -597,8 +572,7 @@ void RenderDebugPathingCircles() {
     s_debugPathCircles.SetCount(0);
 }
 
-// Port: the 0.5.3 CGObject_C::PreAnimate condition, called from Units::PreAnimate. With DebugTargetPath set, 0.5.3
-// drew the path of the locked target, and of the active player (when not on a vehicle-like state it also checked).
+// Called from Units::PreAnimate: with DebugTargetPath set, the paths of the locked target and of the active player.
 void Units::DebugPathingPreAnimate(Unit unit) {
     if (!s_cvDebugTargetPath || !s_cvDebugTargetPath->m_intValue) {
         return;
@@ -610,29 +584,26 @@ void Units::DebugPathingPreAnimate(Unit unit) {
         Units::RenderDebugPathing(unit);
     }
 
-    // Port addition: the path of the transport the active player rides.
+    // The path of the transport the active player rides.
     if (guid == ClntObjMgrGetActivePlayer() && unit.State().m_movement->GetTransportGUID()) {
         RenderDebugShipPath(unit.State().m_movement->GetTransportGUID());
     }
 }
 
 // Debug feature: combat hit-roll debug.
-// 0.5.3 reference: Units::SetDebugHitRolls (0x00622A40).
-// TODO: not implemented; the 0.5.3 code is not compatible with the 3.3.5 codebase.
+// Not written yet.
 void Units::SetDebugHitRolls(Unit unit, const ATTACKROUNDINFO& info) {
 }
 
-// 0.5.3 reference: Units::GetDebugStateInfo (0x005FC400).
-// TODO: not implemented; the 0.5.3 code is not compatible with the 3.3.5 codebase.
+// Not written yet.
 int32_t Units::GetDebugStateInfo(Unit unit, ATTACKROUNDINFO* info) {
     return 0;
 }
 
 // Debug feature: player bounding sphere display.
-// 0.5.3 reference: CGPlayer_C::TogglePlayerBounds (0x005DCE60).
 // Flips boundsPresent and shows or hides the bounding sphere on the active player's model (CM2Model::ShowBoundingSphere
 // / HideBounds, drawn through the Gxu debug-draw module).
-static bool s_boundsPresent; // 0.5.3 boundsPresent
+static bool s_boundsPresent;
 
 void CGPlayer_C::TogglePlayerBounds() {
     CGObject_C* player = ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__);
@@ -653,18 +624,12 @@ void CGPlayer_C::TogglePlayerBounds() {
 }
 
 // Debug feature: the anim debug target.
-// 0.8 reference: an unnamed setter at 0x00628810 (no caller found; no console command in 0.8 either) copied
-// CGGameUI::m_lockedTarget into the anim debug target and printed "Debugging anims for %s" with the unit's name, or
-// "No anim debug target". The 0.8 unit animation code (0x00616B10, 0x00616BF0, 0x00616EF0, 0x00627A60) then logged
-// that unit's animation changes to the client log (channel 8): "**** <time> "<unit>" "<anim>" playing [on bone ...]",
-// and the queueing, speeding up and interrupting of its own animation queue, which 3.3.5 does not have.
-// Port: the console command animDebug (an invented name) sets the target, and CM2Model::SetBoneSequence reports every
-// sequence to AnimDebugSequence, which prints those of the target's model to the console: the fallbacks in the 0.8
-// wording ("doesn't have ..., falling back to ...") and the "playing" line, with the 0.8 key bone names.
+// The console command animDebug sets it. CM2Model::SetBoneSequence reports every sequence to AnimDebugSequence, which
+// prints those of the model of the target to the console: what is played, and what it falls back to.
 static WOWGUID s_animDebugTarget;
 
-// Key bone names, indexed by KEY_BONE_ID (M2Model.h). 0..26 (KEY_BONE_ARM_L..KEY_BONE_ROOT) are the 0.8 names (the table at 0x0088D590 its anim log printed), which
-// match the 3.3.5 key bones one for one; 0.8 had no wheel bones (KEY_BONE_WHEEL1..8), named here after the enum.
+// Key bone names, indexed by KEY_BONE_ID (M2Model.h). 0..26 (KEY_BONE_ARM_L..KEY_BONE_ROOT), then the wheels
+// (KEY_BONE_WHEEL1..8), named after the enum.
 static const char* const s_animDebugKeyBoneNames[NUM_KEY_BONES] = {
     "ArmL", "ArmR", "ShoulderL", "ShoulderR", "SpineLow", "Waist", "Head", "Jaw",
     "IndexFingerR", "MiddleFingerR", "PinkyFingerR", "RingFingerR", "ThumbR",
@@ -728,8 +693,7 @@ static int32_t CCommand_AnimDebug(const char* command, const char* arguments) {
 
 static CVar* s_cvShowEffectsStandalone;
 
-// Debug feature: registers the 0.5.3 PlayerClientInitialize / UnitCombatLogInitialize debug commands and the
-// CGObject_C / UnitEffects debug CVars.
+// Debug feature: registers the debug commands and the debug CVars of units.
 void UnitDebugRegisterConsoleCommands() {
     ConsoleCommandRegister("CombatDebugForceActionOn", CCommand_ForceActionSet, CATEGORY_DEBUG, nullptr);
     ConsoleCommandRegister("CombatDebugForceActionOff", CCommand_ForceActionUnset, CATEGORY_DEBUG, nullptr);
@@ -739,7 +703,6 @@ void UnitDebugRegisterConsoleCommands() {
     ConsoleCommandRegister("DumpDeathHoldLogs", CCommand_DumpDeathHoldLogs, CATEGORY_DEBUG, nullptr);
     ConsoleCommandRegister("playercombatlogdebug", DebugCombatLogHandler, CATEGORY_DEBUG, nullptr);
     ConsoleCommandRegister("animDebug", CCommand_AnimDebug, CATEGORY_DEBUG, "Logs the animations of the target (no target: off)");
-    // 0.5.3 registered DebugTargetPath from CGObject_C::Initialize and showEffectsStandalone from UnitEffectsInitialize.
     s_cvDebugTargetPath = CVar::Register("DebugTargetPath", nullptr, CVAR_FLAGS::CVAR_NONE, "0", nullptr, CATEGORY_DEBUG, false, nullptr, false);
     s_cvShowEffectsStandalone = CVar::Register("showEffectsStandalone", nullptr, CVAR_FLAGS::CVAR_NONE, "0", nullptr, CATEGORY_DEBUG, false, nullptr, false);
 }

@@ -20,7 +20,11 @@
 #include "game/data/names/NameCache.h"
 #include "game/data/cache/ItemStats.h"
 #include "game/entities/items/Items.h"
-#include "game/entities/units/Unit_C.h"
+#include <windows.h>
+#include "game/entities/objects/Object_C.h"
+#include "game/entities/units/Types.h"
+#include "game/entities/units/UnitNames.h"
+#include "game/entities/units/UnitState.h"
 #include "game/entities/players/Player.h"
 #include "game/entities/units/Unit.h"
 #include "game/ui/quests/QuestLog.h"

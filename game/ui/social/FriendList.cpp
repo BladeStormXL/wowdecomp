@@ -31,7 +31,10 @@
 #include <cctype>
 #include "game/entities/manager/ObjectMgrClient.h"
 #include "game/ui/support/Tutorial.h"
-#include "game/entities/units/Unit_C.h"
+#include <windows.h>
+#include "game/entities/units/Unit.h"
+#include "game/entities/units/UnitNames.h"
+#include "game/entities/units/UnitReactions.h"
 #include <cstdint>
 #include "engine/ui/script/FrameScript_Object.h"
 #include "engine/ui/xml/LoadXML.h"

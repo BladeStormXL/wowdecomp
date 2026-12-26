@@ -1,5 +1,9 @@
 #include "game/ui/abilities/TalentInfo.h"
-#include "game/entities/units/Unit_C.h"
+#include <windows.h>
+#include "engine/storm/stpl.h"
+#include "game/entities/units/Unit.h"
+#include "game/entities/units/UnitReactions.h"
+#include "game/entities/units/UnitSpellRules.h"
 #include "game/entities/manager/ObjectMgrClient.h"
 #include "game/ui/action-bars/PetInfo.h"
 #include <cstdlib>

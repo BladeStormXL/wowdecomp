@@ -1,4 +1,5 @@
 #include "game/ui/character/PaperDollInfoFrame.h"
+#include "game/entities/units/UnitWeapons.h"
 #include "engine/storm/storm.h"
 #include "third-party/lua-5.1/src/lauxlib.h"
 #include "third-party/lua-5.1/src/lua.h"
@@ -6,6 +7,7 @@
 #include "engine/ui/script/FrameScript.h"
 #include "game/entities/players/Player_C.h"
 #include "game/entities/manager/ObjectMgrClient.h"
+#include "game/entities/units/Units.h"
 #include "game/ui/framework/Types.h"
 #include "game/network/client-services/ClientServices.h"
 #include "game/ui/abilities/TalentInfo.h"

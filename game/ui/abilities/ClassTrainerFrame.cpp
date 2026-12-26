@@ -1,4 +1,6 @@
 #include "game/ui/abilities/ClassTrainerFrame.h"
+#include "game/entities/units/UnitSpellRules.h"
+#include "game/entities/units/Units.h"
 #include "game/ui/chat/ChatFrame.h"
 #include "engine/ui/script/FrameScript.h"
 #include "game/entities/manager/ObjectMgrClient.h"

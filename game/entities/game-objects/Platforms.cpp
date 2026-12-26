@@ -14,7 +14,14 @@
 #include "game/entities/movement/Movement.h"
 #include "game/entities/movement/MovementShared.h"
 #include "game/entities/movement/Movement_C.h"
-#include "game/entities/units/Unit_C.h"
+#include <cstdint>
+#include <windows.h>
+#include "engine/math/C3Vector.h"
+#include "game/entities/objects/Object_C.h"
+#include "game/entities/units/Types.h"
+#include "game/entities/units/Unit.h"
+#include "game/entities/units/UnitMoves.h"
+#include "game/entities/units/UnitState.h"
 #include "game/entities/vehicles/Vehicle_C.h"
 #include "game/ui/framework/WorldFrame.h"
 #include "game/world/World.h"

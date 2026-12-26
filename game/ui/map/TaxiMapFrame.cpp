@@ -1,4 +1,8 @@
 #include "game/ui/map/TaxiMapFrame.h"
+#include "game/entities/units/UnitAnimation.h"
+#include "game/entities/units/UnitMount.h"
+#include "game/entities/units/UnitReactions.h"
+#include "game/entities/units/UnitSpellRules.h"
 #include "game/data/db/DBClient.h"
 #include "game/data/records/TaxiNodesRec.h"
 #include "game/data/records/TaxiPathRec.h"

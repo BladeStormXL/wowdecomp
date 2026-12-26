@@ -1,4 +1,7 @@
 #include "game/ui/quests/QuestLog.h"
+#include "game/entities/units/UnitNames.h"
+#include "game/entities/units/UnitPower.h"
+#include "game/entities/units/Units.h"
 #include "engine/base/CDataStore.h"
 #include "game/network/Types.h"
 #include "game/entities/players/Player_C.h"

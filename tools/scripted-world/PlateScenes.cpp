@@ -7,7 +7,11 @@
 #include "game/entities/objects/Types.h"
 #include "game/entities/players/Player_C.h"
 #include "game/entities/units/Types.h"
-#include "game/entities/units/Unit_C.h"
+#include <cstdint>
+#include "game/entities/objects/Object_C.h"
+#include "game/entities/units/Unit.h"
+#include "game/entities/units/UnitNamePlate.h"
+#include "game/entities/units/UnitState.h"
 #include "game/network/Types.h"
 #include "game/spells/SpellEnums.h"
 #include "game/spells/Types.h"

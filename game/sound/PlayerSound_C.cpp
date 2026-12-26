@@ -1,4 +1,7 @@
 #include "game/sound/PlayerSound_C.h"
+#include "game/entities/units/UnitLook.h"
+#include "game/entities/units/UnitSound.h"
+#include "game/entities/units/Units.h"
 #include "game/data/Types.h"
 #include "engine/console/ConsoleVar.h"
 #include "game/data/db/DBClient.h"

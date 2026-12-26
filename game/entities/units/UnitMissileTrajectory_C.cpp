@@ -4,7 +4,22 @@
 #include <new>
 #include "engine/base/ObjectAlloc.h"
 #include "engine/storm/storm.h"
-#include "game/entities/units/Unit_C.h"
+#include <cstdint>
+#include "engine/base/Types.h"
+#include "engine/math/C3Vector.h"
+#include "engine/math/CImVector.h"
+#include "engine/storm/stpl.h"
+#include "game/data/cache/CreatureStats.h"
+#include "game/entities/units/Unit.h"
+#include "game/entities/units/UnitEffects.h"
+#include "game/entities/units/UnitLook.h"
+#include "game/entities/units/UnitMissiles.h"
+#include "game/entities/units/UnitMotion.h"
+#include "game/entities/units/UnitMoves.h"
+#include "game/entities/units/UnitReactions.h"
+#include "game/entities/units/UnitState.h"
+#include "game/entities/vehicles/UnitVehicles.h"
+#include "game/spells/SpellEnums.h"
 #include "engine/base/Handle.h"
 #include "engine/graphics/textures/Texture.h"
 #include "game/world/World.h"
@@ -67,7 +82,7 @@ static uint32_t s_trajectoryStartTime;
 
 static uint32_t s_trajectoryFadeStart;
 
-// What drives the trajectory display, after the VehicleRec trajectory flag that selected it (inferred names).
+// What drives the trajectory display, after the VehicleRec trajectory flag that selected it.
 enum TRAJECTORY_MODE : int32_t {
     TRAJECTORY_MODE_DEFAULT = 0, // TRAJECTORY_ALWAYS or TRAJECTORY_CAST_MISSILE; also "inactive" once faded.
     TRAJECTORY_MODE_MOUSE_DRAG = 1,

@@ -11,7 +11,13 @@
 #include "game/entities/items/Bag_C.h"
 #include "game/entities/items/Items.h"
 #include "game/entities/players/PlayerBehaviour.h"
-#include "game/entities/units/Unit_C.h"
+#include "engine/models/M2Model.h"
+#include "game/data/records/SpellVisualKitRec.h"
+#include "game/entities/objects/Object_C.h"
+#include "game/entities/units/Types.h"
+#include "game/entities/units/Unit.h"
+#include "game/entities/units/UnitState.h"
+#include "game/entities/units/UnitTracking.h"
 #include "game/entities/players/Player.h"
 #include "game/entities/objects/WGUID.h"
 #include "game/ui/abilities/TradeSkillFrame.h"
@@ -20,6 +26,7 @@ class CGPartyMemberState;
 struct CClientObjCreate;
 class CDataStore;
 class CGPetition;
+class Corpse;
 class GameObject;
 struct CreatureModelRow;
 class SpellRec;
@@ -542,7 +549,7 @@ class CGPlayer_C : public CGObject_C, public CGPlayer {
     void MeleeModeLeave();
 
 #ifdef WOWDECOMP_DEBUG_FEATURES
-    // Debug feature (Unit_C_Debug.cpp), stripped from the 3.3.5 release build.
+    // Debug feature (UnitDebug.cpp), stripped from the 3.3.5 release build.
     static void TogglePlayerBounds();
 #endif
 

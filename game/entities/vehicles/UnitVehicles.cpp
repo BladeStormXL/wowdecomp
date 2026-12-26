@@ -1,4 +1,3 @@
-#include "game/entities/vehicles/UnitVehicle_C.h"
 #include "engine/storm/storm.h"
 #include "game/entities/objects/Types.h"
 #include "engine/base/CDataStore.h"
@@ -7,7 +6,20 @@
 #include "game/data/records/VehicleRec.h"
 #include "game/data/records/VehicleSeatRec.h"
 #include "game/entities/players/Player_C.h"
-#include "game/entities/units/Unit_C.h"
+#include <cstdint>
+#include <windows.h>
+#include "game/entities/movement/Movement.h"
+#include "game/entities/objects/Object_C.h"
+#include "game/entities/units/Types.h"
+#include "game/entities/units/Unit.h"
+#include "game/entities/units/UnitAnimation.h"
+#include "game/entities/units/UnitBehaviour.h"
+#include "game/entities/units/UnitFrame.h"
+#include "game/entities/units/UnitMotion.h"
+#include "game/entities/units/UnitMoves.h"
+#include "game/entities/units/UnitState.h"
+#include "game/entities/units/Units.h"
+#include "game/entities/vehicles/UnitVehicles.h"
 #include "game/world/camera/VehicleCamera_C.h"
 #include "game/entities/vehicles/VehiclePassenger_C.h"
 #include "game/entities/vehicles/Vehicle_C.h"
@@ -23,7 +35,6 @@
 #include "game/spells/Types.h"
 #include "game/entities/appearance/Types.h"
 #include "game/data/Types.h"
-#include "game/entities/units/Unit_C.h"
 #include <cfloat>
 #include <cmath>
 #include <new>

@@ -12,7 +12,9 @@
 #include "game/ui/framework/GameUI.h"
 #include "engine/services/SysMessage.h"
 #include "game/entities/movement/Movement.h"
-#include "game/entities/units/Unit_C.h"
+#include <cstdint>
+#include "engine/base/Types.h"
+#include "game/entities/units/UnitMoves.h"
 #include "game/network/client-services/ClientServices.h"
 
 #ifdef WOWDECOMP_DEBUG_FEATURES
@@ -320,7 +322,7 @@ static void MovementToggleLogging() {
 }
 
 // Debug feature: fall log toggle (see CMovement_C::ToggleFallLogging). Writes the active mover's and the target's
-// guids at the top of a new log. 0.5.3 took the target from the active player (a CGUnit_C virtual returning its
+// guids at the top of a new log. 0.5.3 took the target from the active player (a function returning its
 // target); this uses CGGameUI::m_lockedTarget, the 3.3.5 current target.
 // 0.5.3 reference: MovementFallLoggingHandler (0x004016A0); 0.9.1 sub_49B84C does the same.
 static void MovementToggleFallLogging() {

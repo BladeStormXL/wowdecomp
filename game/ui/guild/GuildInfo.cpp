@@ -27,7 +27,8 @@
 #include "engine/ui/xml/LoadXML.h"
 #include "game/ui/framework/GameUI.h"
 #include "game/data/cache/GuildStats.h"
-#include "game/entities/units/Unit_C.h"
+#include <windows.h>
+#include "game/entities/units/UnitNames.h"
 
 GuildEventLogEntry CGGuildInfo::m_eventLog[100];
 

@@ -16,7 +16,9 @@
 #include "third-party/lua-5.1/src/lauxlib.h"
 #include "game/network/Types.h"
 #include "game/entities/units/Unit.h"
-#include "game/entities/units/Unit_C.h"
+#include <windows.h>
+#include "game/entities/units/UnitNames.h"
+#include "game/entities/units/UnitReactions.h"
 #include "game/ui/guild/GuildRegistrar.h"
 
 WOWGUID CGPetitionInfo::m_petitionGUID;

@@ -17,6 +17,7 @@
 #include "game/entities/players/Player_C.h"
 #include "game/entities/players/Player.h"
 #include "game/entities/manager/ObjectMgrClient.h"
+#include "game/entities/units/UnitAppearance.h"
 #include "game/ui/framework/GameUI.h"
 #include <cstdint>
 #include "engine/ui/script/FrameScript.h"

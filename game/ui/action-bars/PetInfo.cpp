@@ -28,7 +28,16 @@
 #include "engine/storm/storm.h"
 #include "third-party/lua-5.1/src/lauxlib.h"
 #include "third-party/lua-5.1/src/lua.h"
-#include "game/entities/units/Unit_C.h"
+#include <windows.h>
+#include "game/entities/movement/Movement.h"
+#include "game/entities/units/UnitAuras.h"
+#include "game/entities/units/UnitFight.h"
+#include "game/entities/units/UnitInteraction.h"
+#include "game/entities/units/UnitMoves.h"
+#include "game/entities/units/UnitReactions.h"
+#include "game/entities/units/UnitState.h"
+#include "game/entities/units/Units.h"
+#include "game/entities/vehicles/UnitVehicles.h"
 #include <cfloat>
 #include <cstdint>
 #include "engine/ui/script/FrameScript_Object.h"

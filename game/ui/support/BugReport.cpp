@@ -24,7 +24,8 @@
 #include "game/data/db/DBClient.h"
 #include "game/ui/login/CGlueMgr.h"
 #include "game/entities/manager/ObjectMgrClient.h"
-#include "game/entities/units/Unit_C.h"
+#include <cstdint>
+#include "game/entities/units/Unit.h"
 #include "game/ui/framework/AddOns.h"
 #include "game/ui/framework/GameUI.h"
 #include "game/network/client-services/ClientServices.h"

@@ -50,7 +50,10 @@
 #include "game/data/records/AreaTableRec.h"
 #include "game/data/records/ChrClassesRec.h"
 #include "game/data/records/ChrRacesRec.h"
-#include "game/entities/units/Unit_C.h"
+#include "engine/math/C3Vector.h"
+#include "engine/math/CImVector.h"
+#include "game/entities/units/Types.h"
+#include "game/entities/units/UnitNames.h"
 #include "engine/math/cmath.h"
 
 const int32_t g_scriptSexIndex[3] = { GENDER_MALE, GENDER_FEMALE, GENDER_NONE };

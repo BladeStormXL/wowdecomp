@@ -7,7 +7,11 @@
 #include "game/entities/items/Items.h"
 #include "game/sound/SoundInterface2.h"
 #include "engine/math/crandom.h"
-#include "game/entities/units/Unit_C.h"
+#include "engine/math/C3Vector.h"
+#include "game/entities/units/Unit.h"
+#include "game/entities/units/UnitLook.h"
+#include "game/entities/units/UnitSound.h"
+#include "game/entities/units/UnitState.h"
 #include "game/entities/manager/ObjectMgrClient.h"
 
 static float s_taxiFidgetElapsed;

@@ -25,7 +25,15 @@
 #include "engine/math/C2Vector.h"
 #include "engine/math/C3Vector.h"
 #include "engine/math/C44Matrix.h"
-#include "game/entities/units/Unit_C.h"
+#include <cstdint>
+#include <windows.h>
+#include "engine/base/Types.h"
+#include "engine/math/CImVector.h"
+#include "game/entities/units/Unit.h"
+#include "game/entities/units/UnitLook.h"
+#include "game/entities/units/UnitNamePlate.h"
+#include "game/entities/units/UnitState.h"
+#include "game/entities/units/Units.h"
 #include "game/ui/framework/GameUI.h"
 #include "game/ui/framework/WorldFrame.h"
 #include "game/world/camera/Camera.h"

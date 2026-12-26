@@ -22,10 +22,18 @@
 #include "game/entities/units/UnitTint.h"
 #include "game/entities/vehicles/VehiclePassenger_C.h"
 #include "game/entities/vehicles/Vehicle_C.h"
-#include "game/entities/units/Unit_C.h"
+#include <cstdint>
+#include "game/entities/movement/Movement.h"
+#include "game/entities/units/AuraData.h"
+#include "game/entities/units/Types.h"
+#include "game/entities/units/Unit.h"
+#include "game/entities/units/UnitEffects.h"
+#include "game/entities/units/UnitFacing.h"
+#include "game/entities/units/UnitSpellRules.h"
+#include "game/entities/units/UnitState.h"
 #include "engine/platform/TimeManager.h"
 
-// Port: opened by the first line, so that a client with no extension has no such file.
+// Opened by the first line, so that a client with no extension has no such file.
 static HSLOG s_log;
 
 // The words of an object as packets count them: 6 of object, then those of its type. Another player's private fields

@@ -6,7 +6,10 @@
 #include "game/entities/objects/Types.h"
 #include "game/entities/units/AuraData.h"
 #include "game/entities/units/Types.h"
-#include "game/entities/units/Unit_C.h"
+#include <cstdint>
+#include "game/entities/units/Unit.h"
+#include "game/entities/units/UnitSpellRules.h"
+#include "game/entities/units/UnitState.h"
 #include "game/network/Types.h"
 #include "game/spells/PendingSpellCastData.h"
 #include "game/spells/SpellEnums.h"

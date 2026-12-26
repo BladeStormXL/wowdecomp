@@ -7,7 +7,13 @@
 #include "engine/models/M2Model.h"
 #include "game/data/cache/DBCacheInstances.h"
 #include "game/data/cache/GuildStats.h"
-#include "game/entities/units/Unit_C.h"
+#include <cstdint>
+#include "engine/math/C3Vector.h"
+#include "engine/math/CImVector.h"
+#include "game/entities/objects/Object_C.h"
+#include "game/entities/units/Types.h"
+#include "game/entities/units/Unit.h"
+#include "game/entities/units/UnitState.h"
 
 void CDrawBowString::DrawBowString(CM2Model* model, const CM2Lighting* lighting, Unit unit) {
     if (unit && !unit->m_worldModel) {

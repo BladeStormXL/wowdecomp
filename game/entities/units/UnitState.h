@@ -4,6 +4,7 @@
 #include <cstdint>
 #include <windows.h>
 #include "engine/math/C3Vector.h"
+#include "engine/models/M2Model.h"
 #include "engine/storm/stpl.h"
 #include "game/entities/objects/ObjectBehaviour.h"
 #include "game/entities/objects/WGUID.h"

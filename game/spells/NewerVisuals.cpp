@@ -25,7 +25,16 @@
 #include "game/entities/manager/ObjectMgrClient.h"
 #include "game/entities/objects/Object_C.h"
 #include "game/entities/units/UnitCombatLog_C.h"
-#include "game/entities/units/Unit_C.h"
+#include <cstdint>
+#include "engine/math/C3Vector.h"
+#include "game/entities/units/Types.h"
+#include "game/entities/units/Unit.h"
+#include "game/entities/units/UnitAnimation.h"
+#include "game/entities/units/UnitCast.h"
+#include "game/entities/units/UnitFight.h"
+#include "game/entities/units/UnitMotion.h"
+#include "game/entities/units/UnitSpellRules.h"
+#include "game/spells/SpellEnums.h"
 #include "game/sound/SoundInterface2.h"
 #include "game/ui/framework/GameUI.h"
 

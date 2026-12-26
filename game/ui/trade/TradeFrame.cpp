@@ -1,4 +1,6 @@
 #include "game/ui/trade/TradeFrame.h"
+#include "game/entities/units/UnitNames.h"
+#include "game/entities/units/Units.h"
 #include <cstring>
 #include "engine/ui/script/FrameScript.h"
 #include "game/ui/framework/Types.h"

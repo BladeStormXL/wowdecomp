@@ -1,4 +1,6 @@
 #include "game/ui/action-bars/ActionBarFrame.h"
+#include "game/entities/units/UnitSpellRules.h"
+#include "game/entities/units/UnitWeapons.h"
 #include "engine/base/CDataStore.h"
 #include "engine/console/ConsoleVar.h"
 #include "engine/ui/script/FrameScript.h"

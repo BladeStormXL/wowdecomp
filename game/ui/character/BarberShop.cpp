@@ -1,4 +1,7 @@
 #include "game/ui/character/BarberShop.h"
+#include "game/entities/units/UnitAppearance.h"
+#include "game/entities/units/UnitKeyBones.h"
+#include "game/entities/units/UnitWeapons.h"
 #include "game/data/db/tables.h"
 #include "game/data/Types.h"
 #include "game/ui/framework/ScriptEvents.h"

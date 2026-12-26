@@ -21,7 +21,10 @@
 #include "game/data/records/ResistancesRec.h"
 #include "game/data/records/SpellRec.h"
 #include "game/entities/objects/Object_C.h"
-#include "game/entities/units/Unit_C.h"
+#include <windows.h>
+#include "engine/base/Types.h"
+#include "engine/math/C3Vector.h"
+#include "game/entities/units/UnitMoves.h"
 #include "game/entities/manager/ObjectMgrClient.h"
 #include "game/sound/SoundInterface2.h"
 #include "game/sound/SoundInterface2AdvancedKitProperties.h"

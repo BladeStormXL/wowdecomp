@@ -1,4 +1,5 @@
 #include "game/ui/pvp/DuelInfo.h"
+#include "game/entities/units/UnitNames.h"
 #include "engine/ui/script/FrameScript.h"
 #include "game/ui/framework/Types.h"
 #include "game/network/client-services/ClientServices.h"

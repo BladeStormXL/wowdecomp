@@ -1,6 +1,9 @@
 #include "game/data/tables/CharacterLooks.h"
 #include "game/data/tables/CreatureLooks.h"
 #include "game/ui/model-frames/DressUpModelFrame.h"
+#include "game/entities/units/UnitLook.h"
+#include "game/entities/units/UnitWeapons.h"
+#include "game/entities/units/Units.h"
 #include "game/data/Types.h"
 #include <new>
 #include <typeinfo>

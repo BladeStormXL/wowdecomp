@@ -12,7 +12,8 @@
 #include "game/data/records/DanceMovesRec.h"
 #include "game/data/cache/DanceCache.h"
 #include "game/entities/units/Unit.h"
-#include "game/entities/units/Unit_C.h"
+#include "engine/storm/stpl.h"
+#include "game/network/Types.h"
 #include <cstdint>
 #include "engine/ui/script/FrameScript.h"
 #include "engine/ui/script/FrameScript_Object.h"

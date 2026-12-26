@@ -26,7 +26,11 @@
 #include "game/entities/game-objects/GameObjects.h"
 #include "game/entities/movement/Movement_C.h"
 #include "game/entities/players/Player_C.h"
-#include "game/entities/units/Unit_C.h"
+#include <cstdint>
+#include <windows.h>
+#include "engine/math/C3Vector.h"
+#include "game/entities/units/Unit.h"
+#include "game/entities/units/UnitMoves.h"
 #include "game/entities/vehicles/Vehicle_C.h"
 #include "game/entities/vehicles/VehiclePassenger_C.h"
 #include "game/entities/manager/CClientObjCreate.h"

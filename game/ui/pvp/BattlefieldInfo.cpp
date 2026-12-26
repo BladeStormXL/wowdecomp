@@ -3,7 +3,13 @@
 #include "game/data/records/BattlemasterListRec.h"
 #include "game/data/records/PvpDifficultyRec.h"
 #include "game/ui/group/PartyFrame.h"
-#include "game/entities/units/Unit_C.h"
+#include <windows.h>
+#include "engine/math/C3Vector.h"
+#include "game/entities/objects/Object_C.h"
+#include "game/entities/units/UnitMoves.h"
+#include "game/entities/units/UnitNames.h"
+#include "game/entities/units/UnitState.h"
+#include "game/entities/units/Units.h"
 #include "game/entities/manager/ObjectMgrClient.h"
 #include <iterator>
 #include <cstring>

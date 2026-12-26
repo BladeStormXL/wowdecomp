@@ -1,4 +1,5 @@
 #include "game/ui/character/ReputationInfo.h"
+#include "game/entities/units/UnitFieldChanges.h"
 #include "engine/base/CDataStore.h"
 #include "game/network/client-services/ClientServices.h"
 #include <iterator>

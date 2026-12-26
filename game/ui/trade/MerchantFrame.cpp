@@ -5,7 +5,11 @@
 #include "engine/math/cmath.h"
 #include "game/entities/items/Items.h"
 #include "game/entities/players/Player_C.h"
-#include "game/entities/units/Unit_C.h"
+#include <windows.h>
+#include "game/entities/units/Types.h"
+#include "game/entities/units/Unit.h"
+#include "game/entities/units/UnitReactions.h"
+#include "game/network/Types.h"
 #include "game/entities/manager/ObjectMgrClient.h"
 #include "engine/ui/script/FrameScript.h"
 #include "game/ui/framework/GameUI.h"

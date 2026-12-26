@@ -1,4 +1,5 @@
 #include "game/ui/unit-frames/RuneInfo.h"
+#include "game/entities/units/UnitSpellRules.h"
 #include "engine/storm/storm.h"
 #include "engine/platform/TimeManager.h"
 #include "game/data/db/DBClient.h"

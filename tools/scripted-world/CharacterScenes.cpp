@@ -30,7 +30,11 @@
 #include "game/entities/corpses/Corpse.h"
 #include "game/entities/corpses/Corpses.h"
 #include "game/entities/manager/ObjectMgrClient.h"
-#include "game/entities/units/Unit_C.h"
+#include <cstdint>
+#include "game/entities/units/Types.h"
+#include "game/entities/units/Unit.h"
+#include "game/entities/units/UnitAppearance.h"
+#include "game/entities/units/UnitState.h"
 #include "game/ui/character-select/CharacterCreation.h"
 #include "game/ui/character-select/CharacterSelection.h"
 #include "game/ui/character-select/CharacterSelectionDisplay.h"

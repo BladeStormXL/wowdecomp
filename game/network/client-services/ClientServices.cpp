@@ -1,6 +1,8 @@
 #include <cstdint>
 #include <cstring>
 #include "game/network/client-services/ClientServices.h"
+#include "game/entities/units/UnitAuras.h"
+#include "game/entities/units/UnitNames.h"
 #include "engine/blizzard-core/files/SFile2-Core.h"
 #include "engine/blizzard-core/mpq/Types.h"
 #include "engine/console/ConsoleCommand.h"

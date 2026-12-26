@@ -7,7 +7,11 @@
 #include "game/entities/movement/SplineMove.h"
 #include "game/entities/movement/Movement.h"
 #include "game/entities/game-objects/GameObjects.h"
-#include "game/entities/units/Unit_C.h"
+#include <cstdint>
+#include "engine/math/C3Vector.h"
+#include "game/entities/objects/Object_C.h"
+#include "game/entities/units/Unit.h"
+#include "game/entities/units/UnitState.h"
 #include "game/entities/vehicles/Vehicle_C.h"
 #include "game/entities/manager/ObjectMgrClient.h"
 #include "game/ui/framework/WorldFrame.h"

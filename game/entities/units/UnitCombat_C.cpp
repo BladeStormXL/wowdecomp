@@ -17,7 +17,33 @@
 #include "game/entities/objects/Object_C.h"
 #include "game/entities/players/Player_C.h"
 #include "game/entities/units/UnitCombatLog_C.h"
-#include "game/entities/units/Unit_C.h"
+#include <cstdint>
+#include <windows.h>
+#include "engine/math/C3Vector.h"
+#include "game/data/cache/CreatureStats.h"
+#include "game/entities/movement/Movement.h"
+#include "game/entities/units/Types.h"
+#include "game/entities/units/Unit.h"
+#include "game/entities/units/UnitAnimation.h"
+#include "game/entities/units/UnitAppearance.h"
+#include "game/entities/units/UnitBehaviour.h"
+#include "game/entities/units/UnitCast.h"
+#include "game/entities/units/UnitCombatRound.h"
+#include "game/entities/units/UnitFacing.h"
+#include "game/entities/units/UnitFight.h"
+#include "game/entities/units/UnitInteraction.h"
+#include "game/entities/units/UnitKeyBones.h"
+#include "game/entities/units/UnitLook.h"
+#include "game/entities/units/UnitMotion.h"
+#include "game/entities/units/UnitMoves.h"
+#include "game/entities/units/UnitSound.h"
+#include "game/entities/units/UnitState.h"
+#include "game/entities/units/UnitTracking.h"
+#include "game/entities/units/UnitWeapons.h"
+#include "game/entities/units/Units.h"
+#include "game/network/Types.h"
+#include "game/sound/SoundInterface2.h"
+#include "game/spells/SpellEnums.h"
 #include "game/entities/manager/ObjectMgrClient.h"
 #include "game/world/camera/Camera.h"
 #include "game/ui/framework/GameUI.h"
@@ -551,7 +577,7 @@ void Units::PlayVictimWorldFeedback(Unit unit, const ATTACKROUNDINFO& info) {
     CGGameUI::ShowCombatFeedbackAttackRoundInfo(&info);
 }
 
-// Port: the last round of a unit that attacks is in a box that exists only while the round names an attacker or a
+// The last round of a unit that attacks is in a box that exists only while the round names an attacker or a
 // victim. Whatever reads the other values of a round asks first for one of the two, so a unit without box answers as
 // one whose round was ended. The entity of the unit owns the box when there is one; a unit without entity frees it
 // itself.
@@ -630,7 +656,7 @@ void Units::ClearAttackRound(Unit unit) {
 void Units::HandleCombatAnimEvent(Unit unit, uint32_t eventId, uint32_t data, const C3Vector* position, uint32_t time) {
     Unit attacker = nullptr;
     Unit target = nullptr;
-    // Port: the round of the unit, read and written in place. A unit that has none reads one that names nobody, and what
+    // The round of the unit, read and written in place. A unit that has none reads one that names nobody, and what
     // it would write there is seen by nothing.
     AttackRoundHold hold(unit);
     ATTACKROUNDINFO none;

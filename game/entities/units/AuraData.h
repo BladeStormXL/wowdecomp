@@ -7,7 +7,7 @@
 class CDataStore;
 class Unit;
 
-// Aura packet bits. Names describe the native reader and client consumers;
+// Bits of an aura in the packets, named after what the client does with them;
 // 0x10 is the client cancellation/filter gate, distinct from the harmful bit.
 enum AURA_FLAGS : uint8_t {
     AURA_FLAG_EFFECT_0 = 0x1,

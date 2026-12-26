@@ -14,7 +14,12 @@
 #include "third-party/lua-5.1/src/lauxlib.h"
 #include "third-party/lua-5.1/src/lua.h"
 #include "game/entities/appearance/CharacterComponent.h"
-#include "game/entities/units/Unit_C.h"
+#include <windows.h>
+#include "engine/base/Types.h"
+#include "game/entities/units/Types.h"
+#include "game/entities/units/Unit.h"
+#include "game/entities/units/UnitAppearance.h"
+#include "game/entities/units/UnitState.h"
 #include "game/entities/manager/ObjectMgrClient.h"
 #include "game/ui/unit-frames/PortraitButton.h"
 #include "game/ui/framework/GameUI.h"

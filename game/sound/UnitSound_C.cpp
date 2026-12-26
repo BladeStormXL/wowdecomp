@@ -12,13 +12,69 @@
 #include "game/data/db/DBClient.h"
 #include "game/entities/players/Player_C.h"
 #include "game/entities/units/UnitCombat_C.h"
-#include "game/entities/units/Unit_C.h"
+#include <cstdint>
+#include <windows.h>
+#include "engine/base/Types.h"
+#include "engine/math/C3Vector.h"
+#include "game/data/cache/CreatureStats.h"
+#include "game/entities/movement/Movement.h"
+#include "game/entities/objects/Object_C.h"
+#include "game/entities/objects/Types.h"
+#include "game/entities/objects/WGUID.h"
+#include "game/entities/units/Types.h"
+#include "game/entities/units/Unit.h"
+#include "game/entities/units/UnitAppearance.h"
+#include "game/entities/units/UnitBehaviour.h"
+#include "game/entities/units/UnitFight.h"
+#include "game/entities/units/UnitLook.h"
+#include "game/entities/units/UnitMotion.h"
+#include "game/entities/units/UnitMount.h"
+#include "game/entities/units/UnitMoves.h"
+#include "game/entities/units/UnitNames.h"
+#include "game/entities/units/UnitSound.h"
+#include "game/entities/units/UnitSpellRules.h"
+#include "game/entities/units/UnitState.h"
+#include "game/entities/units/UnitWeapons.h"
+#include "game/entities/units/Units.h"
 #include "game/entities/vehicles/VehiclePassenger_C.h"
 #include "game/entities/manager/ObjectMgrClient.h"
 #include "game/sound/SoundInterface2.h"
 #include "game/ui/framework/GameUI.h"
 #include "game/world/time/FrameTime.h"
 #include "game/world/World.h"
+
+WOWGUID Units::s_lastNPCSoundGUID;
+
+int32_t Units::s_lastNPCSoundCount;
+
+void Units::PlayNPCSound(Unit unit, bool greeting) {
+    if (unit->m_obj->m_type & TYPE_PLAYER) {
+        return;
+    }
+
+    Units::s_lastNPCSoundGUID = WOWGUID();
+
+    Unit player = Unit::From(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
+
+    if (!player || Units::IsDeadOrGhost(player) || (unit.State().m_sound && SI2::IsPlaying(&unit.State().m_sound->m_npcInteract))) {
+        return;
+    }
+
+    if (unit.Fields().unitFieldHealth <= 0 || (unit.Fields().unitDynamicFlags & UNIT_DYNAMIC_FLAGS::UNIT_DYNFLAG_DEAD) || !unit.State().m_appearance->m_displayInfo) {
+        return;
+    }
+
+    const CreatureDisplayRow* stockDisplay = CreatureLooks::Stock(unit.State().m_appearance->m_displayInfo);
+    NPCSoundsRec* sounds = g_npcSoundsDB.GetRecord(stockDisplay ? stockDisplay->npcSoundId : 0);
+
+    if (!sounds) {
+        return;
+    }
+
+    C3Vector position = unit->GetPosition();
+    SI2::PlaySoundKit(greeting ? sounds->m_SoundID[NPCSOUND_HELLO] : sounds->m_SoundID[NPCSOUND_GOODBYE], &position, &Units::MakeSound(unit).m_npcInteract, nullptr, 0, nullptr, 1, 0);
+    Units::ReleaseSoundIfSilent(unit);
+}
 
 static const uint32_t s_unitSoundChance[NUM_UNITSOUNDTYPES] = { 70, 100, 60, 100, 100, 40, 100, 100, 100, 100, 100, 100, 100, 0 };
 

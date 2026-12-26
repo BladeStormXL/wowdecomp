@@ -1,4 +1,7 @@
 #include "game/ui/character/StableInfo.h"
+#include "game/entities/units/UnitAuras.h"
+#include "game/entities/units/UnitInteraction.h"
+#include "game/entities/units/UnitReactions.h"
 #include <cstring>
 #include <iterator>
 #include "game/network/client-services/ClientServices.h"
