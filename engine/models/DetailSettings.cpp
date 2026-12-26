@@ -21,7 +21,7 @@ std::string Text(float value) {
     return std::to_string(static_cast<int32_t>(value));
 }
 
-/// A choice gives their values to its settings when the player changes it. As the client starts, the settings have those they were left with.
+/// A choice gives their values to its settings when the player changes it. As the client starts, Register does.
 bool Choose(CVar*, const char* before, const char* text, void* number) {
     char* end = nullptr;
     const long level = text ? strtol(text, &end, 10) : -1;
@@ -49,13 +49,16 @@ bool Choose(CVar*, const char* before, const char* text, void* number) {
 void Register() {
     s_cvars.clear();
 
-    // Before the settings: what the file of the settings has for a choice then changes none of them.
+    // Before the settings, whose defaults are those of its level: what the file of the settings has for one of them holds.
+    std::vector<uint32_t> levels;
+
     for (const Choice& choice : Choices()) {
-        CVar::Register(choice.name, choice.help, CVAR_FLAGS::CVAR_ARCHIVE, Text(HIGHEST_LEVEL).c_str(), Choose, CATEGORY_GRAPHICS, false, const_cast<Choice*>(&choice), false);
+        const CVar* const cvar = CVar::Register(choice.name, choice.help, CVAR_FLAGS::CVAR_ARCHIVE, Text(HIGHEST_LEVEL).c_str(), Choose, CATEGORY_GRAPHICS, false, const_cast<Choice*>(&choice), false);
+        levels.push_back(static_cast<uint32_t>(cvar->m_intValue));
     }
 
     for (const Setting& setting : Settings()) {
-        s_cvars.push_back(CVar::Register(setting.name, setting.help, CVAR_FLAGS::CVAR_ARCHIVE, Text(Defaults().*setting.place).c_str(), nullptr, CATEGORY_GRAPHICS, false, nullptr, false));
+        s_cvars.push_back(CVar::Register(setting.name, setting.help, CVAR_FLAGS::CVAR_ARCHIVE, Text(ValueAt(setting, setting.choice == NO_CHOICE ? HIGHEST_LEVEL : levels[setting.choice])).c_str(), nullptr, CATEGORY_GRAPHICS, false, nullptr, false));
     }
 }
 
