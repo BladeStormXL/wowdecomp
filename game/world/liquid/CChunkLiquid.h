@@ -38,6 +38,9 @@ class CChunkLiquid {
     int32_t objectIndex;
     int32_t type;
     int32_t vertexFormat; // LIQUID_VERTEX_FORMAT values in the native signed DWORD carrier.
+    /// The rows of LiquidType and LiquidObject its file names, whether the 3.3.5 files have them or not. 0: no row of LiquidObject.
+    uint32_t fileType = 0;
+    uint32_t fileObject = 0;
     C3Vector topLeftCoords;
     CAaSphere sphere;
     CRange m_height{}; // Preserve the native constructor's zeroed endpoints.
@@ -76,6 +79,10 @@ class CChunkLiquid {
     void RenderPrep();
     Liquid::CInstance* GetInstance() const { return this->m_instance; } // (inferred)
     bool TileExists(uint32_t x, uint32_t y) const;
+    /// Of a vertex of its rectangle, counted along the rows.
+    float FileHeight(uint32_t vertex) const;
+    /// The depth byte its file has there, whatever its material draws of it: 255 where it is deep everywhere.
+    uint8_t FileDepth(uint32_t vertex) const;
     /// Whether a cell of its rectangle, counted along the rows, has liquid; not for one of the old kinds.
     bool CellHasLiquid(uint32_t cell) const {
         return cell < 64 && ((this->cells >> cell) & 1);

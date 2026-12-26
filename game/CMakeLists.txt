@@ -454,6 +454,7 @@ add_library(WorldClient STATIC
     world/liquid/LiquidWaveManager.cpp
     world/liquid/MapChunkLiquid.cpp
     world/liquid/MapWater.cpp
+    world/liquid/WaterDraw.cpp
     world/queries/AaBsp.cpp
     world/queries/BspQuery_SegmentLink.cpp
     world/queries/CWorldMath.cpp

@@ -326,7 +326,8 @@ inline const char* MeasureLiquids(Bytes liquids, uint32_t chunk, std::vector<Liq
             liquid.vertexKind = TerrainLiquid::KIND_UNKNOWN;
 
             if (!verticesAt) {
-                liquid.vertexKind = TerrainLiquid::KIND_DEPTH;
+                // Flat at the height its instance gives, below. That of a sea is 0.
+                liquid.vertexKind = TerrainLiquid::KIND_HEIGHT_DEPTH;
             } else if (verticesAt < liquids.size()) {
                 const auto next = std::upper_bound(dataPlaces->begin(), dataPlaces->end(), verticesAt);
                 const size_t end = next == dataPlaces->end() ? liquids.size() : *next;

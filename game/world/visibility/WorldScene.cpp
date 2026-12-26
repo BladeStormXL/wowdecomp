@@ -109,6 +109,7 @@
 #include "game/world/terrain/TerrainChunkNumbers.h"
 #include "game/world/weather/MapWeather.h"
 #include "game/world/liquid/Particulate.h"
+#include "game/world/liquid/WaterDraw.h"
 #include "game/world/shadows/ShadowQuery.h"
 #include "game/world/visibility/PlaceFogDraw.h"
 #include "game/world/visibility/ScreenPassDraw.h"
@@ -305,6 +306,7 @@ void CWorldScene::RenderLiquidPass() {
     CWorldScene::ApplyFogState();
 
     if ((CWorld::enables & Enables::Enable_Water) && CWorldScene::s_liquidRenderer) {
+        WaterDraw::Draw(*CWorldScene::s_liquidRenderer);
         CWorldScene::s_liquidRenderer->Flush(CWorldScene::s_activeWorldView, 1);
     }
 
@@ -1586,6 +1588,10 @@ void CWorldScene::PrepareLiquidInstances() {
                 mapObjDefGroup->liquidInstance->m_geomFactory = geomFactory;
                 mapObjDefGroup->liquidInstance->m_transform = mapObjDef->mat;
                 mapObjDefGroup->liquidInstance->m_bounds = mapObjDefGroup->sphere;
+
+                if (exterior) {
+                    mapObjDefGroup->liquidInstance->m_sheet = WaterDraw::MakeSheet(liquidType, *geomFactory, mapObjDef->mat);
+                }
             }
 
             CWorldScene::s_liquidRenderer->Draw(mapObjDefGroup->liquidInstance);
@@ -2505,6 +2511,7 @@ void CWorldScene::Destroy() {
     Liquid::ClearGeomFactories();
     Liquid::ClearClientEnvironments();
     Liquid::Shutdown();
+    WaterDraw::Close();
     CWorldScene::s_unk_B2EB68.Clear();
     CBarrier::Destroy();
     CWorldScene::frustumFreeList.Clear();
