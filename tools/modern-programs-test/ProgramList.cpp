@@ -17,6 +17,7 @@
 #include <unordered_set>
 #include "engine/graphics/device/modern-programs/Building.h"
 #include "engine/graphics/device/modern-programs/Container.h"
+#include "engine/graphics/device/modern-programs/Decal.h"
 #include "engine/graphics/device/modern-programs/EdgeSmoothing.h"
 #include "engine/graphics/device/modern-programs/Grass.h"
 #include "engine/graphics/device/modern-programs/Ground.h"
@@ -396,6 +397,30 @@ void AskPasses(Names& names) {
 }
 
 /// The water: every setting, levels past the highest too, against what a caller has.
+void AskDecals(Names& names) {
+    for (const uint32_t shader : { 0x0000, 0x0010, 0x0011, 0x4010, 0x4014, 0x8001 }) {
+        for (uint32_t blend = 0; blend <= 8; blend++) {
+            for (uint32_t bits = 0; bits < 64; bits++) {
+                DecalKind kind;
+                kind.shader = static_cast<uint16_t>(shader);
+                kind.textureCount = 2;
+                kind.blend = static_cast<ModelBlend>(blend);
+                kind.quality.shadows = Bit(bits, 0);
+                kind.quality.occlusion = Bit(bits, 1);
+                kind.quality.fullLight = Bit(bits, 2);
+                kind.ways.lights = Bit(bits, 3) ? LightSource::Cells : LightSource::Screen;
+                kind.projectedTextures = Bit(bits, 4);
+                kind.unlit = Bit(bits, 5);
+                ProgramPair programs;
+
+                if (ChooseDecalPrograms(kind, programs) == DecalChoice::Chosen) {
+                    names.Add(programs, NO_BONES);
+                }
+            }
+        }
+    }
+}
+
 void AskWater(Names& names) {
     for (uint32_t bits = 0; bits < 16; bits++) {
         for (uint32_t levels = 0; levels < 6 * 6 * 5 * 5; levels++) {
@@ -994,6 +1019,7 @@ uint32_t RunListChecks() {
     AskFog(g_names);
     AskSky(g_names);
     AskGrass(g_names);
+    AskDecals(g_names);
     AskWater(g_names);
     AskSmoothing(g_names);
     printf("list: %.0f million programs asked of the functions that choose, in %.0f ms\n", static_cast<double>(g_names.asked) / 1e6, Milliseconds(start));

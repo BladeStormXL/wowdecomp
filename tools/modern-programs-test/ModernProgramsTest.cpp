@@ -580,6 +580,12 @@ int main(int argc, char** argv) {
     }
 
     {
+        const uint32_t failed = RunDecalChecks();
+        printf("checks on the decals: %u wrong\n", failed);
+        wrong += failed;
+    }
+
+    {
         const uint32_t failed = RunWaterChecks();
         printf("checks on the water: %u wrong\n", failed);
         wrong += failed;
@@ -626,6 +632,10 @@ int main(int argc, char** argv) {
             const uint32_t failedGrass = RunGrassFolderChecks(arguments.folder, Validator(arguments.validatorDll));
             printf("checks on the grass's programs of the folder: %u wrong\n", failedGrass);
             wrong += failedGrass;
+
+            const uint32_t failedDecals = RunDecalFolderChecks(arguments.folder, Validator(arguments.validatorDll));
+            printf("checks on the decals' programs of the folder: %u wrong\n", failedDecals);
+            wrong += failedDecals;
 
             const uint32_t failedWater = RunWaterFolderChecks(arguments.folder, Validator(arguments.validatorDll));
             printf("checks on the water's programs of the folder: %u wrong\n", failedWater);

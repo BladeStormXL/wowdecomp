@@ -8,6 +8,7 @@
 #include <unordered_set>
 #include <vector>
 #include "engine/graphics/device/modern-programs/Building.h"
+#include "engine/graphics/device/modern-programs/Decal.h"
 #include "engine/graphics/device/modern-programs/EdgeSmoothing.h"
 #include "engine/graphics/device/modern-programs/Grass.h"
 #include "engine/graphics/device/modern-programs/Ground.h"
@@ -195,6 +196,7 @@ constexpr size_t FieldCount() {
 static_assert(FieldCount<GroundKind>() == 6);
 static_assert(FieldCount<BuildingKind>() == 7 && FieldCount<BuildingQuality>() == 9);
 static_assert(FieldCount<ModelKind>() == 12 && FieldCount<ModelQuality>() == 10);
+static_assert(FieldCount<DecalKind>() == 7);
 static_assert(FieldCount<SceneWays>() == 2 && FieldCount<SunCasterKind>() == 5);
 static_assert(FieldCount<PassSettings>() == 14);
 static_assert(FieldCount<FogSettings>() == 11 && FieldCount<FogInputs>() == 6 && FieldCount<FogBody>() == 27);
@@ -564,6 +566,27 @@ void WalkSunCasters(Gathering& to) {
     }
 }
 
+/// The decals: every blend with a shader of one texture, by what decides a program.
+void WalkDecals(Gathering& to) {
+    for (uint32_t bits = 0; bits < 1u << 5; bits++) {
+        for (uint32_t blend = 0; blend <= static_cast<uint32_t>(ModelBlend::AddedOver); blend++) {
+            DecalKind kind;
+            kind.shader = 0x10;
+            kind.blend = static_cast<ModelBlend>(blend);
+            kind.unlit = Bit(bits, 4);
+            kind.quality.shadows = Bit(bits, 0);
+            kind.quality.occlusion = Bit(bits, 1);
+            kind.quality.fullLight = Bit(bits, 2);
+            kind.ways.lights = Bit(bits, 3) ? LightSource::Cells : LightSource::Screen;
+            ProgramPair programs;
+
+            if (ChooseDecalPrograms(kind, programs) == DecalChoice::Chosen) {
+                to.Add(programs, Bones::None);
+            }
+        }
+    }
+}
+
 void WalkPasses(Gathering& to) {
     // Every level of the occlusion and one past the last, on a screen that has it. The size changes no name.
     constexpr uint32_t WIDTH = 1920;
@@ -753,6 +776,7 @@ class Lists {
         WalkGround(this->m_gathering);
         WalkBuildings(this->m_gathering);
         WalkModels(this->m_gathering);
+        WalkDecals(this->m_gathering);
         WalkSunCasters(this->m_gathering);
         WalkPasses(this->m_gathering);
         WalkFog(this->m_gathering);
