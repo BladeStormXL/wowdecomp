@@ -629,8 +629,9 @@ bool GrassDraw::Draw() {
         s_pictures.push_back(FindPicture(model));
     }
 
-    view.moment.time = FrameTime::s_curTimeMs / 1000.0;
     view.moment.wind = std::clamp(s_wind->m_floatValue, 0.0f, 4.0f);
+    // Without any wind the programs still have a plant sway a little: only a time that does not go on stops it.
+    view.moment.time = view.moment.wind > 0.0f ? FrameTime::s_curTimeMs / 1000.0 : 0.0;
     view.chunks = s_shown;
     view.pictures = s_pictures;
 
