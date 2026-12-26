@@ -637,10 +637,10 @@ bool Models::WriteItem(const ModelPass& pass, const ModelItem& item, const Choic
 
     const std::span<std::byte> surface = this->Allocate(Modern::ModelSurfaceBytes(copies.size()), pixel.surface);
     // What fades is drawn once the fog lies over the screen, and has to read the grid by itself as what writes no depth does.
-    Modern::ModelMaterial ofSurface = material;
-    ofSurface.writesDepth &= item.cover != ModelCover::Faded && state.drawnShare >= 1.0f;
+    Modern::ModelState ofSurface = state;
+    ofSurface.afterScreenFog = item.cover == ModelCover::Faded || state.drawnShare < 1.0f;
 
-    if (surface.empty() || !Modern::FillModelSurface(this->m_frame, ofSurface, state, this->Quality(), copies, surface)) {
+    if (surface.empty() || !Modern::FillModelSurface(this->m_frame, material, ofSurface, this->Quality(), copies, surface)) {
         return false;
     }
 
