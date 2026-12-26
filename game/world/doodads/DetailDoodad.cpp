@@ -32,6 +32,7 @@
 #include "game/world/buildings/MapObjGroup.h"
 #include "game/world/map/Types.h"
 #include "game/world/World.h"
+#include "game/world/terrain/GrassDraw.h"
 #include "engine/graphics/shader-effects/Types.h"
 
 static constexpr uint32_t DETAILDOODAD_VS_POINT_LIGHTS = 2;
@@ -705,6 +706,7 @@ void CDetailDoodadInstBatch::Draw() {
 }
 
 void CDetailDoodad::Destroy() {
+    GrassDraw::Destroy();
     CDetailDoodad::DestroyModels();
     CDetailDoodad::FreeGxBufMat();
 
@@ -800,6 +802,7 @@ CDetailDoodadInst* CDetailDoodad::AllocInst() {
 
 void CDetailDoodad::FreeInst(CDetailDoodadInst* inst) {
     STORM_ASSERT(inst);
+    GrassDraw::Forget(*inst);
 
     uint32_t* heap = CDetailDoodad::s_instHeap;
     inst->~CDetailDoodadInst();

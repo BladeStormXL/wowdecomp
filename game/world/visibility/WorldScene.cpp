@@ -100,6 +100,7 @@
 #include "game/world/map/MapEntity.h"
 #include "game/world/lighting/MapLight.h"
 #include "game/world/lighting/SkyDraw.h"
+#include "game/world/terrain/GrassDraw.h"
 #include "game/world/map/MapLoad.h"
 #include "game/world/terrain/MapLowDetail.h"
 #include "game/world/buildings/MapObjGroup.h"
@@ -2516,11 +2517,13 @@ CWFrustum* CWorldScene::AllocFrustum() {
 
 void CWorldScene::RenderDetailDoodads() {
     PROFILE_ZONE_N("Detail doodads");
+    // The newer programs draw all of the view, or nothing of it.
+    const bool isDrawn = GrassDraw::Draw();
     g_theGxDevicePtr->RsPush();
     g_theGxDevicePtr->XformPush(GxXform_World);
     g_theGxDevicePtr->XformPush(GxXform_Tex1);
 
-    int32_t shaders = CDetailDoodad::InitializeRenderState();
+    int32_t shaders = isDrawn ? 0 : CDetailDoodad::InitializeRenderState();
     C44Matrix world;
 
     CDetailDoodadInst* next;
@@ -2529,6 +2532,12 @@ void CWorldScene::RenderDetailDoodads() {
         next = CWorldScene::sortTable.visDetailDoodadList.Next(inst);
         CMapChunk* chunk = inst->chunk;
         inst->age = 0;
+
+        if (isDrawn) {
+            inst->link.Unlink();
+            CMap::mapDetailDoodadUpdateList.LinkToTail(inst);
+            continue;
+        }
 
         CM2Lighting lighting(chunk->sphere);
         World::s_m2Scene->SelectLights(&lighting);
