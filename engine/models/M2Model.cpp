@@ -1257,6 +1257,7 @@ CAaBox CM2Model::GetSplitBodyBoundingBox(uint32_t boneId) {
 }
 
 void CM2Model::UnoptimizeVisibleGeometry() {
+    this->m_joinsVisible = false;
     M2ModelOptGeo* optGeo = this->m_optGeo;
 
     if (!optGeo) {
@@ -3094,6 +3095,7 @@ void CM2Model::OptimizeVisibleGeometry() {
     }
 
     this->UnoptimizeVisibleGeometry();
+    this->m_joinsVisible = true;
     this->m_runtimeFlags &= ~M2_FLAGS::M2_UNKNOWN_10;
 
     const ModelDraws& draws = this->m_shared->GetDraws();

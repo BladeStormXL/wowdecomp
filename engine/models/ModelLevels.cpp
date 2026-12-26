@@ -13,6 +13,7 @@
 #include "engine/models/M2Cache.h"
 #include "engine/models/M2Model.h"
 #include "engine/models/M2Scene.h"
+#include "engine/models/M2SceneThreads.h"
 #include "engine/models/M2Shared.h"
 #include "engine/models/ModelDraws.h"
 #include "engine/models/ModelFileLoad.h"
@@ -35,7 +36,7 @@ constexpr uint8_t LEVEL_PRIORITY = 127;
 /// The frames until the programs of the player's files are asked again for a level they were not ready for.
 constexpr int32_t TRY_EVERY = 16;
 /// How many times they are asked before the level is shown all the same, with the programs of the game.
-constexpr uint32_t MOST_TRIES = 60;
+constexpr uint8_t MOST_TRIES = 60;
 
 /// Roots of one block: a level takes some ten nanoseconds.
 constexpr uint32_t CHOOSE_BLOCK = 64;
@@ -268,14 +269,13 @@ uint32_t CM2Model::LevelIn(const DetailLevels::Values& values, const DetailLevel
 
 void CM2Model::PointAtLevel(CM2Shared& file) {
     STORM_ASSERT(&file.Whole() == &this->m_shared->Whole());
-    const bool joins = this->m_optGeo != nullptr;
     this->ReleaseMaterials();
     file.AddRef();
     this->m_shared->Release();
     this->m_shared = &file;
 
     // Joined again: the parts it had are those of the other level.
-    if (joins) {
+    if (this->m_joinsVisible) {
         this->OptimizeVisibleGeometry();
     }
 }
@@ -297,23 +297,25 @@ void CM2Model::ShowLevel(uint32_t wanted) {
     CM2Shared* const shown = this->m_shared;
     const int32_t frame = g_theGxDevicePtr->m_frameCount;
 
-    if (frame < file->m_nextTry) {
+    if (frame < this->m_nextLevelTry) {
         return;
     }
 
     this->PointAtLevel(*file);
 
     if (ModelFilePrograms::Decide(*this->m_scene, *this)) {
-        file->m_tries = 0;
+        this->m_levelTries = 0;
         return;
     }
 
-    if (file->m_tries < MOST_TRIES) {
-        file->m_tries++;
-        file->m_nextTry = frame + TRY_EVERY;
+    if (this->m_levelTries++ < MOST_TRIES) {
+        this->m_nextLevelTry = frame + TRY_EVERY;
         this->PointAtLevel(*shown);
         this->m_lastFilePrograms = FilePrograms::Yes;
+        return;
     }
+
+    this->m_levelTries = 0;
 }
 
 bool CM2Model::IsMuted(const ModelEmitter& emitter) const {
@@ -336,7 +338,7 @@ void CM2Scene::ChooseLevels(const DetailLevels::View& view) {
     const Chooser chooser = { DetailLevels::Read(), view };
     s_changes.assign(roots.m_count, 0);
 
-    Jobs::For(roots.m_count, CHOOSE_BLOCK, [&roots, &chooser](uint32_t begin, uint32_t end) {
+    this->ForModels(roots.m_count, CHOOSE_BLOCK, [&roots, &chooser](uint32_t begin, uint32_t end) {
         for (uint32_t i = begin; i < end; i++) {
             s_changes[i] = chooser.ChooseTree(*roots.m_data[i]);
         }

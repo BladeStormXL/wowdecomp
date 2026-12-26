@@ -8,6 +8,7 @@
 #include <new>
 #include <xmmintrin.h>
 #include "engine/models/M2Scene.h"
+#include "engine/models/M2SceneThreads.h"
 #include "engine/base/Jobs.h"
 #include "engine/base/ObjectAlloc.h"
 #include "engine/base/Profile.h"
@@ -1184,16 +1185,6 @@ void CM2Scene::AddParticleElement(CParticleEmitter2* emitter, CM2Model* model, f
 
 // Models of one block of the loops below: some 10 microseconds of animation.
 static const uint32_t ANIMATE_BLOCK = 4;
-
-/** Runs a loop on the threads of Jobs, or on this one when the player turned them off for the models. */
-template <class F>
-void CM2Scene::ForModels(uint32_t count, uint32_t grain, F&& func) {
-    if (this->m_cache->m_flags & CM2Cache::CACHE_FLAGS::CACHE_ANIMATION_THREADS) {
-        Jobs::For(count, grain, func);
-    } else if (count) {
-        func(0, count);
-    }
-}
 
 int32_t CM2Scene::Animate(const C3Vector& cameraPos) {
     this->m_frameStamp++;

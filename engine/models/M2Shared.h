@@ -144,10 +144,6 @@ class CM2Shared {
     uint32_t m_level = 0;
     /// Of the file: from level 1 on. Empty for a stock one.
     std::vector<ModelLevel> m_levels;
-    /// CM2Model::ShowLevel: the programs of the player's files were not ready for it so many times in a row, and are not asked again before
-    /// this frame of the device.
-    int32_t m_nextTry = 0;
-    uint32_t m_tries = 0;
 
     static void LevelLoadedCallback(void* param);
     static void LoadFailedCallback(void* param);
