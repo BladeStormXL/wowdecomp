@@ -200,12 +200,15 @@ namespace ModelFilePrograms {
      */
     uint32_t DrawDepths(const CM2Scene& scene, const C44Matrix& toView, std::span<const M2Element> elements, std::span<const uint32_t> order);
 
+    /// Has DrawDecals lay the sheets of a model whose elements are made in this frame, at the level of detail it shows. On the main thread, once
+    /// a frame and after Decide, which is also asked of models that are not drawn.
+    void AddDecals(const CM2Scene& scene, CM2Model& model);
     /// Whether DrawDecals has something to draw in the scene, in this frame.
     bool HasDecals(const CM2Scene& scene);
     /// Source::takesDecals. What says no is drawn after DrawDecals: it is in the depth the sheets are laid on, and would be painted by them.
     bool TakesDecals(const CM2Model& model);
     /**
-     * Lays the sheets of the models Decide took in this frame on what was drawn: once in the view, after the solid things that take them and
+     * Lays the sheets of the models AddDecals was given in this frame on what was drawn: once in the view, after the solid things that take them and
      * before the others, the grass, and all that is blended. It forgets the pass of the last Write.
      *
      * @param toView  the view of the scene

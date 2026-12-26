@@ -163,7 +163,7 @@ int32_t s_frameOfCounts = -1;
 uint32_t s_cursor;
 /// The place in the order after the last draw.
 uint32_t s_drawnUpTo;
-/// The models of the frame `s_decalFrame` that Decide took and whose files draw decals, all of one scene.
+/// The models AddDecals was given in the frame `s_decalFrame` whose files draw decals, all of one scene.
 std::vector<CM2Model*> s_decalModels;
 const CM2Scene* s_decalScene = nullptr;
 int32_t s_decalFrame = -1;
@@ -1088,7 +1088,6 @@ bool ModelFilePrograms::Decide(const CM2Scene& scene, CM2Model& model) {
     ModelRenderer* const renderer = s_enabled && s_source.applies ? g_theGxDevicePtr->Models() : nullptr;
     WorldRenderer* const world = g_theGxDevicePtr->World();
     const int32_t frame = g_theGxDevicePtr->m_frameCount;
-    const bool wasTaken = model.m_fileProgramsFrame == frame;
     model.m_fileProgramsFrame = -1;
     model.m_lastFilePrograms = CM2Model::FilePrograms::No;
 
@@ -1157,19 +1156,25 @@ bool ModelFilePrograms::Decide(const CM2Scene& scene, CM2Model& model) {
     file.wasTaken = true;
     model.m_fileProgramsFrame = frame;
     model.m_lastFilePrograms = CM2Model::FilePrograms::Yes;
+    return true;
+}
 
-    if (file.drawsDecals && !s_sky && !wasTaken) {
-        if (s_decalFrame != frame || s_decalScene != &scene) {
-            s_decalFrame = frame;
-            s_decalScene = &scene;
-            s_decalModels.clear();
-            s_decalDraws = 0;
-        }
+void ModelFilePrograms::AddDecals(const CM2Scene& scene, CM2Model& model) {
+    JOBS_ASSERT_SERIAL();
+    const int32_t frame = g_theGxDevicePtr->m_frameCount;
 
-        s_decalModels.push_back(&model);
+    if (s_sky || !IsTaken(model) || !model.m_shared->m_fileSurfaces || !model.m_shared->m_fileSurfaces->drawsDecals) {
+        return;
     }
 
-    return true;
+    if (s_decalFrame != frame || s_decalScene != &scene) {
+        s_decalFrame = frame;
+        s_decalScene = &scene;
+        s_decalModels.clear();
+        s_decalDraws = 0;
+    }
+
+    s_decalModels.push_back(&model);
 }
 
 bool ModelFilePrograms::IsLaid(const CM2Model& model, uint32_t batch) {

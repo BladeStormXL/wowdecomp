@@ -1300,6 +1300,7 @@ void CM2Scene::MakeElements(uint32_t& additiveCount) {
             model->UpdateMaterials(*records);
         }
 
+        ModelFilePrograms::AddDecals(*this, *model);
         s_elementModels.New({ model, elements, doodads, 0 });
 
         // One more for the callback.
