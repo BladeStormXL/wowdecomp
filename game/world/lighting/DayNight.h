@@ -81,8 +81,8 @@ struct CurrentLight {
     /// The ambient light from the horizon and from the ground. The 3.3.5 bands have one ambient: both are then that one.
     CImVector horizonAmbient;
     CImVector groundAmbient;
-    /// The colour of the sun as the tables have it, black where a place wants none. sunCloudColors[0] has another there, for the sky that draws a
-    /// sun all the same.
+    /// The colour of the sun as the tables have it, black where a place wants none: a black hour is mixed as black, not left out as elsewhere.
+    /// sunCloudColors[0] has another there, for the sky that draws a sun all the same.
     CImVector givenSun;
     /// The Light row and the LightParams row with the most weight in what was blended; 0 for none.
     uint32_t lightId = 0;

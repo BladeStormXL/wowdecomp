@@ -905,7 +905,7 @@ void Frame(FILE* file, Faults& faults, const LightRow* asked, bool middle, const
             DayNight::DoAreaLights(&expected, liquid);
             now.blend += !(!memcmp(&expected.ambient, &bands.ambient, sizeof(CImVector)) && !memcmp(&expected.diffuse, &bands.diffuse, sizeof(CImVector)) &&
                 !memcmp(expected.skyColors, bands.skyColors, sizeof(expected.skyColors)) && !memcmp(expected.waterColors, bands.waterColors, sizeof(expected.waterColors)) &&
-                !memcmp(expected.sunCloudColors, bands.sunCloudColors, sizeof(expected.sunCloudColors)) && !memcmp(&expected.horizonAmbient, &bands.horizonAmbient, sizeof(CImVector)) &&
+                !memcmp(expected.sunCloudColors, bands.sunCloudColors, sizeof(expected.sunCloudColors)) && !memcmp(&expected.givenSun, &bands.givenSun, sizeof(CImVector)) && !memcmp(&expected.horizonAmbient, &bands.horizonAmbient, sizeof(CImVector)) &&
                 !memcmp(&expected.groundAmbient, &bands.groundAmbient, sizeof(CImVector)) && Bits(expected.FogEnd) == Bits(bands.FogEnd) && Bits(expected.fogStartMul) == Bits(bands.fogStartMul) && Bits(expected.fogRate) == Bits(bands.fogRate) &&
                 SameFog(expected.givenFog, bands.givenFog) && expected.lightId == bands.lightId && expected.params == bands.params);
         }
