@@ -2476,7 +2476,7 @@ void CGGameUI::UpdateCombatMode() {
 
     STORM_ASSERT_FATAL(bindings);
 
-    if ((player->Fields().unitFieldFlags & UNIT_FLAGS::UNIT_FLAG_IN_COMBAT) || (player->m_combatModeFlags & CGPlayer_C::COMBAT_MODE_FLAGS::COMBAT_MODE_AUTO_COMBAT) || Units::IsInMelee(player)) {
+    if ((player->Fields().unitFieldFlags & UNIT_FLAGS::UNIT_FLAG_IN_COMBAT) || (player->State().m_combatMode.m_combatModeFlags & COMBAT_MODE_FLAGS::COMBAT_MODE_AUTO_COMBAT) || Units::IsInMelee(player)) {
         bindings->EnableBindingMode(BINDING_MODE_1, 1);
     } else {
         bindings->EnableBindingMode(BINDING_MODE_1, 0);
@@ -3403,7 +3403,7 @@ void CGGameUI::UpdateCorpseLocation() {
 
     CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
 
-    if (player && (player->m_player->playerFlags & PLAYER_FLAGS::PLAYER_FLAG_GHOST) && CGBattlefieldInfo::m_instanceType != MAP_INSTANCE_TYPE::MAP_INSTANCE_TYPE_ARENA_BATTLEFIELD) {
+    if (player && (player->PlayerData().playerFlags & PLAYER_FLAGS::PLAYER_FLAG_GHOST) && CGBattlefieldInfo::m_instanceType != MAP_INSTANCE_TYPE::MAP_INSTANCE_TYPE_ARENA_BATTLEFIELD) {
         CDataStore msg;
         msg.Put(static_cast<uint32_t>(MSG_CORPSE_QUERY));
         msg.Finalize();
@@ -3443,7 +3443,7 @@ void CGGameUI::EnterWorld() {
         }
     }
 
-    if (player->GetFarSightGuid() && (player->m_combatModeFlags & CGPlayer_C::COMBAT_MODE_FLAGS::COMBAT_MODE_FAR_SIGHT)) {
+    if (player->GetFarSightGuid() && (player->State().m_combatMode.m_combatModeFlags & COMBAT_MODE_FLAGS::COMBAT_MODE_FAR_SIGHT)) {
         WOWGUID farSight = { player->GetFarSightGuid() };
         CGGameUI::ResetCamera(farSight);
     } else {
@@ -5811,7 +5811,7 @@ static int32_t AutoMouseOverProc(WOWGUID guid, void* param) {
         if (Units::CanInteractNow(player, unit) && unit.Fields().unitNpcFlags) {
             rangeSq = (unit.Fields().unitFieldCombatreach + NPC_INTERACT_DISTANCE) * (unit.Fields().unitFieldCombatreach + NPC_INTERACT_DISTANCE);
         } else if (Units::CanBeLooted(unit, data->m_time)) {
-            if (!player->CanLoot(unit.Object()) && player->m_lootTarget != unit->m_obj->m_guid) {
+            if (!player->CanLoot(unit.Object()) && player->State().m_looting.m_lootTarget != unit->m_obj->m_guid) {
                 return 1;
             }
 
@@ -5846,7 +5846,7 @@ static int32_t AutoMouseOverProc(WOWGUID guid, void* param) {
         const Corpse corpse = Corpse::From(object);
 
         if (corpse.Fields().IsLootable()) {
-            if (!player->CanLoot(object) && player->m_lootTarget != corpse.Guid()) {
+            if (!player->CanLoot(object) && player->State().m_looting.m_lootTarget != corpse.Guid()) {
                 return 1;
             }
         } else {
@@ -5986,7 +5986,7 @@ int32_t CGGameUI::MessageHandler(void* param, NETMESSAGE msgId, uint32_t time, C
                 msg->Get(reinterpret_cast<uint32_t&>(actualMapId));
                 msg->Get(reinterpret_cast<uint32_t&>(transport));
 
-                if (player && (player->m_player->playerFlags & PLAYER_FLAGS::PLAYER_FLAG_GHOST)) {
+                if (player && (player->PlayerData().playerFlags & PLAYER_FLAGS::PLAYER_FLAG_GHOST)) {
                     CGGameUI::SetCorpseLocation(mapId, position, actualMapId, transport);
                 }
             } else {
@@ -6508,7 +6508,7 @@ static int32_t AreaSpiritHealerCheck(WOWGUID guid, void* param) {
 void CGGameUI::UpdateAreaSpiritHealerDistance() {
     CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
 
-    if (!player || !(player->m_player->playerFlags & PLAYER_FLAGS::PLAYER_FLAG_GHOST)) {
+    if (!player || !(player->PlayerData().playerFlags & PLAYER_FLAGS::PLAYER_FLAG_GHOST)) {
         CGGameUI::SetAreaSpiritHealer(WOWGUID());
         return;
     }
@@ -8283,7 +8283,7 @@ static int32_t Script_GetBindLocation(lua_State* L) {
 static int32_t Script_IsPVPTimerRunning(lua_State* L) {
     CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
 
-    if (player && (player->m_player->playerFlags & PLAYER_FLAGS::PLAYER_FLAG_PVP_TIMER_ACTIVE)) {
+    if (player && (player->PlayerData().playerFlags & PLAYER_FLAGS::PLAYER_FLAG_PVP_TIMER_ACTIVE)) {
         lua_pushnumber(L, 1.0);
         return 1;
     }
@@ -8295,7 +8295,7 @@ static int32_t Script_IsPVPTimerRunning(lua_State* L) {
 static int32_t Script_ShowingHelm(lua_State* L) {
     CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
 
-    if (player && !(player->m_player->playerFlags & PLAYER_FLAGS::PLAYER_FLAG_HIDE_HELM)) {
+    if (player && !(player->PlayerData().playerFlags & PLAYER_FLAGS::PLAYER_FLAG_HIDE_HELM)) {
         lua_pushnumber(L, 1.0);
         return 1;
     }
@@ -8307,7 +8307,7 @@ static int32_t Script_ShowingHelm(lua_State* L) {
 static int32_t Script_ShowingCloak(lua_State* L) {
     CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
 
-    if (player && !(player->m_player->playerFlags & PLAYER_FLAGS::PLAYER_FLAG_HIDE_CLOAK)) {
+    if (player && !(player->PlayerData().playerFlags & PLAYER_FLAGS::PLAYER_FLAG_HIDE_CLOAK)) {
         lua_pushnumber(L, 1.0);
         return 1;
     }
@@ -8319,7 +8319,7 @@ static int32_t Script_ShowingCloak(lua_State* L) {
 static int32_t Script_GetTaxiBenchmarkMode(lua_State* L) {
     CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
 
-    if (player && (player->m_player->playerFlags & PLAYER_FLAGS::PLAYER_FLAG_TAXI_BENCHMARK)) {
+    if (player && (player->PlayerData().playerFlags & PLAYER_FLAGS::PLAYER_FLAG_TAXI_BENCHMARK)) {
         lua_pushnumber(L, 1.0);
         return 1;
     }
@@ -8331,7 +8331,7 @@ static int32_t Script_GetTaxiBenchmarkMode(lua_State* L) {
 static int32_t Script_GetAllowLowLevelRaid(lua_State* L) {
     CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
 
-    if (player && (player->m_player->playerFlags & PLAYER_FLAGS::PLAYER_FLAG_LOW_LEVEL_RAID_ENABLED)) {
+    if (player && (player->PlayerData().playerFlags & PLAYER_FLAGS::PLAYER_FLAG_LOW_LEVEL_RAID_ENABLED)) {
         lua_pushnumber(L, 1.0);
         return 1;
     }
@@ -8344,7 +8344,7 @@ static int32_t Script_PartialPlayTime(lua_State* L) {
     CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
     int32_t partial;
 
-    if (player && (partial = (player->m_player->playerFlags & PLAYER_FLAGS::PLAYER_FLAG_PARTIAL_PLAY_TIME) != 0)) {
+    if (player && (partial = (player->PlayerData().playerFlags & PLAYER_FLAGS::PLAYER_FLAG_PARTIAL_PLAY_TIME) != 0)) {
         lua_pushnumber(L, partial);
         return 1;
     }
@@ -8357,7 +8357,7 @@ static int32_t Script_NoPlayTime(lua_State* L) {
     CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
     int32_t none;
 
-    if (player && (none = (player->m_player->playerFlags & PLAYER_FLAGS::PLAYER_FLAG_NO_PLAY_TIME) != 0)) {
+    if (player && (none = (player->PlayerData().playerFlags & PLAYER_FLAGS::PLAYER_FLAG_NO_PLAY_TIME) != 0)) {
         lua_pushnumber(L, none);
         return 1;
     }
@@ -8368,7 +8368,7 @@ static int32_t Script_NoPlayTime(lua_State* L) {
 
 static int32_t Script_GetPVPDesired(lua_State* L) {
     CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
-    uint32_t desired = player ? (player->m_player->playerFlags & PLAYER_FLAGS::PLAYER_FLAG_PVP_DESIRED) != 0 : 0;
+    uint32_t desired = player ? (player->PlayerData().playerFlags & PLAYER_FLAGS::PLAYER_FLAG_PVP_DESIRED) != 0 : 0;
     lua_pushnumber(L, desired);
     return 1;
 }
@@ -9506,7 +9506,7 @@ static int32_t Script_GetTotemInfo(lua_State* L) {
                 break;
         }
 
-        found = player->m_bag.FindTotemCategory(category, BAG_SEARCH_BANK);
+        found = player->State().m_items.m_bag.FindTotemCategory(category, BAG_SEARCH_BANK);
     }
 
     lua_pushboolean(L, found);
@@ -9570,7 +9570,7 @@ static int32_t Script_GetInstanceInfo(lua_State* L) {
 
 static int32_t Script_GetRestState(lua_State* L) {
     CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
-    ExhaustionRec* rec = player ? g_exhaustionDB.GetRecord(player->m_player->restState) : nullptr;
+    ExhaustionRec* rec = player ? g_exhaustionDB.GetRecord(player->PlayerData().restState) : nullptr;
 
     if (!rec) {
         lua_pushnil(L);
@@ -9589,12 +9589,12 @@ static int32_t Script_GetXPExhaustion(lua_State* L) {
     CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
     ExhaustionRec* rested = g_exhaustionDB.GetRecord(EXHAUSTION_RESTED);
 
-    if (!player || player->m_player->restState != EXHAUSTION_RESTED) {
+    if (!player || player->PlayerData().restState != EXHAUSTION_RESTED) {
         lua_pushnil(L);
         return 1;
     }
 
-    uint32_t experience = Units::IsActivePlayer(player) ? player->m_player->m_playerRestStateExperience : 0;
+    uint32_t experience = Units::IsActivePlayer(player) ? player->PlayerData().m_playerRestStateExperience : 0;
     lua_pushnumber(L, experience * rested->m_factor);
     return 1;
 }
@@ -9693,7 +9693,7 @@ static int32_t Script_GetCurrentTitle(lua_State* L) {
     CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
 
     if (player) {
-        lua_pushnumber(L, static_cast<int32_t>(player->m_player->playerChosenTitle));
+        lua_pushnumber(L, static_cast<int32_t>(player->PlayerData().playerChosenTitle));
     } else {
         lua_pushnumber(L, 0.0);
     }
@@ -10038,7 +10038,7 @@ static int32_t Script_AutoEquipCursorItem(lua_State* L) {
 static int32_t Script_HasKey(lua_State* L) {
     CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
 
-    if (player && player->m_bag.FindItemOfBagFamily(ITEM_BAG_FAMILY_MASK_KEYS, inventoryFlags | BAG_SEARCH_BANK | BAG_SEARCH_KEYRING)) {
+    if (player && player->State().m_items.m_bag.FindItemOfBagFamily(ITEM_BAG_FAMILY_MASK_KEYS, inventoryFlags | BAG_SEARCH_BANK | BAG_SEARCH_KEYRING)) {
         lua_pushnumber(L, 1.0);
     } else {
         lua_pushnil(L);
@@ -10056,7 +10056,7 @@ static int32_t Script_IsTitleKnown(lua_State* L) {
     CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
     uint32_t mask = static_cast<uint32_t>(lua_tonumber(L, 1));
 
-    if (player && mask && (player->m_player->m_playerFieldKnownTitles[mask >> 6] & (1ull << (mask & 63)))) {
+    if (player && mask && (player->PlayerData().m_playerFieldKnownTitles[mask >> 6] & (1ull << (mask & 63)))) {
         lua_pushnumber(L, 1.0);
     } else {
         lua_pushnumber(L, 0.0);
@@ -10073,7 +10073,7 @@ static int32_t Script_GetTitleName(lua_State* L) {
 
     int32_t maskId = static_cast<int32_t>(lua_tonumber(L, 1));
     CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
-    int32_t gender = player ? player->m_player->sex : UNITSEX_MALE;
+    int32_t gender = player ? player->PlayerData().sex : UNITSEX_MALE;
     char title[256];
     title[0] = 0;
     CharTitlesRec* rec = nullptr;
@@ -11430,7 +11430,7 @@ static int32_t Script_EquipCursorItem(lua_State* L) {
 
     if (slot != 256 && slot) {
         WOWGUID current;
-        current.m_guid = player->m_bag.GetItemGuid(index);
+        current.m_guid = player->State().m_items.m_bag.GetItemGuid(index);
 
         if (item == current) {
             CGGameUI::ClearCursor(1, 1);
@@ -11585,7 +11585,7 @@ static int32_t Script_HasSoulstone(lua_State* L) {
         return 1;
     }
 
-    if (!player->m_player->m_playerSelfResSpell) {
+    if (!player->PlayerData().m_playerSelfResSpell) {
         Item soulstone = player->GetSoulstone();
 
         if (soulstone) {
@@ -11600,7 +11600,7 @@ static int32_t Script_HasSoulstone(lua_State* L) {
     }
 
     SpellRec spell;
-    lua_pushstring(L, g_spellDB.GetRecord(player->m_player->m_playerSelfResSpell, &spell) ? spell.m_name_lang : "UNKNOWN");
+    lua_pushstring(L, g_spellDB.GetRecord(player->PlayerData().m_playerSelfResSpell, &spell) ? spell.m_name_lang : "UNKNOWN");
     return 1;
 }
 
@@ -11611,7 +11611,7 @@ static int32_t Script_UseSoulstone(lua_State* L) {
         return 0;
     }
 
-    if (player->m_player->m_playerSelfResSpell) {
+    if (player->PlayerData().m_playerSelfResSpell) {
         if (Units::CheckSelfResurrect(player)) {
             WDataStore msg;
             msg.Put(static_cast<uint32_t>(CMSG_SELF_RES));
@@ -11814,7 +11814,7 @@ static int32_t Script_GetItemGem(lua_State* L) {
 
         WOWGUID container;
         uint32_t slot;
-        Item item = player->m_bag.GetItemIdByName(lua_tolstring(L, 1, nullptr), container, slot, 0);
+        Item item = player->State().m_items.m_bag.GetItemIdByName(lua_tolstring(L, 1, nullptr), container, slot, 0);
 
         if (item) {
             enchantId = Items::GetEnchantmentId(item, index + 2);
@@ -11867,7 +11867,7 @@ static int32_t Script_GetItemCount(lua_State* L) {
             flags |= 0x80;
         }
 
-        int32_t total = player->m_bag.GetItemTypeCount(itemId, flags);
+        int32_t total = player->State().m_items.m_bag.GetItemTypeCount(itemId, flags);
 
         if (total && includeCharges) {
             WOWGUID none = WOWGUID();
@@ -11912,7 +11912,7 @@ static int32_t Script_IsUsableItem(lua_State* L) {
     bool noMana = false;
     CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
 
-    if (player && itemId && player->m_bag.GetItemTypeCount(itemId, BAG_SEARCH_NONE) && !Spell_C_NeedsCooldownEvent(itemId)) {
+    if (player && itemId && player->State().m_items.m_bag.GetItemTypeCount(itemId, BAG_SEARCH_NONE) && !Spell_C_NeedsCooldownEvent(itemId)) {
         WOWGUID none = WOWGUID();
         ItemStats_C* stats = g_itemDBCache.GetRecord(itemId, none, nullptr, nullptr, false);
         bool check = true;
@@ -12029,9 +12029,9 @@ static int32_t Script_IsEquippedItem(lua_State* L) {
         Item item;
 
         if (lua_isnumber(L, 1)) {
-            item = player->m_bag.FindItemOfType(lua_tointeger(L, 1), BAG_SEARCH_EQUIPMENT);
+            item = player->State().m_items.m_bag.FindItemOfType(lua_tointeger(L, 1), BAG_SEARCH_EQUIPMENT);
         } else {
-            item = player->m_bag.FindItemByFullName(lua_tolstring(L, 1, nullptr), BAG_SEARCH_EQUIPMENT);
+            item = player->State().m_items.m_bag.FindItemByFullName(lua_tolstring(L, 1, nullptr), BAG_SEARCH_EQUIPMENT);
         }
 
         if (item) {
@@ -12069,9 +12069,9 @@ static int32_t Script_IsEquippedItemType(lua_State* L) {
         Item item;
 
         if (inventoryType > INVTYPE_NON_EQUIP) {
-            item = player->m_bag.FindItem(&CanEquipInSlotCallback, &inventoryType, container, slot, BAG_SEARCH_EQUIPMENT);
+            item = player->State().m_items.m_bag.FindItem(&CanEquipInSlotCallback, &inventoryType, container, slot, BAG_SEARCH_EQUIPMENT);
         } else {
-            item = player->m_bag.FindItem(&FindItemClassTypeCallback, const_cast<char*>(type), container, slot, BAG_SEARCH_EQUIPMENT);
+            item = player->State().m_items.m_bag.FindItem(&FindItemClassTypeCallback, const_cast<char*>(type), container, slot, BAG_SEARCH_EQUIPMENT);
         }
 
         if (item) {
@@ -12152,9 +12152,9 @@ static int32_t Script_UseItemByName(lua_State* L) {
         Item item;
 
         if (lua_isnumber(L, 1)) {
-            item = player->m_bag.FindItemOfType(lua_tointeger(L, 1), BAG_SEARCH_NONE);
+            item = player->State().m_items.m_bag.FindItemOfType(lua_tointeger(L, 1), BAG_SEARCH_NONE);
         } else {
-            item = player->m_bag.FindItemByFullName(lua_tolstring(L, 1, nullptr), BAG_SEARCH_NONE);
+            item = player->State().m_items.m_bag.FindItemByFullName(lua_tolstring(L, 1, nullptr), BAG_SEARCH_NONE);
         }
 
         if (item) {
@@ -12182,16 +12182,16 @@ static int32_t Script_EquipItemByName(lua_State* L) {
 
     if (!lua_isnumber(L, 2) && !lua_isstring(L, 2)) {
         if (lua_isnumber(L, 1)) {
-            item = player->m_bag.FindItemOfType(lua_tointeger(L, 1), container, slot, BAG_SEARCH_BAG_SLOTS | BAG_SEARCH_BACKPACK);
+            item = player->State().m_items.m_bag.FindItemOfType(lua_tointeger(L, 1), container, slot, BAG_SEARCH_BAG_SLOTS | BAG_SEARCH_BACKPACK);
 
             if (!container) {
-                item = player->m_bag.FindItemOfType(lua_tointeger(L, 1), container, slot, BAG_SEARCH_NONE);
+                item = player->State().m_items.m_bag.FindItemOfType(lua_tointeger(L, 1), container, slot, BAG_SEARCH_NONE);
             }
         } else {
-            item = player->m_bag.GetItemIdByName(lua_tolstring(L, 1, nullptr), container, slot, 6);
+            item = player->State().m_items.m_bag.GetItemIdByName(lua_tolstring(L, 1, nullptr), container, slot, 6);
 
             if (!container) {
-                item = player->m_bag.GetItemIdByName(lua_tolstring(L, 1, nullptr), container, slot, 0);
+                item = player->State().m_items.m_bag.GetItemIdByName(lua_tolstring(L, 1, nullptr), container, slot, 0);
             }
         }
 
@@ -12199,7 +12199,7 @@ static int32_t Script_EquipItemByName(lua_State* L) {
             return 0;
         }
 
-        if (item && !item.State().m_locked && (player->m_bag.m_guid != container || slot > EQUIPPED_LAST)) {
+        if (item && !item.State().m_locked && (player->State().m_items.m_bag.m_guid != container || slot > EQUIPPED_LAST)) {
             player->AutoEquipItem(container, slot, 0);
         }
 
@@ -12237,16 +12237,16 @@ static int32_t Script_EquipItemByName(lua_State* L) {
     }
 
     if (lua_isnumber(L, 1)) {
-        item = player->m_bag.FindItemOfType(lua_tointeger(L, 1), container, slot, BAG_SEARCH_BAG_SLOTS | BAG_SEARCH_BACKPACK);
+        item = player->State().m_items.m_bag.FindItemOfType(lua_tointeger(L, 1), container, slot, BAG_SEARCH_BAG_SLOTS | BAG_SEARCH_BACKPACK);
 
         if (!item) {
-            item = player->m_bag.FindItemOfType(lua_tointeger(L, 1), container, slot, BAG_SEARCH_NONE);
+            item = player->State().m_items.m_bag.FindItemOfType(lua_tointeger(L, 1), container, slot, BAG_SEARCH_NONE);
         }
     } else {
-        item = player->m_bag.GetItemIdByName(lua_tolstring(L, 1, nullptr), container, slot, 6);
+        item = player->State().m_items.m_bag.GetItemIdByName(lua_tolstring(L, 1, nullptr), container, slot, 6);
 
         if (!item) {
-            item = player->m_bag.GetItemIdByName(lua_tolstring(L, 1, nullptr), container, slot, 0);
+            item = player->State().m_items.m_bag.GetItemIdByName(lua_tolstring(L, 1, nullptr), container, slot, 0);
         }
     }
 
@@ -12254,7 +12254,7 @@ static int32_t Script_EquipItemByName(lua_State* L) {
         return 0;
     }
 
-    if (item.State().m_locked || (player->m_bag.m_guid == container && slot == dstSlot)) {
+    if (item.State().m_locked || (player->State().m_items.m_bag.m_guid == container && slot == dstSlot)) {
         return 0;
     }
 

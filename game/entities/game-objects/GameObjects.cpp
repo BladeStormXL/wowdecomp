@@ -1184,7 +1184,7 @@ bool GameObjects::IsLocked(GameObject object, int32_t* spellId, int32_t* skillVa
                 continue;
             }
 
-            Item item = player->m_bag.FindItemOfType(lock->m_Index[i], BAG_SEARCH_NONE);
+            Item item = player->State().m_items.m_bag.FindItemOfType(lock->m_Index[i], BAG_SEARCH_NONE);
 
             if (item) {
                 if (spellId) {

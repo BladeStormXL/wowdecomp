@@ -864,7 +864,7 @@ static void StepsStart(Script& script) {
         std::string loaded;
         Check(LuaGlobal("ScriptedWorldLooks_Loaded", loaded) && loaded == "loaded", "the addon ScriptedWorldLooks is loaded (run.sh --addon <tools/scripted-world/addon/ScriptedWorldLooks>)");
         SetUp();
-        Log("measure: an object is %u bytes, a unit %u, a player %u", static_cast<uint32_t>(sizeof(CGObject_C)), static_cast<uint32_t>(sizeof(CGObject_C) + sizeof(UnitState)), static_cast<uint32_t>(sizeof(CGPlayer_C)));
+        Log("measure: an object is %u bytes, a unit %u, a player %u", static_cast<uint32_t>(sizeof(CGObject_C)), static_cast<uint32_t>(sizeof(CGObject_C) + sizeof(UnitState)), static_cast<uint32_t>(sizeof(CGObject_C) + sizeof(PlayerState)));
     });
     StepsPeople(script);
 }

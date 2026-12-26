@@ -10,6 +10,7 @@
 #include "game/entities/objects/DynamicObjects.h"
 #include "game/entities/objects/Object_C.h"
 #include "game/entities/objects/ObjectFade.h"
+#include "game/entities/players/PlayerState.h"
 #include "game/entities/effects/NewerVisualsBox.h"
 #include "game/entities/units/UnitAuras.h"
 #include "game/entities/units/UnitCast.h"
@@ -215,6 +216,11 @@ static void FreeBox(uint32_t box, void* data) {
         case Ecs::BOX_UNIT: {
             // The unit gave its models back before: only the memory goes.
             delete static_cast<UnitState*>(data);
+            break;
+        }
+        case Ecs::BOX_PLAYER: {
+            // The player gave its models back and emptied its lists before.
+            delete static_cast<PlayerState*>(static_cast<UnitState*>(data));
             break;
         }
         case Ecs::BOX_NEWER_VISUALS: {

@@ -147,7 +147,7 @@ void CGDanceStudio::PlayDance(DanceCache* record, DANCE_REQUEST* request) {
         return;
     }
 
-    if (player->m_dance) {
+    if (player->State().m_dancing.m_dance) {
         ConsoleWrite("WARNING! Cannot start a new dance while one is in progress", ERROR_COLOR);
         return;
     }
@@ -288,7 +288,7 @@ void PlayDance(const char* name) {
         return;
     }
 
-    if (player->m_dance) {
+    if (player->State().m_dancing.m_dance) {
         ConsoleWrite("WARNING! Cannot start a new dance while one is in progress", ERROR_COLOR);
         return;
     }

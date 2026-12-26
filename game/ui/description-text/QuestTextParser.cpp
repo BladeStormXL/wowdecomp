@@ -702,7 +702,7 @@ void CFormula::GetVariableValue(uint32_t op, CFloatStack* stack, const SpellRec*
 
             case MATHOP_HEALING_POWER:
             case MATHOP_HEALING_POWER_UPPER:
-                value = static_cast<float>(static_cast<int32_t>(player->m_player->m_playerFieldModHealingDonePos));
+                value = static_cast<float>(static_cast<int32_t>(player->PlayerData().m_playerFieldModHealingDonePos));
                 break;
 
             case MATHOP_DAMAGE_PCT_HOLY:
@@ -727,12 +727,12 @@ void CFormula::GetVariableValue(uint32_t op, CFloatStack* stack, const SpellRec*
 
             case MATHOP_HEALING_PCT:
             case MATHOP_HEALING_PCT_UPPER:
-                value = player->m_player->m_playerFieldModHealingPct;
+                value = player->PlayerData().m_playerFieldModHealingPct;
                 break;
 
             case MATHOP_HEALING_DONE_PCT:
             case MATHOP_HEALING_DONE_PCT_UPPER:
-                value = player->m_player->m_playerFieldModHealingDonePct;
+                value = player->PlayerData().m_playerFieldModHealingDonePct;
                 break;
 
             case MATHOP_BONUS_COEFFICIENT_1:
@@ -1297,7 +1297,7 @@ static int32_t SpellParserReplaceText(const SpellRec* spell, char* buffer, uint3
             int32_t gender = player->Fields().sex;
 
             if (gender == UNITSEX_NONE) {
-                gender = player->m_player->sex;
+                gender = player->PlayerData().sex;
             }
 
             GenderConditional(buffer, size, gender, player, nullptr, cursor);
@@ -1792,7 +1792,7 @@ bool QuestParserParseToken(char* buffer, uint32_t size, const NameCache* record,
             int32_t gender = unit ? unit.Fields().sex : record->m_sex;
 
             if (gender == UNITSEX_NONE && unit && Units::IsActivePlayer(unit)) {
-                gender = static_cast<const CGPlayer_C*>(unit.Object())->m_player->sex;
+                gender = static_cast<const CGPlayer_C*>(unit.Object())->PlayerData().sex;
             }
 
             GenderConditional(buffer, size, gender, unit, record, cursor);
@@ -1880,7 +1880,7 @@ bool QuestParserParseToken(char* buffer, uint32_t size, const NameCache* record,
             if (unit) {
                 if (unit->m_obj->m_type & TYPE_PLAYER) {
                     const CGPlayer_C* player = static_cast<const CGPlayer_C*>(unit.Object());
-                    uint8_t rank = player->m_player->m_maxPvpRank;
+                    uint8_t rank = player->PlayerData().m_maxPvpRank;
                     SStrPrintf(label, sizeof(label), "PVP_RANK_%d_%d", rank, player->GetPVPFactionIndex());
                     const char* rankName = FrameScript_GetText(label, -1, GENDER_NOT_APPLICABLE);
 

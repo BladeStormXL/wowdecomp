@@ -1004,7 +1004,7 @@ int32_t CGUIBindings::ExecKey(uint32_t modifiers, const char* key, BOOL isDown, 
         CGPlayer_C* player;
         Item item;
 
-        if (!isDown && (player = ClntObjMgrGetActivePlayerObj()) != nullptr && (item = player->m_bag.FindItemByName(command + 5, 0)) != nullptr) {
+        if (!isDown && (player = ClntObjMgrGetActivePlayerObj()) != nullptr && (item = player->State().m_items.m_bag.FindItemByName(command + 5, 0)) != nullptr) {
             WOWGUID target = {};
 
             if (this->IsModifiedClick("SELFCAST")) {

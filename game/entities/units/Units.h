@@ -14,13 +14,15 @@ class CM2Model;
 class VehicleRec;
 class VehicleSeatRec;
 struct CClientObjCreate;
+struct PlayerState;
 
 void CreatureQueryCallback(int32_t id, const WOWGUID& guid, void* param, bool success);
 BOOL Packet_SMSG_UNKNOWN_1240(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg);
 
 /** The life of a unit: birth, what the server gives it first, out of range and back, death. */
 namespace Units {
-    void Born(CGObject_C* object, const CClientObjCreate& create);
+    /** The state of a player is made by who gives birth to it. */
+    void Born(CGObject_C* object, const CClientObjCreate& create, PlayerState* player = nullptr);
 
     /** Before the destructor of the object: what the client keeps of the unit goes. */
     void Dying(Unit unit);

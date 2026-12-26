@@ -1279,7 +1279,7 @@ static void SceneRare(Script& script) {
         std::string loaded;
         Check(LuaGlobal("ScriptedWorldRare_Loaded", loaded) && loaded == "loaded", "the addon ScriptedWorldRare is loaded (run.sh --addon <tools/scripted-world/addon/ScriptedWorldRare>)");
         SetUp();
-        Log("measure: a unit is %u bytes, a player %u", static_cast<uint32_t>(sizeof(CGObject_C) + sizeof(UnitState)), static_cast<uint32_t>(sizeof(CGPlayer_C)));
+        Log("measure: a unit is %u bytes, a player %u", static_cast<uint32_t>(sizeof(CGObject_C) + sizeof(UnitState)), static_cast<uint32_t>(sizeof(CGObject_C) + sizeof(PlayerState)));
     });
     StepsPeople(script);
     const char* only = Option("part", "");

@@ -162,7 +162,7 @@ bool CGContainerInfo::GetLuaBagAndSlot(lua_State* L, CGBag_C** bag, int32_t* slo
             }
         }
     } else {
-        *bag = &player->m_bag;
+        *bag = &player->State().m_items.m_bag;
 
         switch (index) {
             case CONTAINER_CURRENCY_TOKEN - 1:
@@ -321,7 +321,7 @@ int32_t UpdateInvContents(WOWGUID guid, uint32_t fieldOffset, uint32_t fieldSize
     }
 
     uint32_t slot = (fieldOffset - offsetof(CGPlayerLocalData, m_playerFieldInvSlotHead)) / sizeof(WOWGUID);
-    WOWGUID newGuid = WOWGUID{ player->m_bag.GetItemGuid(slot) };
+    WOWGUID newGuid = WOWGUID{ player->State().m_items.m_bag.GetItemGuid(slot) };
     const WOWGUID& oldGuid = *static_cast<const WOWGUID*>(oldValue);
     Item oldItem = Item::Find(oldGuid);
     Item newItem = Item::Find(newGuid);
@@ -377,7 +377,7 @@ void CGContainerInfo::UpdateContainers() {
 
     for (uint32_t i = 0; i < TOTAL_BAG_SLOTS; i++) {
         uint32_t slot = i < 4 ? i + 19 : i + 63;
-        WOWGUID guid = WOWGUID{ player->m_bag.GetItemGuid(slot) };
+        WOWGUID guid = WOWGUID{ player->State().m_items.m_bag.GetItemGuid(slot) };
 
         if (guid == CGContainerInfo::m_containers[i]) {
             continue;
@@ -424,8 +424,8 @@ int32_t InvUpdateHandler(WOWGUID guid, uint32_t fieldOffset, uint32_t fieldSize,
 
     uint32_t slot = (fieldOffset - offsetof(CGPlayerLocalData, m_playerFieldInvSlotHead)) / sizeof(WOWGUID);
 
-    if (slot < static_cast<uint32_t>(player->m_bag.m_numSlots) && player->m_bag.m_slots[slot]) {
-        Item item = Item::Find(player->m_bag.m_slots[slot]);
+    if (slot < static_cast<uint32_t>(player->State().m_items.m_bag.m_numSlots) && player->State().m_items.m_bag.m_slots[slot]) {
+        Item item = Item::Find(player->State().m_items.m_bag.m_slots[slot]);
 
         if (item && item.IsBag()) {
             CGBag_C* bag = item.Bag();
@@ -492,7 +492,7 @@ static int32_t Script_GetContainerNumFreeSlots(lua_State* L) {
         int32_t free = 0;
 
         for (uint32_t slot = first; slot <= last; slot++) {
-            if (slot >= static_cast<uint32_t>(player->m_bag.m_numSlots) || !player->m_bag.m_slots[slot]) {
+            if (slot >= static_cast<uint32_t>(player->State().m_items.m_bag.m_numSlots) || !player->State().m_items.m_bag.m_slots[slot]) {
                 free++;
             }
         }
@@ -1081,7 +1081,7 @@ static int32_t Script_GetContainerItemPurchaseInfo(lua_State* L) {
     Item item;
 
     if (lua_tonumber(L, 3)) {
-        CGBag_C* bag = &ClntObjMgrGetActivePlayerObj()->m_bag;
+        CGBag_C* bag = &ClntObjMgrGetActivePlayerObj()->State().m_items.m_bag;
         uint32_t slot = static_cast<uint32_t>(lua_tonumber(L, 2) - 1);
 
         if (!bag || slot > EQUIPPED_LAST) {
@@ -1262,7 +1262,7 @@ static int32_t Script_GetContainerFreeSlots(lua_State* L) {
 
     if (index == 0.0) {
         for (int32_t i = BACKPACK_FIRST; i <= BACKPACK_LAST; i++) {
-            if (static_cast<uint32_t>(i) >= static_cast<uint32_t>(player->m_bag.m_numSlots) || !player->m_bag.m_slots[i]) {
+            if (static_cast<uint32_t>(i) >= static_cast<uint32_t>(player->State().m_items.m_bag.m_numSlots) || !player->State().m_items.m_bag.m_slots[i]) {
                 lua_checkstack(L, 2);
                 lua_pushnumber(L, count);
                 lua_pushnumber(L, i - 22);
@@ -1280,7 +1280,7 @@ static int32_t Script_GetContainerFreeSlots(lua_State* L) {
         }
 
         for (int32_t i = BANKGENERIC_FIRST; i <= BANKGENERIC_LAST; i++) {
-            if (static_cast<uint32_t>(i) >= static_cast<uint32_t>(player->m_bag.m_numSlots) || !player->m_bag.m_slots[i]) {
+            if (static_cast<uint32_t>(i) >= static_cast<uint32_t>(player->State().m_items.m_bag.m_numSlots) || !player->State().m_items.m_bag.m_slots[i]) {
                 lua_checkstack(L, 2);
                 lua_pushnumber(L, count);
                 lua_pushnumber(L, i - BANKGENERIC_FIRST + 1);
@@ -1392,7 +1392,7 @@ static int32_t Script_GetContainerItemPurchaseItem(lua_State* L) {
     Item item;
 
     if (lua_tonumber(L, 4)) {
-        CGBag_C* bag = &ClntObjMgrGetActivePlayerObj()->m_bag;
+        CGBag_C* bag = &ClntObjMgrGetActivePlayerObj()->State().m_items.m_bag;
         uint32_t slot = static_cast<uint32_t>(lua_tonumber(L, 2) - 1);
 
         if (!bag || slot > EQUIPPED_LAST) {
@@ -1472,7 +1472,7 @@ static int32_t Script_ContainerRefundItemPurchase(lua_State* L) {
     Item item;
 
     if (static_cast<int32_t>(lua_tonumber(L, 3))) {
-        CGBag_C* bag = &ClntObjMgrGetActivePlayerObj()->m_bag;
+        CGBag_C* bag = &ClntObjMgrGetActivePlayerObj()->State().m_items.m_bag;
         uint32_t slot = static_cast<uint32_t>(lua_tonumber(L, 2) - 1);
 
         if (!bag || slot > EQUIPPED_LAST) {

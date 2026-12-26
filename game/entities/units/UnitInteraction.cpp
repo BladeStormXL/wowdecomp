@@ -149,7 +149,7 @@ int32_t UnitBase::GetSelectionHighlightColor(const CGObject_C& object, CImVector
 
 uint64_t Units::GetComboPointTarget(Unit unit) {
     if (Units::IsActivePlayer(unit)) {
-        return static_cast<const CGPlayer_C*>(unit.Object())->m_lootTarget.m_guid;
+        return static_cast<const CGPlayer_C*>(unit.Object())->State().m_looting.m_lootTarget.m_guid;
     }
 
     return 0;
@@ -295,7 +295,7 @@ void UnitBase::OnRightClick(CGObject_C& object) {
         return;
     }
 
-    if (!(player->m_combatModeFlags & CGPlayer_C::COMBAT_MODE_FLAGS::COMBAT_MODE_FAR_SIGHT) || player->GetTransportGUID() == player->GetFarSightGuid()) {
+    if (!(player->State().m_combatMode.m_combatModeFlags & COMBAT_MODE_FLAGS::COMBAT_MODE_FAR_SIGHT) || player->GetTransportGUID() == player->GetFarSightGuid()) {
         bool vehicleAllows = player->VehicleAllowsInteraction();
 
         if (vehicleAllows) {
@@ -539,7 +539,7 @@ BOOL Units::MaybeDeferTeleport(const WOWGUID* transport) {
 
 BOOL Units::IsLooting(Unit unit) {
     if (Units::IsActivePlayer(unit)) {
-        const WOWGUID& target = static_cast<const CGPlayer_C*>(unit.Object())->m_lootTarget;
+        const WOWGUID& target = static_cast<const CGPlayer_C*>(unit.Object())->State().m_looting.m_lootTarget;
         return static_cast<bool>(target);
     }
 
@@ -551,7 +551,7 @@ bool Units::ShouldKneelForLoot(Unit unit) {
         return !(unit.Fields().unitFieldFlags & UNIT_FLAGS::UNIT_FLAG_DONT_PLAY_LOOT_ANIM);
     }
 
-    const WOWGUID& lootTarget = static_cast<const CGPlayer_C*>(unit.Object())->m_lootTarget;
+    const WOWGUID& lootTarget = static_cast<const CGPlayer_C*>(unit.Object())->State().m_looting.m_lootTarget;
     CGObject_C* target = ClntObjMgrObjectPtr(lootTarget, TYPE_OBJECT, __FILE__, __LINE__);
 
     if (!target) {
@@ -630,7 +630,7 @@ int32_t Units::VerifyAttackIconPressed(Unit unit, WOWGUID* target, BOOL useGiven
             return 0;
         }
     } else {
-        if ((unit->m_obj->m_type & TYPE_PLAYER) && (static_cast<CGPlayer_C*>(unit.Object())->m_player->playerFlags & PLAYER_FLAGS::PLAYER_FLAG_DISABLE_ATTACKS)) {
+        if ((unit->m_obj->m_type & TYPE_PLAYER) && (static_cast<CGPlayer_C*>(unit.Object())->PlayerData().playerFlags & PLAYER_FLAGS::PLAYER_FLAG_DISABLE_ATTACKS)) {
             if (showErrors) {
                 CGGameUI::DisplayError(ERR_CLIENT_LOCKED_OUT);
             }
@@ -834,7 +834,7 @@ int32_t Units::OnAttackIconPressed(Unit unit, WOWGUID target, BOOL useGiven) {
     BOOL petAttack = (CGPetInfo::GetPet(0) == unit->m_obj->m_guid) || controlsPet;
 
     if (isPlayer) {
-        if (((player->m_combatModeFlags & CGPlayer_C::COMBAT_MODE_FLAGS::COMBAT_MODE_AUTO_COMBAT) || player->State().m_fight.m_combat.m_attacking) && CGGameUI::m_hasControl) {
+        if (((player->State().m_combatMode.m_combatModeFlags & COMBAT_MODE_FLAGS::COMBAT_MODE_AUTO_COMBAT) || player->State().m_fight.m_combat.m_attacking) && CGGameUI::m_hasControl) {
             player->SetCombatMode();
         } else {
             player->CombatModeEnter(target, targetChanged, 0);
@@ -918,7 +918,7 @@ void Units::ShowLootEffect(Unit unit) {
 }
 
 bool Units::CanInteract(Unit unit, GameObject gameObject) {
-    return (!(unit->m_obj->m_type & TYPE_PLAYER) || !(static_cast<const CGPlayer_C*>(unit.Object())->m_player->playerFlags & PLAYER_FLAGS::PLAYER_FLAG_GHOST)) && GameObjects::GetReaction(gameObject, unit) >= UNIT_REACTION_NEUTRAL;
+    return (!(unit->m_obj->m_type & TYPE_PLAYER) || !(static_cast<const CGPlayer_C*>(unit.Object())->PlayerData().playerFlags & PLAYER_FLAGS::PLAYER_FLAG_GHOST)) && GameObjects::GetReaction(gameObject, unit) >= UNIT_REACTION_NEUTRAL;
 }
 
 bool Units::IsTracked(Unit unit) {
@@ -1006,7 +1006,7 @@ void UnitBase::RenderTargetSelection(const CGObject_C& object) {
     if (unit.State().m_clientFlags & UNIT_CLIENT_FLAGS::UNIT_CLIENT_FLAG_ATTACK_TARGET_HIGHLIGHT) {
         CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
         uint32_t now = FrameTime::s_curTimeMs;
-        uint32_t start = player->m_combatModeTime;
+        uint32_t start = player->State().m_combatMode.m_combatModeTime;
         uint32_t end = start + CGPlayer_C::GetCombatModeFlashDuration();
 
         if (static_cast<int32_t>(now - start) >= 0 && static_cast<int32_t>(now - end) < 0) {

@@ -446,7 +446,7 @@ uint8_t Units::GetActivePlayerFieldBytes0(Unit unit) {
         return CGPlayerLocalData::LOCAL_FLAG_NONE;
     }
 
-    return static_cast<CGPlayer_C*>(unit.Object())->m_player->m_playerLocalFlags;
+    return static_cast<CGPlayer_C*>(unit.Object())->PlayerData().m_playerLocalFlags;
 }
 
 bool Units::GetSpellRequiredLevel(Unit unit, int32_t spellId, int32_t* level) {
@@ -607,7 +607,7 @@ bool Units::CheckAndReportSpellInhibitFlags(Unit unit, PendingSpellCast* cast, c
     int32_t reason;
 
     if (unit.Fields().unitFieldHealth > 0) {
-        if ((unit->m_obj->m_type & TYPE_PLAYER) && (static_cast<CGPlayer_C*>(unit.Object())->m_player->m_playerLocalFlags & CGPlayerLocalData::LOCAL_FLAG_UNKNOWN_2)) {
+        if ((unit->m_obj->m_type & TYPE_PLAYER) && (static_cast<CGPlayer_C*>(unit.Object())->PlayerData().m_playerLocalFlags & CGPlayerLocalData::LOCAL_FLAG_UNKNOWN_2)) {
             Spell_C_SpellFailed(cast, spell, SPELL_FAILED_SPELL_IN_PROGRESS, -1, -1, false);
             return false;
         }
@@ -953,7 +953,7 @@ bool Units::CheckSelfResurrect(Unit unit) {
 
     SpellRec spell;
 
-    if (g_spellDB.GetRecord(player->m_player->m_playerSelfResSpell, &spell) && (spell.m_attributesExG & SPELL_ATTR7::SPELL_ATTR7_BYPASS_NO_RESURRECT_AURA)) {
+    if (g_spellDB.GetRecord(player->PlayerData().m_playerSelfResSpell, &spell) && (spell.m_attributesExG & SPELL_ATTR7::SPELL_ATTR7_BYPASS_NO_RESURRECT_AURA)) {
         return true;
     }
 

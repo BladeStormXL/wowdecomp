@@ -405,10 +405,10 @@ void CGClassTrainer::RefreshList() {
                 total++;
 
                 for (int32_t i = 0; i < NUM_PLAYER_SKILLS; i++) {
-                    uint16_t skillId = Units::IsActivePlayer(player) ? player->m_player->m_playerSkillInfo[i].m_skillId : 0;
+                    uint16_t skillId = Units::IsActivePlayer(player) ? player->PlayerData().m_playerSkillInfo[i].m_skillId : 0;
 
                     if (skillId == spell.m_effectMiscValue[e]) {
-                        uint16_t step = Units::IsActivePlayer(player) ? player->m_player->m_playerSkillInfo[i].m_step : 0;
+                        uint16_t step = Units::IsActivePlayer(player) ? player->PlayerData().m_playerSkillInfo[i].m_step : 0;
 
                         if (step >= maxPoints) {
                             known++;
@@ -457,14 +457,14 @@ void CGClassTrainer::RefreshList() {
             int32_t maxRank = 0;
 
             for (int32_t i = 0; i < NUM_PLAYER_SKILLS; i++) {
-                uint16_t skillId = Units::IsActivePlayer(player) ? player->m_player->m_playerSkillInfo[i].m_skillId : 0;
+                uint16_t skillId = Units::IsActivePlayer(player) ? player->PlayerData().m_playerSkillInfo[i].m_skillId : 0;
 
                 if (skillId == CGClassTrainer::m_services.m_data[s]->skillReq) {
                     if (Units::IsActivePlayer(player)) {
-                        maxRank = player->m_player->m_playerSkillInfo[i].m_maxRank;
+                        maxRank = player->PlayerData().m_playerSkillInfo[i].m_maxRank;
 
                         if (maxRank > 0) {
-                            maxRank += player->m_player->m_playerSkillInfo[i].m_permBonus;
+                            maxRank += player->PlayerData().m_playerSkillInfo[i].m_permBonus;
                         }
                     } else {
                         maxRank = 0;
@@ -1304,7 +1304,7 @@ static int32_t Script_GetTrainerServiceStepReq(lua_State* L) {
 
             if (effect < NUM_SPELL_EFFECTS) {
                 for (int32_t i = 0; i < NUM_PLAYER_SKILLS; i++) {
-                    uint16_t skillId = Units::IsActivePlayer(player) ? player->m_player->m_playerSkillInfo[i].m_skillId : 0;
+                    uint16_t skillId = Units::IsActivePlayer(player) ? player->PlayerData().m_playerSkillInfo[i].m_skillId : 0;
 
                     if (skillId == spell.m_effectMiscValue[effect]) {
                         int32_t minPoints;

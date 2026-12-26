@@ -1578,7 +1578,7 @@ int32_t FindItemForAuction(WOWGUID item, uint32_t count) {
 
     WOWGUID container;
     uint32_t slot;
-    return player->m_bag.FindItem(FindSellItemsCallback, &find, container, slot, BAG_SEARCH_FLAGS::BAG_SEARCH_BAG_SLOTS | BAG_SEARCH_FLAGS::BAG_SEARCH_BACKPACK | BAG_SEARCH_FLAGS::BAG_SEARCH_KEYRING) ? CGAuctionHouse::m_numSellItems : 0;
+    return player->State().m_items.m_bag.FindItem(FindSellItemsCallback, &find, container, slot, BAG_SEARCH_FLAGS::BAG_SEARCH_BAG_SLOTS | BAG_SEARCH_FLAGS::BAG_SEARCH_BACKPACK | BAG_SEARCH_FLAGS::BAG_SEARCH_KEYRING) ? CGAuctionHouse::m_numSellItems : 0;
 }
 
 int32_t FindSellableItems(int32_t itemId) {
@@ -1596,7 +1596,7 @@ int32_t FindSellableItems(int32_t itemId) {
 
     WOWGUID container;
     uint32_t slot;
-    player->m_bag.FindItem(FindSellItemsCallback, &find, container, slot, BAG_SEARCH_FLAGS::BAG_SEARCH_BAG_SLOTS | BAG_SEARCH_FLAGS::BAG_SEARCH_BACKPACK | BAG_SEARCH_FLAGS::BAG_SEARCH_KEYRING);
+    player->State().m_items.m_bag.FindItem(FindSellItemsCallback, &find, container, slot, BAG_SEARCH_FLAGS::BAG_SEARCH_BAG_SLOTS | BAG_SEARCH_FLAGS::BAG_SEARCH_BACKPACK | BAG_SEARCH_FLAGS::BAG_SEARCH_KEYRING);
     return find.m_total;
 }
 

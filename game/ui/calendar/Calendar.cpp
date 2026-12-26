@@ -2003,7 +2003,7 @@ void CGCalendar::CreateGuildAnnouncement() {
         return;
     }
 
-    if (!player->m_player->playerGuildid) {
+    if (!player->PlayerData().playerGuildid) {
         CGCalendar::CalendarError("ERR_GUILD_PLAYER_NOT_IN_GUILD", 0);
         return;
     }
@@ -2028,7 +2028,7 @@ void CGCalendar::CreateGuildEvent() {
         return;
     }
 
-    if (!player->m_player->playerGuildid) {
+    if (!player->PlayerData().playerGuildid) {
         CGCalendar::CalendarError("ERR_GUILD_PLAYER_NOT_IN_GUILD", 0);
         return;
     }
@@ -2057,7 +2057,7 @@ void CGCalendar::GuildFilter(uint32_t minLevel, uint32_t maxLevel, uint32_t minR
         return;
     }
 
-    if (!player->m_player->playerGuildid) {
+    if (!player->PlayerData().playerGuildid) {
         CGCalendar::CalendarError("ERR_GUILD_PLAYER_NOT_IN_GUILD", 0);
         return;
     }
@@ -2087,7 +2087,7 @@ void CGCalendar::ArenaTeam(uint32_t index) {
         return;
     }
 
-    uint32_t* info = &player->m_player->m_playerFieldArenaTeamInfo11[index * NUM_ARENA_TEAM_INFO_FIELDS];
+    uint32_t* info = &player->PlayerData().m_playerFieldArenaTeamInfo11[index * NUM_ARENA_TEAM_INFO_FIELDS];
 
     if (!info || !*info || !CGCalendar::m_curEvent || !CGCalendar::m_curEvent->m_new || (CGCalendar::m_curEvent->m_flags & CALENDAR_EVENT_FLAGS::CALENDAR_EVENT_FLAG_GUILD_MASK)) {
         return;
@@ -2142,7 +2142,7 @@ void CGCalendar::InviteRSVP(uint32_t status) {
 
     bool sent;
 
-    if ((CGCalendar::m_curEvent->m_flags & CALENDAR_EVENT_FLAGS::CALENDAR_EVENT_FLAG_GUILD_EVENT) && CGCalendar::m_curEvent->m_guildID == player->m_player->playerGuildid) {
+    if ((CGCalendar::m_curEvent->m_flags & CALENDAR_EVENT_FLAGS::CALENDAR_EVENT_FLAG_GUILD_EVENT) && CGCalendar::m_curEvent->m_guildID == player->PlayerData().playerGuildid) {
         if (status != CALENDAR_STATUS::CALENDAR_STATUS_TENTATIVE) {
             return;
         }
@@ -2980,7 +2980,7 @@ void CGCalendar::GuildChanged() {
         return;
     }
 
-    if (player->m_player->playerGuildid) {
+    if (player->PlayerData().playerGuildid) {
         CGCalendar::GetCalendar();
         return;
     }
@@ -5047,7 +5047,7 @@ static int32_t Script_CalendarContextEventComplain(lua_State* L) {
 static int32_t Script_CalendarEventAvailable(lua_State* L) {
     CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
 
-    if (player && !CGCalendar::m_actionPending && CGCalendar::m_curEvent && (!(CGCalendar::m_curEvent->m_flags & CALENDAR_EVENT_FLAGS::CALENDAR_EVENT_FLAG_GUILD_EVENT) || CGCalendar::m_curEvent->m_guildID != player->m_player->playerGuildid)) {
+    if (player && !CGCalendar::m_actionPending && CGCalendar::m_curEvent && (!(CGCalendar::m_curEvent->m_flags & CALENDAR_EVENT_FLAGS::CALENDAR_EVENT_FLAG_GUILD_EVENT) || CGCalendar::m_curEvent->m_guildID != player->PlayerData().playerGuildid)) {
         if (CGCalendar::m_curEvent->InviteRSVP(1)) {
             CGCalendar::SetActionPending(1);
         }
@@ -5064,7 +5064,7 @@ static int32_t Script_CalendarEventTentative(lua_State* L) {
 static int32_t Script_CalendarEventDecline(lua_State* L) {
     CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
 
-    if (player && !CGCalendar::m_actionPending && CGCalendar::m_curEvent && (!(CGCalendar::m_curEvent->m_flags & CALENDAR_EVENT_FLAGS::CALENDAR_EVENT_FLAG_GUILD_EVENT) || CGCalendar::m_curEvent->m_guildID != player->m_player->playerGuildid)) {
+    if (player && !CGCalendar::m_actionPending && CGCalendar::m_curEvent && (!(CGCalendar::m_curEvent->m_flags & CALENDAR_EVENT_FLAGS::CALENDAR_EVENT_FLAG_GUILD_EVENT) || CGCalendar::m_curEvent->m_guildID != player->PlayerData().playerGuildid)) {
         if (CGCalendar::m_curEvent->InviteRSVP(2)) {
             CGCalendar::SetActionPending(1);
         }

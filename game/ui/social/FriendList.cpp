@@ -863,7 +863,7 @@ int32_t FriendList::DoLocalWho() {
             continue;
         }
 
-        if (SStrLen(this->m_whoGuild) && (!player->m_player->playerGuildid || !SStrStrUTF8I(player->GetPlayerGuildNameText(), this->m_whoGuild))) {
+        if (SStrLen(this->m_whoGuild) && (!player->PlayerData().playerGuildid || !SStrStrUTF8I(player->GetPlayerGuildNameText(), this->m_whoGuild))) {
             continue;
         }
 

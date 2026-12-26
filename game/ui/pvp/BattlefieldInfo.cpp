@@ -1670,10 +1670,10 @@ void CGBattlefieldInfo::RequestBattlegroundInstanceInfo(uint32_t index) {
     msg.Put(static_cast<uint8_t>(1));
     uint8_t flag;
 
-    if (player->Fields().unitFieldLevel >= player->m_player->m_playerFieldMaxLevel) {
+    if (player->Fields().unitFieldLevel >= player->PlayerData().m_playerFieldMaxLevel) {
         flag = 0;
     } else {
-        flag = (player->m_player->playerFlags & PLAYER_FLAGS::PLAYER_FLAG_NO_XP_GAIN) != 0;
+        flag = (player->PlayerData().playerFlags & PLAYER_FLAGS::PLAYER_FLAG_NO_XP_GAIN) != 0;
     }
 
     msg.Put(flag);

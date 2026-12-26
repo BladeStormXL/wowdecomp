@@ -938,7 +938,7 @@ void CGMailInfo::UpdateStationeryList() {
 
     for (uint32_t i = 0; i < CGMailInfo::m_stationeries.m_count; i++) {
         StationeryRec* rec = g_stationeryDB.GetRecord(CGMailInfo::m_stationeries.m_data[i]->m_id);
-        Item item = player->m_bag.FindItemOfType(rec->m_itemID, BAG_SEARCH_NONE);
+        Item item = player->State().m_items.m_bag.FindItemOfType(rec->m_itemID, BAG_SEARCH_NONE);
         CGMailInfo::m_stationeries.m_data[i]->m_itemGUID = item ? item.Guid() : WOWGUID{ 0 };
 
         if (CGMailInfo::m_stationeries.m_data[i]->m_isDefault || CGMailInfo::m_stationeries.m_data[i]->m_itemGUID) {

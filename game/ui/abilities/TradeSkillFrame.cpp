@@ -397,7 +397,7 @@ void CGTradeSkillInfo::RefreshList(int32_t full) {
     int32_t skillRank;
 
     if (activePlayer && CGTradeSkillInfo::m_playerGuid == activePlayer->m_obj->m_guid) {
-        skillRank = activePlayer->m_player->m_playerSkillInfo[activePlayer->GetSkillIndex(CGTradeSkillInfo::m_skillLineID)].m_rank;
+        skillRank = activePlayer->PlayerData().m_playerSkillInfo[activePlayer->GetSkillIndex(CGTradeSkillInfo::m_skillLineID)].m_rank;
     } else {
         skillRank = CGTradeSkillInfo::m_skillRank;
     }
@@ -445,7 +445,7 @@ void CGTradeSkillInfo::RefreshList(int32_t full) {
                     continue;
                 }
 
-                int32_t available = player ? player->m_bag.GetItemTypeCount(spell.m_reagent[m], BAG_SEARCH_NONE) / spell.m_reagentCount[m] : 0;
+                int32_t available = player ? player->State().m_items.m_bag.GetItemTypeCount(spell.m_reagent[m], BAG_SEARCH_NONE) / spell.m_reagentCount[m] : 0;
 
                 if (numAvailable == -1 || numAvailable >= available) {
                     numAvailable = available;
@@ -2276,7 +2276,7 @@ static int32_t Script_GetTradeSkillReagentInfo(lua_State* L) {
 
                 lua_pushnumber(L, spell.m_reagentCount[i]);
                 CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
-                lua_pushnumber(L, player ? player->m_bag.GetItemTypeCount(itemId, BAG_SEARCH_NONE) : 0.0);
+                lua_pushnumber(L, player ? player->State().m_items.m_bag.GetItemTypeCount(itemId, BAG_SEARCH_NONE) : 0.0);
                 return 4;
             }
         }
@@ -2346,7 +2346,7 @@ static int32_t Script_GetTradeSkillTools(lua_State* L) {
                 lua_checkstack(L, 2);
                 lua_pushstring(L, stats->m_name[0]);
 
-                if (player->m_bag.FindItemOfType(spell.m_totem[i], BAG_SEARCH_NONE)) {
+                if (player->State().m_items.m_bag.FindItemOfType(spell.m_totem[i], BAG_SEARCH_NONE)) {
                     lua_pushnumber(L, 1.0);
                 } else {
                     lua_pushnil(L);
@@ -2363,7 +2363,7 @@ static int32_t Script_GetTradeSkillTools(lua_State* L) {
                 lua_checkstack(L, 2);
                 lua_pushstring(L, category->m_name);
 
-                if (player->m_bag.FindTotemCategory(spell.m_requiredTotemCategoryID[i], BAG_SEARCH_NONE)) {
+                if (player->State().m_items.m_bag.FindTotemCategory(spell.m_requiredTotemCategoryID[i], BAG_SEARCH_NONE)) {
                     lua_pushnumber(L, 1.0);
                 } else {
                     lua_pushnil(L);

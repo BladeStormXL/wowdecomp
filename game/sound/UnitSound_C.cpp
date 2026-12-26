@@ -283,7 +283,7 @@ void Units::HandleFootfallAnimEvent(Unit unit, const C3Vector& position) {
         return;
     }
 
-    if ((unit->m_obj->m_type & TYPE_PLAYER) && (static_cast<CGPlayer_C*>(unit.Object())->m_player->playerFlags & PLAYER_FLAGS::PLAYER_FLAG_GHOST)) {
+    if ((unit->m_obj->m_type & TYPE_PLAYER) && (static_cast<CGPlayer_C*>(unit.Object())->PlayerData().playerFlags & PLAYER_FLAGS::PLAYER_FLAG_GHOST)) {
         return;
     }
 
@@ -683,7 +683,7 @@ void Units::PlayEmoteSound(Unit unit, int32_t soundKitId, bool checkCVars, int32
         atCharacter = listenerAtCharacter ? 1 : 0;
     }
 
-    if ((unit->m_obj->m_type & TYPE_PLAYER) && static_cast<CGPlayer_C*>(unit.Object())->m_dance) {
+    if ((unit->m_obj->m_type & TYPE_PLAYER) && static_cast<CGPlayer_C*>(unit.Object())->State().m_dancing.m_dance) {
         return;
     }
 

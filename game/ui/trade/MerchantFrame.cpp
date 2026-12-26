@@ -171,8 +171,8 @@ void CGMerchantInfo::SortBuybackItems() {
     BuybackEntry entries[NUM_BUYBACK_SLOTS];
 
     for (uint32_t slot = BUYBACK_FIRST; slot - BUYBACK_FIRST < NUM_BUYBACK_SLOTS; slot++) {
-        if (slot < static_cast<uint32_t>(player->m_bag.m_numSlots) && player->m_bag.m_slots[slot] && slot - BUYBACK_FIRST < NUM_BUYBACK_SLOTS && player->m_player->m_playerFieldBuybackPrice1[slot - BUYBACK_FIRST]) {
-            entries[CGMerchantInfo::m_numBuybackItems].m_timestamp = player->m_player->m_playerFieldBuybackTimestamp1[slot - BUYBACK_FIRST];
+        if (slot < static_cast<uint32_t>(player->State().m_items.m_bag.m_numSlots) && player->State().m_items.m_bag.m_slots[slot] && slot - BUYBACK_FIRST < NUM_BUYBACK_SLOTS && player->PlayerData().m_playerFieldBuybackPrice1[slot - BUYBACK_FIRST]) {
+            entries[CGMerchantInfo::m_numBuybackItems].m_timestamp = player->PlayerData().m_playerFieldBuybackTimestamp1[slot - BUYBACK_FIRST];
             entries[CGMerchantInfo::m_numBuybackItems].m_slot = slot;
             CGMerchantInfo::m_numBuybackItems++;
         }
@@ -193,7 +193,7 @@ bool CGMerchantInfo::IsBuybackItem(WOWGUID item) {
     }
 
     for (uint32_t i = 0; i < NUM_BUYBACK_SLOTS; i++) {
-        WOWGUID guid = static_cast<int32_t>(i + BUYBACK_FIRST) < player->m_bag.m_numSlots ? player->m_bag.m_slots[i + BUYBACK_FIRST] : WOWGUID();
+        WOWGUID guid = static_cast<int32_t>(i + BUYBACK_FIRST) < player->State().m_items.m_bag.m_numSlots ? player->State().m_items.m_bag.m_slots[i + BUYBACK_FIRST] : WOWGUID();
 
         if (guid == item) {
             return true;
@@ -526,7 +526,7 @@ static int32_t Script_GetBuybackItemInfo(lua_State* L) {
     ItemStats_C* stats;
     WOWGUID none = { 0 };
 
-    if (player && slot && slot < static_cast<uint32_t>(player->m_bag.m_numSlots) && player->m_bag.m_slots[slot] && (item = player->m_bag.GetItemPointer(slot)) && (stats = g_itemDBCache.GetRecord(item.Entry(), none, BuybackItemStatsCallback, nullptr, false))) {
+    if (player && slot && slot < static_cast<uint32_t>(player->State().m_items.m_bag.m_numSlots) && player->State().m_items.m_bag.m_slots[slot] && (item = player->State().m_items.m_bag.GetItemPointer(slot)) && (stats = g_itemDBCache.GetRecord(item.Entry(), none, BuybackItemStatsCallback, nullptr, false))) {
         char buffer[260];
         Items::GetFullItemName(item, buffer, sizeof(buffer));
         lua_pushstring(L, buffer);
@@ -564,11 +564,11 @@ static int32_t Script_GetBuybackItemLink(lua_State* L) {
     uint32_t index = static_cast<uint32_t>(lua_tonumber(L, 1)) - 1;
     uint32_t slot = index < CGMerchantInfo::m_numBuybackItems ? CGMerchantInfo::m_buybackSlots[index] : 0;
 
-    if (!player || !slot || slot >= static_cast<uint32_t>(player->m_bag.m_numSlots) || !player->m_bag.m_slots[slot]) {
+    if (!player || !slot || slot >= static_cast<uint32_t>(player->State().m_items.m_bag.m_numSlots) || !player->State().m_items.m_bag.m_slots[slot]) {
         return 0;
     }
 
-    Item item = player->m_bag.GetItemPointer(slot);
+    Item item = player->State().m_items.m_bag.GetItemPointer(slot);
 
     if (!item) {
         return 0;
@@ -664,7 +664,7 @@ static int32_t Script_BuybackItem(lua_State* L) {
     uint32_t slot = index < CGMerchantInfo::m_numBuybackItems ? CGMerchantInfo::m_buybackSlots[index] : 0;
     CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
 
-    if (player && slot && player->m_bag.GetItemGuid(slot)) {
+    if (player && slot && player->State().m_items.m_bag.GetItemGuid(slot)) {
         CDataStore msg;
         msg.Put(static_cast<uint32_t>(CMSG_BUY_BACK_ITEM));
         msg.Put(merchant.m_guid);
@@ -724,11 +724,11 @@ static int32_t Script_ShowMerchantSellCursor(lua_State* L) {
 
     int32_t unable = 0;
 
-    if (player->m_player->m_playerFieldArenaCurrency < static_cast<uint32_t>(cost->m_arenaPoints) || player->m_player->m_playerFieldHonorCurrency < static_cast<uint32_t>(cost->m_honorPoints)) {
+    if (player->PlayerData().m_playerFieldArenaCurrency < static_cast<uint32_t>(cost->m_arenaPoints) || player->PlayerData().m_playerFieldHonorCurrency < static_cast<uint32_t>(cost->m_honorPoints)) {
         unable = 1;
     } else {
         for (uint32_t i = 0; i < MAX_ITEM_EXTENDED_COST_ITEMS; i++) {
-            if (cost->m_itemID[i] && cost->m_itemCount[i] > 0 && player->m_bag.GetItemTypeCount(cost->m_itemID[i], BAG_SEARCH_NONE) < cost->m_itemCount[i]) {
+            if (cost->m_itemID[i] && cost->m_itemCount[i] > 0 && player->State().m_items.m_bag.GetItemTypeCount(cost->m_itemID[i], BAG_SEARCH_NONE) < cost->m_itemCount[i]) {
                 unable = 1;
                 break;
             }
@@ -756,7 +756,7 @@ static int32_t Script_ShowBuybackSellCursor(lua_State* L) {
     uint32_t slot = index < CGMerchantInfo::m_numBuybackItems ? CGMerchantInfo::m_buybackSlots[index] : 0;
     CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
 
-    if (player && slot && player->m_bag.GetItemGuid(slot)) {
+    if (player && slot && player->State().m_items.m_bag.GetItemGuid(slot)) {
         uint32_t price = player->GetBuybackPrice(slot - BUYBACK_FIRST);
 
         if (player->GetCoinage() >= price) {
@@ -779,7 +779,7 @@ static int32_t Script_GetRepairAllCost(lua_State* L) {
         return 1;
     }
 
-    CGBag_C* bag = &player->m_bag;
+    CGBag_C* bag = &player->State().m_items.m_bag;
     uint32_t cost = 0;
     int32_t needsRepair = 0;
 
@@ -858,7 +858,7 @@ static int32_t Script_RepairAllItems(lua_State* L) {
 
     uint32_t cost = 0;
     int32_t guildBank = StringToBOOL(L, 1, 0);
-    CGBag_C* bag = &player->m_bag;
+    CGBag_C* bag = &player->State().m_items.m_bag;
 
     for (uint32_t i = EQUIPPED_FIRST; i <= EQUIPPED_LAST; i++) {
         Item item = bag->GetItemPointer(i);
@@ -877,7 +877,7 @@ static int32_t Script_RepairAllItems(lua_State* L) {
     }
 
     for (uint32_t i = INVSLOT_BAG0; i <= INVSLOT_BAG3; i++) {
-        Item container = player->m_bag.GetItemPointer(i);
+        Item container = player->State().m_items.m_bag.GetItemPointer(i);
 
         if (!container || !container.Bag()) {
             continue;

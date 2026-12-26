@@ -912,7 +912,7 @@ void CGObject_C::SetBlock(int32_t i, uint32_t data) {
             STORM_ASSERT(static_cast<uint32_t>(i) < UnitFields::TotalFields());
             break;
         case HEIR_TYPE_PLAYER:
-            STORM_ASSERT(static_cast<uint32_t>(i) < CGPlayer::TotalFields());
+            STORM_ASSERT(static_cast<uint32_t>(i) < PlayerFields::TotalFields());
             break;
         case HEIR_TYPE_GAMEOBJECT:
             STORM_ASSERT(static_cast<uint32_t>(i) < GameObjectFields::TotalFields());
@@ -1255,7 +1255,7 @@ CGObject_C* CGObject_C::GetFocusObject() {
         }
     }
 
-    if (!(object->m_obj->m_type & TYPE_PLAYER) || !(static_cast<CGPlayer_C*>(object)->m_combatModeFlags & CGPlayer_C::COMBAT_MODE_FLAGS::COMBAT_MODE_FAR_SIGHT)) {
+    if (!(object->m_obj->m_type & TYPE_PLAYER) || !(static_cast<CGPlayer_C*>(object)->State().m_combatMode.m_combatModeFlags & COMBAT_MODE_FLAGS::COMBAT_MODE_FAR_SIGHT)) {
         return object;
     }
 

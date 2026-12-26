@@ -309,7 +309,7 @@ bool CGArenaTeamInfo::CheckPersonalAndTeamRating(uint32_t rating, int32_t bracke
     }
 
     for (uint32_t i = 0; i < MAX_ARENA_TEAMS; i++) {
-        uint32_t* info = &player->m_player->m_playerFieldArenaTeamInfo11[i * NUM_ARENA_TEAM_INFO_FIELDS];
+        uint32_t* info = &player->PlayerData().m_playerFieldArenaTeamInfo11[i * NUM_ARENA_TEAM_INFO_FIELDS];
 
         if (!info) {
             continue;
@@ -411,7 +411,7 @@ void CGArenaTeamInfo::QueryRoster(uint32_t index) {
         return;
     }
 
-    uint32_t* info = &player->m_player->m_playerFieldArenaTeamInfo11[index * NUM_ARENA_TEAM_INFO_FIELDS];
+    uint32_t* info = &player->PlayerData().m_playerFieldArenaTeamInfo11[index * NUM_ARENA_TEAM_INFO_FIELDS];
 
     if (!info || !*info) {
         return;
@@ -439,7 +439,7 @@ void CGArenaTeamInfo::UpdateTeams(int32_t signal) {
     }
 
     for (uint32_t i = 0; i < MAX_ARENA_TEAMS; i++) {
-        uint32_t* info = i < MAX_ARENA_TEAMS ? &player->m_player->m_playerFieldArenaTeamInfo11[i * NUM_ARENA_TEAM_INFO_FIELDS] : nullptr;
+        uint32_t* info = i < MAX_ARENA_TEAMS ? &player->PlayerData().m_playerFieldArenaTeamInfo11[i * NUM_ARENA_TEAM_INFO_FIELDS] : nullptr;
 
         if (!info) {
             continue;
@@ -542,7 +542,7 @@ static int32_t Script_GetArenaTeam(lua_State* L) {
     lua_checkstack(L, 22);
     uint32_t index = static_cast<uint32_t>(static_cast<int64_t>(lua_tonumber(L, 1)) - 1);
     CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
-    uint32_t* info = player && index < MAX_ARENA_TEAMS ? &player->m_player->m_playerFieldArenaTeamInfo11[index * NUM_ARENA_TEAM_INFO_FIELDS] : nullptr;
+    uint32_t* info = player && index < MAX_ARENA_TEAMS ? &player->PlayerData().m_playerFieldArenaTeamInfo11[index * NUM_ARENA_TEAM_INFO_FIELDS] : nullptr;
     ArenaTeam* team = index < MAX_ARENA_TEAMS ? &CGArenaTeamInfo::m_arenaTeams[index] : nullptr;
     ArenaTeamCache* cache = nullptr;
 

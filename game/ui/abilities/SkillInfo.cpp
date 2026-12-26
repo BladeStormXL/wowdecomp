@@ -282,7 +282,7 @@ void PlayerSignalSkillStatChanges() {
     CGSkillInfo::m_skillUpPoints = 0;
 
     for (uint32_t i = 0; i < 128; i++) {
-        CGPlayerLocalData* data = static_cast<CGPlayerLocalData*>(player->m_player);
+        CGPlayerLocalData* data = static_cast<CGPlayerLocalData*>(&player->PlayerData());
         uint16_t skillId = Units::IsActivePlayer(player) ? data->m_playerSkillInfo[i].m_skillId : 0;
 
         if (!skillId) {
@@ -397,7 +397,7 @@ static int32_t Script_GetAdjustedSkillPoints(lua_State* L) {
 
     if (player) {
         if (Units::IsActivePlayer(player)) {
-            points = player->m_player->m_playerCharacterPoints[1] - CGSkillInfo::m_skillUpPoints;
+            points = player->PlayerData().m_playerCharacterPoints[1] - CGSkillInfo::m_skillUpPoints;
         } else {
             points = -CGSkillInfo::m_skillUpPoints;
         }

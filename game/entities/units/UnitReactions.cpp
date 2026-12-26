@@ -50,7 +50,7 @@ UNIT_REACTION Units::UnitReaction(int32_t factionTemplate, Unit unit) {
         Unit controller = Units::GetControllingPlayer(unit);
 
         if (controller && Units::IsActivePlayer(controller)) {
-            if ((faction->m_flags & FACTION_TEMPLATE_FLAG_ATTACK_PVP_ACTIVE_PLAYERS) && (static_cast<CGPlayer_C*>(controller.Object())->m_player->playerFlags & PLAYER_FLAGS::PLAYER_FLAG_CONTESTED_PVP)) {
+            if ((faction->m_flags & FACTION_TEMPLATE_FLAG_ATTACK_PVP_ACTIVE_PLAYERS) && (static_cast<CGPlayer_C*>(controller.Object())->PlayerData().playerFlags & PLAYER_FLAGS::PLAYER_FLAG_CONTESTED_PVP)) {
                 return UNIT_REACTION_HOSTILE;
             }
 
@@ -85,10 +85,10 @@ UNIT_REACTION Units::UnitReaction(Unit unit, Unit other) {
         Unit otherController = Units::GetControllingPlayer(other);
 
         if (controller && otherController) {
-            CGPlayerLocalData* player = static_cast<CGPlayer_C*>(controller.Object())->m_player;
+            CGPlayerLocalData* player = &static_cast<CGPlayer_C*>(controller.Object())->PlayerData();
 
             if (player->playerDuelTeam) {
-                CGPlayerLocalData* otherPlayer = static_cast<CGPlayer_C*>(otherController.Object())->m_player;
+                CGPlayerLocalData* otherPlayer = &static_cast<CGPlayer_C*>(otherController.Object())->PlayerData();
 
                 if (otherPlayer->playerDuelTeam && player->playerDuelArbiter == otherPlayer->playerDuelArbiter) {
                     return player->playerDuelTeam != otherPlayer->playerDuelTeam ? UNIT_REACTION_HOSTILE : UNIT_REACTION_FRIENDLY;
@@ -157,7 +157,7 @@ UNIT_REACTION Units::UnitReaction(Unit unit, Unit other) {
                 }
 
                 if (!(controller.Fields().unitFieldFlags2 & UNIT_FLAGS2::UNIT_FLAG2_IGNORE_REPUTATION) && Units::FactionHasReputation(faction->m_faction)) {
-                    if ((faction->m_flags & FACTION_TEMPLATE_FLAG_ATTACK_PVP_ACTIVE_PLAYERS) && (static_cast<CGPlayer_C*>(controller.Object())->m_player->playerFlags & PLAYER_FLAGS::PLAYER_FLAG_CONTESTED_PVP)) {
+                    if ((faction->m_flags & FACTION_TEMPLATE_FLAG_ATTACK_PVP_ACTIVE_PLAYERS) && (static_cast<CGPlayer_C*>(controller.Object())->PlayerData().playerFlags & PLAYER_FLAGS::PLAYER_FLAG_CONTESTED_PVP)) {
                         return UNIT_REACTION_HOSTILE;
                     }
 
@@ -216,11 +216,11 @@ bool Units::IsHatedTowards(Unit unit, Unit other) {
 }
 
 bool Units::CanAttack(Unit unit, Unit otherUnit) {
-    if ((unit->m_obj->m_type & TYPE_PLAYER) && (static_cast<const CGPlayer_C*>(unit.Object())->m_player->playerFlags & PLAYER_FLAGS::PLAYER_FLAG_COMMENTATOR)) {
+    if ((unit->m_obj->m_type & TYPE_PLAYER) && (static_cast<const CGPlayer_C*>(unit.Object())->PlayerData().playerFlags & PLAYER_FLAGS::PLAYER_FLAG_COMMENTATOR)) {
         return false;
     }
 
-    if ((otherUnit->m_obj->m_type & TYPE_PLAYER) && (static_cast<const CGPlayer_C*>(otherUnit.Object())->m_player->playerFlags & PLAYER_FLAGS::PLAYER_FLAG_GHOST)) {
+    if ((otherUnit->m_obj->m_type & TYPE_PLAYER) && (static_cast<const CGPlayer_C*>(otherUnit.Object())->PlayerData().playerFlags & PLAYER_FLAGS::PLAYER_FLAG_GHOST)) {
         if (!unit.State().m_stats || !(unit.State().m_stats->m_typeFlags & CREATURE_TYPE_FLAGS::CREATURE_TYPE_FLAG_VISIBLE_TO_GHOSTS)) {
             return false;
         }
@@ -283,7 +283,7 @@ bool Units::CanAttack(Unit unit, Unit otherUnit) {
                 CGPlayer_C* player1 = static_cast<CGPlayer_C*>(controller.Object());
                 CGPlayer_C* player2 = static_cast<CGPlayer_C*>(otherController.Object());
 
-                if (player1->GetDuelTeam() && player2->GetDuelTeam() && player1->m_player->playerDuelArbiter == player2->m_player->playerDuelArbiter) {
+                if (player1->GetDuelTeam() && player2->GetDuelTeam() && player1->PlayerData().playerDuelArbiter == player2->PlayerData().playerDuelArbiter) {
                     STORM_ASSERT(player1->GetDuelTeam() != player2->GetDuelTeam());
                     result = true;
                 } else {
@@ -337,11 +337,11 @@ bool Units::IsDuelingWith(Unit unit, Unit other) {
     Unit otherController = (other->m_obj->m_type & TYPE_PLAYER) ? other : Units::GetControllingPlayer(other);
 
     if (controller && otherController) {
-        CGPlayerLocalData* player = static_cast<CGPlayer_C*>(controller.Object())->m_player;
+        CGPlayerLocalData* player = &static_cast<CGPlayer_C*>(controller.Object())->PlayerData();
         uint32_t team = player->playerDuelTeam;
 
         if (team) {
-            CGPlayerLocalData* otherPlayer = static_cast<CGPlayer_C*>(otherController.Object())->m_player;
+            CGPlayerLocalData* otherPlayer = &static_cast<CGPlayer_C*>(otherController.Object())->PlayerData();
             uint32_t otherTeam = otherPlayer->playerDuelTeam;
 
             if (otherTeam && player->playerDuelArbiter == otherPlayer->playerDuelArbiter && team != otherTeam) {
@@ -660,8 +660,8 @@ bool Units::CanAssist(Unit unit, Unit other, bool ignoreFlags) {
         CGPlayer_C* mine = static_cast<CGPlayer_C*>(Units::GetControllingPlayer(unit).Object());
         CGPlayer_C* theirs = static_cast<CGPlayer_C*>(Units::GetControllingPlayer(other).Object());
 
-        if (mine && theirs && theirs->m_player->playerDuelTeam) {
-            if (mine->m_player->playerDuelArbiter != theirs->m_player->playerDuelArbiter || mine->m_player->playerDuelTeam != theirs->m_player->playerDuelTeam) {
+        if (mine && theirs && theirs->PlayerData().playerDuelTeam) {
+            if (mine->PlayerData().playerDuelArbiter != theirs->PlayerData().playerDuelArbiter || mine->PlayerData().playerDuelTeam != theirs->PlayerData().playerDuelTeam) {
                 return false;
             }
         }

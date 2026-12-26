@@ -234,7 +234,7 @@ int32_t LootRollMasterList(CDataStore* msg) {
 static void LootRollCalculateReasons(PendingLootRoll* roll, const ItemStats_C* stats) {
     roll->unknown_0051 = 0;
     CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
-    bool invalid = !player || !player->m_bag.ItemCountValid(roll->m_itemId, stats, roll->m_count, false);
+    bool invalid = !player || !player->State().m_items.m_bag.ItemCountValid(roll->m_itemId, stats, roll->m_count, false);
     uint8_t mask = roll->m_voteMask;
 
     if (mask & (1 << LOOT_ROLL_NEED)) {

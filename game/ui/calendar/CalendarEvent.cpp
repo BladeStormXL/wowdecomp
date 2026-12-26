@@ -467,7 +467,7 @@ bool CGCalendarEvent::AddEvent() {
     if (this->m_flags & CALENDAR_EVENT_FLAGS::CALENDAR_EVENT_FLAG_GUILD_MASK) {
         CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
 
-        if (player && !player->m_player->playerGuildid) {
+        if (player && !player->PlayerData().playerGuildid) {
             CGCalendar::CalendarError("ERR_GUILD_PLAYER_NOT_IN_GUILD", 0);
             return false;
         }

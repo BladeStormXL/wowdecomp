@@ -140,21 +140,25 @@ static void EachObject(const std::function<void(CGObject_C*, bool)>& look) {
 // every unit has from its birth, and they are the ones its pointers name; nothing else has them, and there are as many
 // boxes as units.
 static void CheckBoxes() {
-    static uint32_t units;
+    static uint32_t units, players;
     units = 0;
+    players = 0;
     EachObject([](CGObject_C* object, bool inRange) {
         std::string name = NameOf(object->m_obj->m_guid.m_guid);
         Fault(object->m_entity != 0, "%s has an entity", name.c_str());
         bool needed = (object->m_obj->m_type & TYPE_UNIT) != 0;
+        bool isPlayer = (object->m_obj->m_type & TYPE_PLAYER) != 0;
         units += needed ? 1 : 0;
+        players += isPlayer ? 1 : 0;
         const void* facing = Ecs::BoxOf(object->m_entity, Ecs::BOX_FACING);
         Fault((facing != nullptr) == needed, "%s %s a box of facing", name.c_str(), needed ? "has" : "has not");
 
         const void* movement = Ecs::BoxOf(object->m_entity, Ecs::BOX_MOVEMENT);
         Fault((movement != nullptr) == needed, "%s %s a box of movement", name.c_str(), needed ? "has" : "has not");
 
-        const void* state = Ecs::BoxOf(object->m_entity, Ecs::BOX_UNIT);
+        const void* state = Ecs::BoxOf(object->m_entity, isPlayer ? Ecs::BOX_PLAYER : Ecs::BOX_UNIT);
         Fault((state != nullptr) == needed, "%s %s the state of a unit", name.c_str(), needed ? "has" : "has not");
+        Fault(!Ecs::BoxOf(object->m_entity, isPlayer ? Ecs::BOX_UNIT : Ecs::BOX_PLAYER), "%s has the state of its own kind alone", name.c_str());
         Unit unit = Unit::From(object);
         Fault(static_cast<bool>(unit) == needed, "%s %s a unit by its handle", name.c_str(), needed ? "is" : "is not");
 
@@ -166,7 +170,8 @@ static void CheckBoxes() {
         }
     });
     Fault(Ecs::BoxCount(Ecs::BOX_MOVEMENT) == units, "%u boxes of movement for %u units", Ecs::BoxCount(Ecs::BOX_MOVEMENT), units);
-    Fault(Ecs::BoxCount(Ecs::BOX_UNIT) == units, "%u states of units for %u units", Ecs::BoxCount(Ecs::BOX_UNIT), units);
+    Fault(Ecs::BoxCount(Ecs::BOX_UNIT) == units - players, "%u states of units for %u units that are no player", Ecs::BoxCount(Ecs::BOX_UNIT), units - players);
+    Fault(Ecs::BoxCount(Ecs::BOX_PLAYER) == players, "%u states of players for %u players", Ecs::BoxCount(Ecs::BOX_PLAYER), players);
     Fault(Ecs::BoxCount(Ecs::BOX_FACING) == units, "%u boxes of facing for %u units", Ecs::BoxCount(Ecs::BOX_FACING), units);
     Fault(Entities() == ObjectsInManager() + ObjectsOutOfRange(), "%u entities for %u objects in range and %u out of range", Entities(), ObjectsInManager(), ObjectsOutOfRange());
 }
@@ -635,7 +640,7 @@ static void StepsStart(Script& script, const float* place, uint32_t map, uint32_
         LinkTraceWithoutBytes(CMSG_TIME_SYNC_RESPONSE);
         RunLua("CloseAllWindows()");
         WatchPhases();
-        Log("measure: an object is %u bytes, a unit %u, a player %u, a movement %u", static_cast<uint32_t>(sizeof(CGObject_C)), static_cast<uint32_t>(sizeof(CGObject_C) + sizeof(UnitState)), static_cast<uint32_t>(sizeof(CGPlayer_C)),
+        Log("measure: an object is %u bytes, a unit %u, a player %u, a movement %u", static_cast<uint32_t>(sizeof(CGObject_C)), static_cast<uint32_t>(sizeof(CGObject_C) + sizeof(UnitState)), static_cast<uint32_t>(sizeof(CGObject_C) + sizeof(PlayerState)),
             static_cast<uint32_t>(sizeof(CMovement_C)));
     });
     script.After(3000, "the ground under the character", [] {

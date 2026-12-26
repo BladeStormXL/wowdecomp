@@ -485,7 +485,7 @@ void CGLootInfo::LootButtonItemStatsCallback(int32_t id, const WOWGUID& guid, vo
 
     CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
 
-    if (player && player->m_autoLoot) {
+    if (player && player->State().m_looting.m_autoLoot) {
         CGLootInfo::DoAutoLoot(0);
     } else {
         FrameScript_SignalEvent(SCRIPT_EVENT_LOOT_OPENED, "%d", 0);
@@ -569,7 +569,7 @@ void CGLootInfo::SetObject(CGObject_C* object, int32_t coins, LOOT_ACQUIRE lootA
 
     CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
 
-    if (player && player->m_autoLoot) {
+    if (player && player->State().m_looting.m_autoLoot) {
         CGLootInfo::DoAutoLoot(0);
     } else {
         FrameScript_SignalEvent(SCRIPT_EVENT_LOOT_OPENED, "%d", 0);

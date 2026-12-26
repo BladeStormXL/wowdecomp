@@ -19,6 +19,7 @@
 #include "game/entities/units/UnitState.h"
 #include "game/entities/units/UnitTracking.h"
 #include "game/entities/players/Player.h"
+#include "game/entities/players/PlayerState.h"
 #include "game/entities/objects/WGUID.h"
 #include "game/ui/abilities/TradeSkillFrame.h"
 
@@ -67,20 +68,6 @@ struct ITEMSWAP {
     ITEMSWAP();
 };
 
-struct TRADESKILLLINE : public TSHashObject<TRADESKILLLINE, HASHKEY_NONE> {
-    TSGrowableArray<int32_t> spells;
-};
-
-struct PROFICIENCYSPELL : public TSHashObject<PROFICIENCYSPELL, HASHKEY_NONE> {
-    int32_t m_spellId;
-};
-
-struct PlayerPendingItemExpiration : public TSLinkedNode<PlayerPendingItemExpiration> {
-    WOWGUID m_itemGuid;
-    int32_t m_slot;
-    int32_t m_duration;
-};
-
 struct MerchantItem;
 class ItemStats_C;
 class EmotesTextRec;
@@ -102,12 +89,6 @@ struct PlayerLootItem {
     int32_t m_slotType; // LOOT_SLOT_TYPE
 };
 
-struct PlayerDance {
-    int16_t* m_moves;
-    int32_t m_start;
-    int32_t m_count;
-};
-
 class DanceMovesRec;
 class CEffect;
 
@@ -119,17 +100,35 @@ enum ITEM_REFUND_RESULT : uint32_t {
     ITEM_REFUND_RESULT_CURRENCY_FULL = 11,
 };
 
-class CGPlayer_C : public CGObject_C, public CGPlayer {
+class CGPlayer_C : public CGObject_C {
     public:
-    /** What the client keeps of it as a unit beside its fields. */
-    UnitState& State() const {
-        return static_cast<UnitState&>(*this->m_state);
+    /** What the client keeps of it beside its fields. */
+    PlayerState& State() const {
+        return static_cast<PlayerState&>(*this->m_state);
     }
 
     /** The fields the server sends of it as a unit. */
     CGUnitData& Fields() const {
         return static_cast<UnitFields*>(this->m_obj)->m_unit;
     }
+
+    /** The fields the server sends of players alone. What follows CGPlayerData is there for the own character only. */
+    CGPlayerLocalData& PlayerData() const {
+        return static_cast<PlayerFields*>(this->m_obj)->m_player;
+    }
+
+    PlayerQuestLogEntry* GetQuestLogEntry(uint32_t slot);
+    uint32_t GetBuybackPrice(uint32_t slot);
+    float GetRuneRegen(int32_t i) const;
+    uint32_t GetNoReagentCostMask(int32_t i) const;
+    uint32_t GetGlyphSlot(uint32_t index) const;
+    uint32_t GetGlyph(uint32_t index) const;
+    bool IsGlyphSlotEnabled(uint32_t index) const;
+    static uint32_t GetGlyphFieldIndex(uint32_t offset);
+    bool HasPvpMedal(uint32_t medal);
+    bool HasAuraVision(uint8_t vision);
+    float GetDrunknessTurnValue();
+    bool IsDrunk();
 
     // Build 12340 UI outcomes; 13 and 18 share ALREADY_ON without proved distinct meanings.
     enum QUEST_INVALID_REASON : int32_t {
@@ -145,16 +144,6 @@ class CGPlayer_C : public CGObject_C, public CGPlayer {
         TOO_MANY_DAILY_QUESTS = 26,
         CAIS = 27,
         ALREADY_DONE_DAILY = 29,
-    };
-
-    // Runtime farsight/automatic combat state, not replicated PLAYER_FLAGS.
-    enum COMBAT_MODE_FLAGS : uint32_t {
-        COMBAT_MODE_NONE                        = 0x00000000u,
-        COMBAT_MODE_FAR_SIGHT                   = 0x00000001u,
-        COMBAT_MODE_AUTO_COMBAT                 = 0x00000002u,
-        COMBAT_MODE_AUTO_RANGED                 = 0x00000004u,
-        COMBAT_MODE_EXIT_WHEN_NOT_REPEATING     = 0x00000008u,
-        COMBAT_MODE_AUTO_MASK                   = 0x0000000Eu,
     };
 
     void DanceMoveAnimComplete();
@@ -340,32 +329,6 @@ class CGPlayer_C : public CGObject_C, public CGPlayer {
     static bool UnitIsTrivial(Unit unit);
     static void __stdcall UnSilencePlayer(WOWGUID guid, bool silence);
 
-    int32_t unknown_1854;
-    uint32_t m_combatModeFlags;
-    TSHashTable<TRADESKILLLINE, HASHKEY_NONE> m_tradeSkillLines;
-    TSHashTable<PROFICIENCYSPELL, HASHKEY_NONE> m_proficiencySpells;
-    TSExplicitList<PlayerPendingItemExpiration, 0> m_pendingItemExpirations;
-    uint32_t m_pendingItemCacheCount;
-    TSGrowableArray<int32_t> m_equipBypassSkills;
-    TSGrowableArray<int32_t> m_companionSpells;
-    uint32_t unknown_18DC;
-    WOWGUID m_lootTarget;
-    uint8_t m_autoLoot;
-    uint8_t unknown_18E9 [3];
-    uint32_t unknown_18EC;
-    CGBag_C m_bag;
-    CGUnitVirtualItem m_virtualItems [NUM_VIRTUAL_MONSTER_SLOTS];
-    UNITSTANDSTATE m_clientStandState;
-    int32_t m_gemCounts [4]; // Equipped gems per SOCKET_COLOR bit index.
-    uint32_t m_combatModeTime;
-    WOWGUID m_combatTarget;
-    uint32_t m_pvpCooldownTimestamp;
-    PlayerDance* m_dance;
-    int32_t m_danceMoveIndex;
-    int32_t m_playedTime;
-    uint32_t m_playedTimeBase;
-    uint32_t m_actionButtonsPending;
-
     ~CGPlayer_C();
     void StopDance();
     void Dance();
@@ -519,7 +482,6 @@ class CGPlayer_C : public CGObject_C, public CGPlayer {
     int32_t SpellUsesWeaponSkill(const SpellRec* spell);
     CGPlayer_C(uint32_t time, const CClientObjCreate& create);
     void PostInit(uint32_t time, const CClientObjCreate& create, bool reenable);
-    void SetStorage(uint32_t* storage, uint32_t* saved);
     int32_t RefreshVisibleItems();
     void OnDeath();
     void EquipItem(Item item);
@@ -528,7 +490,7 @@ class CGPlayer_C : public CGObject_C, public CGPlayer {
     static uint32_t BuildPartyMemberStatsChanges(const CGPartyMemberState* oldState, const CGPartyMemberState* newState);
     static void DispatchPartyMemberStatsChanges(const WOWGUID& guid, uint32_t changes, const CGPartyMemberState* oldState, const CGPartyMemberState* newState);
     uint32_t GetDuelTeam() const {
-        return this->m_player->playerDuelTeam;
+        return this->PlayerData().playerDuelTeam;
     }
 
     const char* GetPlayerGuildNameText();
@@ -557,6 +519,38 @@ class CGPlayer_C : public CGObject_C, public CGPlayer {
 };
 
 inline Unit::Unit(const CGPlayer_C* player) : m_object(const_cast<CGPlayer_C*>(player)) {}
+
+inline float CGPlayer_C::GetRuneRegen(int32_t i) const {
+#if defined(WOWDECOMP_ASSERTIONS)
+    constexpr int32_t NUM_RUNE_TYPES = CGPlayerLocalData::NUM_RUNE_TYPES;
+    STORM_ASSERT(i >= 0 && i < NUM_RUNE_TYPES);
+#endif
+    return this->PlayerData().m_playerRuneRegen1[i];
+}
+
+inline uint32_t CGPlayer_C::GetNoReagentCostMask(int32_t i) const {
+    STORM_ASSERT(i >= 0 && i < NUM_SPELL_CLASSES_MASK);
+    return this->PlayerData().m_playerNoReagentCost1[i];
+}
+
+inline uint32_t CGPlayer_C::GetGlyphSlot(uint32_t index) const {
+    STORM_ASSERT(index < 6);
+    return this->PlayerData().m_playerFieldGlyphSlots1[index];
+}
+
+inline uint32_t CGPlayer_C::GetGlyph(uint32_t index) const {
+    STORM_ASSERT(index < 6);
+    return this->PlayerData().m_playerFieldGlyphs1[index];
+}
+
+inline bool CGPlayer_C::IsGlyphSlotEnabled(uint32_t index) const {
+    STORM_ASSERT(index < 6);
+    return (this->PlayerData().m_playerGlyphsEnabled & (1 << index)) != 0;
+}
+
+inline uint32_t CGPlayer_C::GetGlyphFieldIndex(uint32_t offset) {
+    return (offset - offsetof(CGPlayerLocalData, m_playerFieldGlyphs1)) / sizeof(uint32_t);
+}
 
 class PlaySpellVisuaKitData {
     public:

@@ -266,7 +266,7 @@ void Units::OnDeathAnimate(Unit unit) {
 
     Units::PlayDeathAnimation(unit, 0);
 
-    if (!(unit->m_obj->m_type & TYPE_PLAYER) || !(static_cast<CGPlayer_C*>(unit.Object())->m_player->playerFlags & PLAYER_FLAGS::PLAYER_FLAG_OUT_OF_BOUNDS)) {
+    if (!(unit->m_obj->m_type & TYPE_PLAYER) || !(static_cast<CGPlayer_C*>(unit.Object())->PlayerData().playerFlags & PLAYER_FLAGS::PLAYER_FLAG_OUT_OF_BOUNDS)) {
         Units::OnAiReaction(unit, AI_REACTION_SOUND_DEATH);
     }
 

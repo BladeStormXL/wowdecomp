@@ -293,7 +293,7 @@ BOOL __stdcall CGInputControl::CanControl(Unit unit) {
         return 0;
     }
 
-    return !Units::AnimSuppressesMovement(unit) && (!Units::IsActivePlayer(unit) || !(static_cast<CGPlayer_C*>(unit.Object())->m_combatModeFlags & CGPlayer_C::COMBAT_MODE_FLAGS::COMBAT_MODE_FAR_SIGHT)) && !Units::IsAlteredFormTransitionPreventingMovement(unit);
+    return !Units::AnimSuppressesMovement(unit) && (!Units::IsActivePlayer(unit) || !(static_cast<CGPlayer_C*>(unit.Object())->State().m_combatMode.m_combatModeFlags & COMBAT_MODE_FLAGS::COMBAT_MODE_FAR_SIGHT)) && !Units::IsAlteredFormTransitionPreventingMovement(unit);
 }
 
 int32_t CGInputControl::CameraCanTurnPlayer() const {

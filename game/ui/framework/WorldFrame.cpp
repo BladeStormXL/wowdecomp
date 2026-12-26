@@ -631,7 +631,7 @@ void __stdcall CGWorldFrame::CursorTrackUnit(Unit unit) {
         return;
     }
 
-    if (((player->m_combatModeFlags & CGPlayer_C::COMBAT_MODE_FLAGS::COMBAT_MODE_FAR_SIGHT) && player->GetTransportGUID() != player->GetFarSightGuid()) || !player->VehicleAllowsInteraction()) {
+    if (((player->State().m_combatMode.m_combatModeFlags & COMBAT_MODE_FLAGS::COMBAT_MODE_FAR_SIGHT) && player->GetTransportGUID() != player->GetFarSightGuid()) || !player->VehicleAllowsInteraction()) {
         Unit possessed = player->GetPossessedUnit();
 
         if (unit.Fields().unitFieldHealth > 0 && possessed && Units::CanAttackNow(possessed, unit)) {
@@ -698,7 +698,7 @@ void __stdcall CGWorldFrame::CursorTrackUnit(Unit unit) {
     }
 
     if (Units::CanBeLooted(unit, FrameTime::s_curTimeMs)) {
-        if (player->CanLoot(unit.Object()) || player->m_lootTarget == unit->m_obj->m_guid) {
+        if (player->CanLoot(unit.Object()) || player->State().m_looting.m_lootTarget == unit->m_obj->m_guid) {
             CursorSetMode(CGGameUI::IsAutoLooting() ? LOOT_ALL_CURSOR : PICKUP_CURSOR);
         } else {
             CursorSetMode(CGGameUI::IsAutoLooting() ? LOOT_ALL_ERROR_CURSOR : PICKUP_ERROR_CURSOR);
@@ -775,7 +775,7 @@ void __stdcall CGWorldFrame::CursorTrackCorpse(Corpse corpse) {
     float distance = dx * dx + dz * dz + dy * dy;
 
     if (corpse.Fields().IsLootable()) {
-        if (player->CanLoot(object) || player->m_lootTarget == corpse.Guid()) {
+        if (player->CanLoot(object) || player->State().m_looting.m_lootTarget == corpse.Guid()) {
             CursorSetMode(CGGameUI::IsAutoLooting() ? LOOT_ALL_CURSOR : PICKUP_CURSOR);
         } else {
             CursorSetMode(CGGameUI::IsAutoLooting() ? LOOT_ALL_ERROR_CURSOR : PICKUP_ERROR_CURSOR);
@@ -1346,12 +1346,12 @@ void CGWorldFrame::UpdateScreenEffect() {
             }
         }
 
-        if ((player->m_player->playerFlags & PLAYER_FLAGS::PLAYER_FLAG_GHOST) && CGBattlefieldInfo::m_instanceType != MAP_INSTANCE_TYPE::MAP_INSTANCE_TYPE_ARENA_BATTLEFIELD) {
+        if ((player->PlayerData().playerFlags & PLAYER_FLAGS::PLAYER_FLAG_GHOST) && CGBattlefieldInfo::m_instanceType != MAP_INSTANCE_TYPE::MAP_INSTANCE_TYPE_ARENA_BATTLEFIELD) {
             CGWorldFrame::SetScreenEffect(SCREEN_EFFECT_ID_GHOST);
             return;
         }
 
-        if (player->m_player->m_auraVision & AURA_VISION_FLAG_INVISIBILITY_DETECT) {
+        if (player->PlayerData().m_auraVision & AURA_VISION_FLAG_INVISIBILITY_DETECT) {
             CGWorldFrame::SetScreenEffect(SCREEN_EFFECT_ID_INVIS);
             return;
         }
@@ -1522,7 +1522,7 @@ void CGWorldFrame::UpdateDayNight(float deltaSec) {
         info->playerPos = player->GetPosition();
     }
 
-    if (player && (player->Fields().unitFieldFlags & UNIT_FLAGS::UNIT_FLAG_ON_TAXI) && (player->m_player->playerFlags & PLAYER_FLAGS::PLAYER_FLAG_TAXI_BENCHMARK)) {
+    if (player && (player->Fields().unitFieldFlags & UNIT_FLAGS::UNIT_FLAG_ON_TAXI) && (player->PlayerData().playerFlags & PLAYER_FLAGS::PLAYER_FLAG_TAXI_BENCHMARK)) {
         info->timeOfDay = 0;
         info->dayProgression = 0.5f;
         info->day = 0.0f;
@@ -1990,7 +1990,7 @@ void CGWorldFrame::OnWorldUpdate() {
         CGPlayer_C* activePlayer = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
 
         if (activePlayer) {
-            if (activePlayer->m_combatModeFlags & CGPlayer_C::COMBAT_MODE_FLAGS::COMBAT_MODE_FAR_SIGHT) {
+            if (activePlayer->State().m_combatMode.m_combatModeFlags & COMBAT_MODE_FLAGS::COMBAT_MODE_FAR_SIGHT) {
                 activePlayer->ToggleFarSight(nullptr);
             }
 

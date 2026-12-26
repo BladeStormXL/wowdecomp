@@ -611,7 +611,7 @@ BOOL Units::ShowRangedWeapon(Unit unit, bool sheathed, bool* rightHand) {
         if (sheathed) {
             unit.State().m_appearance->m_characterComponent->RemoveItem(ITEMSLOT_11);
         } else if (!isRightHand) {
-            Item ammo = static_cast<CGPlayer_C*>(unit.Object())->m_bag.FindItemOfClass(ITEM_CLASS_QUIVER, 0, BAG_SEARCH_BAG_SLOTS);
+            Item ammo = static_cast<CGPlayer_C*>(unit.Object())->State().m_items.m_bag.FindItemOfClass(ITEM_CLASS_QUIVER, 0, BAG_SEARCH_BAG_SLOTS);
 
             if (ammo) {
                 unit.State().m_appearance->m_characterComponent->AddItem(ITEMSLOT_11, Items::GetDisplayID(ammo), 0);

@@ -1170,7 +1170,7 @@ emoteDone:
     CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
     char translated[3000];
 
-    if (player && (player->m_player->playerFlags & PLAYER_FLAGS::PLAYER_FLAG_GM)) {
+    if (player && (player->PlayerData().playerFlags & PLAYER_FLAGS::PLAYER_FLAG_GM)) {
         language = 0;
         SStrCopy(translated, text, sizeof(translated));
     } else if (language && player) {
@@ -1213,7 +1213,7 @@ emoteDone:
         }
     }
 
-    if (type != CHAT_MSG_FILTERED && (!flags || (SStrCmp(flags, "GM", STORM_MAX_STR) && SStrCmp(flags, "DEV", STORM_MAX_STR))) && (!player || !(player->m_player->playerFlags & PLAYER_FLAGS::PLAYER_FLAG_GM)) && g_spamFilterCVar->m_intValue && type && SpamFilter(translated, false)) {
+    if (type != CHAT_MSG_FILTERED && (!flags || (SStrCmp(flags, "GM", STORM_MAX_STR) && SStrCmp(flags, "DEV", STORM_MAX_STR))) && (!player || !(player->PlayerData().playerFlags & PLAYER_FLAGS::PLAYER_FLAG_GM)) && g_spamFilterCVar->m_intValue && type && SpamFilter(translated, false)) {
         if (type == CHAT_MSG_WHISPER && senderGuid) {
             CDataStore msg;
             msg.Put(static_cast<uint32_t>(CMSG_CHAT_REPORT_FILTERED));
@@ -2822,7 +2822,7 @@ void CGChat::LogXPGain(Unit unit, int32_t amount, int32_t type, int32_t bonus, f
             return;
         }
 
-        uint32_t restState = player->m_player->restState;
+        uint32_t restState = player->PlayerData().restState;
 
         if (referAFriend) {
             restState = EXHAUSTION_REFER_A_FRIEND;
@@ -3757,7 +3757,7 @@ void CGChat::ProcessPendingChatQueue() {
 
 void CGChat::EnterWorld() {
     CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
-    CGChat::m_afk = player && (player->m_player->playerFlags & PLAYER_FLAGS::PLAYER_FLAG_AFK) ? 1 : 0;
+    CGChat::m_afk = player && (player->PlayerData().playerFlags & PLAYER_FLAGS::PLAYER_FLAG_AFK) ? 1 : 0;
     s_queueChat = 0;
     CGChat::ProcessPendingChatQueue();
 }
@@ -4073,7 +4073,7 @@ void CGChat::UpdateGuildStatus() {
 
     ChatChannel* channel = CGChat::GetChannelByChatChannelID(s_recruitmentChannelID);
 
-    if (player->m_player->playerGuildid) {
+    if (player->PlayerData().playerGuildid) {
         if (channel) {
             InternalLeaveChannel(s_recruitmentChannelName, false, true);
             FrameScript_SignalEvent(SCRIPT_EVENT_UPDATE_CHAT_WINDOWS, nullptr);
@@ -5570,7 +5570,7 @@ int32_t CGChat::OnTitleEarned(void* param, NETMESSAGE msgId, uint32_t time, CDat
 
     char name[256];
 
-    if (player->m_player->sex == UNITSEX_FEMALE) {
+    if (player->PlayerData().sex == UNITSEX_FEMALE) {
         if (strcmp(title->m_name1, "")) {
             SStrPrintf(name, sizeof(name), title->m_name1, Units::GetUnitName(player, nullptr, 1));
         } else {
@@ -5828,7 +5828,7 @@ static int32_t Script_SendChatMessage(lua_State* L) {
     }
 
     if (type == CHAT_MSG_DND) {
-        if (!(player->m_player->playerFlags & PLAYER_FLAGS::PLAYER_FLAG_DND) && !*text) {
+        if (!(player->PlayerData().playerFlags & PLAYER_FLAGS::PLAYER_FLAG_DND) && !*text) {
             text = FrameScript_GetText("DEFAULT_DND_MESSAGE", -1, GENDER_NOT_APPLICABLE);
         }
 

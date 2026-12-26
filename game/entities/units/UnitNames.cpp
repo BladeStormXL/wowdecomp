@@ -371,18 +371,18 @@ char* Units::GetUnitChosenTitle(Unit unit, char* buffer, uint32_t size, BOOL sho
         *lines = 1;
     }
 
-    if (!(unit->m_obj->m_type & TYPE_PLAYER) || !showTitle || static_cast<int32_t>(static_cast<CGPlayer_C*>(unit.Object())->m_player->playerChosenTitle) <= 0) {
+    if (!(unit->m_obj->m_type & TYPE_PLAYER) || !showTitle || static_cast<int32_t>(static_cast<CGPlayer_C*>(unit.Object())->PlayerData().playerChosenTitle) <= 0) {
         SStrCopy(buffer, Units::GetUnitName(unit, nullptr, 1), size);
         return buffer;
     }
 
-    CharTitlesRec* title = g_charTitlesDB.GetRecord(Units::GetRecordForTitle(static_cast<CGPlayer_C*>(unit.Object())->m_player->playerChosenTitle));
+    CharTitlesRec* title = g_charTitlesDB.GetRecord(Units::GetRecordForTitle(static_cast<CGPlayer_C*>(unit.Object())->PlayerData().playerChosenTitle));
 
     if (!title) {
         return buffer;
     }
 
-    uint32_t sex = Units::IsActivePlayer(unit) ? static_cast<CGPlayer_C*>(unit.Object())->m_player->sex : unit.Fields().sex;
+    uint32_t sex = Units::IsActivePlayer(unit) ? static_cast<CGPlayer_C*>(unit.Object())->PlayerData().sex : unit.Fields().sex;
     char format[400];
 
     if (sex == UNITSEX_FEMALE) {
@@ -393,7 +393,7 @@ char* Units::GetUnitChosenTitle(Unit unit, char* buffer, uint32_t size, BOOL sho
 
     SStrPrintf(buffer, size, format, Units::GetUnitName(unit, nullptr, 1));
 
-    uint8_t medal = static_cast<CGPlayer_C*>(unit.Object())->m_player->pvpMedal;
+    uint8_t medal = static_cast<CGPlayer_C*>(unit.Object())->PlayerData().pvpMedal;
 
     if (medal) {
         char token[32];

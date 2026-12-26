@@ -319,7 +319,7 @@ void CGQuestInfo::AddReward(const char* title, const uint32_t* choiceItems, cons
 
     CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
 
-    if (player && static_cast<int32_t>(player->Fields().unitFieldLevel) < static_cast<int32_t>(player->m_player->m_playerFieldMaxLevel)) {
+    if (player && static_cast<int32_t>(player->Fields().unitFieldLevel) < static_cast<int32_t>(player->PlayerData().m_playerFieldMaxLevel)) {
         CGQuestInfo::m_rewardXP = xp;
     } else {
         CGQuestInfo::m_rewardXP = 0;
@@ -636,7 +636,7 @@ BOOL CGQuestInfo::IsCompletable() {
             return 1;
         }
 
-        if (player->m_bag.GetItemTypeCount(itemId, BAG_SEARCH_BANK) < CGQuestInfo::m_questItems[i].m_required.count) {
+        if (player->State().m_items.m_bag.GetItemTypeCount(itemId, BAG_SEARCH_BANK) < CGQuestInfo::m_questItems[i].m_required.count) {
             return 0;
         }
     }
@@ -1099,7 +1099,7 @@ static int32_t Script_GetDailyQuestsCompleted(lua_State* L) {
 
     if (player) {
         for (uint32_t i = 0; i < MAX_DAILY_QUESTS; i++) {
-            if (player->m_player->m_playerFieldDailyQuests1[i]) {
+            if (player->PlayerData().m_playerFieldDailyQuests1[i]) {
                 count++;
             }
         }
@@ -1342,7 +1342,7 @@ static int32_t Script_GetRewardTitle(lua_State* L) {
         return 1;
     }
 
-    int32_t gender = player ? player->m_player->sex : UNITSEX_MALE;
+    int32_t gender = player ? player->PlayerData().sex : UNITSEX_MALE;
     char format[256];
     format[0] = 0;
 

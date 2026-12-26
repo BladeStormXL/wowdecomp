@@ -223,7 +223,7 @@ static int32_t Script_CanSignPetition(lua_State* L) {
         if (petition->m_staticType == CGPetition::STATIC_TYPE_GUILD || petition->m_staticType == CGPetition::STATIC_TYPE_ARENA) {
             CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
 
-            if ((petition->m_staticType == CGPetition::STATIC_TYPE_GUILD && player && player->m_player->playerGuildid) || static_cast<int32_t>(CGPetitionInfo::m_numPetitionNames) >= static_cast<int32_t>(petition->m_maxSignatures)) {
+            if ((petition->m_staticType == CGPetition::STATIC_TYPE_GUILD && player && player->PlayerData().playerGuildid) || static_cast<int32_t>(CGPetitionInfo::m_numPetitionNames) >= static_cast<int32_t>(petition->m_maxSignatures)) {
                 canSign = 0;
             }
         }
@@ -356,7 +356,7 @@ static int32_t Script_OfferPetition(lua_State* L) {
         return 0;
     }
 
-    if (!petition->m_staticType && static_cast<CGPlayer_C*>(target.Object())->m_player->playerGuildid) {
+    if (!petition->m_staticType && static_cast<CGPlayer_C*>(target.Object())->PlayerData().playerGuildid) {
         CGGameUI::DisplayError(ERR_ALREADY_IN_GUILD_S, Units::GetUnitName(target, nullptr, 1));
         return 0;
     }

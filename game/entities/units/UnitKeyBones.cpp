@@ -232,7 +232,7 @@ BOOL Units::ShouldSplitTorsoAnimation(Unit unit, uint32_t animId, uint32_t curre
     BOOL split = FALSE;
 
     if (unit->m_obj->m_type & TYPE_PLAYER) {
-        split = static_cast<CGPlayer_C*>(unit.Object())->m_dance != nullptr;
+        split = static_cast<CGPlayer_C*>(unit.Object())->State().m_dancing.m_dance != nullptr;
     }
 
     if (IsUpperBodyAnim(animId) && ((unit.State().m_animation.m_animFlags & UNIT_ANIM_FLAGS::UNIT_ANIM_FLAG_TURNING) || (moveFlags & (MOVEMENTFLAG_MOTION_MASK | MOVEMENTFLAG_ASCEND_DESCEND_MASK | MOVEMENTFLAG_SWIMMING_OR_FLYING_MASK)) || unit.State().m_movement->IsFalling() || (Units::GetClientStandState(unit) != UNIT_STANDING) || (IsWeaponReadyAnim(animId) && static_cast<int32_t>(unit.Fields().unitFieldMountdisplayid) > 0) || split)) {
@@ -743,7 +743,7 @@ void Units::AnimEndHandler(Unit unit, CM2Model* model, uint32_t boneId, uint32_t
 
     unit.State().m_animation.m_animFlags = (unit.State().m_animation.m_animFlags & ~(UNIT_ANIM_FLAGS::UNIT_ANIM_FLAG_UPDATE_MOUNT | UNIT_ANIM_FLAGS::UNIT_ANIM_FLAG_UPDATE_TORSO)) | UNIT_ANIM_FLAGS::UNIT_ANIM_FLAG_UPDATE_BASE;
 
-    if ((unit->m_obj->m_type & TYPE_PLAYER) && static_cast<CGPlayer_C*>(unit.Object())->m_dance) {
+    if ((unit->m_obj->m_type & TYPE_PLAYER) && static_cast<CGPlayer_C*>(unit.Object())->State().m_dancing.m_dance) {
         static_cast<CGPlayer_C*>(unit.Object())->DanceMoveAnimComplete();
         return;
     }

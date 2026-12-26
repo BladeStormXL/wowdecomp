@@ -929,7 +929,7 @@ int32_t MACRONODE::FindSpellID() {
                     CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
 
                     if (player) {
-                        bag = &player->m_bag;
+                        bag = &player->State().m_items.m_bag;
                     }
                 } else {
                     int32_t bagIndex = first.ToNumber() - 1;
@@ -941,7 +941,7 @@ int32_t MACRONODE::FindSpellID() {
                         CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
 
                         if (player) {
-                            bag = &player->m_bag;
+                            bag = &player->State().m_items.m_bag;
                         }
                     } else if (static_cast<uint32_t>(bagIndex) <= 3) {
                         CGObject_C* container = ClntObjMgrObjectPtr(GetBagAtIndex(bagIndex), TYPE_CONTAINER, __FILE__, __LINE__);
@@ -1503,7 +1503,7 @@ static int32_t Script_GetMacroItem(lua_State* L) {
     CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
 
     if (player) {
-        Item item = player->m_bag.FindItemOfType(macro->itemID, BAG_SEARCH_NONE);
+        Item item = player->State().m_items.m_bag.FindItemOfType(macro->itemID, BAG_SEARCH_NONE);
 
         if (item) {
             lua_pushstring(L, Items::GetFullItemName(item, name, sizeof(name)));

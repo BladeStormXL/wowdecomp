@@ -70,8 +70,6 @@ enum ARENA_TEAM_INFO : uint32_t {
     NUM_ARENA_TEAM_INFO_FIELDS = 7,
 };
 
-class CGPlayerLocalData;
-
 // PlayerQuestLogEntry::m_state bits: COMPLETE is reported as the "event" objective's completion,
 // FAILED makes GetQuestLogTitle report the quest as failed (-1).
 enum QUEST_LOG_ENTRY_STATE : uint32_t {
@@ -103,41 +101,6 @@ struct PlayerSkillInfo {
     uint16_t m_maxRank;
     uint16_t m_tempBonus;
     uint16_t m_permBonus;
-};
-
-class CGPlayer {
-    public:
-    PlayerQuestLogEntry* GetQuestLogEntry(uint32_t slot);
-    uint32_t GetBuybackPrice(uint32_t slot);
-    float GetRuneRegen(int32_t i) const; // (inferred)
-    uint32_t GetNoReagentCostMask(int32_t i) const; // (inferred)
-    uint32_t GetGlyphSlot(uint32_t index) const; // (inferred)
-    uint32_t GetGlyph(uint32_t index) const; // (inferred)
-    bool IsGlyphSlotEnabled(uint32_t index) const; // (inferred)
-    static uint32_t GetGlyphFieldIndex(uint32_t offset); // (inferred)
-    bool HasPvpMedal(uint32_t medal);
-    bool HasAuraVision(uint8_t vision);
-    static const int32_t NUM_REMOTE_MIRROR_FIELDS = 173;
-    static const int32_t NUM_LOCAL_MIRROR_FIELDS = 870;
-    static const uint32_t MIRROR_INDEX_NOT_FOUND = 1178;
-    static const uint32_t s_mirrorFields[NUM_REMOTE_MIRROR_FIELDS];
-    static const uint32_t s_localMirrorFields[NUM_LOCAL_MIRROR_FIELDS];
-
-    static uint32_t DescriptorToMirrorOffset(uint32_t offset, uint32_t size, int32_t local, uint32_t base);
-    static uint32_t GetSavedIndexFromDataIndex(uint32_t index, uint32_t count, int32_t local);
-    static int32_t TotalFieldsSaved();
-    static uint32_t GetDataSize();
-    static uint32_t TotalFields() {
-        return GetDataSize() / sizeof(uint32_t);
-    }
-    static int32_t TotalRemoteFieldsSaved();
-
-    CGPlayerLocalData* m_player;
-    void* m_playerMirror;
-
-    float GetDrunknessTurnValue();
-    BOOL HasZoneExplored(int32_t zone);
-    bool IsDrunk();
 };
 
 class CGPlayerData {
@@ -524,50 +487,52 @@ class CGPlayerLocalData : public CGPlayerData {
     uint32_t m_playerFieldArenaCurrency;
     uint32_t m_playerFieldMaxLevel;
     uint32_t m_playerFieldDailyQuests1 [MAX_DAILY_QUESTS];
-    private:
-    friend class CGPlayer; // (inferred)
     static constexpr int32_t NUM_RUNE_TYPES = 4;
     float m_playerRuneRegen1 [NUM_RUNE_TYPES];
     uint32_t m_playerNoReagentCost1 [NUM_SPELL_CLASSES_MASK];
     uint32_t m_playerFieldGlyphSlots1 [6];
     uint32_t m_playerFieldGlyphs1 [6];
     uint32_t m_playerGlyphsEnabled;
-    public:
     uint32_t m_playerPetSpellPower;
 };
 
-inline float CGPlayer::GetRuneRegen(int32_t i) const {
-#if defined(WOWDECOMP_ASSERTIONS)
-    constexpr int32_t NUM_RUNE_TYPES = CGPlayerLocalData::NUM_RUNE_TYPES;
-    STORM_ASSERT(i >= 0 && i < NUM_RUNE_TYPES);
-#endif
-    return this->m_player->m_playerRuneRegen1[i];
+static_assert(sizeof(CGPlayerLocalData) == CGPlayerLocalData::FIELD_ID::PLAYER_END * sizeof(uint32_t), "the fields of a player");
+
+/**
+ * The fields of a player as the server sends them, those of every unit first. Only the own character has them all: the
+ * memory of another player ends with its CGPlayerData.
+ */
+struct PlayerFields : UnitFields {
+    CGPlayerLocalData m_player;
+
+    // The words whose old value is kept beside the fields, for who watches them: those of every unit, then these. The
+    // second list is that of the own character alone.
+    static constexpr int32_t NUM_SAVED_FIELDS = 173;
+    static constexpr int32_t NUM_SAVED_LOCAL_FIELDS = 870;
+    static constexpr uint32_t NOT_SAVED = 1178;
+    static const uint32_t s_savedFields[NUM_SAVED_FIELDS];
+    static const uint32_t s_savedLocalFields[NUM_SAVED_LOCAL_FIELDS];
+
+    static uint32_t DescriptorToMirrorOffset(uint32_t offset, uint32_t size, int32_t local, uint32_t base);
+    static uint32_t GetSavedIndexFromDataIndex(uint32_t index, uint32_t count, int32_t local);
+    static int32_t TotalFieldsSaved();
+    static int32_t TotalRemoteFieldsSaved();
+    static constexpr uint32_t GetDataSize();
+    static constexpr uint32_t GetRemoteDataSize();
+    static constexpr uint32_t TotalFields();
+};
+
+static_assert(sizeof(PlayerFields) == sizeof(UnitFields) + sizeof(CGPlayerLocalData), "the fields of a player follow those of the unit");
+
+constexpr uint32_t PlayerFields::GetDataSize() {
+    return sizeof(PlayerFields);
 }
 
-inline uint32_t CGPlayer::GetNoReagentCostMask(int32_t i) const {
-    STORM_ASSERT(i >= 0 && i < NUM_SPELL_CLASSES_MASK);
-    return this->m_player->m_playerNoReagentCost1[i];
+/** The bytes of a player that is not the own character. */
+constexpr uint32_t PlayerFields::GetRemoteDataSize() {
+    return sizeof(UnitFields) + sizeof(CGPlayerData);
 }
 
-inline uint32_t CGPlayer::GetGlyphSlot(uint32_t index) const {
-    STORM_ASSERT(index < 6);
-    return this->m_player->m_playerFieldGlyphSlots1[index];
-}
-
-inline uint32_t CGPlayer::GetGlyph(uint32_t index) const {
-    STORM_ASSERT(index < 6);
-    return this->m_player->m_playerFieldGlyphs1[index];
-}
-
-inline bool CGPlayer::IsGlyphSlotEnabled(uint32_t index) const {
-    STORM_ASSERT(index < 6);
-    return (this->m_player->m_playerGlyphsEnabled & (1 << index)) != 0;
-}
-
-inline uint32_t CGPlayer::GetGlyphFieldIndex(uint32_t offset) {
-    return (offset - offsetof(CGPlayerLocalData, m_playerFieldGlyphs1)) / sizeof(uint32_t);
-}
-
-inline uint32_t CGPlayer::GetDataSize() {
-    return sizeof(CGObjectData) + sizeof(CGUnitData) + sizeof(CGPlayerLocalData);
+constexpr uint32_t PlayerFields::TotalFields() {
+    return sizeof(PlayerFields) / sizeof(uint32_t);
 }

@@ -524,7 +524,7 @@ const char* Units::GetFrameScriptText(Unit unit, const char* token, int32_t coun
     UNIT_SEX sex;
 
     if (Units::IsActivePlayer(unit)) {
-        sex = static_cast<UNIT_SEX>(static_cast<const CGPlayer_C*>(unit.Object())->m_player->sex);
+        sex = static_cast<UNIT_SEX>(static_cast<const CGPlayer_C*>(unit.Object())->PlayerData().sex);
     } else {
         sex = static_cast<UNIT_SEX>(unit.Fields().sex);
     }
@@ -534,7 +534,7 @@ const char* Units::GetFrameScriptText(Unit unit, const char* token, int32_t coun
 
 // The same text for a caller that formats it.
 const char* Units::GetFrameScriptFormat(Unit unit, const char* token, int32_t count) {
-    bool female = Units::IsActivePlayer(unit) ? static_cast<const CGPlayer_C*>(unit.Object())->m_player->sex == UNITSEX_FEMALE : unit.Fields().sex == UNITSEX_FEMALE;
+    bool female = Units::IsActivePlayer(unit) ? static_cast<const CGPlayer_C*>(unit.Object())->PlayerData().sex == UNITSEX_FEMALE : unit.Fields().sex == UNITSEX_FEMALE;
     return FrameScript_GetFormat(token, count, female ? GENDER_FEMALE : GENDER_MALE);
 }
 
@@ -558,16 +558,16 @@ bool UnitBase::IsDeadOrGhost(const CGObject_C& object) {
 
 constinit const UnitBehaviour g_unitBehaviour;
 
-void Units::Born(CGObject_C* object, const CClientObjCreate& create) {
+void Units::Born(CGObject_C* object, const CClientObjCreate& create, PlayerState* player) {
     Unit unit = Unit::Of(*object);
     unit->m_behaviour = &g_unitBehaviour;
 
     // What the client keeps of the unit lives in boxes of its entity, which frees them once the destructor of the object
     // is done. Their addresses never change. A unit without entity frees them itself.
-    UnitState* state = new UnitState();
+    UnitState* state = player ? player : new UnitState();
     state->m_power.m_predictedHealth = unit.Fields().unitFieldHealth;
     unit->m_state = state;
-    AttachObjectBox(*unit, Ecs::BOX_UNIT, state);
+    AttachObjectBox(*unit, player ? Ecs::BOX_PLAYER : Ecs::BOX_UNIT, state);
 
     state->m_movement = new CMovement_C(create.move.status.position, create.move.status.facing, unit->m_obj->m_guid, unit);
     AttachObjectBox(*unit, Ecs::BOX_MOVEMENT, state->m_movement);
@@ -1252,7 +1252,12 @@ void Units::Dying(Unit unit) {
         delete state->m_appearance;
         delete state->m_facing;
         delete state->m_movement;
-        delete state;
+
+        if (unit->m_typeId == ID_PLAYER) {
+            delete static_cast<PlayerState*>(state);
+        } else {
+            delete state;
+        }
     }
 }
 

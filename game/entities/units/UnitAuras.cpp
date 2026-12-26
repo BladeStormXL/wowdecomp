@@ -749,7 +749,7 @@ void Units::AuraVisionUpdated(Unit unit, uint8_t vision) {
 
         STORM_ASSERT(player);
 
-        if (static_cast<uint8_t>(requiredAuraVisionBitmask) & player->m_player->m_auraVision) {
+        if (static_cast<uint8_t>(requiredAuraVisionBitmask) & player->PlayerData().m_auraVision) {
             Units::AddAuraEffect(unit, i, &spell);
         } else {
             Units::RemoveAuraEffect(unit, i, &spell);
@@ -809,7 +809,7 @@ void Units::AddAuraEffect(Unit unit, uint32_t index, const SpellRec* spell) {
         if (mask) {
             CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
 
-            if (!player || !(static_cast<uint8_t>(mask) & player->m_player->m_auraVision)) {
+            if (!player || !(static_cast<uint8_t>(mask) & player->PlayerData().m_auraVision)) {
                 return;
             }
         }

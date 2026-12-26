@@ -328,7 +328,7 @@ void UnitBase::PreAnimate(CGObject_C& object, CGWorldFrame* worldFrame) {
     if (CGGameUI::m_lockedTarget == unit->m_obj->m_guid) {
         CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
 
-        if (player && ((player->m_combatModeFlags & CGPlayer_C::COMBAT_MODE_FLAGS::COMBAT_MODE_AUTO_COMBAT) || player->State().m_fight.m_combat.m_attacking.m_guid) && Units::CanAttack(player, unit)) {
+        if (player && ((player->State().m_combatMode.m_combatModeFlags & COMBAT_MODE_FLAGS::COMBAT_MODE_AUTO_COMBAT) || player->State().m_fight.m_combat.m_attacking.m_guid) && Units::CanAttack(player, unit)) {
             uint32_t flashTime = s_attackFlashTime;
             unit.State().m_clientFlags |= UNIT_CLIENT_FLAGS::UNIT_CLIENT_FLAG_ATTACK_TARGET_HIGHLIGHT;
 
@@ -511,7 +511,7 @@ void UnitBase::PreAnimate(CGObject_C& object, CGWorldFrame* worldFrame) {
     Units::RotateWheels(unit);
     unit.State().m_animation.m_animFlags &= ~UNIT_ANIM_FLAGS::UNIT_ANIM_FLAG_TURNING;
 
-    if (!(unit.State().m_movement->m_flags & MOVEMENTFLAG_LOCOMOTION_MASK) && (unit->m_obj->m_guid != ClntObjMgrGetActivePlayer() || !static_cast<CGPlayer_C*>(unit.Object())->m_lootTarget.m_guid) && (Units::GetClientStandState(unit) == UNIT_STANDING)) {
+    if (!(unit.State().m_movement->m_flags & MOVEMENTFLAG_LOCOMOTION_MASK) && (unit->m_obj->m_guid != ClntObjMgrGetActivePlayer() || !static_cast<CGPlayer_C*>(unit.Object())->State().m_looting.m_lootTarget.m_guid) && (Units::GetClientStandState(unit) == UNIT_STANDING)) {
         if (turn > 0.00001f) {
             unit.State().m_animation.m_animFlags |= UNIT_ANIM_FLAGS::UNIT_ANIM_FLAG_TURNING_LEFT;
         } else if (turn < -0.00001f) {

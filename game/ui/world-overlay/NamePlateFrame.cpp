@@ -176,7 +176,7 @@ static int32_t GetAdjustedLevel(CGPlayer_C* player, Unit unit) {
         return level;
     }
 
-    if (!player->m_player->inebriation && !player->m_player->playerFakeInebriation) {
+    if (!player->PlayerData().inebriation && !player->PlayerData().playerFakeInebriation) {
         return level;
     }
 

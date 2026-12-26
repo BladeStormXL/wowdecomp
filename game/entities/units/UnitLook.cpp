@@ -537,7 +537,7 @@ uint32_t Units::GetVoiceSex(Unit unit) {
     }
 
     if (unit->m_obj->m_type & TYPE_PLAYER) {
-        return static_cast<const CGPlayer_C*>(unit.Object())->m_player->sex;
+        return static_cast<const CGPlayer_C*>(unit.Object())->PlayerData().sex;
     }
 
     return unit.Fields().sex;
@@ -705,11 +705,11 @@ static CharacterPreferences PreferencesOf(const CGPlayer_C& player) {
     preferences.m_raceID = player.Fields().raceID;
     preferences.m_sexID = player.Fields().sex;
     preferences.m_classId = player.Fields().classId;
-    preferences.m_skinID = player.m_player->skinID;
-    preferences.m_faceId = player.m_player->faceID;
-    preferences.m_hairStyleId = player.m_player->hairStyleID;
-    preferences.m_hairColorId = player.m_player->hairColorID;
-    preferences.m_facialHairId = player.m_player->facialHairStyleID;
+    preferences.m_skinID = player.PlayerData().skinID;
+    preferences.m_faceId = player.PlayerData().faceID;
+    preferences.m_hairStyleId = player.PlayerData().hairStyleID;
+    preferences.m_hairColorId = player.PlayerData().hairColorID;
+    preferences.m_facialHairId = player.PlayerData().facialHairStyleID;
     return preferences;
 }
 
@@ -759,11 +759,11 @@ int32_t Units::InitializeExtendedDisplay(Unit unit, CGPlayer_C* player, BOOL has
     data.preferences.m_classId = unit.Fields().classId;
 
     if (player) {
-        data.preferences.m_skinID = player->m_player->skinID;
-        data.preferences.m_faceId = player->m_player->faceID;
-        data.preferences.m_hairStyleId = player->m_player->hairStyleID;
-        data.preferences.m_hairColorId = player->m_player->hairColorID;
-        data.preferences.m_facialHairId = player->m_player->facialHairStyleID;
+        data.preferences.m_skinID = player->PlayerData().skinID;
+        data.preferences.m_faceId = player->PlayerData().faceID;
+        data.preferences.m_hairStyleId = player->PlayerData().hairStyleID;
+        data.preferences.m_hairColorId = player->PlayerData().hairColorID;
+        data.preferences.m_facialHairId = player->PlayerData().facialHairStyleID;
     } else {
         const bool dressed = data.SetCreature(*unit.State().m_appearance->m_displayInfoExtra);
 

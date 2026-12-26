@@ -314,7 +314,7 @@ void CGReputationInfo::SetWatchedFaction(int32_t faction) {
     int32_t index = rec ? rec->m_reputationIndex : -1;
     CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
 
-    if (player && index != player->m_player->m_playerFieldWatchedFactionIndex) {
+    if (player && index != player->PlayerData().m_playerFieldWatchedFactionIndex) {
         CDataStore msg;
         msg.Put(static_cast<uint32_t>(CMSG_SET_WATCHED_FACTION));
         msg.Put(static_cast<uint32_t>(index));
@@ -327,7 +327,7 @@ static BOOL IsPlayerWatchingFaction(int32_t faction) {
     FactionRec* rec = g_factionDB.GetRecord(faction);
     int32_t index = rec ? rec->m_reputationIndex : -1;
     CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
-    return player && player->m_player->m_playerFieldWatchedFactionIndex == index;
+    return player && player->PlayerData().m_playerFieldWatchedFactionIndex == index;
 }
 
 static bool FactionHasReputationForPlayer(const FactionRec* faction) {
@@ -1252,7 +1252,7 @@ static int32_t Script_GetWatchedFactionInfo(lua_State* L) {
     int32_t faction = 0;
 
     if (player) {
-        uint32_t index = player->m_player->m_playerFieldWatchedFactionIndex;
+        uint32_t index = player->PlayerData().m_playerFieldWatchedFactionIndex;
         faction = index >= MAX_REPUTATION_FACTIONS ? 0 : CGReputationInfo::m_factionStandings[index].m_factionId;
         rec = g_factionDB.GetRecord(faction);
     }
