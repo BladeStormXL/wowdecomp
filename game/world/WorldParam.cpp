@@ -1,4 +1,5 @@
 #include "game/world/WorldParam.h"
+#include "engine/models/DetailLevels.h"
 #include "engine/models/ModelFileParticles.h"
 #include "engine/console/ConsoleVar.h"
 #include "engine/graphics/device/CGxDevice.h"
@@ -719,6 +720,7 @@ void CWorldParam::Initialize() {
     SkyDraw::Register();
     GrassDraw::Register();
     WaterDraw::Register();
+    DetailLevels::Register();
     CWorldParam::cvar_modernModels = CVar::Register("modernModels", "Shows the models that the newer maps and buildings name by number, from the next map loaded on", CVAR_FLAGS::CVAR_ARCHIVE, "1", nullptr, CATEGORY_GRAPHICS, false, nullptr, false);
     CWorldParam::cvar_modernPlayerLamp = CVar::Register("modernPlayerLamp", "Where the programs of the newer client draw the map, the character of the player carries a light, as in that client (0-1). There is none with MaxLights 1", CVAR_FLAGS::CVAR_ARCHIVE, "1", nullptr, CATEGORY_GRAPHICS, false, nullptr, false);
     CWorldParam::cvar_modernStockModels = CVar::Register("modernStockModels", "Where the programs of the newer client draw the map, has them draw the models of the stock files too (0-1)", CVAR_FLAGS::CVAR_ARCHIVE, "1", nullptr, CATEGORY_GRAPHICS, false, nullptr, false);

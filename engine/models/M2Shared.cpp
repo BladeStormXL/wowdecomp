@@ -23,6 +23,7 @@
 #include "engine/models/ModelDraws.h"
 #include "engine/models/ModelGeometry.h"
 #include "engine/models/ModelKeysLoad.h"
+#include "engine/models/ModelLevels.h"
 #include "engine/models/ModelMaterials.h"
 #include "engine/models/ModelSkeletonFile.h"
 #include "engine/models/data/ModelData.h"
@@ -45,6 +46,11 @@ static void FreeCancelledKeys(CAsyncObject* object) {
 }
 
 uint32_t CM2Shared::AddRef() {
+    if (this->m_whole != this) {
+        this->m_whole->AddRef();
+        return ++this->m_refCount;
+    }
+
     if (!this->m_refCount && this->m_cache) {
         if (this->m_freePrev) {
             *this->m_freePrev = this->m_freeNext;
@@ -113,7 +119,8 @@ ModelMaterials& CM2Shared::GetMaterials() {
 
 void CM2Shared::MakeDraws() {
     if (!this->m_draws) {
-        this->m_draws = MakeModelDraws(*this->m_model, *this->m_skin, this->m_fileName);
+        // The log has it once for a file: its levels are drawn alike.
+        this->m_draws = MakeModelDraws(*this->m_model, *this->m_skin, this->m_whole == this ? this->m_fileName : nullptr);
     }
 }
 
@@ -169,6 +176,7 @@ int32_t CM2Shared::FinishLoadingSkinProfile() {
     }
 
     this->m_billboardBoneCount = this->m_model->skeleton->drivenBones;
+    this->m_levels.resize(LowerLevelCount(*this->m_model));
     this->m_loadState = ModelLoadState::Ready;
 
     this->m_flags |= SHARED_FLAGS::FLAG_SKIN_LOADED;
@@ -429,9 +437,21 @@ int32_t CM2Shared::Load(SFileImpl* file, int32_t flags, CAaBox* boundingBox) {
 }
 
 void CM2Shared::FollowOtherBones() {
+    if (this->m_whole != this) {
+        this->m_whole->FollowOtherBones();
+        return;
+    }
+
     if (!this->m_followsOtherBones) {
         this->m_followsOtherBones = true;
         this->m_fileSurfaces.reset();
+
+        for (const ModelLevel& level : this->m_levels) {
+            if (level.file) {
+                level.file->m_followsOtherBones = true;
+                level.file->m_fileSurfaces.reset();
+            }
+        }
     }
 }
 
@@ -453,6 +473,7 @@ CM2Shared::~CM2Shared() {
     STORM_ASSERT(!m_freeNext);
 
     this->CancelAllDeferredSequences();
+    this->CancelLevels();
 
     if (this->m_asyncObject && !AsyncFile::Cancel(this->m_asyncObject, FreeCancelledLoad)) {
         // A thread still parses the file: the load goes at the end of that read.
@@ -473,7 +494,7 @@ CM2Shared::~CM2Shared() {
         this->m_updateLink.Unlink();
     }
 
-    if (this->m_textures) {
+    if (this->m_textures && this->m_whole == this) {
         for (uint32_t i = 0; i < this->m_textureCount; i++) {
             if (this->m_textures[i]) {
                 HandleClose(reinterpret_cast<HOBJECT>(this->m_textures[i]));
@@ -551,6 +572,10 @@ void CM2Shared::LowPrioritySequenceFailedCallback(void* param) {
 }
 
 ModelKeysState CM2Shared::GetKeysState(uint32_t sequence) const {
+    if (this->m_whole != this) {
+        return this->m_whole->GetKeysState(sequence);
+    }
+
     if (sequence >= this->m_keysStates.size()) {
         return ModelKeysState::Refused;
     }
@@ -604,6 +629,11 @@ bool CM2Shared::FindKeysFile(uint32_t index, std::string& fileName) const {
 
 CM2SequenceLoad* CM2Shared::LoadLowPrioritySequence(uint16_t sequenceIndex) {
     JOBS_ASSERT_SERIAL();
+
+    if (this->m_whole != this) {
+        return this->m_whole->LoadLowPrioritySequence(sequenceIndex);
+    }
+
     STORM_ASSERT(this->m_loadState == ModelLoadState::Ready);
     STORM_ASSERT(this->GetKeysState(sequenceIndex) == ModelKeysState::Apart);
 
@@ -694,6 +724,13 @@ std::span<const HTEXTURE> CM2Shared::GetTextures() const {
 
 void CM2Shared::Release() {
     STORM_ASSERT((int) m_refCount > 0);
+
+    if (this->m_whole != this) {
+        this->m_refCount--;
+        // It may end the file, and the level with it.
+        this->m_whole->Release();
+        return;
+    }
 
     if (this->m_refCount-- != 1) {
         return;

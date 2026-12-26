@@ -270,6 +270,16 @@ class CMapObjGroup {
     uint32_t vertexMax;
     TSExplicitList<CMapObjOccluder, offsetof(CMapObjOccluder, m_link)> m_occluderList;
     TSLink<CMapObjGroup> asyncLoadLink;
+    /**
+     * The lower levels of detail of a group of a newer building, from level 1 on: null until one is asked for. They are only drawn, in the
+     * picture and in the maps of the shadows. This group stays, whatever is drawn: what collides, is clicked, lights and stands in it is its
+     * own. One that is loaded and has no vertex was refused.
+     */
+    std::vector<std::unique_ptr<CMapObjGroup>> levels;
+    /// Of a lower level: the group it belongs to. Else null.
+    const CMapObjGroup* whole = nullptr;
+    /// Of a lower level: all its textures were there once, and it can be drawn. It holds them from then on.
+    bool hasTextures = false;
 
     CMapObjGroup();
     ~CMapObjGroup();
@@ -350,6 +360,10 @@ class CMapObjGroup {
     static void Destroy();
     static void AsyncPostloadCallback(void* arg);
     void Attach(std::unique_ptr<BuildingGroup> read);
+    /// The same for a lower level, which has nothing of its own but what is drawn.
+    void AttachLevel(std::unique_ptr<BuildingGroup> read);
+    /// What the batches of the group say of how it is drawn.
+    void AttachBatches();
     static void ParseCallback(void* arg);
     void CancelLoad();
 

@@ -812,8 +812,11 @@ struct ModelExtras {
     };
     struct Level {
         uint16_t unknown0;
+        /// Of the levels, the whole model too.
         uint16_t count;
-        float unknown4;
+        /// The triangles for a square yard of the whole model: counted again on some thirty files.
+        float density;
+        /// By the level, the last for those past it: the emitters of the bones with the flag 0x10000 moved left by this stop.
         uint8_t particleBoneLevel[4];
         uint32_t unknownC;
     };

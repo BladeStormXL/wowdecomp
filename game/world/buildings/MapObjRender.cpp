@@ -1851,8 +1851,9 @@ void CMapObj::RenderMapObjGroupsColor(CMapObjGroup** groups, uint32_t count, C44
     g_theGxDevicePtr->RsPop();
 }
 
-void CMapObj::RenderGroup(int32_t groupIndex, C44Matrix& matrix, TSExplicitList<CWFrustum, offsetof(CWFrustum, link)>* frustumList) {
-    CMapObjGroup* group = this->GetGroup(groupIndex, 0);
+void CMapObj::RenderGroup(int32_t groupIndex, uint32_t level, C44Matrix& matrix, TSExplicitList<CWFrustum, offsetof(CWFrustum, link)>* frustumList) {
+    CMapObjGroup* const whole = this->GetGroup(groupIndex, 0);
+    CMapObjGroup* const group = this->GetGroupLevel(whole, level);
     DebugLog("%s %s", this->wmoName, group->groupName);
 
     // A group whose file was refused is empty: there is nothing to draw, and no buffer to make for it.
@@ -1896,9 +1897,9 @@ void CMapObj::RenderGroup(int32_t groupIndex, C44Matrix& matrix, TSExplicitList<
     if (CWorld::enables & Enables::Enable_Portals) {
 #ifdef WOWDECOMP_DEBUG_FEATURES
         // Debug feature: drawn at the end of the frame so later geometry does not paint over the planes.
-        this->DebugDeferPortals(group);
+        this->DebugDeferPortals(whole);
 #else
-        this->RenderPortals(group);
+        this->RenderPortals(whole);
 #endif
     }
 }

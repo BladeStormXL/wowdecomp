@@ -1257,6 +1257,7 @@ CAaBox CM2Model::GetSplitBodyBoundingBox(uint32_t boneId) {
 }
 
 void CM2Model::UnoptimizeVisibleGeometry() {
+    this->m_joinsVisible = false;
     M2ModelOptGeo* optGeo = this->m_optGeo;
 
     if (!optGeo) {
@@ -2192,7 +2193,7 @@ void CM2Model::AnimateParts() {
     }
 
     const ModelData& data = this->m_shared->Model();
-    const TrackReader tracks(this->m_shared->m_sequenceKeys, this->m_loops, data.skeleton->globalLoops.size(), this->m_uint90 != 0);
+    const TrackReader tracks(this->m_shared->SequenceKeys(), this->m_loops, data.skeleton->globalLoops.size(), this->m_uint90 != 0);
     CM2Model* parent = this->m_attachParent;
 
     if (parent) {
@@ -3094,6 +3095,7 @@ void CM2Model::OptimizeVisibleGeometry() {
     }
 
     this->UnoptimizeVisibleGeometry();
+    this->m_joinsVisible = true;
     this->m_runtimeFlags &= ~M2_FLAGS::M2_UNKNOWN_10;
 
     const ModelDraws& draws = this->m_shared->GetDraws();
@@ -3255,7 +3257,7 @@ uint32_t CM2Model::GetNumBatches() {
 
 void CM2Model::AnimateParticlesMT() {
     const ModelData& data = this->m_shared->Model();
-    const TrackReader tracks(this->m_shared->m_sequenceKeys, this->m_loops, data.skeleton->globalLoops.size(), this->m_uint90 != 0);
+    const TrackReader tracks(this->m_shared->SequenceKeys(), this->m_loops, data.skeleton->globalLoops.size(), this->m_uint90 != 0);
 
     for (uint32_t i = 0; this->m_particleEmitters && i < data.emitters.size(); i++) {
         const ModelEmitter& emitterData = data.emitters[i];
@@ -3265,7 +3267,7 @@ void CM2Model::AnimateParticlesMT() {
 
         tracks.Follow(emitterData.visible, bone, particle->m_visibilityTrack, uint8_t{ 1 });
 
-        particle->m_emitting = particle->m_visibilityTrack.m_currentValue && (emitter->m_flags & CParticleEmitter2::RUNTIME_FLAGS::USER_ENABLED);
+        particle->m_emitting = particle->m_visibilityTrack.m_currentValue && !this->IsMuted(emitterData) && (emitter->m_flags & CParticleEmitter2::RUNTIME_FLAGS::USER_ENABLED);
         particle->m_active = particle->m_emitting || emitter->HasLiveParticles();
         this->m_runtimeFlags |= static_cast<uint32_t>(particle->m_active) << M2_BITS::M2_BIT_HAS_ACTIVE_PARTICLES;
 
@@ -3289,7 +3291,7 @@ void CM2Model::AnimateParticlesMT() {
 void CM2Model::AnimateTextureTransformsMT() {
     static const C3Vector center(0.5f, 0.5f, 0.0f);
     const ModelData& data = this->m_shared->Model();
-    const TrackReader tracks(this->m_shared->m_sequenceKeys, this->m_loops, data.skeleton->globalLoops.size(), this->m_uint90 != 0);
+    const TrackReader tracks(this->m_shared->SequenceKeys(), this->m_loops, data.skeleton->globalLoops.size(), this->m_uint90 != 0);
 
     for (uint32_t i = 0; i < data.textureTransforms.size(); i++) {
         C44Matrix* matrix = &this->m_textureMatrices[i];
@@ -3436,7 +3438,7 @@ void CM2Model::SetWorldTransform(const C3Vector& position, float rotation, float
 }
 
 BOOL CM2Model::HasDeferredSequence(uint16_t boneIndex, bool primary) {
-    TSList<CM2SequenceLoad>& loads = this->m_shared->m_sequenceLoads;
+    TSList<CM2SequenceLoad>& loads = this->m_shared->Whole().m_sequenceLoads;
 
     for (CM2SequenceLoad* load = loads.Head(); !loads.IsEnd(load); load = loads.RawNext(load)) {
         for (CM2SequencePlayBack* playback = load->m_playbacks.Head(); !load->m_playbacks.IsEnd(playback); playback = load->m_playbacks.RawNext(playback)) {
@@ -3496,7 +3498,7 @@ void CM2Model::TakeBonesOfBody(uint32_t delta) {
     }
 
     for (const CM2Model* other = body.m_attachList; other != this; other = other->m_attachNext) {
-        if (other->IsExtraModel() && other->m_shared == this->m_shared && other->m_frameStamp == this->m_scene->m_frameStamp) {
+        if (other->IsExtraModel() && &other->m_shared->Whole() == &this->m_shared->Whole() && other->m_frameStamp == this->m_scene->m_frameStamp) {
             this->m_bonePlace = other->m_bonePlace;
             return;
         }
@@ -3512,7 +3514,7 @@ void CM2Model::AnimateMTSimple(const C44Matrix* view, const C3Vector& diffuse, c
 
     const ModelData& data = this->m_shared->Model();
     const SkeletonData& skeleton = *data.skeleton;
-    const TrackReader tracks(this->m_shared->m_sequenceKeys, this->m_loops, skeleton.globalLoops.size(), this->m_uint90 != 0);
+    const TrackReader tracks(this->m_shared->SequenceKeys(), this->m_loops, skeleton.globalLoops.size(), this->m_uint90 != 0);
     CM2Model* parent = this->m_attachParent;
 
     if (parent) {
@@ -3835,7 +3837,7 @@ void CM2Model::AnimateMT(const C44Matrix* view, const C3Vector& diffuse, const C
 
     const ModelData& data = this->m_shared->Model();
     const SkeletonData& skeleton = *data.skeleton;
-    const TrackReader tracks(this->m_shared->m_sequenceKeys, this->m_loops, skeleton.globalLoops.size(), this->m_uint90 != 0);
+    const TrackReader tracks(this->m_shared->SequenceKeys(), this->m_loops, skeleton.globalLoops.size(), this->m_uint90 != 0);
     const TrackReader skeletonTracks(*this->m_shared->m_skeletonKeys, this->m_loops, skeleton.globalLoops.size(), this->m_uint90 != 0);
     const ModelBones& bones = skeleton.bones;
     const uint32_t boneCount = bones.Count();
@@ -4338,7 +4340,7 @@ void CM2Model::AnimateParticleEmitter(uint32_t index) {
 
     float rate = 0.0f;
     const ModelData& data = this->m_shared->Model();
-    const TrackReader tracks(this->m_shared->m_sequenceKeys, this->m_loops, data.skeleton->globalLoops.size(), this->m_uint90 != 0);
+    const TrackReader tracks(this->m_shared->SequenceKeys(), this->m_loops, data.skeleton->globalLoops.size(), this->m_uint90 != 0);
     const ModelEmitter& emitterData = data.emitters[index];
     CParticleEmitter2* emitter = this->m_particleEmitters[index];
     M2ModelParticle* particle = &this->m_particles[index];
@@ -4350,7 +4352,7 @@ void CM2Model::AnimateParticleEmitter(uint32_t index) {
             emitter->m_flags &= ~CParticleEmitter2::RUNTIME_FLAGS::DATA_EMITTING;
         }
     } else if (particle->m_visibilityTrack.m_currentValue && particle->m_emissionRateTrack.m_currentValue > 0.0f) {
-        if (!particle->m_burstFired) {
+        if (!particle->m_burstFired && !this->IsMuted(emitterData)) {
             emitter->m_flags |= CParticleEmitter2::RUNTIME_FLAGS::BURST_PENDING;
         }
 
@@ -4840,7 +4842,7 @@ void CM2Model::AnimateSM() {
     this->m_alpha = this->m_baseAlpha * this->m_fadeAlpha;
 
     const ModelData& data = this->m_shared->Model();
-    const TrackReader tracks(this->m_shared->m_sequenceKeys, this->m_loops, data.skeleton->globalLoops.size(), this->m_uint90 != 0);
+    const TrackReader tracks(this->m_shared->SequenceKeys(), this->m_loops, data.skeleton->globalLoops.size(), this->m_uint90 != 0);
 
     for (uint32_t i = 0; i < data.colors.size(); i++) {
         tracks.Follow(data.colors[i].alpha, *this->m_bones, this->m_colors[i].m_alphaTrack, 1.0f);
@@ -4890,7 +4892,7 @@ void CM2Model::SetBoneSequenceDeferred(uint16_t sequenceIndex, uint16_t boneInde
         uint16_t index = sequenceIndex;
 
         while (true) {
-            TSList<CM2SequenceLoad>& loads = this->m_shared->m_sequenceLoads;
+            TSList<CM2SequenceLoad>& loads = this->m_shared->Whole().m_sequenceLoads;
 
             for (CM2SequenceLoad* load = loads.Head(); !loads.IsEnd(load); load = loads.RawNext(load)) {
                 if (load->m_sequenceIndex != index) {
@@ -4946,9 +4948,9 @@ found:
 }
 
 void CM2Model::CancelAllDeferredSequences() {
-    TSList<CM2SequenceLoad>& loads = this->m_shared->m_sequenceLoads;
+    TSList<CM2SequenceLoad>& loads = this->m_shared->Whole().m_sequenceLoads;
 
-    if (!(this->m_shared->m_flags & CM2Shared::SHARED_FLAGS::FLAG_SEQUENCE_CALLBACK)) {
+    if (!(this->m_shared->Whole().m_flags & CM2Shared::SHARED_FLAGS::FLAG_SEQUENCE_CALLBACK)) {
         for (CM2SequenceLoad* load = loads.Head(); !loads.IsEnd(load); load = loads.RawNext(load)) {
             CM2SequencePlayBack* playback = load->m_playbacks.Head();
 
@@ -4972,9 +4974,9 @@ void CM2Model::CancelAllDeferredSequences() {
 }
 
 void CM2Model::CancelDeferredSequences(uint16_t boneIndex, bool primary) {
-    TSList<CM2SequenceLoad>& loads = this->m_shared->m_sequenceLoads;
+    TSList<CM2SequenceLoad>& loads = this->m_shared->Whole().m_sequenceLoads;
 
-    if (!(this->m_shared->m_flags & CM2Shared::SHARED_FLAGS::FLAG_SEQUENCE_CALLBACK)) {
+    if (!(this->m_shared->Whole().m_flags & CM2Shared::SHARED_FLAGS::FLAG_SEQUENCE_CALLBACK)) {
         for (CM2SequenceLoad* load = loads.Head(); !loads.IsEnd(load); load = loads.RawNext(load)) {
             CM2SequencePlayBack* playback = load->m_playbacks.Head();
 
@@ -6391,7 +6393,7 @@ CM2Model::SHADOW_CASTER CM2Model::PrepareShadowCaster() {
 
     const ModelData& data = this->m_shared->Model();
     // Of a track that changes, one key alone is not enough.
-    const TrackReader tracks(this->m_shared->m_sequenceKeys, this->m_loops, data.skeleton->globalLoops.size(), true);
+    const TrackReader tracks(this->m_shared->SequenceKeys(), this->m_loops, data.skeleton->globalLoops.size(), true);
 
     for (const ModelColor& color : data.colors) {
         if (tracks.Moves(color.alpha)) {

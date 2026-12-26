@@ -243,11 +243,11 @@ std::unique_ptr<const ModelDraws> MakeModelDraws(const ModelData& model, const M
         }
     }
 
-    if (!leftOut.empty()) {
+    if (name && !leftOut.empty()) {
         CGxDevice::Log("Model: %s: %u of %u batches have no program of the game, and are drawn only where the programs of the player's files draw the model: %s", name, static_cast<uint32_t>(std::ranges::count(draws->leftOut, true)), static_cast<uint32_t>(draws->leftOut.size()), leftOut.c_str());
     }
 
-    if (!groupsOnly.empty()) {
+    if (name && !groupsOnly.empty()) {
         CGxDevice::Log("Model: %s: %u of %u batches are drawn by the programs of the game in groups only, not while the model fades: %s", name, groupsOnlyCount, static_cast<uint32_t>(draws->leftOut.size()), groupsOnly.c_str());
     }
 
