@@ -66,6 +66,20 @@ struct ModelPart {
     bool bearsLamp = false;
 };
 
+/**
+ * ModelPart::culling for a decal: the faces of its box that are turned away from the eye stay, those an eye inside the box sees too. A model
+ * that is mirrored turns them over.
+ *
+ * @param ofPlace  the determinant of the matrix from the decal to the view
+ * @param ofView   that of the way from the world to the view
+ */
+constexpr uint32_t CullingOfDecal(float ofPlace, float ofView) {
+    constexpr uint32_t OF_THE_BACK = 1;
+    constexpr uint32_t OF_THE_FRONT = 2;
+    const bool isMirrored = (ofPlace < 0.0f) != (ofView < 0.0f);
+    return isMirrored ? OF_THE_BACK : OF_THE_FRONT;
+}
+
 /** The draws of the newer models of a pass. */
 struct ModelView {
     /// The one the buildings of the view were given, with its fogs: the renderer has the rest of it from them.

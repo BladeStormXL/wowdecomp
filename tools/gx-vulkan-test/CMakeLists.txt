@@ -10,6 +10,7 @@ add_executable(GxVulkanTest EXCLUDE_FROM_ALL
     Bending.cpp
     Blends.cpp
     Buildings.cpp
+    Decals.cpp
     GamePipelines.cpp
     Ground.cpp
     Layouts.cpp
@@ -44,6 +45,7 @@ add_executable(GxVulkanTest EXCLUDE_FROM_ALL
     ${GX_VULKAN}/TranslatedPrograms.cpp
     ${GX_VULKAN}/TranslationMarker.cpp
     ${GX_VULKAN}/Releases.cpp
+    ${GX_VULKAN}/Models.cpp
     ${GX_VULKAN}/ParticleStyles.cpp
     ${GX_VULKAN}/PipelineList.cpp
     ${GX_VULKAN}/Pipelines.cpp

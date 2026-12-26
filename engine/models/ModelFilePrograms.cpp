@@ -671,14 +671,6 @@ void NoteShort(uint32_t parts, const ModelCounts* counts) {
     }
 }
 
-/// The culling that leaves the faces of the box of a decal that are turned away from the eye: a model that is mirrored turns them over.
-uint32_t CullingOfDecal(const C44Matrix& toView) {
-    constexpr uint32_t OF_THE_FRONT = 2;
-    constexpr uint32_t OF_THE_BACK = 1;
-    const bool isMirrored = (toView.Determinant() < 0.0f) != (s_toView.Determinant() < 0.0f);
-    return isMirrored ? OF_THE_BACK : OF_THE_FRONT;
-}
-
 void MakeParts(WorldRenderer& world, ModelRenderer& renderer, std::span<const M2Element> elements, std::span<const uint32_t> order, PassOf pass) {
     const M2Element* before = nullptr;
     ModelFileSurfaces* fileBefore = nullptr;
@@ -764,7 +756,7 @@ void MakeParts(WorldRenderer& world, ModelRenderer& renderer, std::span<const M2
 
             if (isDecal) {
                 part.decal = batch.decal.get();
-                part.culling = CullingOfDecal(model.m_boneMatrices[batch.bone]);
+                part.culling = CullingOfDecal(model.m_boneMatrices[batch.bone].Determinant(), s_toView.Determinant());
                 part.depthTest = false;
             }
 

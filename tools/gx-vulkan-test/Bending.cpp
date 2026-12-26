@@ -161,6 +161,22 @@ Pixels Noise() {
     return pixels;
 }
 
+/// What the particle shows: a drop, or a glass that is flat.
+Pixels Form(bool isBump) {
+    Pixels texels(TEXTURE_SIDE * TEXTURE_SIDE);
+
+    for (uint32_t i = 0; i < texels.size(); i++) {
+        constexpr float MIDDLE = TEXTURE_SIDE / 2.0f;
+        const float across = (static_cast<float>(i % TEXTURE_SIDE) + 0.5f - MIDDLE) / MIDDLE;
+        const float down = (static_cast<float>(i / TEXTURE_SIDE) + 0.5f - MIDDLE) / MIDDLE;
+        const float form = isBump ? std::max(1.0f - across * across - down * down, 0.0f) : 1.0f;
+        const uint32_t number = static_cast<uint32_t>(form * 255.0f + 0.5f);
+        texels[i] = number | number << 8 | number << 16 | 0xFF000000;
+    }
+
+    return texels;
+}
+
 /** A scene, a particle before it, and what bends it. */
 class Glass {
     public:
@@ -190,11 +206,13 @@ class Glass {
         bump.usage = VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT;
         this->m_bump = test.context.CreateImage(bump);
         this->m_bumpSlot = test.bindless.AddImage(this->m_bump.view);
+        this->m_flat = test.context.CreateImage(bump);
+        this->m_flatSlot = test.bindless.AddImage(this->m_flat.view);
+        this->Upload(this->m_flat, Form(false), VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT, VK_ACCESS_2_SHADER_SAMPLED_READ_BIT, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
         SamplerDesc sampler;
         sampler.wrapU = sampler.wrapV = VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE;
         Modern::SceneFrame& frame = this->m_picture.frame;
         frame.frame.layerSampler = frame.frame.clampSampler = frame.clampUSampler = frame.clampVSampler = frame.clampBothSampler = frame.nearestSampler = test.bindless.Sampler(sampler);
-        frame.frame.width = frame.frame.height = SIDE;
         frame.black = Bindless::BLACK_SLOT;
         frame.viewDepth = this->m_awaySlot;
         // The edges of the picture are as far to the side as the place is along the view.
@@ -202,20 +220,15 @@ class Glass {
         frame.frame.viewToClip.m[10] = frame.frame.viewToClip.m[11] = 1.0f;
         frame.frame.viewToClip.m[14] = -NEAR_CLIP;
         frame.frame.viewToClip.m[15] = 0.0f;
-        BendingScene& to = this->m_picture.scene;
-        to.targets = { VK_FORMAT_B8G8R8A8_UNORM, test.depth.format };
-        to.width = to.height = SIDE;
-        // As every draw of the client: up is up, and half a pixel off.
-        constexpr float WHOLE = static_cast<float>(SIDE);
-        to.viewport = { 0.5f, WHOLE + 0.5f, WHOLE, -WHOLE, 0.0f, 1.0f };
-        to.scissor.extent = { SIDE, SIDE };
+        this->m_picture.scene.targets = { VK_FORMAT_B8G8R8A8_UNORM, test.depth.format };
+        this->SetSize(SIDE);
 
         for (uint32_t i = 0; i < this->m_corners.size(); i++) {
             constexpr std::array<uint32_t, 6> ORDER = { 0, 1, 2, 2, 1, 3 };
             const uint32_t corner = ORDER[i];
             const float across = corner & 1 ? 1.0f : 0.0f;
             const float down = corner & 2 ? 1.0f : 0.0f;
-            constexpr float HALF = PARTICLE_AWAY * (LAST - FIRST) / WHOLE;
+            constexpr float HALF = PARTICLE_AWAY * (LAST - FIRST) / static_cast<float>(SIDE);
             Modern::BendVertex& vertex = this->m_corners[i];
             vertex = { { (across * 2.0f - 1.0f) * HALF, (1.0f - down * 2.0f) * HALF, PARTICLE_AWAY }, { 1.0f, 1.0f, 1.0f, 1.0f }, { across, down }, { across, down }, { across, down }, {} };
         }
@@ -230,15 +243,38 @@ class Glass {
         this->m_test.frames.Finish();
         this->m_pass.Destroy();
         this->m_test.bindless.RemoveImage(this->m_bumpSlot);
+        this->m_test.bindless.RemoveImage(this->m_flatSlot);
         this->m_test.bindless.RemoveImage(this->m_awaySlot);
         this->m_test.context.DestroyImage(this->m_scene);
         this->m_test.context.DestroyImage(this->m_bump);
+        this->m_test.context.DestroyImage(this->m_flat);
         this->m_test.context.DestroyImage(this->m_away);
         this->m_test.context.DestroyBuffer(this->m_readback);
     }
 
     Glass(const Glass&) = delete;
     Glass& operator=(const Glass&) = delete;
+
+    /// The scene is the upper left corner of the picture, SIDE at most.
+    void SetSize(uint32_t side) {
+        BendingScene& to = this->m_picture.scene;
+        this->m_picture.frame.frame.width = this->m_picture.frame.frame.height = to.width = to.height = side;
+        // As every draw of the client: up is up, and half a pixel off.
+        const float whole = static_cast<float>(side);
+        to.viewport = { 0.5f, whole + 0.5f, whole, -whole, 0.0f, 1.0f };
+        to.scissor.extent = { side, side };
+    }
+
+    /// The same particle in two parts, a triangle each, one flat and one a drop. The first is the upper left one.
+    void SetTwo(bool isFirstFlat) {
+        for (uint32_t i = 0; i < this->m_two.size(); i++) {
+            this->m_two[i] = { i * 3, 3, { (i == 0) == isFirstFlat ? this->m_flatSlot : this->m_bumpSlot, true, true } };
+        }
+
+        this->m_picture.draws = this->m_two;
+    }
+
+    void SetOne() { this->m_picture.draws = { &this->m_draw, 1 }; }
 
     void Upload(Image& image, const Pixels& pixels, VkPipelineStageFlags2 stage, VkAccessFlags2 access, VkImageLayout layout) {
         const VkCommandBuffer commands = this->m_test.frames.Commands();
@@ -256,19 +292,8 @@ class Glass {
 
     /// The form of the glass, and how far away everything solid is.
     void Fill(bool isBump, float away) {
-        Pixels texels(TEXTURE_SIDE * TEXTURE_SIDE);
-
-        for (uint32_t i = 0; i < texels.size(); i++) {
-            constexpr float MIDDLE = TEXTURE_SIDE / 2.0f;
-            const float across = (static_cast<float>(i % TEXTURE_SIDE) + 0.5f - MIDDLE) / MIDDLE;
-            const float down = (static_cast<float>(i / TEXTURE_SIDE) + 0.5f - MIDDLE) / MIDDLE;
-            const float form = isBump ? std::max(1.0f - across * across - down * down, 0.0f) : 1.0f;
-            const uint32_t number = static_cast<uint32_t>(form * 255.0f + 0.5f);
-            texels[i] = number | number << 8 | number << 16 | 0xFF000000;
-        }
-
         constexpr VkImageLayout READ = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
-        this->Upload(this->m_bump, texels, VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT, VK_ACCESS_2_SHADER_SAMPLED_READ_BIT, READ);
+        this->Upload(this->m_bump, Form(isBump), VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT, VK_ACCESS_2_SHADER_SAMPLED_READ_BIT, READ);
         uint32_t number;
         memcpy(&number, &away, sizeof(number));
         this->Upload(this->m_away, Pixels(SIDE * SIDE, number), VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT, VK_ACCESS_2_SHADER_SAMPLED_READ_BIT, READ);
@@ -356,8 +381,12 @@ class Glass {
     Image m_scene;
     Image m_away;
     Image m_bump;
+    /// Always a flat one.
+    Image m_flat;
+    std::array<BendingDraw, 2> m_two;
     uint32_t m_awaySlot = 0;
     uint32_t m_bumpSlot = 0;
+    uint32_t m_flatSlot = 0;
     Buffer m_readback;
 };
 
@@ -365,7 +394,10 @@ class Glass {
 /// stays where the glass is not.
 ///
 /// @param least  how far at the mean, in pixels
-bool IsBent(const Pixels& result, double least) {
+/// @param side   of the scene, in the upper left corner of the picture
+bool IsBent(const Pixels& result, double least, uint32_t side = SIDE) {
+    const uint32_t first = side / 4;
+    const uint32_t last = side - side / 4;
     const Pixels scene = Ramp();
     // How far the two colours are from where they were, in pixels: left and right, above and below.
     std::array<double, 2> across = {};
@@ -382,14 +414,14 @@ bool IsBent(const Pixels& result, double least) {
         }
 
         // The half pixel of the viewport lets the glass reach one further.
-        if (x < FIRST || x > LAST || y < FIRST || y > LAST) {
+        if (x < first || x > last || y < first || y > last) {
             others++;
             continue;
         }
 
         moved++;
-        across[x > SIDE / 2] += (static_cast<double>(result[i] & 0xFF) - static_cast<double>(scene[i] & 0xFF)) / 2.0;
-        down[y > SIDE / 2] += (static_cast<double>(result[i] >> 8 & 0xFF) - static_cast<double>(scene[i] >> 8 & 0xFF)) / 2.0;
+        across[x > side / 2] += (static_cast<double>(result[i] & 0xFF) - static_cast<double>(scene[i] & 0xFF)) / 2.0;
+        down[y > side / 2] += (static_cast<double>(result[i] >> 8 & 0xFF) - static_cast<double>(scene[i] >> 8 & 0xFF)) / 2.0;
     }
 
     const double most = std::max(moved, 1u) / 2.0;
@@ -411,6 +443,36 @@ void CheckSteps(Glass& glass, double least) {
     Expect(glass.Bend(noise) == noise && glass.m_wasReady, "one behind a solid thing bends nothing");
     glass.Fill(true, BEHIND);
     Expect(glass.Wait({}, { false }) == BendingPass::State::Ready && IsBent(glass.Bend(Ramp(), {}, { false }), least), "without the picture of the depth it is held by the depth buffer, and bends as well");
+}
+
+/// How many pixels are not those of the ramp, in the upper left half of the picture and in the other one.
+std::array<uint32_t, 2> MovedInHalves(const Pixels& result) {
+    const Pixels scene = Ramp();
+    std::array<uint32_t, 2> moved = {};
+
+    for (uint32_t i = 0; i < result.size(); i++) {
+        // Nothing is said of what lies between the two.
+        const int32_t past = static_cast<int32_t>(i % SIDE + i / SIDE) - static_cast<int32_t>(SIDE);
+        moved[past > 0] += result[i] != scene[i] && std::abs(past) > 6;
+    }
+
+    return moved;
+}
+
+void CheckSizeAndTextures(Glass& glass, double least) {
+    constexpr uint32_t SMALLER = SIDE / 2;
+    glass.SetSize(SMALLER);
+    const bool isSmallerBent = IsBent(glass.Bend(Ramp()), least / 2.0, SMALLER);
+    const uint64_t bytes = glass.m_pass.Bytes();
+    glass.SetSize(SIDE);
+    Expect(isSmallerBent && bytes == SMALLER * SMALLER * 6 && IsBent(glass.Bend(Ramp()), least) && glass.m_pass.Bytes() == SIDE * SIDE * 6, "a scene of another size has pictures of its size, and is bent as a whole one");
+    glass.SetTwo(true);
+    const std::array<uint32_t, 2> after = MovedInHalves(glass.Bend(Ramp()));
+    glass.SetTwo(false);
+    const std::array<uint32_t, 2> before = MovedInHalves(glass.Bend(Ramp()));
+    glass.SetOne();
+    printf("  %u and %u pixels moved, then %u and %u\n", after[0], after[1], before[0], before[1]);
+    Expect(!after[0] && after[1] > 200 && before[0] > 200 && !before[1], "two particles in one view have a texture each");
 }
 
 void CheckMemory(Test& test, Glass& glass, double least) {
@@ -469,6 +531,7 @@ void CheckBending(Test& test, const char* folder) {
     if (isMade) {
         Glass glass(test, files);
         CheckSteps(glass, OF_THESE);
+        CheckSizeAndTextures(glass, OF_THESE);
         CheckMemory(test, glass, OF_THESE);
     }
 

@@ -70,6 +70,8 @@ void CheckBuildings(Test& test, const char* folder);
 void CheckGrass(Test& test, const char* folder);
 /// Bending.cpp: the particles that bend the scene, by small programs and by those of a player's files. It leaves other targets.
 void CheckBending(Test& test, const char* folder);
+/// Decals.cpp: a sheet that is laid on what is behind it, by small programs and by those of a player's files. It leaves other targets.
+void CheckDecals(Test& test, const char* folder);
 /// Smoothing.cpp: the smoothing of the edges of a picture, by small programs and by those of a player's files.
 void CheckSmoothing(Test& test, const char* folder);
 /// WaterPlaces.cpp: where the programs of the water read the pictures of the screen. It leaves other targets.
