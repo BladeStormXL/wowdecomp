@@ -586,6 +586,12 @@ int main(int argc, char** argv) {
     }
 
     {
+        const uint32_t failed = RunBendingChecks();
+        printf("checks on the particles that bend: %u wrong\n", failed);
+        wrong += failed;
+    }
+
+    {
         const uint32_t failed = RunSmoothingChecks();
         printf("checks on the smoothing: %u wrong\n", failed);
         wrong += failed;
@@ -630,6 +636,10 @@ int main(int argc, char** argv) {
             const uint32_t failedWater = RunWaterFolderChecks(arguments.folder, Validator(arguments.validatorDll));
             printf("checks on the water's programs of the folder: %u wrong\n", failedWater);
             wrong += failedWater;
+
+            const uint32_t failedBending = RunBendingFolderChecks(arguments.folder, Validator(arguments.validatorDll));
+            printf("checks on the programs of the folder that bend: %u wrong\n", failedBending);
+            wrong += failedBending;
 
             const uint32_t failedSmoothing = RunSmoothingFolderChecks(arguments.folder, Validator(arguments.validatorDll));
             printf("checks on the smoothing's programs of the folder: %u wrong\n", failedSmoothing);

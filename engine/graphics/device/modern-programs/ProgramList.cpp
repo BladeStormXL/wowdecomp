@@ -7,6 +7,7 @@
 #include <tuple>
 #include <unordered_set>
 #include <vector>
+#include "engine/graphics/device/modern-programs/Bending.h"
 #include "engine/graphics/device/modern-programs/Building.h"
 #include "engine/graphics/device/modern-programs/EdgeSmoothing.h"
 #include "engine/graphics/device/modern-programs/Grass.h"
@@ -202,6 +203,7 @@ static_assert(FieldCount<SkySettings>() == 8 && FieldCount<SkyInputs>() == 9 && 
 static_assert(FieldCount<GrassSettings>() == 8 && FieldCount<GrassWays>() == 3 && FieldCount<GrassLampInputs>() == 5);
 static_assert(FieldCount<WaterSettings>() == 4 && FieldCount<WaterHas>() == 2);
 static_assert(FieldCount<SmoothingSettings>() == 4);
+static_assert(FieldCount<BendSettings>() == 1 && FieldCount<BendHas>() == 3);
 
 // A switch that leaves a value out is an error here, whatever the warnings of the build are.
 #pragma clang diagnostic push
@@ -713,6 +715,20 @@ void WalkSmoothing(Gathering& to) {
     }
 }
 
+/// The particles that bend what is behind them: every setting against what a caller has.
+void WalkBending(Gathering& to) {
+    for (uint32_t refraction = 0; refraction <= 2; refraction++) {
+        for (uint32_t bits = 0; bits < 1u << 3; bits++) {
+            const BendChoice choice = ChooseBending({ refraction }, { Bit(bits, 0), Bit(bits, 1), Bit(bits, 2) });
+
+            if (choice.drawn) {
+                to.Add(choice.heights, Bones::None);
+                to.Add(choice.apply, Bones::None);
+            }
+        }
+    }
+}
+
 // ---------------------------------------------------------------------------------------------------------------
 // The lists
 // ---------------------------------------------------------------------------------------------------------------
@@ -760,6 +776,7 @@ class Lists {
         WalkGrass(this->m_gathering);
         WalkWater(this->m_gathering);
         WalkSmoothing(this->m_gathering);
+        WalkBending(this->m_gathering);
     }
 
     /// It stays where it is and as it is.
