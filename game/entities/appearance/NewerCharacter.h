@@ -39,6 +39,8 @@ struct NewerCharacter {
         /// CharacterTexture::type.
         uint32_t type = 0;
         HTEXTURE texture = nullptr;
+        /// As the look of an item names it; empty for a choice.
+        std::string path;
     };
 
     /// A model of an item that is laid at a point of the body.
@@ -89,6 +91,12 @@ struct NewerCharacter {
     std::vector<Piece> nextPieces;
     /// What its cape gives the body, until the body has it.
     std::vector<Picture> nextCape;
+    /// The newer look each item was put on with, which stays when ItemLooks has another one since; null for a 3.3.5 look.
+    std::shared_ptr<const ItemLook> wornLooks[NUM_ITEM_SLOT];
+    /// ItemLooks::Revision when `wornLooks` were last looked at.
+    uint32_t looksRevision = 0;
+    /// Whether a slot may have models of a 3.3.5 look on the body.
+    bool hasStock[NUM_ITEM_SLOT] = {};
     /// The glow of each item: a row of ItemVisuals.
     int32_t visuals[NUM_ITEM_SLOT] = {};
     /// The list of choices `look` was taken with, and the one the character shows whole: CharacterChoices::RevisionOf.

@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstdint>
+#include <memory>
 #include <string>
 #include <vector>
 #include "game/data/tables/CharacterLooks.h"
@@ -32,6 +33,8 @@ struct ItemModel {
     /// False for a file made for another race, taken because the wearer has none.
     bool isOfRace = true;
     std::vector<CharacterExtraTexture> textures;
+
+    bool operator==(const ItemModel&) const = default;
 };
 
 /// The look of an item on one wearer.
@@ -44,6 +47,8 @@ struct ItemLook {
     std::vector<ItemModel> models;
     /// Of a look without a model: what it gives the body itself. The cloth of a cape.
     std::vector<CharacterExtraTexture> textures;
+
+    bool operator==(const ItemLook&) const = default;
 };
 
 namespace ItemLooks {
@@ -60,10 +65,13 @@ void Load();
  */
 const ItemLook* Of(uint32_t displayId, uint32_t raceId, uint32_t sexId, uint32_t classId);
 
+/** The same, for who keeps it. What it says stays, whatever GiveUp is told of since. */
+std::shared_ptr<const ItemLook> Share(uint32_t displayId, uint32_t raceId, uint32_t sexId, uint32_t classId);
+
 /** A file that is there cannot be read: the looks that have it are taken as if it were missing. False: known already. */
 bool GiveUp(const std::string& path);
 
-/** Whether GiveUp was told of a file. */
-bool IsGivenUp(const char* path);
+/** Another number each time looks that were given may be others now. */
+uint32_t Revision();
 
 } // namespace ItemLooks

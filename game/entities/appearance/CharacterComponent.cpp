@@ -3216,7 +3216,16 @@ bool CCharacterComponent::FindWorn(uint32_t displayId, WornItem& item) const {
     const CharacterPreferences& who = this->m_data.preferences;
     item = {};
 
-    if (const ItemLook* look = this->m_newer ? ItemLooks::Of(displayId, who.m_raceID, who.m_sexID, who.m_classId) : nullptr) {
+    const ItemLook* look = nullptr;
+
+    if (this->m_newer && displayId) {
+        // Of what it wears, the look it was put on with.
+        const auto worn = std::ranges::find(this->m_itemDisplayID, displayId);
+        const size_t slot = static_cast<size_t>(worn - std::begin(this->m_itemDisplayID));
+        look = slot < ITEMSLOT_11 ? this->m_newer->wornLooks[slot].get() : ItemLooks::Of(displayId, who.m_raceID, who.m_sexID, who.m_classId);
+    }
+
+    if (look) {
         item.displayId = displayId;
         item.flags = look->row->flags;
         item.look = look;
@@ -3568,6 +3577,9 @@ void CCharacterComponent::RemoveItem(ITEM_SLOT itemSlot) {
 
     if (isNewer) {
         this->ChangeWorn();
+    } else if (this->m_newer && this->m_data.model2->IsLoaded(0, 0)) {
+        // They go right below. Those of a body that is not read yet go with its next look.
+        this->m_newer->hasStock[itemSlot] = false;
     }
 
     switch (itemSlot) {

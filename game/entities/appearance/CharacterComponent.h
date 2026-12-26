@@ -289,8 +289,16 @@ class CCharacterComponent {
     void FindLostTexture(uint32_t displayId, COMPONENT_SECTIONS section, HTEXTURECACHE texture);
     /** Has what a newer body wears taken again at the next GoOnNewer. */
     void ChangeWorn();
-    /** Puts on again all a newer body wears: a file of it cannot be read. */
-    void WearAgain();
+    /**
+     * Puts on again what a newer body wears of which the look is no longer the one it was put on with: a file of it cannot be read.
+     *
+     * @return    false when nothing it wears has another look
+     */
+    bool WearAgain();
+    /** The newer look of an item on this body, which has a newer model. */
+    std::shared_ptr<const ItemLook> LookOf(uint32_t displayId) const;
+    /** Takes what an item paints off every part of the body. */
+    void FreeLayersOf(uint32_t displayId);
     /** Has the models and the textures of the newer looks read, for DressNewer. */
     void ChooseWorn();
     /** Gives a newer body the models and the textures ChooseWorn had read. */

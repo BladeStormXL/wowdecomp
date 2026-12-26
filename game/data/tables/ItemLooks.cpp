@@ -58,7 +58,8 @@ struct HashKey {
 };
 
 /// The looks that were asked for; null for one that is worn as the 3.3.5 file has it.
-std::unordered_map<Key, std::unique_ptr<const ItemLook>, HashKey> s_looks;
+std::unordered_map<Key, std::shared_ptr<const ItemLook>, HashKey> s_looks;
+uint32_t s_revision = 0;
 
 /// The path of a file, or an empty text when no archive holds it.
 std::string PathOf(uint32_t file) {
@@ -311,6 +312,7 @@ void FollowItems() {
 
 void ItemLooks::Load() {
     s_looks.clear();
+    s_revision++;
     s_damaged.clear();
     RowLists::List(g_itemBodyTextureTable, s_bodyTexturesByDisplay, [](const ItemBodyTextureRow& row) { return row.displayId; });
     RowLists::List(g_itemModelTextureTable, s_modelTexturesByDisplay, [](const ItemModelTextureRow& row) { return row.displayId; });
@@ -325,31 +327,51 @@ void ItemLooks::Load() {
     ConsoleWriteA("Items: %u looks are read from the newer file, and %u looks of the 3.3.5 file lead to one of them", DEFAULT_COLOR, static_cast<uint32_t>(g_itemDisplayTable.Rows().size()), static_cast<uint32_t>(std::ranges::count_if(s_displayByStock, [](const auto& one) { return one.second != 0; })));
 }
 
-const ItemLook* ItemLooks::Of(uint32_t displayId, uint32_t raceId, uint32_t sexId, uint32_t classId) {
+namespace {
+
+/// The look of an item on a wearer. Null: nothing newer is known of the item.
+const std::shared_ptr<const ItemLook>* Find(uint32_t displayId, const Wearer& wearer) {
     if (!displayId || g_itemDisplayTable.Rows().empty()) {
         return nullptr;
     }
 
-    const Wearer wearer = { raceId, sexId, classId };
-    const auto [known, isNew] = s_looks.try_emplace(Key{ displayId, (raceId & 0xFFFF) << 16 | (sexId & 0xFF) << 8 | (classId & 0xFF) });
+    const Key key = { displayId, (wearer.raceId & 0xFFFF) << 16 | (wearer.sexId & 0xFF) << 8 | (wearer.classId & 0xFF) };
 
-    if (isNew) {
-        const auto now = RowLists::Of(s_displayByStock, displayId);
-        const uint32_t newerId = now.empty() ? displayId : now[0].second;
-
-        if (const ItemDisplayRow* row = newerId ? g_itemDisplayTable.Find(newerId) : nullptr) {
-            bool whole = true;
-            std::unique_ptr<ItemLook> look = Join(*row, wearer, whole);
-            const bool shows = !look->models.empty() || !look->textures.empty() || std::ranges::any_of(look->sections, [](const std::string& path) { return !path.empty(); }) || std::ranges::any_of(row->groups, [](int32_t group) { return group != 0; });
-
-            // Of a look with a hole, the 3.3.5 one is worn when there is one.
-            if ((whole && shows) || !StockShows(displayId)) {
-                known->second = std::move(look);
-            }
-        }
+    if (const auto known = s_looks.find(key); known != s_looks.end()) {
+        return &known->second;
     }
 
-    return known->second.get();
+    const auto now = RowLists::Of(s_displayByStock, displayId);
+    const uint32_t newerId = now.empty() ? displayId : now[0].second;
+    const ItemDisplayRow* row = newerId ? g_itemDisplayTable.Find(newerId) : nullptr;
+
+    // Not kept: the ids a server may send have no end.
+    if (!row) {
+        return nullptr;
+    }
+
+    bool whole = true;
+    std::shared_ptr<const ItemLook> look = Join(*row, wearer, whole);
+    const bool shows = !look->models.empty() || !look->textures.empty() || std::ranges::any_of(look->sections, [](const std::string& path) { return !path.empty(); }) || std::ranges::any_of(row->groups, [](int32_t group) { return group != 0; });
+
+    // Of a look with a hole, the 3.3.5 one is worn when there is one.
+    if (!(whole && shows) && StockShows(displayId)) {
+        look = nullptr;
+    }
+
+    return &s_looks.emplace(key, std::move(look)).first->second;
+}
+
+} // namespace
+
+const ItemLook* ItemLooks::Of(uint32_t displayId, uint32_t raceId, uint32_t sexId, uint32_t classId) {
+    const std::shared_ptr<const ItemLook>* look = Find(displayId, { raceId, sexId, classId });
+    return look ? look->get() : nullptr;
+}
+
+std::shared_ptr<const ItemLook> ItemLooks::Share(uint32_t displayId, uint32_t raceId, uint32_t sexId, uint32_t classId) {
+    const std::shared_ptr<const ItemLook>* look = Find(displayId, { raceId, sexId, classId });
+    return look ? *look : nullptr;
 }
 
 bool ItemLooks::GiveUp(const std::string& path) {
@@ -359,9 +381,10 @@ bool ItemLooks::GiveUp(const std::string& path) {
 
     ConsoleWriteA("Items: %s cannot be read: what has it is worn as the 3.3.5 file has it", WARNING_COLOR, path.c_str());
     s_looks.clear();
+    s_revision++;
     return true;
 }
 
-bool ItemLooks::IsGivenUp(const char* path) {
-    return !s_damaged.empty() && s_damaged.contains(path);
+uint32_t ItemLooks::Revision() {
+    return s_revision;
 }
