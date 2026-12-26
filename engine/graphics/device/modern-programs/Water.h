@@ -119,8 +119,8 @@ constexpr uint32_t LIQUID_NUMBERS = 18;
 struct WaterLiquid {
     LiquidKind kind = LiquidKind::River;
     /// The first numbers of the row, as the table has them. Read: 0 and 1 the size and the turn in degrees of the two
-    /// wide layers of waves, 2 the size of the depth pair, 3 and 5 the size and the turn of the third matrix, 10 the
-    /// foam at the banks, 13 and 14 the strength of the waves. The others are not read: 16 is a speed
+    /// wide layers of waves, 2 the size of the depth pair, 3 and 5 the size and the turn of the third matrix, or 3, 4 and 8
+    /// as WaterValues::twoSizes says, 10 the foam at the banks, 13 and 14 the strength of the waves. The others are not read: 16 is a speed
     /// by the name of a row that has it.
     /// One that is no number is taken as its value here.
     std::array<float, LIQUID_NUMBERS> numbers = { 1.0f, 0.0f, 1.0f, 1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 1.0f, 0.0f, 0.0f, 0.0f };
@@ -130,6 +130,9 @@ struct WaterLiquid {
     float flowSpeed = 0.0f;
 };
 
+/// The speed of both layers with WaterValues::twoSizes: a yard a second for a size of 1.
+constexpr float WAVE_SPEED = 1.0f / 533.33333f;
+
 /// What is chosen or guessed and is no setting. Each is marked.
 struct WaterValues {
     /// A guess: how fast the two wide layers of waves slide, each against the other when both are above 0, in repeats
@@ -138,6 +141,10 @@ struct WaterValues {
     /// yard a second.
     float firstSpeed = 0.001f;
     float secondSpeed = 0.001f;
+    /// The two layers have each its size, numbers 4 and 3 of the row, and the fine waves are 32 times number 8 finer. Measured on a film of a
+    /// sea with WAVE_SPEED for both: repeats of 27 and 67 yards that slide against each other by 0.4 and by 1 yard a second. A guess for any
+    /// other liquid. Not set: both layers have the size of number 3, their fine waves too.
+    bool twoSizes = false;
     /// A guess: tiles a second for a flow speed of 1: both layers, and the foam with them, glide along the flow direction.
     float flowScale = 1.0f / 533.33333f;
     /// Chosen: how strong the glint of the sun is, times WaterLight::glint. No number of the row fits it. At a half the water is as bright as that

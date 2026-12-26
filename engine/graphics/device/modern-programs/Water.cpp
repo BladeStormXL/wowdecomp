@@ -30,6 +30,8 @@ constexpr double CELL = 1600.0 / 3.0 / 128.0;
 constexpr float COORDINATES_A_YARD = 0.06f;
 /// The foam reads the coordinates of the first layer this many times finer.
 constexpr double FOAM_FINER = 228.0;
+/// And the fine waves those of the wide ones, times their share.
+constexpr double WAVES_FINER = 32.0;
 /// What the program from above raises a colour to in linear light.
 constexpr float RAISED_TO = 2.2f;
 constexpr float LEAST_GLINT_POWER = 1.0f;
@@ -39,7 +41,11 @@ constexpr uint32_t WIDE_SIZE = 0;
 constexpr uint32_t WIDE_TURN = 1;
 constexpr uint32_t DEPTH_SIZE = 2;
 constexpr uint32_t THIRD_SIZE = 3;
+/// Of the two layers, with WaterValues::twoSizes.
+constexpr uint32_t SECOND_SIZE = 3;
+constexpr uint32_t FIRST_SIZE = 4;
 constexpr uint32_t THIRD_TURN = 5;
+constexpr uint32_t FINE_SHARE = 8;
 constexpr uint32_t FOAM = 10;
 constexpr uint32_t WAVES_SECOND = 13;
 constexpr uint32_t WAVES = 14;
@@ -164,12 +170,12 @@ float Unraised(float number) {
     return std::pow(std::max(number, 0.0f), 1.0f / RAISED_TO);
 }
 
-/// The least number of repeats of the layers that is a whole number of repeats of the foam too, 0 when none is near.
-double WholeWithFoam(double repeat) {
+/// The least number of repeats that is a whole number of the repeats of something this many times finer too, 0 when none is near.
+double WholeWith(double repeat, double finer) {
     for (uint32_t count = 1; repeat > 0.0 && count <= 64; count++) {
-        const double foam = count * repeat * FOAM_FINER;
+        const double fine = count * finer;
 
-        if (std::abs(foam - std::round(foam)) < 1e-6) {
+        if (std::abs(fine - std::round(fine)) < 1e-5) {
             return count * repeat;
         }
     }
@@ -355,19 +361,24 @@ bool FillWaterVertex(const SceneFrame& frame, const WaterView& view, const Water
     block.cutPlane = { view.cutPlane[0], view.cutPlane[1], view.cutPlane[2], view.cutPlane[3] };
 
     const auto number = [&](uint32_t i) { return NumberOr(liquid.numbers[i], WaterLiquid{}.numbers[i]); };
-    const float thirdSize = number(THIRD_SIZE);
+    // The foam reads the first layer before the third matrix. So the size of the first layer is in the third, which leaves the foam its
+    // own, and the second layer has what is between the two sizes.
+    const bool twoSizes = values.twoSizes && number(FIRST_SIZE) > 0.0f && number(SECOND_SIZE) > 0.0f;
+    const float thirdSize = number(twoSizes ? FIRST_SIZE : THIRD_SIZE);
+    const float thirdTurn = twoSizes ? 0.0f : number(THIRD_TURN);
+    const float fineShare = twoSizes ? number(FINE_SHARE) : thirdSize;
     Turned(number(WIDE_SIZE), number(WIDE_TURN), block.first);
-    Turned(number(WIDE_SIZE), number(WIDE_TURN), block.second);
+    Turned(twoSizes ? number(WIDE_SIZE) * number(SECOND_SIZE) / thirdSize : number(WIDE_SIZE), number(WIDE_TURN), block.second);
     block.depth[0] = { 1.0f, 0.0f, 0.0f, 0.0f };
     block.depth[1] = { 0.0f, number(DEPTH_SIZE), 0.0f, 0.0f };
     block.depth[3] = { 0.0f, 0.0f, 0.0f, 1.0f };
-    Turned(thirdSize, number(THIRD_TURN), block.third);
+    Turned(thirdSize, thirdTurn, block.third);
 
     // The shifts go through the third matrix: one repeat of it is 1 / its size, and only a turn of whole quarters keeps
     // a repeat whole. Then the shift is brought back to one repeat, and never grows with the time.
-    const double repeat = thirdSize > 0.0f && WholeQuarters(number(THIRD_TURN)) ? 1.0 / static_cast<double>(thirdSize) : 0.0;
+    const double repeat = thirdSize > 0.0f && WholeQuarters(thirdTurn) ? WholeWith(1.0 / static_cast<double>(thirdSize), WAVES_FINER * static_cast<double>(fineShare)) : 0.0;
     const auto shift = [&](float speed) {
-        const double moved = static_cast<double>(NumberOr(speed, 0.0f)) * moment.time;
+        const double moved = static_cast<double>(NumberOr(speed, 0.0f)) * moment.time / (twoSizes ? static_cast<double>(thirdSize) : 1.0);
         return static_cast<float>(repeat > 0.0 ? Part(moved / repeat) * repeat : std::isfinite(moved) ? moved + 0.0 : 0.0);
     };
 
@@ -375,7 +386,7 @@ bool FillWaterVertex(const SceneFrame& frame, const WaterView& view, const Water
     const double foamTime = std::isfinite(moment.time) ? std::fmod(moment.time, std::numbers::pi) : 0.0;
     // The program adds the first shift and takes the second away, and reads the second layer mirrored: the same sign
     // would move both the same way, as one sheet. So the second is turned, and two speeds above 0 slide against each other.
-    block.moment = { static_cast<float>(foamTime), shift(values.firstSpeed), shift(-values.secondSpeed), thirdSize };
+    block.moment = { static_cast<float>(foamTime), shift(values.firstSpeed), shift(-values.secondSpeed), fineShare };
 
     // A guess: the flow carries both layers, and the foam with the first, along its direction.
     const double flowed = static_cast<double>(NumberOr(liquid.flowSpeed, 0.0f)) * static_cast<double>(NumberOr(values.flowScale, 0.0f)) * moment.time;
@@ -385,7 +396,7 @@ bool FillWaterVertex(const SceneFrame& frame, const WaterView& view, const Water
         const double x = flowed * std::cos(direction);
         const double y = flowed * std::sin(direction);
         // Brought back to one repeat as the shifts are, a repeat that is whole for the foam as well.
-        const double whole = WholeWithFoam(repeat);
+        const double whole = WholeWith(repeat, repeat * FOAM_FINER);
         const auto held = [&](double moved) { return static_cast<float>(whole > 0.0 ? Part(moved / whole) * whole : moved); };
         // A pattern glides by what its coordinates lose. The second layer reads the ground mirrored.
         block.first[3] = { held(-(x * block.first[0].x + y * block.first[1].x)), held(-(x * block.first[0].y + y * block.first[1].y)), 0.0f, 1.0f };

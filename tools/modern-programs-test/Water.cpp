@@ -403,6 +403,36 @@ void CheckVertexBlock() {
     Expect(RowIsNear(standing, 0, 0, 1, 0, 0) && RowIsNear(standing, 1, -1, 0, 0, 0) && RowIs(standing, 2, 0, 0, 1, 0) && RowIs(standing, 3, -10, -20, -30, 1), "a turned building around the eye");
     Expect(RowIsNear(standing, 4, -1, 0, 0, 0) && RowIsNear(standing, 5, 0, 0, -1, 0) && RowIsNear(standing, 6, 0, 1, 0, 0), "a turned building to the view");
 
+    // A size for each layer. What the program makes of the block: a place, through the matrix of the layer, moved, through the third.
+    WaterLiquid sea = liquid;
+    sea.numbers[0] = 1.0f;
+    sea.numbers[1] = 0.0f;
+    sea.numbers[3] = 1.0f;
+    sea.numbers[4] = 2.5f;
+    sea.numbers[5] = 90.0f;
+    sea.numbers[8] = 0.25f;
+    WaterValues two;
+    two.twoSizes = true;
+    two.firstSpeed = two.secondSpeed = WAVE_SPEED;
+    Bytes waves(WATER_VERTEX_BLOCK_BYTES);
+    const auto wavesAt = [&](double time) { FillWaterVertex(frame, view, place, sea, two, { time }, waves); };
+    // Repeats of the wave picture for the whole side of a tile, and those a second, of the fine waves.
+    const auto fineSize = [&](uint32_t layer) { return 32.0f * FloatAt(waves, 33, 3) * FloatAt(waves, layer, 0) * FloatAt(waves, 29, 0); };
+    wavesAt(1.0);
+    Expect(Near(fineSize(17), 20.0f) && Near(fineSize(21), 8.0f), "a sea repeats its fine waves every 27 and 67 yards");
+    Expect(Near(FloatAt(waves, 17, 0), 1.0f), "and its foam keeps its size");
+    const float slide = 32.0f * FloatAt(waves, 33, 3) * FloatAt(waves, 29, 0) * FloatAt(waves, 33, 1);
+    Expect(Near(slide, 0.015f), "both slide by 0.015 repeat a second");
+    const float held = FloatAt(waves, 33, 1);
+    wavesAt(1.0 + 1.0e3 * 533.33333);
+    Expect(std::abs(FloatAt(waves, 33, 1) - held) < 2.0e-3f && FloatAt(waves, 33, 1) < 0.4f, "and come back after a whole number of repeats");
+    sea.numbers[8] = 0.2f;
+    wavesAt(0.0);
+    Expect(Near(FloatAt(waves, 33, 3), 0.2f), "the share of the fine waves is that of the row");
+    sea.numbers[4] = 0.0f;
+    wavesAt(1.0);
+    Expect(RowIsNear(waves, 29, 0, 1, 0, 0) && FloatAt(waves, 33, 3) == 1.0f, "without a second size both have one");
+
     // The third matrix turned a quarter.
     WaterLiquid quarter = liquid;
     quarter.numbers[5] = 90.0f;
