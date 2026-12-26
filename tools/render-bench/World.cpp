@@ -52,7 +52,6 @@
 #include "game/world/shadows/ProjectTex.h"
 #include "game/world/shadows/ShadowMaps.h"
 #include "game/world/time/FrameTime.h"
-#include "game/world/visibility/ScreenFogDraw.h"
 #include "game/world/time/GameTime.h"
 #include "game/world/weather/MapWeather.h"
 #include "game/world/map/CMap.h"
@@ -806,7 +805,7 @@ static void RenderWorld(CGCamera* camera, float elapsedSec) {
     GxuSortDrawList(GxuCat_0, GxuSort_VtxStream, *World::GetCamPos());
     GxuFlushDrawList(GxuCat_0, *World::GetCamPos());
     CWorldScene::RenderDetailDoodads();
-    ScreenFogDraw::Draw();
+    CWorldScene::RenderLitFog();
 
     if (World::SceneCamLiquidStatus(nullptr)) {
         BuildingDraw::DrawSeenThrough();

@@ -43,6 +43,9 @@ struct WaterPicture {
     std::span<const ModernPrograms::WaterPlace> places;
     /// The far ones first: they are drawn in this order.
     std::span<const WaterPart> parts;
+    /// It reads the grid of the lit fog of the view (ScreenFogRenderer.h) at its own depth. The copy of the scene then has to be one
+    /// from before that fog was laid over the screen.
+    bool hasLitFog = false;
 };
 
 /**

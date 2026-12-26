@@ -101,6 +101,7 @@ class WaterRendererVulkan final : public WaterRenderer {
     uint32_t m_nextRecord = 1;
     bool m_waited = false;
     bool m_needsCopy = false;
+    bool m_hasLitFog = false;
     GxVk::TargetFormats m_targets;
     ModernPrograms::SceneFrame m_frame;
     std::vector<Drawn> m_drawn;

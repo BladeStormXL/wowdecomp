@@ -48,6 +48,13 @@ Liquid::ISheet* MakeSheet(std::span<CChunkLiquid* const> liquids);
  */
 Liquid::ISheet* MakeSheet(uint32_t type, const Liquid::CMeshGeomFactory& surface, const C44Matrix& place);
 
+/**
+ * For a view with a lit fog over the screen (ScreenFogDraw.h), right before that fog is drawn: makes the liquids that are queued ready and
+ * copies what is seen through them. Draw then gives them the fog at their own depth, and what is under them has it once. The queue stays as
+ * it is.
+ */
+void CopyBeforeFog(Liquid::CRenderer& renderer);
+
 /// Draws what it can of the blended liquids that are queued, and takes them out of the queue. Before CRenderer::Flush.
 void Draw(Liquid::CRenderer& renderer);
 

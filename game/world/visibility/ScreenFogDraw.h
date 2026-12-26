@@ -26,6 +26,8 @@ void Register();
 void Open();
 /** After the passes over the screen of the view: works the fog out. */
 void Fill();
+/// Whether Draw has a fog to lay over this view.
+bool WillDraw();
 /** After the solid things, the sky and the plants of the view, before the first thing that is seen through: lays the fog over them. */
 void Draw();
 

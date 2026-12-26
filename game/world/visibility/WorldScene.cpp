@@ -112,6 +112,7 @@
 #include "game/world/liquid/WaterDraw.h"
 #include "game/world/shadows/ShadowQuery.h"
 #include "game/world/visibility/PlaceFogDraw.h"
+#include "game/world/visibility/ScreenFogDraw.h"
 #include "game/world/visibility/ScreenPassDraw.h"
 #include "game/world/visibility/SortTable.h"
 #include "game/world/map/Types.h"
@@ -299,6 +300,16 @@ void CWorldScene::UpdateViewerLiquid() {
     }
 
     Liquid::InvalidateProceduralTextures();
+}
+
+void CWorldScene::RenderLitFog() {
+    // The water shows a copy of the scene and has this fog at its own depth: with a copy from after the draw, what is seen through it
+    // would have the fog twice.
+    if (ScreenFogDraw::WillDraw() && (CWorld::enables & Enables::Enable_Water) && CWorldScene::s_liquidRenderer) {
+        WaterDraw::CopyBeforeFog(*CWorldScene::s_liquidRenderer);
+    }
+
+    ScreenFogDraw::Draw();
 }
 
 void CWorldScene::RenderLiquidPass() {

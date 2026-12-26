@@ -211,6 +211,10 @@ void ScreenFogDraw::Fill() {
     }
 }
 
+bool ScreenFogDraw::WillDraw() {
+    return s_openIn >= 0 && s_openIn == g_theGxDevicePtr->m_frameCount && Renderer()->Grid().farEnd > 0.0f;
+}
+
 void ScreenFogDraw::Draw() {
     if (s_openIn >= 0 && s_openIn == g_theGxDevicePtr->m_frameCount) {
         s_openIn = -1;
