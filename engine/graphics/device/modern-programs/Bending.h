@@ -21,13 +21,12 @@
 //     5   colours of the solid things, sky
 //     6   the fog over the screen
 //     7   blended things, liquids, particles          an emitter that bends is left out of these draws
-//         the four steps of this file                 BendStep, once for the whole view, whatever the number of emitters
+//         the four steps of this file                 once for the whole view, whatever the number of emitters; none without a particle
 //     8   what works on the finished picture: the glow, the smoothing of the edges
 //
 // That it is one draw for the whole view is what the programs say: the second one knows no emitter. That it comes after all
 // blended things is deduced: it reads one copy of the finished scene. Blended things nearer than the glass are bent as well.
 
-#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <span>
@@ -53,7 +52,8 @@ constexpr bool EmitterBends(uint32_t flags) {
     return (flags & (EMITTER_BENDS | EMITTER_THREE_TEXTURES)) == EMITTER_BENDS;
 }
 
-/// Past this distance along the view a particle bends nothing.
+/// Past this distance along the view a particle bends nothing. The program would give it a height under 0: the caller leaves out what is
+/// past it.
 constexpr float FARTHEST_BENDING = 100.0f;
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -135,7 +135,7 @@ struct BendPicture {
 };
 
 /// The other picture is a copy of the colours of the scene, of the format and the size of the scene, which other steps may
-/// share when it is taken again here (BendStep::CopyScene).
+/// share when it is taken again here (the third step).
 ///
 /// @return a picture without a size when nothing is drawn
 BendPicture DescribeHeights(const BendChoice& choice, uint32_t width, uint32_t height);
@@ -143,32 +143,16 @@ BendPicture DescribeHeights(const BendChoice& choice, uint32_t width, uint32_t h
 // ---------------------------------------------------------------------------------------------------------------
 // The steps of a frame
 // ---------------------------------------------------------------------------------------------------------------
-
-enum class BendStep : uint8_t {
-    /// The heights are set to 0.
-    ClearHeights,
-    /// One draw an emitter, in any order: triangles of BendVertex, BendChoice::heights, both faces. Blended: what is there +
-    /// source * source alpha, the alpha of the program being no part of the picture. The viewport is the one of the scene, its
-    /// shift with it, brought to the size of the heights.
-    DrawHeights,
-    /// The colours of the scene, with the blended things and the liquids in them.
-    CopyScene,
-    /// Three vertices without a vertex buffer, BendChoice::apply, into the colours of the scene: no blending, no depth, both faces.
-    /// Its clip space goes up, as that of every draw over the screen, and the viewport is the one of the whole picture. A pixel
-    /// that is not bent gets its own colour back, so a scissor around the particles drawn above changes nothing but the cost. The
-    /// copy may be held to the same box: a ray that lands outside the glass is not followed.
-    Apply,
-};
-
-constexpr uint32_t BEND_STEPS = 4;
-
-struct BendPlan {
-    std::array<BendStep, BEND_STEPS> steps = {};
-    uint32_t count = 0;
-};
-
-/// @param emitters  how many emitters that bend have a particle to draw in this view. With 0 there is no step
-BendPlan PlanBending(const BendChoice& choice, uint32_t emitters);
+//
+//  1. The heights are set to 0.
+//  2. One draw an emitter, in any order: triangles of BendVertex, BendChoice::heights, both faces. Blended: what is there +
+//     source * source alpha, the alpha of the program being no part of the picture. The viewport is the one of the scene, its
+//     shift with it, brought to the size of the heights.
+//  3. The colours of the scene are copied, with the blended things and the liquids in them.
+//  4. Three vertices without a vertex buffer, BendChoice::apply, into the colours of the scene: no blending, no depth, both faces.
+//     Its clip space goes up, as that of every draw over the screen, and the viewport is the one of the whole picture. A pixel
+//     that is not bent gets its own colour back, so a scissor around the particles drawn above changes nothing but the cost. The
+//     copy may be held to the same box: a ray that lands outside the glass is not followed.
 
 // ---------------------------------------------------------------------------------------------------------------
 // The corners of the particles

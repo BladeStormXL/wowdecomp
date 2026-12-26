@@ -397,11 +397,11 @@ void AskPasses(Names& names) {
     names.AddWithMotion(LightImagePrograms(), NO_BONES);
 }
 
-/// The decals: shaders these programs cannot do too, and the setting off.
+/// The decals: shaders these programs cannot do too.
 void AskDecals(Names& names) {
     for (const uint32_t shader : { 0x0000, 0x0010, 0x0011, 0x4010, 0x4014, 0x8001 }) {
         for (uint32_t blend = 0; blend <= 8; blend++) {
-            for (uint32_t bits = 0; bits < 64; bits++) {
+            for (uint32_t bits = 0; bits < 32; bits++) {
                 DecalKind kind;
                 kind.shader = static_cast<uint16_t>(shader);
                 kind.textureCount = 2;
@@ -410,8 +410,7 @@ void AskDecals(Names& names) {
                 kind.quality.occlusion = Bit(bits, 1);
                 kind.quality.fullLight = Bit(bits, 2);
                 kind.ways.lights = Bit(bits, 3) ? LightSource::Cells : LightSource::Screen;
-                kind.projectedTextures = Bit(bits, 4);
-                kind.unlit = Bit(bits, 5);
+                kind.unlit = Bit(bits, 4);
                 ProgramPair programs;
 
                 if (ChooseDecalPrograms(kind, programs) == DecalChoice::Chosen) {

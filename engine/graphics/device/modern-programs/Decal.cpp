@@ -468,6 +468,11 @@ bool MakeDecalShape(std::span<const DecalVertex> vertices, DecalShape& shape) {
     return true;
 }
 
+bool CanLayDecal(const DecalShape& shape, const ModelMaterial& material) {
+    const std::optional<Product> product = FindProduct(material.shader, material.textureCount, material.blend);
+    return product && Back(Wide(shape.coordinates[SetOf(material.shader, 0, product->pictures)]));
+}
+
 DecalKind MakeDecalKind(const ModelMaterial& material, const ModelQuality& quality, const SceneWays& ways) {
     DecalKind kind;
     kind.shader = material.shader;
@@ -481,10 +486,6 @@ DecalKind MakeDecalKind(const ModelMaterial& material, const ModelQuality& quali
 
 DecalChoice ChooseDecalPrograms(const DecalKind& kind, ProgramPair& programs) {
     programs = {};
-
-    if (!kind.projectedTextures) {
-        return DecalChoice::Off;
-    }
 
     if (kind.textureCount == 0 || kind.blend > ModelBlend::AddedOver) {
         return DecalChoice::Refused;
@@ -526,7 +527,7 @@ std::span<const uint16_t, DECAL_BOX_INDICES> DecalBoxIndices() {
     return INDICES;
 }
 
-bool FillDecalSurface(const SceneFrame& frame, const ModelMaterial& material, const ModelState& state, const DecalState& decal, const ModelQuality& quality, const ModelPlacement& copy, std::span<std::byte> to) {
+bool FillDecalSurface(const SceneFrame& frame, const ModelMaterial& material, const ModelState& state, const ModelQuality& quality, const ModelPlacement& copy, std::span<std::byte> to) {
     struct Block {
         SurfaceBlock surface;
         std::byte light[MODEL_COPY_LIGHT_BYTES];
@@ -538,10 +539,8 @@ bool FillDecalSurface(const SceneFrame& frame, const ModelMaterial& material, co
         return false;
     }
 
-    // A model reads the grid by what its batch is. Here it is where the decal stands in the frame that counts; what leads to white by
-    // the list of fogs does without the grid either way.
-    const bool leadsByList = (material.blend == ModelBlend::Multiplied || material.blend == ModelBlend::MultipliedTwice) && block.surface.fogUse.x == FOG_MIXES;
-    block.surface.grid.w = decal.afterScreenFog && quality.fogGrid && !leadsByList ? SWITCH_ON : 0.0f;
+    // A blended batch of a model comes after the fog over the screen and reads the grid itself. A decal comes before it.
+    block.surface.grid.w = 0.0f;
     return Give(block, to);
 }
 
@@ -589,7 +588,7 @@ bool FillDecalSheet(const SceneFrame& frame, const ModelMaterial& material, cons
     block.toCoordinates[0] = RowBack(*box, { base.a, base.b, 0.0 }, base.c);
     block.toCoordinates[1] = RowBack(*box, { base.d, base.e, 0.0 }, base.f);
     block.form = { 0.0f, 0.0f, FORM_BOX, 0.0f };
-    block.front = WithW(box->front, decal.cutByNormal ? SWITCH_ON : 0.0f);
+    block.front = WithW(box->front, 0.0f);
     return Give(block, to);
 }
 

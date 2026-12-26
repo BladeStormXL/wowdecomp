@@ -91,6 +91,28 @@ double Along(const Bytes& bytes, size_t row, double x, double y, double z) {
     return x * FloatAt(bytes, row, 0) + y * FloatAt(bytes, row, 1) + z * FloatAt(bytes, row, 2) + FloatAt(bytes, row, 3);
 }
 
+/// A shape made by one set of coordinates, the other one empty.
+void CheckLaying(const std::vector<DecalVertex>& sheet) {
+    for (const size_t empty : { size_t{ 0 }, size_t{ 1 } }) {
+        std::vector<DecalVertex> other = sheet;
+
+        for (DecalVertex& vertex : other) {
+            vertex.coordinates[1] = vertex.coordinates[0];
+            vertex.coordinates[empty] = {};
+        }
+
+        DecalShape shape;
+        Expect(MakeDecalShape(other, shape), "one set of coordinates makes a shape");
+
+        for (const uint16_t shader : { uint16_t{ 0x0010 }, uint16_t{ 0x4010 } }) {
+            const ModelMaterial material = SomeMaterial(shader, 1, ModelBlend::Blended);
+            Bytes filled(DECAL_SHEET_BYTES);
+            const bool isFilled = FillDecalSheet(SomeFrame(), material, {}, {}, shape, SomePlacement(), filled);
+            Expect(CanLayDecal(shape, material) == (empty != (shader == 0x4010 ? 1u : 0u)) && isFilled == CanLayDecal(shape, material), "the picture is laid by the set its shader takes, or not at all");
+        }
+    }
+}
+
 void CheckShape() {
     std::vector<DecalVertex> sheet = SomeSheet();
     DecalShape shape;
@@ -117,6 +139,7 @@ void CheckShape() {
     }
 
     Expect(!MakeDecalShape(other, shape), "a sheet without coordinates is refused");
+    CheckLaying(sheet);
 
     for (DecalVertex& vertex : sheet) {
         vertex.normal.z = -1.0f;
@@ -151,9 +174,6 @@ void CheckChoice() {
     DecalKind kind;
     kind.shader = 0x10;
     kind.blend = ModelBlend::Blended;
-    kind.projectedTextures = false;
-    Expect(ChooseDecalPrograms(kind, programs) == DecalChoice::Off, "the setting takes the decals away");
-    kind.projectedTextures = true;
 
     for (uint32_t bits = 0; bits < 8; bits++) {
         kind.quality.fullLight = bits & 1;
@@ -233,11 +253,6 @@ void CheckPlaces() {
     Expect(FloatAt(sheet, 3, 0) != 0.0f && FloatAt(sheet, 9, 3) > 0.0f && FloatAt(sheet, 28, 1) == 0.0f && FloatAt(sheet, 28, 2) == 1.0f, "the form is a box, laid by the depth");
     Expect(RowIsNear(sheet, 35, 0.0f, 1.0f, 0.0f, 0.0f), "the front is up in view space and cuts nothing");
 
-    decal.cutByNormal = true;
-    Bytes cut(DECAL_SHEET_BYTES);
-    FillDecalSheet(frame, material, state, decal, shape, copy, cut);
-    Expect(RowsThatDiffer(sheet, cut) == std::set<size_t>{ 35 } && FloatAt(cut, 35, 3) > 0.0f, "the cut by the normal is one number");
-
     // Alone, a texture on the second set lies by the second set and moves by the second transform.
     ModelMaterial alone = SomeMaterial(0x4010, 1, ModelBlend::Blended);
     Bytes one(DECAL_SHEET_BYTES);
@@ -280,12 +295,8 @@ void CheckSurface() {
     const ModelMaterial material = SomeMaterial(0x0010, 1, ModelBlend::Blended);
     ModelQuality quality;
     quality.fogGrid = true;
-    DecalState decal;
-    const auto fill = [&] { return Filled(DECAL_SURFACE_BYTES, [&](std::span<std::byte> to) { return FillDecalSurface(frame, material, {}, decal, quality, copy, to); }, "the surface is filled"); };
-    const Bytes before = fill();
-    decal.afterScreenFog = true;
-    const Bytes after = fill();
-    Expect(FloatAt(before, 1, 3) == 0.0f && FloatAt(after, 1, 3) != 0.0f && RowsThatDiffer(before, after) == std::set<size_t>{ 1 }, "the grid of fog is read after the fog over the screen alone");
+    const Bytes surface = Filled(DECAL_SURFACE_BYTES, [&](std::span<std::byte> to) { return FillDecalSurface(frame, material, {}, quality, copy, to); }, "the surface is filled");
+    Expect(FloatAt(surface, 1, 3) == 0.0f, "a decal leaves the grid of fog to the fog over the screen");
 }
 
 Bytes PixelRecord(const SceneFrame& frame, const ModelMaterial& material, const DecalKind& kind) {
