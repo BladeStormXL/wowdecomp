@@ -49,22 +49,23 @@ class ComponentData {
 
     CharacterPreferences preferences;
     CM2Model* model2;
-    /// The row `model2` was made of. It says by which rules the character is drawn: without one, by those of the 3.3.5 files.
+    /// The row `model2` was made of. Its file says by which rules the character is drawn: without one, by those of the 3.3.5 files.
     const CreatureModelRow* body;
     uint32_t flags;
     char npcSkinTexture [260];
     uint32_t geosets [NUM_CHARGEOSETS];
-    /// The creature of the newer files the character is, which says its look in place of the preferences. Null for a
-    /// player and for a creature of the 3.3.5 file.
+    /// The creature the character is, when the newer files have its choices, which say its look in place of the preferences.
+    /// Null for a player and for a creature that has its five numbers alone.
     const CreatureExtraRow* creature;
     CharacterSubject subject;
 
     ComponentData();
     void SetPreferences(const CharacterPreferences* preferences);
     /**
-     * Takes the race, the sex, the look and the skin of a creature made like the character of a player.
+     * Takes the race, the sex, the look and the skin of a creature made like the character of a player. `body` is set before.
      *
-     * @return    false for a row of the 3.3.5 file that names no skin: such a creature is not dressed
+     * @return    false for a row of the 3.3.5 file that names no skin: such a creature is not dressed, but on a newer body, whose choices
+     *            make a skin
      */
     bool SetCreature(const CreatureExtraRow& extra);
 };

@@ -44,6 +44,7 @@ Formats::Table<CharacterSkinnedModelRow> g_characterSkinnedModelTable;
 Formats::Table<CharacterBodyRow> g_characterBodyTable;
 Formats::Table<CharacterItemGeosetRow> g_characterItemGeosetTable;
 Formats::Table<CreatureChoiceRow> g_creatureChoiceTable;
+Formats::Table<CreatureItemRow> g_creatureItemTable;
 Formats::Table<HelmetGeosetRow> g_helmetGeosetTable;
 Formats::Table<TextureFileRow> g_textureFileTable;
 Formats::Table<ItemDisplayRow> g_itemDisplayTable;
@@ -195,6 +196,7 @@ void ClientTables::Load() {
     g_characterBodyTable = {};
     g_characterItemGeosetTable = {};
     g_creatureChoiceTable = {};
+    g_creatureItemTable = {};
     g_helmetGeosetTable = {};
     g_textureFileTable = {};
     g_itemDisplayTable = {};
@@ -231,6 +233,7 @@ void ClientTables::Load() {
         LoadTable(g_itemDisplayTable, locale, false, {});
 
         if (!g_itemDisplayTable.Rows().empty()) {
+            LoadTable(g_creatureItemTable, locale, false, {});
             LoadTable(g_itemBodyTextureTable, locale, false, {});
             LoadTable(g_itemModelTextureTable, locale, false, {});
             LoadTable(g_itemModelWearerTable, locale, false, {});
