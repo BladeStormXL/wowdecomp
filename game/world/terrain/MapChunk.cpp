@@ -555,6 +555,11 @@ void CMapChunk::CreateLiquids() {
             continue;
         }
 
+        // A fog over the ground is not water: nothing draws it as a fog yet, and as a sheet of water it would be wrong.
+        if (!data.oldKind && LiquidIsFog(data.type)) {
+            continue;
+        }
+
         CChunkLiquid* chunkLiquid = CMap::AllocChunkLiquid();
         this->liquidsList.LinkToTail(chunkLiquid);
         chunkLiquid->owner = this;
