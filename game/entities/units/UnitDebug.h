@@ -19,7 +19,7 @@ namespace Units {
 /** What the debug features show of players. */
 namespace Players {
 #ifdef WOWDECOMP_DEBUG_FEATURES
-    // Debug feature (UnitDebug.cpp), stripped from the 3.3.5 release build.
+    // In no release build.
     void TogglePlayerBounds();
 #endif
 }
