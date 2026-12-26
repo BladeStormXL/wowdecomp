@@ -27,6 +27,8 @@ struct Values {
     float lodObjectSizeScale;
     float wmoLodDist;
     float wmoLodDistScale;
+    float terrainLodDist;
+    float terrainLodDiv;
 };
 
 /// A choice of the player among levels of quality, each of which gives values to some settings.
@@ -108,6 +110,13 @@ uint32_t ModelLevel(const Values& values, const View& view, Kind kind, float den
 
 /// The same for a group of a building.
 uint32_t GroupLevel(const Values& values, const View& view, float distance, uint32_t count, uint32_t shown);
+
+/// The levels of the ground of a newer map: 0 is the full tile, the others are those of its coarse file, the finest first.
+constexpr uint32_t GROUND_LEVELS = 5;
+
+/// The same for a square of the ground, among GROUND_LEVELS.
+/// @param distance  to the nearest place of the square
+uint32_t GroundLevel(const Values& values, const View& view, float distance, uint32_t shown);
 
 /**
  * The flag of the bones whose emitters give nothing at a level, or 0.

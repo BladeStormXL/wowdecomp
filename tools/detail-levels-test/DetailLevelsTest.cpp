@@ -44,7 +44,7 @@ void CheckTable() {
         Expect(std::ranges::all_of(setting.levels, [](float value) { return value == static_cast<float>(static_cast<int32_t>(value)); }), "a value that is written whole");
     }
 
-    Expect(std::ranges::count(Settings(), ENVIRONMENT_DETAIL, &Setting::choice) == 4 && std::ranges::count(Settings(), VIEW_DISTANCE, &Setting::choice) == 3, "what each choice sets");
+    Expect(std::ranges::count(Settings(), ENVIRONMENT_DETAIL, &Setting::choice) == 4 && std::ranges::count(Settings(), VIEW_DISTANCE, &Setting::choice) == 5, "what each choice sets");
 }
 
 void CheckSteps() {
@@ -53,12 +53,15 @@ void CheckSteps() {
     Expect(ModelLevel(values, MAIN, Kind::Entity, 740.0f, 19.0f, 4, 0) == 0 && ModelLevel(values, MAIN, Kind::Entity, 740.0f, 21.0f, 4, 0) == 1 && ModelLevel(values, MAIN, Kind::Entity, 740.0f, 31.0f, 4, 0) == 2, "the levels of a creature");
     Expect(ModelLevel(values, MAIN, Kind::Doodad, 740.0f, 24.0f, 4, 0) == 0 && ModelLevel(values, MAIN, Kind::Doodad, 740.0f, 26.0f, 4, 0) == 1, "the furniture keeps its detail farther");
     Expect(ModelLevel(values, MAIN, Kind::Entity, 740.0f, 5000.0f, 4, 0) == 3 && ModelLevel(values, MAIN, Kind::Entity, 740.0f, 5000.0f, 1, 0) == 0, "the last level holds for all that is farther");
+    Expect(GroundLevel(values, MAIN, 649.0f, 0) == 0 && GroundLevel(values, MAIN, 651.0f, 0) == 1 && GroundLevel(values, MAIN, 1535.0f, 0) == 1 && GroundLevel(values, MAIN, 1537.0f, 0) == 2 && GroundLevel(values, MAIN, 3073.0f, 0) == 3
+        && GroundLevel(values, MAIN, 6145.0f, 0) == 4 && GroundLevel(values, MAIN, 1e9f, 0) == 4, "the levels of the ground");
     Expect(GroupLevel(values, MAIN, 399.0f, 3, 0) == 0 && GroupLevel(values, MAIN, 401.0f, 3, 0) == 1 && GroupLevel(values, MAIN, 801.0f, 3, 0) == 2, "the levels of a building");
 }
 
 void CheckMargin() {
     const Values& values = Defaults();
     Expect(ModelLevel(values, MAIN, Kind::Entity, 740.0f, 19.0f, 4, 1) == 1 && ModelLevel(values, MAIN, Kind::Entity, 740.0f, 17.0f, 4, 1) == 0, "a finer level comes back only when it is well inside");
+    Expect(GroundLevel(values, MAIN, 640.0f, 1) == 1 && GroundLevel(values, MAIN, 580.0f, 1) == 0 && GroundLevel(values, MAIN, 640.0f, 0) == 0, "the same for the ground");
     uint32_t changes = 0;
     uint32_t shown = 0;
 
@@ -84,6 +87,7 @@ void CheckViews() {
     const View coarsest = { .eye = {}, .coarser = 100 };
     Expect(ModelLevel(values, mirror, Kind::Entity, 740.0f, 5.0f, 4, 0) == 1 && ModelLevel(values, mirror, Kind::Entity, 740.0f, 21.0f, 4, 0) == 2, "a coarser view shows one level less");
     Expect(ModelLevel(values, coarsest, Kind::Entity, 740.0f, 5.0f, 4, 0) == 3 && GroupLevel(values, coarsest, 5.0f, 3, 0) == 2 && GroupLevel(values, coarsest, 5.0f, 1, 0) == 0, "and never one that is not there");
+    Expect(GroundLevel(values, mirror, 5.0f, 0) == 1 && GroundLevel(values, mirror, 700.0f, 0) == 2 && GroundLevel(values, coarsest, 5.0f, 0) == GROUND_LEVELS - 1, "the ground too");
     Expect(ModelLevel(values, mirror, Kind::Entity, 740.0f, 19.0f, 4, 2) == 2 && ModelLevel(values, mirror, Kind::Entity, 740.0f, 17.0f, 4, 2) == 1, "with the same margin");
 }
 
@@ -95,7 +99,7 @@ void CheckOddNumbers() {
 
             for (const float distance : { 0.0f, 15.0f, 1e30f, INFINITE_NUMBER, NOT_A_NUMBER }) {
                 for (uint32_t shown = 0; shown < 5; shown++) {
-                    Expect(ModelLevel(values, MAIN, Kind::Doodad, odd, distance, 5, shown) < 5 && GroupLevel(values, MAIN, distance, 3, std::min(shown, 2u)) < 3, "a level there is");
+                    Expect(ModelLevel(values, MAIN, Kind::Doodad, odd, distance, 5, shown) < 5 && GroupLevel(values, MAIN, distance, 3, std::min(shown, 2u)) < 3 && GroundLevel(values, MAIN, distance, shown) < GROUND_LEVELS, "a level there is");
                 }
 
                 const float seen = ShareSeen(values, 1.0f, distance, 900.0f);

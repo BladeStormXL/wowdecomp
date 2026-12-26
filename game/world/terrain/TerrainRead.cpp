@@ -812,6 +812,9 @@ std::unique_ptr<TerrainMap> ReadTerrainMap(Bytes file, ReadReport& report) {
             ids.objects = Load<uint32_t>(tileFiles.bytes, at + 4);
             ids.farObjects = Load<uint32_t>(tileFiles.bytes, at + 8);
             ids.textures = Load<uint32_t>(tileFiles.bytes, at + 12);
+            ids.coarseGround = Load<uint32_t>(tileFiles.bytes, at + 16);
+            ids.farPicture = Load<uint32_t>(tileFiles.bytes, at + 20);
+            ids.farNormals = Load<uint32_t>(tileFiles.bytes, at + 24);
             map->tiles[i] = map->tiles[i] && ids.root != 0;
         }
     }
