@@ -1363,6 +1363,26 @@ void CheckPlants() {
     Expect(!first.empty() && first.size() < plants.size() && plants[first.size()].density >= 64 && std::equal(first.begin(), first.end(), plants.begin(), isSame), "the first of them alone are the same ones");
 }
 
+/// One place of the stored shadow is set, in files of all four sizes.
+void CheckStoredShadow() {
+    for (uint32_t shift = 0; shift < 4; shift++) {
+        const uint32_t side = 64u >> shift;
+        const float step = ModernPrograms::GRASS_CHUNK_SIDE / static_cast<float>(side);
+        const uint32_t row = side - 1;
+        const uint32_t column = side / 2 + 1;
+        std::vector<uint8_t> shadow(side * side / 8);
+        shadow[(row * side + column) / 8] = static_cast<uint8_t>(1u << (column % 8));
+        const float down = (static_cast<float>(row) + 0.5f) * step;
+        const float across = (static_cast<float>(column) + 0.5f) * step;
+        Expect(IsInStoredShadow(shadow.data(), shift, down, across), "a plant finds the shadow of its place, whatever the size of the file's");
+        Expect(!IsInStoredShadow(shadow.data(), shift, across, down) && !IsInStoredShadow(shadow.data(), shift, down, across + step) && !IsInStoredShadow(shadow.data(), shift, down - step, across),
+            "and none beside it");
+        Expect(IsInStoredShadow(shadow.data(), shift, 1000.0f, across) && !IsInStoredShadow(shadow.data(), shift, -1.0f, -1.0f), "a place outside of the chunk is held inside");
+    }
+
+    Expect(!IsInStoredShadow(nullptr, 0, 1.0f, 1.0f), "without one nothing is in it");
+}
+
 /// The grass when the card refuses it its memory. The clock starts again at 0 during the first hold.
 void CheckGrassRoom() {
     constexpr uint32_t START = 0xFFFFFF00;
@@ -1445,6 +1465,7 @@ int main() {
     CheckRandomSweeps();
     CheckAnyState();
     CheckPlants();
+    CheckStoredShadow();
     CheckGrassRoom();
     printf("%u checks, %u failed\n", s_checks, s_failed);
     return s_failed ? 1 : 0;

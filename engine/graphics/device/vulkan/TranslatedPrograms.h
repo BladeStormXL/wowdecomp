@@ -37,7 +37,8 @@ class TranslatedPrograms {
     /// The options of every draw that asks for no other.
     static constexpr ModernPrograms::TranslateOptions NORMAL_OPTIONS = { ModernPrograms::RecordForm::NumberedByDraw };
     /// What this client chooses for all its programs: the list of the library gives the options of each from it.
-    static constexpr ModernPrograms::ListChoices CHOICES = { ModernPrograms::RecordForm::NumberedByDraw, false };
+    /// The last one has the lamps of the grass where all other programs read them, Bindless::LAMPS_BINDING.
+    static constexpr ModernPrograms::ListChoices CHOICES = { ModernPrograms::RecordForm::NumberedByDraw, false, 22 };
     /// A program there was no memory for is tried this many times in all, this long after the time before, then answered as refused.
     static constexpr uint32_t MOST_SHORTAGES = 5;
     static constexpr std::chrono::milliseconds AFTER_SHORTAGE{ 1000 };

@@ -53,6 +53,15 @@ struct GroundCover {
  */
 void SetGroundPlants(const ModernPrograms::GrassChunk& chunk, const GroundCover& cover, uint32_t density, std::vector<ModernPrograms::GrassPlant>& plants, uint32_t upTo = ModernPrograms::GRASS_FULL_DENSITY);
 
+/**
+ * Whether a place of a chunk lies in the shadow its map file holds.
+ *
+ * @param shadow   the places from the corner on, row after row, a bit each, the lowest one first; null: no shadow
+ * @param shift    TerrainTile::weightsShift: a side has 64 places, halved this many times
+ * @param down     how far from the corner down the rows, held inside the chunk; and across the columns
+ */
+bool IsInStoredShadow(const uint8_t* shadow, uint32_t shift, float down, float across);
+
 /// Where plants that are drawn up to a distance start to fade: where it is asked, but no later than the detail doodads do.
 /// For GrassSettings::groundEffectFade.
 float GroundPlantsFade(float asked, float distance);

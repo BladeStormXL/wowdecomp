@@ -58,6 +58,12 @@ VkFormat FormatOf(Modern::PictureFormat format) {
     }
 }
 
+// Every program reads the lamps where the set of the records has them.
+static_assert(TranslatedPrograms::CHOICES.grassLampsBinding == Bindless::LAMPS_BINDING && Bindless::LAMP_CELLS_BINDING == Bindless::LAMPS_BINDING + 1);
+
+/// The plants alone, without what they may write beside their colour (Prepare): the fog over the screen comes after them, and the sun reaches one no more than the shadow its map file holds lets through.
+constexpr Modern::GrassWays WAYS = { false, false, true };
+
 /// What the uploads wrote, for all that comes after it.
 void ShowWrites(VkCommandBuffer commands) {
     VkMemoryBarrier2 barrier = { VK_STRUCTURE_TYPE_MEMORY_BARRIER_2 };
@@ -69,45 +75,6 @@ void ShowWrites(VkCommandBuffer commands) {
     dependency.memoryBarrierCount = 1;
     dependency.pMemoryBarriers = &barrier;
     vkCmdPipelineBarrier2(commands, &dependency);
-}
-
-/// The places the two lists of the lamps have in the second step, and those they have in the set of the records.
-constexpr uint32_t LAMP_BINDINGS[][2] = { { Modern::GRASS_LAMPS_BINDING, Bindless::LAMPS_BINDING }, { Modern::GRASS_LAMP_CELLS_BINDING, Bindless::LAMP_CELLS_BINDING } };
-
-/// Moves what a module reads in the set of the records from one binding to another.
-std::vector<uint32_t> MoveBindings(std::span<const uint32_t> spirv) {
-    constexpr size_t HEADER_WORDS = 5;
-    constexpr uint32_t DECORATE = 71;
-    constexpr uint32_t BINDING = 33;
-    constexpr uint32_t DESCRIPTOR_SET = 34;
-    std::vector<uint32_t> words(spirv.begin(), spirv.end());
-    std::vector<uint32_t> inSet;
-
-    const auto walk = [&words](uint32_t decoration, const auto& each) {
-        for (size_t at = HEADER_WORDS; at < words.size();) {
-            const uint32_t length = std::max(words[at] >> 16, 1u);
-
-            if ((words[at] & 0xFFFF) == DECORATE && length == 4 && at + length <= words.size() && words[at + 2] == decoration) {
-                each(words[at + 1], words[at + 3]);
-            }
-
-            at += length;
-        }
-    };
-
-    walk(DESCRIPTOR_SET, [&inSet](uint32_t variable, uint32_t set) {
-        if (set == GXVK_RECORDS_SET) {
-            inSet.push_back(variable);
-        }
-    });
-    walk(BINDING, [&inSet](uint32_t variable, uint32_t& binding) {
-        const auto move = std::ranges::find(LAMP_BINDINGS, binding, [](const uint32_t (&pair)[2]) { return pair[0]; });
-
-        if (move != std::end(LAMP_BINDINGS) && std::ranges::find(inSet, variable) != inSet.end()) {
-            binding = (*move)[1];
-        }
-    });
-    return words;
 }
 
 /// The sides of a view, for places in the space of the matrix.
@@ -193,7 +160,6 @@ void Grass::Destroy() {
     this->m_pool = VK_NULL_HANDLE;
     this->m_sets.clear();
     this->m_made.clear();
-    this->m_lampWords.clear();
     this->m_cullers = {};
     this->m_models.clear();
     this->m_chunks.clear();
@@ -320,20 +286,6 @@ void Grass::WaitOnce() {
 // The programs
 // ---------------------------------------------------------------------------------------------------------------
 
-std::optional<std::span<const uint32_t>> Grass::FindLampWords(const Modern::ProgramName& name) {
-    if (this->m_lampWords.empty()) {
-        const auto words = this->m_programs->Find(name);
-
-        if (!words || words->empty()) {
-            return words;
-        }
-
-        this->m_lampWords = MoveBindings(*words);
-    }
-
-    return std::span<const uint32_t>(this->m_lampWords);
-}
-
 VkPipeline Grass::FindPipeline(Work work, const Modern::ProgramPair& names, const TargetFormats& targets, bool& isRefused) {
     auto made = std::ranges::find_if(this->m_made, [&](const Made& one) { return one.names == names && one.targets == targets; });
 
@@ -342,23 +294,8 @@ VkPipeline Grass::FindPipeline(Work work, const Modern::ProgramPair& names, cons
         made = this->m_made.end() - 1;
     }
 
-    if (made->found.state == FoundPrograms::State::Later && work != Work::Lamps) {
+    if (made->found.state == FoundPrograms::State::Later) {
         made->found = FindPlayerPrograms(*this->m_programs, this->m_maker, names);
-    } else if (made->found.state == FoundPrograms::State::Later) {
-        // Both are asked for before one of them is looked at.
-        const auto vertexWords = this->m_programs->Find(names.vertex);
-        const auto pixelWords = this->FindLampWords(names.pixel);
-        const auto find = [this](const std::optional<std::span<const uint32_t>>& words) -> std::optional<const Program*> {
-            return !words ? std::nullopt : words->empty() ? std::optional<const Program*>(nullptr) : this->m_maker.GetProgram(*words);
-        };
-        const std::optional<const Program*> vertex = find(vertexWords);
-        const std::optional<const Program*> pixel = find(pixelWords);
-
-        if ((vertex && !*vertex) || (pixel && !*pixel)) {
-            made->found = {};
-        } else if (vertex && pixel) {
-            made->found = { FoundPrograms::State::Ready, *vertex, *pixel };
-        }
     }
 
     made->isRefused |= made->found.state == FoundPrograms::State::Never;
@@ -449,7 +386,7 @@ bool Grass::HasPrograms(const Modern::GrassSettings& settings, const TargetForma
     }
 
     bool isRefused = false;
-    const VkPipeline plants = this->FindPipeline(Work::Plants, Modern::ChooseGrassPrograms(settings, { false, false }, this->m_ways), targets, isRefused);
+    const VkPipeline plants = this->FindPipeline(Work::Plants, Modern::ChooseGrassPrograms(settings, WAYS, this->m_ways), targets, isRefused);
 
     // Without the programs of the plants nothing else is of use.
     if (isRefused) {
@@ -1031,14 +968,8 @@ bool Grass::FillRecords(const GrassPass& pass, const Modern::GrassLampPlan& plan
         return false;
     }
 
-    // The sun reaches a plant no more than the alpha of its colour says, which is 0 in a shadow the map file holds. The library has no such
-    // choice yet: this is the row its program reads.
-    constexpr float BAKED_SHADOW[] = { 0.0f, 0.0f, 1.0f, 0.0f };
-    static_assert(sizeof(BAKED_SHADOW) == Modern::GRASS_SURFACE_BYTES);
-    std::ranges::copy(std::as_bytes(std::span(BAKED_SHADOW)), surface.begin());
-
     bool isFilled = Modern::FillGrassPlaces(placed, corner, plan, pass.view.values, moment, places) && Modern::FillGrassFade(pass.view.settings, fade)
-        && Modern::FillGrassFogChoice(frame, { false, false }, fogChoice) && Modern::FillModelScene(frame, sceneBlock);
+        && Modern::FillGrassSurface(WAYS, surface) && Modern::FillGrassFogChoice(frame, WAYS, fogChoice) && Modern::FillModelScene(frame, sceneBlock);
 
     for (uint32_t i = 0; i < models && isFilled; i++) {
         isFilled = Modern::FillGrassPixelRecord(frame, slots, plan, pixel, pass.pictures[this->m_modelsDrawn[i]], record(pixelRecords, FIRST_PLANT_RECORD + i))
@@ -1197,15 +1128,16 @@ bool Grass::Prepare(const GrassPass& pass, const TargetFormats& targets) {
     this->m_ways.shadowMaps &= pass.scene->quality.shadows;
     std::array<VkPipeline, 4> cullers;
     bool isRefused = false;
-    this->m_writesDepth = targets.more[0] != VK_FORMAT_UNDEFINED;
-    this->m_pipeline = this->FindPipeline(Work::Plants, Modern::ChooseGrassPrograms(pass.view.settings, { this->m_writesDepth, false }, this->m_ways), targets, isRefused);
+    Modern::GrassWays ways = WAYS;
+    ways.depthTarget = this->m_writesDepth = targets.more[0] != VK_FORMAT_UNDEFINED;
+    this->m_pipeline = this->FindPipeline(Work::Plants, Modern::ChooseGrassPrograms(pass.view.settings, ways, this->m_ways), targets, isRefused);
 
     // Those with the depth are on their way, or refused: the plants are drawn without it.
     if (!this->m_pipeline && this->m_writesDepth) {
         TargetFormats colour = targets;
         colour.more = {};
         this->m_writesDepth = false;
-        this->m_pipeline = this->FindPipeline(Work::Plants, Modern::ChooseGrassPrograms(pass.view.settings, { false, false }, this->m_ways), colour, isRefused);
+        this->m_pipeline = this->FindPipeline(Work::Plants, Modern::ChooseGrassPrograms(pass.view.settings, WAYS, this->m_ways), colour, isRefused);
     }
 
     if (!this->m_pipeline || !this->FindCullers(cullers)) {

@@ -156,8 +156,6 @@ class Grass {
     void ForgetSets();
     void ReleasePictures();
     VkPipeline FindPipeline(Work work, const ModernPrograms::ProgramPair& names, const TargetFormats& targets, bool& isRefused);
-    /// The words of the second step of the lamps with the two lists where the set of the records has them. Empty while they are on their way.
-    std::optional<std::span<const uint32_t>> FindLampWords(const ModernPrograms::ProgramName& name);
     bool FindCullers(std::array<VkPipeline, 4>& cullers);
     bool MakeCommon();
     bool MakePictures(const ModernPrograms::GrassSettings& settings);
@@ -179,7 +177,6 @@ class Grass {
     std::shared_ptr<TranslatedPrograms> m_programs;
     GroundPipelines m_maker;
     std::vector<Made> m_made;
-    std::vector<uint32_t> m_lampWords;
     std::array<const Program*, 4> m_cullers = {};
     /// The ways of the last scene, which the programs are asked for with before there is one.
     ModernPrograms::SceneWays m_ways = { ModernPrograms::LightSource::Cells, true };

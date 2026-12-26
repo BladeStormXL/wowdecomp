@@ -107,6 +107,18 @@ void SetGroundPlants(const ModernPrograms::GrassChunk& chunk, const GroundCover&
     }
 }
 
+bool IsInStoredShadow(const uint8_t* shadow, uint32_t shift, float down, float across) {
+    if (!shadow) {
+        return false;
+    }
+
+    const uint32_t side = 64u >> shift;
+    const float last = static_cast<float>(side - 1);
+    const auto place = [side, last](float along) { return static_cast<uint32_t>(std::clamp(along * static_cast<float>(side) / ModernPrograms::GRASS_CHUNK_SIDE, 0.0f, last)); };
+    const uint32_t column = place(across);
+    return (shadow[place(down) * (side / 8) + column / 8] >> (column % 8) & 1) != 0;
+}
+
 float GroundPlantsFade(float asked, float distance) {
     const float latest = distance * 0.85f;
     return std::isfinite(asked) ? std::min(asked, latest) : latest;
