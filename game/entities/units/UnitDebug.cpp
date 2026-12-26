@@ -4,6 +4,7 @@
 #include <windows.h>
 #include "engine/math/C3Vector.h"
 #include "engine/math/CImVector.h"
+#include "game/data/db2/Animations.h"
 #include "game/entities/movement/Movement.h"
 #include "game/entities/objects/Object_C.h"
 #include "game/entities/units/Unit.h"
@@ -643,8 +644,8 @@ static const char* const s_animDebugKeyBoneNames[NUM_KEY_BONES] = {
 static_assert(KEY_BONE_THUMB_L == 17 && KEY_BONE_ROOT == 26 && KEY_BONE_WHEEL1 == 27 && NUM_KEY_BONES == 35, "s_animDebugKeyBoneNames follows KEY_BONE_ID");
 
 static const char* AnimDebugName(uint32_t animationId) {
-    const AnimationDataRec* rec = g_animationDataDB.GetRecord(animationId);
-    return rec && rec->m_name ? rec->m_name : "?";
+    const char* name = Animations::NameOf(animationId);
+    return *name ? name : "?";
 }
 
 static void AnimDebugSequence(CM2Model* model, uint32_t boneId, uint32_t requestedId, uint32_t playedId) {

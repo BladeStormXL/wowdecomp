@@ -1,4 +1,5 @@
 #include "game/data/db2/CreatureLooks.h"
+#include "game/data/db2/Animations.h"
 #include "game/sound/UnitSound_C.h"
 #include "game/data/Types.h"
 #include "game/ecs/Ecs.h"
@@ -495,10 +496,16 @@ void Units::PlayAISound(Unit unit, int32_t soundKitId) {
 }
 
 void Units::PlayEmoteStateSound(Unit unit, const C3Vector* position) {
-    EmotesRec* emote = g_emotesDB.GetRecord(unit.Fields().unitNpcEmotestate);
+    const EmoteRow* emote = Emotes::Find(unit.Fields().unitNpcEmotestate);
 
-    if (emote && emote->m_EmoteSpecProc == EMOTESPECPROC_EMOTESTATEHANDLER) {
-        SI2::PlaySoundKit(emote->m_eventSoundID, position, nullptr, nullptr, 0, nullptr, 1, 0);
+    if (emote && Emotes::ProcedureOf(*emote) == EMOTESPECPROC_EMOTESTATEHANDLER) {
+        int32_t sound = Emotes::SoundOf(*emote);
+
+        if (sound != Emotes::StockSoundOf(*emote) && !SI2::SoundKitExists(sound)) {
+            sound = Emotes::StockSoundOf(*emote);
+        }
+
+        SI2::PlaySoundKit(sound, position, nullptr, nullptr, 0, nullptr, 1, 0);
     }
 }
 

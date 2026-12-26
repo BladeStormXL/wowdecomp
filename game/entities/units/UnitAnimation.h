@@ -11,7 +11,7 @@
 
 class CDataStore;
 class CM2Model;
-enum EMOTE_FLAGS : int32_t;
+struct EmoteRow;
 
 struct QUESTGIVEREMOTEQUEUE {
     uint32_t m_count;
@@ -28,7 +28,7 @@ class CAnimKitManager {
 
 /** Which animation a unit plays: standing, going, fighting, falling, dying, an emote. */
 namespace Units {
-    BOOL CanPlayEmote(Unit unit, EMOTE_FLAGS emoteFlags, int32_t targeted, int32_t* standUp);
+    BOOL CanPlayEmote(Unit unit, const EmoteRow& emote, int32_t targeted, int32_t* standUp);
 
     inline UNITSTANDSTATE GetClientStandState(Unit unit) {
         return unit.Behaviour().m_getClientStandState(*unit);

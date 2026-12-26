@@ -8,7 +8,6 @@
 #include "engine/storm/storm.h"
 #include "engine/storm/stpl.h"
 #include "game/data/dbc/DBClient.h"
-#include "game/data/records/AnimationDataRec.h"
 #include "game/data/records/ItemDisplayInfoRec.h"
 #include "game/data/records/SpellMissileMotionRec.h"
 #include "game/data/records/SpellRec.h"
@@ -23,6 +22,7 @@
 #include "game/entities/objects/WGUID.h"
 #include "game/entities/units/Types.h"
 #include "game/entities/units/Unit.h"
+#include "game/entities/units/UnitAnimationKinds.h"
 #include "game/entities/units/UnitEffects.h"
 #include "game/entities/units/UnitKeyBones.h"
 #include "game/entities/units/UnitMoves.h"
@@ -272,9 +272,7 @@ void Units::CreateMissile(Unit unit, const WOWGUID* target, PendingSpellCastData
         model = World::s_m2Scene->CreateModel("Spells\\ErrorCube.mdx", 0);
     }
 
-    AnimationDataRec* animation = g_animationDataDB.GetRecord(Units::GetCurrentTorsoAnimId(unit));
-
-    if (animation && (animation->m_behaviorID == ANIM_ATTACK_RIFLE || animation->m_behaviorID == ANIM_LOAD_RIFLE || animation->m_behaviorID == ANIM_HOLD_RIFLE)) {
+    if (IsRifleAnim(Units::GetCurrentTorsoAnimId(unit))) {
         model->SetFadeAlpha(0.0f);
     }
 
@@ -532,9 +530,7 @@ void Units::CreateMissile(Unit unit, const SpellCastTargetPoint* point, PendingS
         model = World::s_m2Scene->CreateModel("Spells\\ErrorCube.mdx", 0);
     }
 
-    AnimationDataRec* animation = g_animationDataDB.GetRecord(Units::GetCurrentTorsoAnimId(unit));
-
-    if (animation && (animation->m_behaviorID == ANIM_ATTACK_RIFLE || animation->m_behaviorID == ANIM_LOAD_RIFLE || animation->m_behaviorID == ANIM_HOLD_RIFLE)) {
+    if (IsRifleAnim(Units::GetCurrentTorsoAnimId(unit))) {
         model->SetFadeAlpha(0.0f);
     }
 
@@ -721,9 +717,7 @@ void Units::CreateMissile(Unit unit, const TSStackArray<SpellCastTargetPoint>* p
         model = World::s_m2Scene->CreateModel("Spells\\ErrorCube.mdx", 0);
     }
 
-    AnimationDataRec* animation = g_animationDataDB.GetRecord(Units::GetCurrentTorsoAnimId(unit));
-
-    if (animation && (animation->m_behaviorID == ANIM_ATTACK_RIFLE || animation->m_behaviorID == ANIM_LOAD_RIFLE || animation->m_behaviorID == ANIM_HOLD_RIFLE)) {
+    if (IsRifleAnim(Units::GetCurrentTorsoAnimId(unit))) {
         model->SetFadeAlpha(0.0f);
     }
 

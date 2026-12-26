@@ -20,8 +20,8 @@
 #include "game/data/cache/CreatureStats.h"
 #include "game/data/cache/CreatureStats_C.h"
 #include "game/data/cache/DBCacheInstances.h"
+#include "game/data/db2/Animations.h"
 #include "game/data/dbc/DBClient.h"
-#include "game/data/records/AnimationDataRec.h"
 #include "game/data/records/ChrRacesRec.h"
 #include "game/data/records/CreatureFamilyRec.h"
 #include "game/data/records/CreatureModelDataRec.h"
@@ -182,12 +182,7 @@ void UnitBase::UpdateDisplayInfo(CGObject_C& object, BOOL force) {
     unit.State().m_wheels.m_wheelMask = 0;
 
     if (Units::IsDeadOrAttachmentDying(unit)) {
-        int32_t behavior = ANIM_COUNT;
-        AnimationDataRec* animRec = g_animationDataDB.GetRecord(Units::GetCurrentTorsoAnimId(unit));
-
-        if (animRec) {
-            behavior = animRec->m_behaviorID;
-        }
+        int32_t behavior = Animations::BehaviorOf(Units::GetCurrentTorsoAnimId(unit));
 
         if (IsDyingAnim(behavior) && Units::GetTorsoAnimProgress(unit) < 0.5f) {
             deathAnim = behavior;
@@ -369,9 +364,7 @@ void UnitBase::ModelLoaded(CGObject_C& object, CM2Model* model) {
     if (unit->m_modelFlags & OBJECT_MODEL_FLAGS::OBJECT_MODEL_FLAG_POST_INITED) {
         Units::UpdateBaseAnimation(unit, ANIM_PLAY_FLAGS::PLAY_NO_BLEND, ANIM_SELECTION_FLAGS::ALL);
 
-        AnimationDataRec* animRec = g_animationDataDB.GetRecord(Units::GetCurrentTorsoAnimId(unit));
-
-        if (animRec && animRec->m_behaviorID == ANIM_BIRTH) {
+        if (Animations::BehaviorOf(Units::GetCurrentTorsoAnimId(unit)) == ANIM_BIRTH) {
             unit->m_fade->m_fadeDuration = 0;
             unit->m_fade->m_alpha = unit->m_fade->m_fadeEndAlpha;
         }
