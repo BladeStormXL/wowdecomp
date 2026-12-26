@@ -153,14 +153,20 @@ static void CheckBoxes() {
         const void* movement = Ecs::BoxOf(object->m_entity, Ecs::BOX_MOVEMENT);
         Fault((movement != nullptr) == needed, "%s %s a box of movement", name.c_str(), needed ? "has" : "has not");
 
-        if (needed) {
-            Unit unit = Unit::From(object);
+        const void* state = Ecs::BoxOf(object->m_entity, Ecs::BOX_UNIT);
+        Fault((state != nullptr) == needed, "%s %s the state of a unit", name.c_str(), needed ? "has" : "has not");
+        Unit unit = Unit::From(object);
+        Fault(static_cast<bool>(unit) == needed, "%s %s a unit by its handle", name.c_str(), needed ? "is" : "is not");
+
+        if (needed && unit) {
+            Fault(state == &unit.State(), "the state of %s is the box of its entity", name.c_str());
             Fault(facing == unit.State().m_facing, "the facing of %s is the box of its entity", name.c_str());
             Fault(movement == unit.State().m_movement, "the movement of %s is the box of its entity", name.c_str());
             Fault(unit.State().m_movement && unit.State().m_movement->m_unit == unit, "the movement of %s names it", name.c_str());
         }
     });
     Fault(Ecs::BoxCount(Ecs::BOX_MOVEMENT) == units, "%u boxes of movement for %u units", Ecs::BoxCount(Ecs::BOX_MOVEMENT), units);
+    Fault(Ecs::BoxCount(Ecs::BOX_UNIT) == units, "%u states of units for %u units", Ecs::BoxCount(Ecs::BOX_UNIT), units);
     Fault(Ecs::BoxCount(Ecs::BOX_FACING) == units, "%u boxes of facing for %u units", Ecs::BoxCount(Ecs::BOX_FACING), units);
     Fault(Entities() == ObjectsInManager() + ObjectsOutOfRange(), "%u entities for %u objects in range and %u out of range", Entities(), ObjectsInManager(), ObjectsOutOfRange());
 }
