@@ -349,6 +349,11 @@ namespace DayNight {
     /// The heights of the rings of the sky and of those of the clouds, in half turns from the top down to the bottom at 1, the top
     /// first, and how much of the clouds is seen at each of theirs, from 0 to 1. The horizon is at a quarter.
     std::span<const float> DomeHeights();
+    /// The rings between the top of the sky and the horizon.
+    constexpr uint32_t DOME_LIT_RINGS = 4;
+    /// The colours of their vertices this frame, ring after ring from the highest, each from the second axis toward the first: with the
+    /// light of dawn and dusk, which is stronger on one side than on the other, and with the flash of a lightning.
+    std::span<const CImVector> DomeColours();
     std::span<const float> CloudHeights();
     std::span<const float> CloudAlphas();
 }

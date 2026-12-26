@@ -49,6 +49,7 @@ struct ViewSky {
     /// Those of SkyInputs::boxes.
     std::array<DayNight::DNOverrideSky*, ModernPrograms::MAX_SKY_BOXES> boxes = {};
     std::array<ModernPrograms::SkyCloudRing, ModernPrograms::SKY_MOST_CLOUD_ROWS> cloudRings = {};
+    std::array<ModernPrograms::Vector3, DayNight::DOME_LIT_RINGS * SHAPE.domeSegments> ringColours = {};
 };
 
 ViewSky s_view;
@@ -119,17 +120,20 @@ ModernPrograms::SkyColours FindColours(const DayNight::DNInfo& info) {
  * What the newer rows alone say: the colour of the band of fog and the glow of the sun, each a mean of what the lights over the place
  * give by the part each has in the light. A light that leaves one out has no part in it: its 0 is no colour, and the glow it does not have
  * makes that of the others weaker. A light of a liquid, or one a script puts in the place of the light, says nothing of either.
+ *
+ * @return the part of the lights with a glow of their own, 0 to 1
  */
-void ReadCovers(const DayNight::LightState& state, ModernPrograms::SkyLight& light) {
+float ReadCovers(const DayNight::LightState& state, ModernPrograms::SkyLight& light) {
     namespace Column = DayNight::LightColumn;
     light.bandColour = light.colours.fog;
 
     if (state.liquidLight || state.overrideLight) {
-        return;
+        return 0.0f;
     }
 
     float ofBand = 0.0f;
     float ofGlow = 0.0f;
+    float withGlow = 0.0f;
     float start = 0.0f;
     ModernPrograms::Vector3 glow;
 
@@ -150,6 +154,7 @@ void ReadCovers(const DayNight::LightState& state, ModernPrograms::SkyLight& lig
         const float strength = cover.share * cover.data.sunFogStrength;
 
         if ((cover.given & Column::SUN_FOG) && std::isfinite(angle) && angle < 1.0f && std::isfinite(strength) && strength > 0.0f) {
+            withGlow += cover.share;
             ofGlow += strength;
             Mix(glow, Colour(cover.data.sunFog), strength / ofGlow);
             start += (angle - start) * strength / ofGlow;
@@ -161,6 +166,29 @@ void ReadCovers(const DayNight::LightState& state, ModernPrograms::SkyLight& lig
         light.glowColour = glow;
         light.glowStrength = light.glowStrengthBelow = std::min(ofGlow, 1.0f);
     }
+
+    return std::min(withGlow, 1.0f);
+}
+
+/**
+ * Dawn and dusk light one side of the sky of the older rows. A light with a glow of its own says there what they do: for its part the rings
+ * have the colours of its row all around.
+ */
+void LightRings(ViewSky& view, float withGlow) {
+    const ModernPrograms::SkyColours& colours = view.picture.inputs.light.colours;
+    const std::array<ModernPrograms::Vector3, DayNight::DOME_LIT_RINGS> plain = { colours.middle, colours.upperBand, colours.lowerBand, colours.smog };
+    const std::span<const CImVector> lit = DayNight::DomeColours();
+
+    if (lit.size() != view.ringColours.size()) {
+        return;
+    }
+
+    for (size_t i = 0; i < lit.size(); i++) {
+        view.ringColours[i] = Values(lit[i]);
+        Mix(view.ringColours[i], plain[i / SHAPE.domeSegments], withGlow);
+    }
+
+    view.picture.ringColours = view.ringColours;
 }
 
 /// The picture of a texture, null while it is loading.
@@ -217,7 +245,7 @@ void FillInputs(ViewSky& view) {
     ModernPrograms::SkyLight& light = inputs.light;
     light.colours = FindColours(info);
     light.towardSun = { -state.sunDirection.x, -state.sunDirection.y, -state.sunDirection.z };
-    ReadCovers(state, light);
+    LightRings(view, ReadCovers(state, light));
     light.dither = DITHER;
 
     const DayNight::SkyParts shown = DayNight::ShownInSky();

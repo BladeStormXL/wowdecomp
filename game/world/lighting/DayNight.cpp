@@ -2,6 +2,7 @@
 #include "game/world/lighting/DayNight__DNInfo.h"
 #include "game/entities/units/Types.h"
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <new>
 #include <typeinfo>
@@ -1783,8 +1784,30 @@ DayNight::SkyParts DayNight::ShownInSky() {
     return shown;
 }
 
+/// The dome was made with the approximations CMath::cos_ and CMath::sin_, up to 1.6 degrees from the true ones: the heights are those at
+/// which true ones put the rings in the same directions from the eye.
+static std::array<float, SKY_NUMBANDS> FindDomeHeights() {
+    const float eye = cosf(0.78539819f);
+    std::array<float, SKY_NUMBANDS> heights = {};
+    heights.back() = 1.0f;
+
+    for (uint32_t row = 1; row + 1 < heights.size(); row++) {
+        const float theta = s_skyThetaTable[row] * PI;
+        const float elevation = atan2f(CMath::cos_(theta) - eye, CMath::sin_(theta));
+        heights[row] = (acosf(eye * cosf(elevation)) - elevation) / PI;
+    }
+
+    return heights;
+}
+
 std::span<const float> DayNight::DomeHeights() {
-    return s_skyThetaTable;
+    static const std::array<float, SKY_NUMBANDS> s_heights = FindDomeHeights();
+    return s_heights;
+}
+
+std::span<const CImVector> DayNight::DomeColours() {
+    // The top is a vertex of its own.
+    return { DayNight::g_sky.m_clrVerts.m_data + 1, DOME_LIT_RINGS * DayNight::g_sky.m_sphThetaTess };
 }
 
 std::span<const float> DayNight::CloudHeights() {

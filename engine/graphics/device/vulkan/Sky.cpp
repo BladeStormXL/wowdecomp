@@ -428,6 +428,12 @@ bool Sky::FillStep(const SkyPass& pass, const Modern::SkyStep& step, const Moder
         isFilled = Modern::FillSkyBandColours(shape, light, step.alpha, to);
     } else {
         isFilled = Modern::FillSkyDomeColours(shape, light, to);
+        const size_t count = isFilled ? std::min<size_t>(picture.ringColours.size(), Modern::SKY_DOME_RINGS * shape.domeSegments) : 0;
+
+        // The first vertex is the top. The opacity stays.
+        for (size_t i = 0; i < count; i++) {
+            std::memcpy(to.data() + (1 + i) * Modern::SKY_COLOUR_BYTES, &picture.ringColours[i], sizeof(Modern::Vector3));
+        }
     }
 
     if (!isFilled || !Modern::FillSkyPixelRecord(step.part, slots, blocks, isPlanet ? &planet : nullptr, pixelRecord) || !Modern::FillSkyVertexRecord(step.part, blocks.view, blocks.zeros, vertexRecord)) {
