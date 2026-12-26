@@ -64,6 +64,7 @@
 #include "game/world/map/FVBBList.h"
 #include "game/world/time/FrameTime.h"
 #include "game/world/terrain/CMapArea.h"
+#include "game/world/terrain/CoarseGroundKeep.h"
 #include "game/world/map/MapBaseObj.h"
 #include "game/world/terrain/CMapChunk.h"
 #include "game/world/liquid/MapChunkLiquid.h"
@@ -621,6 +622,7 @@ void CMap::PreUpdateAreas(bool addToScene) {
     }
 
     TerrainSquares::Free();
+    CoarseGroundKeep::Update(World::s_currentWorldPos);
 
     if (CMap::s_isStreamingMode) {
         AsyncFile::EnterQueueLock();

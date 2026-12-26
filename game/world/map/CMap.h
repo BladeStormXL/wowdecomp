@@ -334,6 +334,9 @@ class CMap {
         TILE_FILE_TEXTURES,
         TILE_FILE_OBJECTS,
         TILE_FILE_FAR_OBJECTS,
+        TILE_FILE_COARSE_GROUND,
+        TILE_FILE_FAR_PICTURE,
+        TILE_FILE_FAR_NORMALS,
     };
 
     /**
