@@ -1355,7 +1355,7 @@ void CCharacterComponent::ValidateComponentData(ComponentData* data, COMPONENT_C
     STORM_ASSERT(data);
 
     // A creature of the newer files has choices, and its race may have no row in the 3.3.5 files.
-    if (data->creature) {
+    if (data->creature && CreatureLooks::IsNewer(*data->creature)) {
         return;
     }
 

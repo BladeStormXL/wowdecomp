@@ -12,6 +12,7 @@
 #include "engine/models/data/ModelData.h"
 #include "engine/services/SysMessage.h"
 #include "engine/storm/storm.h"
+#include "game/data/db2/CreatureLooks.h"
 #include "game/data/cache/CreatureStats.h"
 #include "game/data/cache/CreatureStats_C.h"
 #include "game/data/db2/Animations.h"
@@ -1032,7 +1033,8 @@ void Units::RefreshComponentItem(Unit unit, int32_t slot) {
         }
     } else if (unit.State().m_appearance->m_characterComponent && unit.State().m_appearance->m_displayInfoExtra) {
         unit.State().m_appearance->m_characterComponent->RemoveItem(static_cast<ITEM_SLOT>(slot));
-        int32_t displayId = unit.State().m_appearance->m_displayInfoExtra->items[slot];
+        const auto items = CreatureLooks::ItemsOf(*unit.State().m_appearance->m_displayInfoExtra, unit.State().m_appearance->m_modelData);
+        const int32_t displayId = static_cast<size_t>(slot) < items.size() ? items[slot] : 0;
 
         if (displayId) {
             unit.State().m_appearance->m_characterComponent->AddItem(static_cast<ITEM_SLOT>(slot), displayId, 0);

@@ -1033,14 +1033,14 @@ std::string PathKeyOf(const char* file) {
     return path;
 }
 
-/// The rows of the 3.3.5 file are of no newer model, also those whose file has the path of one.
+/// A row of the 3.3.5 file that names the file of a newer body is one of that model.
 void CheckBodies() {
     std::map<std::string, const CreatureModelRow*> bodies;
     uint32_t newer = 0, shared = 0, wrong = 0;
     const auto pathOf = [](const CreatureModelRow& row) { return PathKeyOf(row.modelName); };
 
     for (const CreatureModelRow& row : g_creatureModelTable.Rows()) {
-        if (CharacterLooks::OfBody(&row)) {
+        if (CreatureLooks::IsNewer(row) && CharacterLooks::OfBody(&row)) {
             bodies.emplace(pathOf(row), &row);
             newer++;
         }
@@ -1051,7 +1051,7 @@ void CheckBodies() {
             if (!CreatureLooks::IsNewer(row)) {
                 const bool same = bodies.contains(pathOf(row));
                 shared += same;
-                wrong += CharacterLooks::OfBody(&row) != nullptr;
+                wrong += same && !CharacterLooks::OfBody(&row);
 
                 if (same) {
                     Trace("the 3.3.5 model %u names the file of the newer one %u: %s", row.id, bodies[pathOf(row)]->id, row.modelName);
@@ -1061,7 +1061,7 @@ void CheckBodies() {
     }
 
     Trace("%u rows are bodies of newer models, %u rows of the 3.3.5 file name one of their files", newer, shared);
-    Check(newer && !wrong, "no row of the 3.3.5 file is drawn by the newer rules: %u are", wrong);
+    Check(newer && !wrong, "the rows of the 3.3.5 file go by the file they name: %u do not", wrong);
 }
 
 void SceneCharacterChoices(Script& script) {
