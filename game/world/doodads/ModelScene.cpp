@@ -11,6 +11,7 @@
 #include "game/world/WorldParam.h"
 #include "game/world/buildings/BuildingDraw.h"
 #include "game/world/buildings/BuildingScene.h"
+#include "game/world/doodads/MapDoodadDef.h"
 #include "game/world/lighting/PlayerLamp.h"
 #include "game/world/lighting/ViewFrame.h"
 #include "game/world/map/CMap.h"
@@ -115,8 +116,10 @@ bool TakesDecals(const CM2Model& model) {
 
     const CMapStaticEntity* const place = static_cast<const CMapStaticEntity*>(root->m_lightingArg);
 
+    // A lift or a ship may be a model of the map too: it then names its object.
     if (place->GetType() & CMapBaseObj::Type_DoodadDef) {
-        return true;
+        const WOWGUID guid = static_cast<const CMapDoodadDef*>(place)->collisionGuid;
+        return !guid || StandsStill(guid);
     }
 
     const uint64_t guid = place->GetType() & CMapBaseObj::Type_Entity ? static_cast<const CMapEntity*>(place)->funcParam64 : 0;
