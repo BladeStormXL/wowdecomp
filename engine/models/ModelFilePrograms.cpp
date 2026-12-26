@@ -198,8 +198,8 @@ bool IsStill(const ModelBones& bones, uint32_t bone) {
     return true;
 }
 
-/// The sheet of a section of a file, or null when a box cannot stand for it.
-std::unique_ptr<Modern::DecalShape> MakeDecal(const ModelSection& section, std::span<const ModelVertex> vertices) {
+/// The sheet of a section of a file, or null when a box cannot stand for it or cannot have its textures.
+std::unique_ptr<Modern::DecalShape> MakeDecal(const ModelSection& section, const Modern::ModelMaterial& material, std::span<const ModelVertex> vertices) {
     const size_t first = std::min<size_t>(section.firstVertex, vertices.size());
     std::vector<Modern::DecalVertex> sheet;
 
@@ -208,7 +208,7 @@ std::unique_ptr<Modern::DecalShape> MakeDecal(const ModelSection& section, std::
     }
 
     auto shape = std::make_unique<Modern::DecalShape>();
-    return Modern::MakeDecalShape(sheet, *shape) ? std::move(shape) : nullptr;
+    return Modern::MakeDecalShape(sheet, *shape) && Modern::CanLayDecal(*shape, material) ? std::move(shape) : nullptr;
 }
 
 ModelFileBatch MakeBatch(const ModelData& data, const ModelSkin& skin, const ModelDrawnBatches& drawn, const ModelDrawnBatch& drawnBatch, std::span<const ModelVertex> vertices, bool followsOtherBones) {
@@ -264,7 +264,7 @@ ModelFileBatch MakeBatch(const ModelData& data, const ModelSkin& skin, const Mod
     }
 
     if (batch.flags & ModelBatch::F_PROJECTED_DECAL && (isStill || followed == 1)) {
-        made.decal = MakeDecal(section, vertices);
+        made.decal = MakeDecal(section, material, vertices);
     }
 
     const Modern::ModelKind kind = Modern::MakeModelKind(material, made.vertices, {}, {});
