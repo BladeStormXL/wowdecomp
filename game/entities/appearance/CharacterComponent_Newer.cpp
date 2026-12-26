@@ -9,6 +9,7 @@
 #include "engine/base/Handle.h"
 #include "engine/base/Status.h"
 #include "engine/blizzard-core/files/SFile2-Core.h"
+#include "engine/console/IConsole.h"
 #include "engine/graphics/device/CGxDevice.h"
 #include "engine/graphics/device/Gx.h"
 #include "engine/graphics/device/gpu-resources/CGxTexFlags.h"
@@ -88,6 +89,82 @@ void Show(CM2Model* model, uint32_t mesh) {
 /// Whether a texture of the model is a file as it is.
 bool IsOnePicture(const CharacterTexture& texture) {
     return texture.type != M2TEX_SKIN && texture.layers.size() == 1 && texture.layers[0].sections == -1;
+}
+
+/// Says once for each file what a look has no texture for.
+void TellLeftOut(const CM2Model& model, uint32_t kind) {
+    static std::set<std::pair<std::string, uint32_t>> s_told;
+
+    if (s_told.emplace(model.m_shared->m_fileName, kind).second) {
+        ConsoleWriteA("Characters: no look gives %s a texture of kind %u: it is left out (%u so far)", WARNING_COLOR, model.m_shared->m_fileName, kind, static_cast<uint32_t>(s_told.size()));
+    }
+}
+
+/// The kinds of texture that a model needs for some of its sections and was given none for. The file has white in their
+/// place, which is never what a look is.
+struct Untextured {
+    /// The places of the sections that have nothing else to show.
+    std::set<uint32_t> sections;
+    std::set<uint32_t> kinds;
+};
+
+/**
+ * @param model      a model whose file is read
+ * @param isShown    whether a section is one to look at, by its place
+ * @param isGiven    whether a kind of texture has one, by its number
+ */
+template <class IsShown, class IsGiven>
+Untextured FindUntextured(const CM2Model& model, const IsShown& isShown, const IsGiven& isGiven) {
+    Untextured found;
+    const ModelSkin& skin = *model.m_shared->GetSkin();
+    const std::span<const ModelTexture> textures = model.m_shared->Model().textures;
+    std::set<uint32_t> textured;
+
+    for (const ModelBatch& batch : skin.batches) {
+        if (!isShown(batch.section)) {
+            continue;
+        }
+
+        bool hasGround = true;
+
+        for (uint32_t stage = 0; stage < batch.stageCount; stage++) {
+            const uint32_t texture = skin.stages[batch.firstStage + stage].texture;
+
+            if (texture >= textures.size() || !textures[texture].kind || isGiven(textures[texture].kind)) {
+                continue;
+            }
+
+            TellLeftOut(model, textures[texture].kind);
+
+            found.kinds.insert(textures[texture].kind);
+            // The others are laid over the first.
+            hasGround &= stage != 0;
+        }
+
+        (hasGround ? textured : found.sections).insert(batch.section);
+    }
+
+    std::erase_if(found.sections, [&textured](uint32_t section) { return textured.contains(section); });
+    return found;
+}
+
+/// Whether a kind of texture of a body has one of its look, and not what its file has.
+bool IsGivenTo(const CM2Model& body, uint32_t kind) {
+    const std::span<const ModelTexture> textures = body.m_shared->Model().textures;
+
+    for (size_t i = 0; i < textures.size(); i++) {
+        if (textures[i].kind == kind) {
+            return body.m_textures[i] && body.m_textures[i] != body.m_shared->m_textures[i];
+        }
+    }
+
+    return false;
+}
+
+void HideSections(CM2Model* model, const std::set<uint32_t>& sections) {
+    for (const uint32_t section : sections) {
+        model->SetGeosetVisibilityRange(section, section, 0);
+    }
 }
 
 bool IsSameLook(const ItemLook* one, const ItemLook* other) {
@@ -1013,6 +1090,17 @@ void CCharacterComponent::DressNewer() {
             ShowVariant(next.model, BELT_GROUP, (look->row->geosetOverride ? look->row->geosetOverride : groups[0]) + 1);
         }
 
+        const Untextured untextured = FindUntextured(*next.model, [&next](uint32_t section) { return next.model->m_skinSections[section] != 0; }, [&next](uint32_t kind) { return std::ranges::any_of(next.source.textures, [kind](const CharacterExtraTexture& texture) { return texture.type == kind; }); });
+
+        HideSections(next.model, untextured.sections);
+
+        for (const uint32_t kind : untextured.kinds) {
+            if (HTEXTURE nothing = TextureCreateSolid(CImVector(0, 0, 0, 0))) {
+                next.model->ReplaceTexture(kind, nothing);
+                TextureClose(nothing);
+            }
+        }
+
         next.model->OptimizeVisibleGeometry();
     }
 
@@ -1062,6 +1150,37 @@ void CCharacterComponent::JoinParts() {
 
         for (const CharacterExtraTexture& texture : one.textures) {
             model.textures.push_back({ texture.type, texture.file });
+        }
+
+        const auto piece = std::ranges::find_if(newer.nextPieces, [&one](const NewerCharacter::Piece& next) { return next.part.file == one.file && next.part.textures == one.textures; });
+
+        if (piece == newer.nextPieces.end()) {
+            continue;
+        }
+
+        // The kinds it is given none for are those of the body.
+        const std::span<const ModelSection> sections = piece->file->m_shared->GetSkin()->sections;
+        const auto isShown = [&](uint32_t section) { return std::ranges::find(model.sections, sections[section].id) != model.sections.end(); };
+        const auto isGiven = [&](uint32_t kind) { return std::ranges::any_of(one.textures, [kind](const CharacterExtraTexture& texture) { return texture.type == kind; }) || std::ranges::any_of(newer.look.textures, [kind](const CharacterTexture& texture) { return texture.type == kind; }) || IsGivenTo(*this->m_data.model2, kind); };
+        const Untextured untextured = FindUntextured(*piece->file, isShown, isGiven);
+
+        // A mesh in several parts keeps those that have their texture.
+        std::erase_if(model.sections, [&](uint32_t mesh) {
+            for (uint32_t section = 0; section < sections.size(); section++) {
+                if (sections[section].id == mesh && !untextured.sections.contains(section)) {
+                    return false;
+                }
+            }
+
+            return true;
+        });
+
+        for (const uint32_t kind : untextured.kinds) {
+            model.textures.push_back({ kind, {} });
+        }
+
+        if (model.sections.empty()) {
+            models.pop_back();
         }
     }
 
@@ -1215,6 +1334,13 @@ bool CCharacterComponent::GoOnNewer(int64_t* room) {
     model->SetBoneSets(newer.look.parts.boneSets);
     this->DressNewer();
     this->JoinParts();
+
+    // All it was to be given is there now. The mesh of a skin nothing paints, say, is not to be seen.
+    if (const Untextured untextured = FindUntextured(*model, [model](uint32_t section) { return model->m_skinSections[section] != 0; }, [model](uint32_t kind) { return IsGivenTo(*model, kind); }); !untextured.sections.empty()) {
+        HideSections(model, untextured.sections);
+        model->OptimizeVisibleGeometry();
+    }
+
     this->m_flags &= ~FLAGS::TEXTURES_DIRTY;
     this->m_dirtySections = 0;
 

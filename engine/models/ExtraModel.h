@@ -11,7 +11,7 @@ struct SkeletonData;
 struct ExtraModelTexture {
     /// ModelTexture::kind.
     uint32_t kind = 0;
-    /// The path of its file.
+    /// The path of its file. Empty: the look has none for this kind, and what it is laid over shows as it is.
     std::string file;
 
     bool operator==(const ExtraModelTexture&) const = default;
