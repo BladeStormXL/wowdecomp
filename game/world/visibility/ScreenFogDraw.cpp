@@ -76,38 +76,19 @@ Modern::FogSettings ReadSettings() {
     return settings;
 }
 
-/// How the bodies that are boxes are drawn, by the setting volumeFogBoxes.
-enum class Boxes : uint32_t {
-    LeftOut,
-    /// The number of their edge is the power of its curve: a haze that is thick nowhere.
-    Soft,
-    /// It is one over the power, as for the balls: the largest are walls that hide all that is thirty yards behind their side.
-    Hard,
-};
-
-/**
- * The bodies that can be in the view, with their places from the eye.
- *
- * The balls were measured on pictures: how thick they are, and that the number of their edge is one over the power of its curve. No picture
- * tells either of a box, and what they give differs from a clear view to a street in which nothing is seen: they are left out by default.
- */
+/// The bodies that can be in the view, with their places from the eye.
 void FindBodies(const Modern::Vector3& eye, float reach, uint32_t level, std::vector<Modern::FogBody>& to) {
-    const Boxes boxes = static_cast<Boxes>(Number(s_boxes, 2));
+    const bool hasBoxes = s_boxes->m_intValue != 0;
     to.clear();
 
     for (const Modern::FogBody& body : MapFogs::Bodies()) {
         const Modern::Vector3 place = { body.place.x - eye.x, body.place.y - eye.y, body.place.z - eye.z };
         const float farthest = reach + 0.5f * std::hypot(body.size.x, body.size.y, body.size.z);
-
         const bool isBox = !(body.flags & Modern::FOG_BODY_CUT_BY_SHADOW);
 
-        if (body.level <= level && !(isBox && boxes == Boxes::LeftOut) && place.x * place.x + place.y * place.y + place.z * place.z < farthest * farthest) {
+        if (body.level <= level && (hasBoxes || !isBox) && place.x * place.x + place.y * place.y + place.z * place.z < farthest * farthest) {
             to.push_back(body);
             to.back().place = place;
-
-            if (isBox && boxes == Boxes::Soft && body.edgePower > 0.0f) {
-                to.back().edgePower = 1.0f / body.edgePower;
-            }
         }
     }
 }
@@ -152,7 +133,7 @@ void ScreenFogDraw::Register() {
     s_blend = Add("volumeFogBlend", "How the lit fog is mixed with that of the frame before: 0 not at all, 1 as it is, 2 held to what is around it across the screen, 3 in depth as well", "1");
     s_shadows = Add("volumeFogShadows", "The lit fog has the shadow of the sun (0-1)", "1");
     s_lamps = Add("volumeFogLamps", "The lamps light the fog around them (0-1)", "1");
-    s_boxes = Add("volumeFogBoxes", "The bodies of fog that are boxes, whose thickness is not known for sure: 0 left out, 1 soft, 2 with hard edges as the others have", "0");
+    s_boxes = Add("volumeFogBoxes", "The bodies of fog in the shape of a box are drawn too, not the balls alone (0-1)", "1");
 }
 
 void ScreenFogDraw::Open() {

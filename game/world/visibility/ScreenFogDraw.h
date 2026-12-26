@@ -9,10 +9,9 @@
  * twice, and a view with no body in reach is drawn as without this.
  *
  * They are choices of the player, read each frame: volumeFog, volumeFogLevel (the bodies of a higher level are left out),
- * graphicsComputeEffects (0 for none, 1 to 4 for how fine the fog is), volumeFogBlend, volumeFogShadows, volumeFogLamps and volumeFogBoxes (the
- * bodies that are boxes, left out by default: how thick they are is not known). Without a body in
- * reach, with the fog off or without the passes over the screen (ScreenPassDraw.h), whose depth it reads, nothing is asked of the device and
- * no memory is taken. On the main thread.
+ * graphicsComputeEffects (0 for none, 1 to 4 for how fine the fog is), volumeFogBlend, volumeFogShadows, volumeFogLamps and volumeFogBoxes (0
+ * for the balls alone). Without a body in reach, with the fog off or without the passes over the screen (ScreenPassDraw.h), whose depth it
+ * reads, nothing is asked of the device and no memory is taken. On the main thread.
  */
 namespace ScreenFogDraw {
 
