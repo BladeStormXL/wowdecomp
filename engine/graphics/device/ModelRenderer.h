@@ -57,6 +57,8 @@ struct ModelPart {
     ModelCover cover = ModelCover::Whole;
     /// How much of a faded part shows, 0 to 1.
     float shown = 1.0f;
+    /// The lamps with a Lamp::bearerReach do not light it.
+    bool bearsLamp = false;
 };
 
 /** The draws of the newer models of a pass. */

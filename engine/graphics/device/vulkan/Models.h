@@ -47,6 +47,8 @@ struct ModelItem {
     ModelCover cover = ModelCover::Whole;
     /// As ModelPart::shown.
     float shown = 1.0f;
+    /// As ModelPart::bearsLamp.
+    bool bearsLamp = false;
 };
 
 /** What the models of a pass have in common. */
@@ -71,6 +73,8 @@ struct ModelPass {
     uint32_t nearestSampler = 0;
     /// With prepass: what the colours of the items are drawn into. An item whose colours are not ready stays out. Null leaves all out.
     const TargetFormats* colours = nullptr;
+    /// What the items that carry a lamp read as Frame::light0, 0 for the one of the scene.
+    uint32_t bearerLight = 0;
 };
 
 /** Why items of the last pass are not drawn here. */

@@ -106,6 +106,7 @@ uint32_t ModelRendererVulkan::Prepare(const ModelView& view) {
         item.indexCount = part.indexCount;
         item.cover = part.cover;
         item.shown = part.shown;
+        item.bearsLamp = part.bearsLamp;
         WorldPipeline& states = this->m_states.emplace_back();
         states.culling = part.culling;
         states.depthTest = part.depthTest;
@@ -133,6 +134,9 @@ uint32_t ModelRendererVulkan::Prepare(const ModelView& view) {
         pass.softEdges = depth.picture != 0;
         pass.viewDepth = depth.picture;
         pass.nearestSampler = depth.sampler;
+        // Another view than that of the passes does not read their light image either.
+        const GxVk::ScreenPasses& passes = this->m_device.m_screenPasses->Passes();
+        pass.bearerLight = pass.scene && pass.scene->frame.frame.light0 == passes.LightSlot() ? passes.BearerLightSlot() : 0;
         this->m_worldTargets = this->m_targets;
         this->m_hasWorldTargets = true;
     }

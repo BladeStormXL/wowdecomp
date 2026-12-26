@@ -12,6 +12,7 @@
 #include "game/data/records/CreatureModelDataRec.h"
 #include "game/data/records/ItemDisplayInfoRec.h"
 #include "game/entities/objects/Object_C.h"
+#include "game/world/lighting/PlayerLamp.h"
 #include "game/world/map/CMap.h"
 #include "game/world/map/MapEntity.h"
 #include "game/world/map/Types.h"
@@ -34,6 +35,7 @@ static const float GROUND_RANGE = 2.5f;
 static std::vector<Entity> s_entities;
 static uint32_t s_drawn;
 static uint32_t s_culled;
+static LampBearer s_bearer = LampBearer::None;
 
 /** The part of CGWorldFrame::ObjectEnumProc that every object has: its transform, visible or not. */
 static int32_t UpdateEntity(void* param, uint32_t flags, uint64_t param64, uintptr_t param32) {
@@ -47,6 +49,10 @@ static int32_t UpdateEntity(void* param, uint32_t flags, uint64_t param64, uintp
     }
 
     return 1;
+}
+
+void EntitiesBearLamp(LampBearer bearer) {
+    s_bearer = bearer;
 }
 
 bool EntitiesCreate(const std::vector<Creature>& creatures) {
@@ -119,9 +125,18 @@ void EntitiesPlace() {
         CMap::ObjectUpdate(entity.object, matrix, box, sphere, center, false, 0xFFFFFFFF);
         entity.placed = true;
     }
+
+    if (s_bearer != LampBearer::None && !s_entities.empty()) {
+        const Entity& first = s_entities.front();
+        PlayerLamp::StandAt(first.creature.position, first.creature.facing, s_bearer == LampBearer::First ? first.model : nullptr);
+    }
 }
 
 void EntitiesDestroy() {
+    if (s_bearer != LampBearer::None && !s_entities.empty()) {
+        PlayerLamp::StandAt(s_entities.front().creature.position, s_entities.front().creature.facing);
+    }
+
     for (Entity& entity : s_entities) {
         World::ObjectDestroy(entity.object);
         entity.model->Release();

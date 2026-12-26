@@ -115,6 +115,8 @@ uint32_t s_pass;
 Modern::SceneFrame s_frame;
 /// Of the pass: from what is relative to the camera to the view.
 C44Matrix s_toView;
+/// Of the pass: Source::lampBearer.
+const CM2Model* s_lampBearer = nullptr;
 std::vector<ModelViewSurface> s_surfaces;
 std::vector<Modern::ModelState> s_states;
 std::vector<Modern::ModelPlacement> s_places;
@@ -486,6 +488,16 @@ uint32_t FindSurface(WorldRenderer& world, const M2Element& element, ModelFileSu
     return batch.surface;
 }
 
+bool BearsLamp(const CM2Model& model) {
+    const CM2Model* hanging = s_lampBearer ? &model : nullptr;
+
+    while (hanging && hanging != s_lampBearer) {
+        hanging = hanging->m_attachParent;
+    }
+
+    return hanging != nullptr;
+}
+
 /// Has the copies of the last run be those of the run of the same file before it, when they are the same.
 void ShareRun(ModelFileSurfaces& file) {
     const uint32_t last = static_cast<uint32_t>(s_runs.size() - 1);
@@ -610,8 +622,11 @@ void MakeParts(WorldRenderer& world, ModelRenderer& renderer, std::span<const M2
         const uint32_t surface = FindSurface(world, element, file, number);
         const Modern::Light* const light = FindLight(*model.m_currentLighting);
         const Modern::Vector3 highlight = Values(model.m_emissiveColor);
+        const bool bearsLamp = BearsLamp(model);
         bool isAlike = before && before->m_model->m_shared == &shared && before->index == element.index && !isJoined && !(before->m_flags & M2Element::FLAGS::OPTIMIZED) && s_runs.back().copyCount < most
             && s_parts.back().surface == surface && s_parts.back().cover == cover && s_parts.back().shown == shown && AreEqual(s_states[s_parts.back().state], state);
+
+        isAlike = isAlike && s_parts.back().bearsLamp == bearsLamp;
 
         // These programs light all copies of a draw as the first one.
         if (isAlike && batch.lightIsOfDraw) {
@@ -639,6 +654,7 @@ void MakeParts(WorldRenderer& world, ModelRenderer& renderer, std::span<const M2
             part.depthTest = !(settings.flags & ModelFileMaterial::F_NO_DEPTH_TEST);
             part.cover = cover;
             part.shown = shown;
+            part.bearsLamp = bearsLamp;
             s_drawn.push_back({ place, 0, &shared, static_cast<uint32_t>(element.index), isJoined });
         }
 
@@ -1013,6 +1029,7 @@ void WriteParts(const CM2Scene& scene, const C44Matrix& toView, std::span<const 
     s_counts.late = ModelFilePrograms::LateModels();
     s_frame = {};
     s_toView = toView;
+    s_lampBearer = s_source.lampBearer ? s_source.lampBearer() : nullptr;
 
     if (!s_source.applies(scene)) {
         return;

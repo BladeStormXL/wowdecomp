@@ -50,6 +50,8 @@ namespace ModelFilePrograms {
         void (*fitLight)(ModernPrograms::Light& light) = nullptr;
         /// Whether the models give their depth and their normal to the pass before the colours, where there is one. Null: never.
         bool (*prepass)() = nullptr;
+        /// The model at the root of the one the lamps with a Lamp::bearerReach do not light, when there is such a lamp. Null: never.
+        const CM2Model* (*lampBearer)() = nullptr;
     };
 
     /// Of a pass.
