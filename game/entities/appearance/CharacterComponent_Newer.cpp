@@ -222,9 +222,11 @@ bool ComponentData::SetCreature(const CreatureExtraRow& extra) {
     this->preferences.m_hairColorId = extra.hairColorId;
     this->preferences.m_facialHairId = extra.facialHairId;
 
-    if (CreatureLooks::IsNewer(extra)) {
+    if (CreatureLooks::IsNewer(extra) || CharacterLooks::HasOwnChoices(extra)) {
         this->creature = &extra;
+    }
 
+    if (CreatureLooks::IsNewer(extra)) {
         if (CharacterLooks::BakedSkin(extra, this->npcSkinTexture, sizeof(this->npcSkinTexture))) {
             this->flags |= DATA_FLAGS::NPC_SKIN;
         }

@@ -602,7 +602,7 @@ uint32_t CharacterLooks::StockDisplayOf(const CharacterModelRow& model) {
 }
 
 const CharacterModelRow* CharacterLooks::OfBody(const CreatureModelRow* body) {
-    if (!body || s_modelByPath.empty() || !CreatureLooks::IsNewer(*body)) {
+    if (!body || s_modelByPath.empty() || !body->modelName) {
         return nullptr;
     }
 
@@ -707,6 +707,10 @@ const CreatureModelRow* CharacterLooks::BodyOf(const CharacterModelRow& model, c
     const CreatureDisplayRow* display = g_creatureDisplayTable.FindOf(Formats::SourceKind::Modern, model.displayId);
     const CreatureModelRow* body = display ? CreatureLooks::ModelOf(*display) : nullptr;
     return body && !CreatureLooks::IsNotDrawn(*body) ? body : nullptr;
+}
+
+bool CharacterLooks::HasOwnChoices(const CreatureExtraRow& extra) {
+    return !Of(s_creatureChoicesByExtra, extra.id).empty();
 }
 
 CharacterLook CharacterLooks::ChooseCreature(const CharacterModelRow& model, const CreatureExtraRow& extra) {
