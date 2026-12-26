@@ -31,7 +31,6 @@ static TSFixedArray<const ItemSubClassRec*> s_weaponSubclasses;
 RecordTable<AchievementRec> g_achievementDB;
 RecordTable<Achievement_CriteriaRec> g_achievement_CriteriaDB;
 RecordTable<Achievement_CategoryRec> g_achievement_CategoryDB;
-RecordTable<AnimationDataRec> g_animationDataDB;
 RecordTable<AreaGroupRec> g_areaGroupDB;
 RecordTable<AreaPOIRec> g_areaPOIDB;
 RecordTable<AreaTableRec> g_areaTableDB;
@@ -78,7 +77,6 @@ RecordTable<DungeonMapRec> g_dungeonMapDB;
 RecordTable<DungeonMapChunkRec> g_dungeonMapChunkDB;
 RecordTable<DurabilityCostsRec> g_durabilityCostsDB;
 RecordTable<DurabilityQualityRec> g_durabilityQualityDB;
-RecordTable<EmotesRec> g_emotesDB;
 RecordTable<EmotesTextDataRec> g_emotesTextDataDB;
 RecordTable<EmotesTextSoundRec> g_emotesTextSoundDB;
 RecordTable<EmotesTextRec> g_emotesTextDB;
@@ -289,7 +287,6 @@ static constexpr void (*STOCK_TABLES[])(StockReading& reading) = {
     &ReadTable<g_achievementDB>,
     &ReadTable<g_achievement_CriteriaDB>,
     &ReadTable<g_achievement_CategoryDB>,
-    &ReadTable<g_animationDataDB>,
     &ReadTable<g_areaGroupDB>,
     &ReadTable<g_areaPOIDB>,
     &ReadTable<g_areaTableDB>,
@@ -334,7 +331,6 @@ static constexpr void (*STOCK_TABLES[])(StockReading& reading) = {
     &ReadTable<g_dungeonMapChunkDB>,
     &ReadTable<g_durabilityCostsDB>,
     &ReadTable<g_durabilityQualityDB>,
-    &ReadTable<g_emotesDB>,
     &ReadTable<g_emotesTextDB>,
     &ReadTable<g_emotesTextDataDB>,
     &ReadTable<g_emotesTextSoundDB>,
