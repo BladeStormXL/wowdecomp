@@ -1487,8 +1487,12 @@ void CM2Scene::MakeModelElements(CM2Model* model, M2ElementWriter& writer) {
         const int32_t isAbove = oneSide ? this->m_liquidTypeId == 0 : above;
         const int32_t isBelow = oneSide ? this->m_liquidTypeId != 0 : below;
 
+        // A sky writes no depth: its batches are drawn one after the other, what is not blended first.
+        const bool ofSky = filePrograms && ModelFilePrograms::IsSky();
+        const bool isFirst = ofSky && transparent < 1;
+
         // What writes no depth is drawn among what is blended, whatever its blend.
-        if (filePrograms && material.flags & (ModelFileMaterial::F_NO_DEPTH_TEST | ModelFileMaterial::F_NO_DEPTH_WRITE)) {
+        if (ofSky || (filePrograms && material.flags & (ModelFileMaterial::F_NO_DEPTH_TEST | ModelFileMaterial::F_NO_DEPTH_WRITE))) {
             transparent = 1;
         }
 
@@ -1606,12 +1610,12 @@ void CM2Scene::MakeModelElements(CM2Model* model, M2ElementWriter& writer) {
 
         // Of what the programs of the player's files draw, only what is not blended writes a depth. It gives one whenever it fades, the
         // models that fade with the distance too: without, their insides would show.
-        const bool fadesByFile = filePrograms && material.blend <= M2BLEND_ALPHA_KEY && alpha < CM2Model::WHOLE_ALPHA;
+        const bool fadesByFile = filePrograms && !ofSky && material.blend <= M2BLEND_ALPHA_KEY && alpha < CM2Model::WHOLE_ALPHA;
         const bool depthCopy = (filePrograms ? fadesByFile : depthSort) && !projected && transparent >= 1 && !(material.flags & ModelFileMaterial::F_NO_DEPTH_WRITE);
 
         // A model that fades stays in one piece among what is blended: its glows come after its body, wherever their centres are and
-        // whatever their priorities, as when the model is whole.
-        if ((depthCopy && fadesByFile) || (filePrograms && transparent >= 1 && model->m_effectiveAlpha < CM2Model::WHOLE_ALPHA)) {
+        // whatever their priorities, as when the model is whole. In a sky the batches keep the order they have when it is whole.
+        if ((depthCopy && fadesByFile) || (filePrograms && !ofSky && transparent >= 1 && model->m_effectiveAlpha < CM2Model::WHOLE_ALPHA)) {
             element->m_sortDepth = model->m_scaleSq;
         }
 
@@ -1621,6 +1625,10 @@ void CM2Scene::MakeModelElements(CM2Model* model, M2ElementWriter& writer) {
 
         if (depthCopy) {
             element->m_depth = FLT_MAX;
+        }
+
+        if (isFirst) {
+            element->m_sortDepth = FLT_MAX;
         }
 
         if (element->m_type == M2_ELEMENT_DOODAD_BATCH) {
