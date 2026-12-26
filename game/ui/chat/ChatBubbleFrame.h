@@ -10,7 +10,7 @@
 #include "engine/math/C3Vector.h"
 #include "game/entities/objects/WGUID.h"
 
-class CGUnit_C;
+class Unit;
 class CGWorldFrame;
 class CImVector;
 class CSimpleFontString;
@@ -61,5 +61,5 @@ class CGChatBubbleFrame : public TSLinkedNode<CGChatBubbleFrame>, public CSimple
     void FadeOut(bool remove);
     void Initialize(const WOWGUID& unit, const char* text, const CImVector& color);
     void Render(CGWorldFrame* worldFrame);
-    bool Update(CGUnit_C* player, CGUnit_C* unit);
+    bool Update(Unit player, Unit unit);
 };

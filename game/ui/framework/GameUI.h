@@ -38,7 +38,7 @@ enum BLOCKED_ACTION_TYPE : uint32_t {
     BLOCKED_ACTION_BLOCKED_IN_COMBAT = 2,
 };
 
-class CGUnit_C;
+class Unit;
 class Item;
 class AreaTableRec;
 class CImVector;
@@ -333,7 +333,7 @@ class CGGameUI {
     static void AcceptAreaSpiritHeal();
     static void TargetDirection(float facing, float angle, UNIT_TARGET_TYPE type);
     static WOWGUID ClosestObjectMatch(const char* name, uint32_t typeMask, UNIT_TARGET_TYPE targetType, int32_t exact, float maxDistance, BOOL ignoreHostileTotems);
-    static bool CanInspect(CGUnit_C* unit);
+    static bool CanInspect(Unit unit);
     static void SetCursorMoney(uint32_t amount);
     static void SetCursorMoney(uint32_t amount, UICURSORTYPE type, int32_t event);
     static BOOL VirtualItemIsLocked(int32_t id, uint32_t virtualSlot, int32_t unknownSource);
@@ -562,7 +562,7 @@ bool ShowClassColorInNameplateCallback(CVar* var, const char* oldValue, const ch
 void TaintEventCallback(lua_State* L, int32_t event, const char* name, const char* taint);
 
 void TargetNearestEnemy(BOOL reverse, UNIT_TARGET_TYPE type);
-int32_t UnitMatchesTargetType(CGUnit_C* unit, CGUnit_C* target, UNIT_TARGET_TYPE type);
+int32_t UnitMatchesTargetType(Unit unit, Unit target, UNIT_TARGET_TYPE type);
 int32_t Script_IsWindowsClient(lua_State* L);
 int32_t Script_IsMacClient(lua_State* L);
 int32_t Script_GetLocale(lua_State* L);

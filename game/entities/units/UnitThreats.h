@@ -1,9 +1,15 @@
 #pragma once
 
 #include <cstdint>
+#include <windows.h>
 #include "engine/storm/stpl.h"
 #include "game/entities/objects/Object_C.h"
 #include "game/entities/objects/WGUID.h"
+#include "game/entities/units/Unit.h"
+#include "game/entities/units/UnitState.h"
+#include "game/network/Types.h"
+
+class CDataStore;
 
 struct UnitThreatHandle {
     uint32_t m_memHandle;
@@ -40,3 +46,31 @@ struct UnitThreats {
     WOWGUID m_highest; // whom the unit attacks: 0 when the server named nobody
     TSHashTable<UnitThreat, CHashKeyGUID> m_list;
 };
+
+BOOL Packet_SMSG_THREAT_CLEAR(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg);
+BOOL Packet_SMSG_THREAT_REMOVE(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg);
+BOOL Packet_ThreatUpdate(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg);
+
+/** Whom a unit attacks first, as the server tells it. */
+namespace Units {
+    uint8_t GetThreatSituation(const WOWGUID& guid);
+    bool CalculateThreat(Unit unit, const WOWGUID& guid, uint8_t* status, uint8_t* rawPercent, float* percent, int32_t* threat);
+
+    /** Whom the unit attacks, as the server told it: 0 when it named nobody. */
+    inline WOWGUID GetHighestThreatGuid(Unit unit) {
+        return unit.State().m_threats ? unit.State().m_threats->m_highest : WOWGUID();
+    }
+
+    /** The entry of somebody on its threat list, null when they are not on it. */
+    UnitThreat* FindThreat(Unit unit, const WOWGUID& guid);
+    UnitThreats& MakeThreats(Unit unit);
+    void ReleaseThreatsIfEmpty(Unit unit);
+    UnitThreat* CreateThreatEntry(Unit unit, const WOWGUID& guid);
+    void UpdateThreat(Unit unit, CDataStore* msg, bool highest);
+    bool UpdateThreatEntry(Unit unit, UnitThreat* entry, int32_t highestThreat, bool activePlayer);
+    void UpdateThreatStatus(Unit unit);
+    void RemoveThreat(Unit unit, const WOWGUID& guid);
+    void AddWorldThreatUpdateText(Unit unit, int32_t oldStatus, int32_t newStatus);
+    void ClearThreatList(Unit unit);
+    extern UnitThreatHeap* s_unitThreatPool;
+}

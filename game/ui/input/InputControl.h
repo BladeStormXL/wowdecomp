@@ -11,7 +11,7 @@ class XMLNode;
 class HASHKEY_STRI;
 struct MOUSELOOKBINDING;
 struct XMLTree;
-class CGUnit_C;
+class Unit;
 struct lua_State;
 
 struct MOUSELOOKBINDING : public TSHashObject<MOUSELOOKBINDING, HASHKEY_STRI> {
@@ -25,7 +25,6 @@ class CMouseEvent;
 class CFocusEvent;
 
 class CGInputControl {
-    friend class CGUnit_C; // (inferred) uses IsMouseDragging
     public:
     // Runtime joystick mouse gating; distinct from cursor-mode flags.
     enum JOYSTICK_MOUSE_FLAGS : int32_t {
@@ -37,15 +36,15 @@ class CGInputControl {
 
     void SetMouselookOverrideBindings();
     void CameraTurnPlayer(uint32_t time, float facing);
-    void SetPlayerPitch(CGUnit_C* unit, uint32_t time, float pitch);
+    void SetPlayerPitch(Unit unit, uint32_t time, float pitch);
     void CameraPitchPlayer(uint32_t time, float pitch);
     void OnMouseMoveRel(const CMouseEvent& evt);
     static CGInputControl* s_inputControl;
 
     static int32_t CameraCanPitchPlayer();
-    static BOOL __stdcall CanControl(CGUnit_C* unit);
-    static BOOL __stdcall CanMove(CGUnit_C* unit);
-    static BOOL __stdcall CanTurn(CGUnit_C* unit);
+    static BOOL __stdcall CanControl(Unit unit);
+    static BOOL __stdcall CanMove(Unit unit);
+    static BOOL __stdcall CanTurn(Unit unit);
     static void Destroy();
     static CGInputControl* GetActive();
     static float GetUIVehiclePower();
@@ -75,7 +74,7 @@ class CGInputControl {
     CGInputControl();
     ~CGInputControl();
     int32_t CameraCanTurnPlayer() const;
-    BOOL CanSyncFreeLookFacing(CGUnit_C* unit) const;
+    BOOL CanSyncFreeLookFacing(Unit unit) const;
     BOOL IsIdle() const;
     BOOL IsMouseDrag(uint32_t time) const;
     BOOL IsMouseDragMoving() const;
@@ -95,16 +94,17 @@ class CGInputControl {
     int32_t UnsetControlBit(uint32_t bit, uint32_t time, BOOL keepSmoothing);
     void OnTurnToAngleStop();
     void Reset();
-    void AscendDescendPlayer(uint32_t time, CGUnit_C* unit);
+    void AscendDescendPlayer(uint32_t time, Unit unit);
     void StopMovementAndTurning(uint32_t time);
     void OnUpdate(float elapsed);
 
-    private:
-    void MovePlayer(uint32_t now, CGUnit_C* player);
-    void StrafePlayer(uint32_t now, CGUnit_C* player);
-    void TurnPlayer(uint32_t now, CGUnit_C* player);
-    void PitchPlayer(uint32_t now, CGUnit_C* player);
     BOOL IsMouseDragging() const;
+
+    private:
+    void MovePlayer(uint32_t now, Unit player);
+    void StrafePlayer(uint32_t now, Unit player);
+    void TurnPlayer(uint32_t now, Unit player);
+    void PitchPlayer(uint32_t now, Unit player);
 };
 
 extern CVar* s_cvCinematicJoystick;
@@ -116,7 +116,7 @@ extern int32_t s_joystickMouseEnabled;
 uint32_t GetJoystick();
 void CheckToCancelCurrentChannelSpell();
 void DescendStart();
-CGUnit_C* GetVehicleUnitPtr();
+Unit GetVehicleUnitPtr();
 void InputControlDestroy();
 void InputControlInitialize();
 void __stdcall ScaleMouseDeltaByFov(float* dx, float* dy);

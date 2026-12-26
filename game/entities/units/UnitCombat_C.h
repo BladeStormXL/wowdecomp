@@ -8,7 +8,7 @@
 
 class CDataStore;
 
-// ATTACKROUNDINFO::m_hitInfo and UNIT_COMBAT feedback use these 3.3.5 bits.
+// ATTACKROUNDINFO::m_hitInfo and UNIT_COMBAT feedback use these bits.
 // UNUSED means no individual use in the target client; retain every wire bit.
 enum HIT_INFO_FLAGS : uint32_t {
     HIT_INFO_FLAG_NONE = 0x00000000u,
@@ -51,8 +51,7 @@ enum HIT_INFO_FLAGS : uint32_t {
     HIT_INFO_FLAG_UNUSED_31 = 0x80000000u,
 };
 
-// Flat, non-virtual 3.3.5 record. Keep the parallel arrays and all trailing
-// storage: CGUnit_C embeds this record and assignment copies all 0xA0 bytes.
+// One round of a fight, as the server tells it. A unit keeps the last one.
 struct ATTACKROUNDINFO {
     static constexpr uint32_t MAX_DAMAGE_TYPES = 2;
 
@@ -64,7 +63,7 @@ struct ATTACKROUNDINFO {
     int32_t damage;
     int32_t overkill;
     uint32_t schoolMask [MAX_DAMAGE_TYPES];
-    // Min/max arrays arrive only with DEBUG_DATA; these are floats in 3.3.5.
+    // Min/max arrays arrive only with DEBUG_DATA.
     float minDamage [MAX_DAMAGE_TYPES];
     float maxDamage [MAX_DAMAGE_TYPES];
     float subDamageFloat [MAX_DAMAGE_TYPES];
@@ -73,8 +72,7 @@ struct ATTACKROUNDINFO {
     uint32_t resisted [MAX_DAMAGE_TYPES];
 
     VICTIMSTATES victimState;
-    // Always read. 0.5.3 calls this victimRoundDuration; TrinityCore calls the
-    // wire slot AttackerState but leaves it zero. Its 3.3.5 meaning is unresolved.
+    // Always read; servers send zero, and what it means is not known.
     uint32_t unk_0058;
     uint32_t meleeSpellId;
     uint32_t blocked;

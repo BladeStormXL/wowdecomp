@@ -13,7 +13,21 @@
 #include "engine/platform/TimeManager.h"
 #include "engine/models/M2Model.h"
 #include "game/entities/manager/ObjectMgrClient.h"
-#include "game/entities/units/Unit_C.h"
+#include <cstdint>
+#include <windows.h>
+#include "engine/base/Types.h"
+#include "engine/math/C3Vector.h"
+#include "engine/math/CImVector.h"
+#include "engine/math/geometry/CAaBox.h"
+#include "game/entities/movement/Movement.h"
+#include "game/entities/objects/Object_C.h"
+#include "game/entities/units/Types.h"
+#include "game/entities/units/Unit.h"
+#include "game/entities/units/UnitEffects.h"
+#include "game/entities/units/UnitKeyBones.h"
+#include "game/entities/units/UnitLook.h"
+#include "game/entities/units/UnitState.h"
+#include "game/entities/vehicles/VehiclePassenger_C.h"
 #include "game/entities/effects/Effect_C.h"
 #include "game/entities/movement/MovementShared.h"
 #include "game/data/records/SpellEffectCameraShakesRec.h"
@@ -56,17 +70,17 @@ static TSGrowableArray<TSGrowableArray<const SpellVisualKitModelAttachRec*>*>* s
 LightningObject::LightningObject() : refCount(1) {
 }
 
-C3Vector LightningObject::GetCasterPosition(CGUnit_C* unit, uint32_t attachment, const C3Vector& offset, int32_t raw) {
+C3Vector LightningObject::GetCasterPosition(Unit unit, uint32_t attachment, const C3Vector& offset, int32_t raw) {
     CM2Model* model = unit->m_worldModel;
-    C3Vector base = unit->m_vehiclePassenger ? unit->GetModelPosition() : unit->GetPosition();
+    C3Vector base = unit.State().m_vehiclePassenger ? unit->GetModelPosition() : unit->GetPosition();
     C3Vector position;
     position.x = base.x;
     position.y = base.y;
     position.z = unit->m_scale * unit->m_height * 0.75f + base.z;
 
     if (model && model->IsLoaded(0, 0) && (model->m_runtimeFlags & M2_FLAGS::M2_WORLD_TRANSFORM_VALID)) {
-        if (attachment != MODEL_ATTACHMENT_ID::ATTACH_NONE && unit->HasAttachmentForEffect(attachment, raw)) {
-            return unit->GetAttachmentPositionForEffect(attachment, offset, raw);
+        if (attachment != MODEL_ATTACHMENT_ID::ATTACH_NONE && Units::HasAttachmentForEffect(unit, attachment, raw)) {
+            return Units::GetAttachmentPositionForEffect(unit, attachment, offset, raw);
         }
 
         if (model->HasEvent(M2_EVENT_ID::MissileReleaseLeft_CSL)) {
@@ -74,7 +88,7 @@ C3Vector LightningObject::GetCasterPosition(CGUnit_C* unit, uint32_t attachment,
         }
 
         if (offset.x != 0.0f || offset.y != 0.0f || offset.z != 0.0f) {
-            C3Vector transformed = offset * (unit->m_vehiclePassenger ? unit->GetModelMatrix() : unit->GetMatrix());
+            C3Vector transformed = offset * (unit.State().m_vehiclePassenger ? unit->GetModelMatrix() : unit->GetMatrix());
             position.x = transformed.x;
             position.y = transformed.y;
             position.z = unit->m_scale * unit->m_height * 0.75f + transformed.z;
@@ -84,10 +98,10 @@ C3Vector LightningObject::GetCasterPosition(CGUnit_C* unit, uint32_t attachment,
     return position;
 }
 
-C3Vector LightningObject::GetImpactPosition(CGUnit_C* unit, uint32_t spellId) {
+C3Vector LightningObject::GetImpactPosition(Unit unit, uint32_t spellId) {
     CM2Model* model = unit->m_worldModel;
-    C3Vector position = unit->m_vehiclePassenger ? unit->GetModelPosition() : unit->GetPosition();
-    position.z = unit->GetStandHeight() * 0.75f + position.z;
+    C3Vector position = unit.State().m_vehiclePassenger ? unit->GetModelPosition() : unit->GetPosition();
+    position.z = Units::GetStandHeight(unit) * 0.75f + position.z;
     SpellRec spell;
 
     if (!g_spellDB.GetRecord(spellId, &spell)) {
@@ -112,15 +126,15 @@ C3Vector LightningObject::GetImpactPosition(CGUnit_C* unit, uint32_t spellId) {
 
     int32_t raw = visual->m_flags & SPELL_VISUAL_FLAG_RAW_ATTACHMENT_IDS;
 
-    if (model->IsLoaded(0, 0) && (model->m_runtimeFlags & M2_FLAGS::M2_WORLD_TRANSFORM_VALID) && unit->HasAttachmentForEffect(visual->m_missileDestinationAttachment, raw)) {
+    if (model->IsLoaded(0, 0) && (model->m_runtimeFlags & M2_FLAGS::M2_WORLD_TRANSFORM_VALID) && Units::HasAttachmentForEffect(unit, visual->m_missileDestinationAttachment, raw)) {
         position.x = visual->m_missileImpactOffset[0];
         position.y = -visual->m_missileImpactOffset[1];
         position.z = visual->m_missileImpactOffset[2];
-        return unit->GetAttachmentPositionForEffect(visual->m_missileDestinationAttachment, position, raw);
+        return Units::GetAttachmentPositionForEffect(unit, visual->m_missileDestinationAttachment, position, raw);
     }
 
     if (visual->m_missileImpactOffset[0] != 0.0f || visual->m_missileImpactOffset[1] != 0.0f || visual->m_missileImpactOffset[2] != 0.0f) {
-        C44Matrix matrix = unit->m_vehiclePassenger ? unit->GetModelMatrix() : unit->GetMatrix();
+        C44Matrix matrix = unit.State().m_vehiclePassenger ? unit->GetModelMatrix() : unit->GetMatrix();
         matrix.d0 = 0.0f;
         matrix.d1 = 0.0f;
         matrix.d2 = 0.0f;
@@ -147,8 +161,8 @@ bool LightningObject::Tick(uint32_t currentTime) {
 
         CGObject_C* source = static_cast<CGObject_C*>(ClntObjMgrObjectPtr(WOWGUID{ this->targets[bolt.source] }, TYPE_OBJECT, __FILE__, __LINE__));
         CGObject_C* target = static_cast<CGObject_C*>(ClntObjMgrObjectPtr(WOWGUID{ this->targets[bolt.target] }, TYPE_OBJECT, __FILE__, __LINE__));
-        CGUnit_C* sourceUnit = source && (source->m_obj->m_type & TYPE_UNIT) ? static_cast<CGUnit_C*>(source) : nullptr;
-        CGUnit_C* targetUnit = target && (target->m_obj->m_type & TYPE_UNIT) ? static_cast<CGUnit_C*>(target) : nullptr;
+        Unit sourceUnit = source && (source->m_obj->m_type & TYPE_UNIT) ? Unit::From(source) : nullptr;
+        Unit targetUnit = target && (target->m_obj->m_type & TYPE_UNIT) ? Unit::From(target) : nullptr;
 
         if ((this->flags & LightningObject::LIGHTNING_FLAGS::FLAG_PERSISTENT) || (currentTime >= bolt.startTime && currentTime < bolt.endTime)) {
             C3Vector sourcePos(0.0f, 0.0f, 0.0f);
@@ -393,13 +407,13 @@ void SpellVisualsComputeMountTransitionJumpVec(const MountTransitionObject* moun
     STORM_ASSERT(mountTransObj);
     *jump = mountTransObj->m_jumpVector;
 
-    CGUnit_C* unit = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(mountTransObj->m_unitGuid, TYPE_UNIT, __FILE__, __LINE__));
+    Unit unit = Unit::Find(mountTransObj->m_unitGuid);
 
-    if (!unit || !unit->Effects().m_mountTransitionEffect) {
+    if (!unit || !Units::Effects(unit).m_mountTransitionEffect) {
         return;
     }
 
-    CM2Model* model = unit->Effects().m_mountTransitionEffect->m_model;
+    CM2Model* model = Units::Effects(unit).m_mountTransitionEffect->m_model;
 
     if (!model) {
         return;
@@ -427,7 +441,7 @@ uint32_t SpellVisualsGetModelAttachRecCount(uint32_t spellVisualKitRecID) {
     return 0;
 }
 
-MountTransitionObject* SpellVisualsStartMountTransition(CGUnit_C* unit) {
+MountTransitionObject* SpellVisualsStartMountTransition(Unit unit) {
     STORM_ASSERT(unit);
 
     MountTransitionObject* transition = s_mountTransitions.NewNode(TSLIST_LINK_BEFORE, 0, 0);
@@ -438,7 +452,7 @@ MountTransitionObject* SpellVisualsStartMountTransition(CGUnit_C* unit) {
 
     transition->m_flags = MountTransitionObject::TRANSITION_FLAGS::TRANSITION_NONE;
     transition->m_unitGuid = unit->m_obj->m_guid;
-    transition->m_groundNormal = unit->m_movement->GetGroundNormal();
+    transition->m_groundNormal = unit.State().m_movement->GetGroundNormal();
     transition->m_startTime = OsGetAsyncTimeMs();
     transition->m_eventPivot.x = 0.0f;
     transition->m_eventPivot.y = 0.0f;
@@ -522,8 +536,8 @@ void LightningObject::CreateFromSpell(CGObject_C* caster, CEffect* effect, uint3
         }
 
         if (useLocation) {
-            CGUnit_C* unit = static_cast<CGUnit_C*>(caster);
-            C44Matrix matrix = unit->m_vehiclePassenger ? unit->GetModelMatrix() : unit->GetMatrix();
+            Unit unit = Unit::From(caster);
+            C44Matrix matrix = unit.State().m_vehiclePassenger ? unit->GetModelMatrix() : unit->GetMatrix();
             matrix.d0 = 0.0f;
             matrix.d1 = 0.0f;
             matrix.d2 = 0.0f;
@@ -574,9 +588,9 @@ void LightningObject::CreateFromSpell(CGObject_C* caster, CEffect* effect, uint3
     } while (offset < 0x30);
 }
 
-void SpellVisualsCreateChainLightning(CGUnit_C* caster, CEffect* effect, uint32_t chainEffectsId, bool persist, bool reverse, uint32_t spellId, const WOWGUID* targets, uint32_t count, LightningObject** lightning, uint32_t maxLightning, const C3Vector* location, int32_t attachment) {
+void SpellVisualsCreateChainLightning(Unit caster, CEffect* effect, uint32_t chainEffectsId, bool persist, bool reverse, uint32_t spellId, const WOWGUID* targets, uint32_t count, LightningObject** lightning, uint32_t maxLightning, const C3Vector* location, int32_t attachment) {
     if (caster) {
-        LightningObject::CreateFromSpell(caster, effect, chainEffectsId, targets, count, spellId, persist, reverse, lightning, maxLightning, location, attachment);
+        LightningObject::CreateFromSpell(caster.Object(), effect, chainEffectsId, targets, count, spellId, persist, reverse, lightning, maxLightning, location, attachment);
     }
 }
 
@@ -917,7 +931,7 @@ bool BlizzardObject::Update() {
 }
 
 int32_t MountTransitionObject::UpdateCharacterData() {
-    CGUnit_C* unit = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(this->m_unitGuid, TYPE_UNIT, __FILE__, __LINE__));
+    Unit unit = Unit::Find(this->m_unitGuid);
 
     if (!unit) {
         return 0;
@@ -926,8 +940,8 @@ int32_t MountTransitionObject::UpdateCharacterData() {
     CM2Model* model = unit->m_worldModel;
     CM2Model* mountModel = nullptr;
 
-    if (unit->Effects().m_mountTransitionEffect) {
-        mountModel = unit->Effects().m_mountTransitionEffect->m_model;
+    if (Units::Effects(unit).m_mountTransitionEffect) {
+        mountModel = Units::Effects(unit).m_mountTransitionEffect->m_model;
     }
 
     if (!model || !model->IsLoaded(0, 0) || !mountModel || !mountModel->IsLoaded(0, 0) || !mountModel->HasAttachment(MODEL_ATTACHMENT_ID::ATTACH_SHIELD)) {
@@ -939,7 +953,7 @@ int32_t MountTransitionObject::UpdateCharacterData() {
     model->GetBoneSequenceInfo(M2_KEY_BONE_NONE, info);
     float rate = 1.0f / static_cast<float>(info.m_endTime - info.m_startTime);
     this->m_animRate = rate;
-    uint32_t anim = unit->GetCurrentTorsoAnimId();
+    uint32_t anim = Units::GetCurrentTorsoAnimId(unit);
     uint32_t riseStart = model->GetEventSequenceTime(anim, M2_EVENT_ID::MountTransitionBegin_STB);
     uint32_t riseEnd = model->GetEventSequenceTime(anim, M2_EVENT_ID::MountTransitionEnd_STE);
     this->m_riseStart = static_cast<float>(riseStart) * rate;
@@ -975,7 +989,7 @@ bool MountTransitionObject::Tick() {
     uint32_t now = OsGetAsyncTimeMs();
     float elapsed = static_cast<float>(now - this->m_lastTime) * TIME_SECONDS_PER_MILLISECOND_FLOAT;
     this->m_lastTime = now;
-    CGUnit_C* unit = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(this->m_unitGuid, TYPE_UNIT, __FILE__, __LINE__));
+    Unit unit = Unit::Find(this->m_unitGuid);
 
     if (!unit) {
         return false;
@@ -997,7 +1011,7 @@ bool MountTransitionObject::Tick() {
         }
     }
 
-    C3Vector normal = unit->m_movement->GetGroundNormal();
+    C3Vector normal = unit.State().m_movement->GetGroundNormal();
 
     if (t <= this->m_jumpEnd) {
         if (t > this->m_jumpStart) {
@@ -1022,7 +1036,7 @@ bool MountTransitionObject::Tick() {
             box.b = bottom;
             box.t = top;
             float distance = 1.0f;
-            unit->m_movement->GetGroundNormal();
+            unit.State().m_movement->GetGroundNormal();
 
             if (World::Intersect(top, bottom, &hit, &distance, WORLD_QUERY_WMO_COLLISION | WORLD_QUERY_TERRAIN, nullptr)) {
                 this->m_flags |= MountTransitionObject::TRANSITION_FLAGS::TRANSITION_GROUND_HIT;

@@ -292,8 +292,8 @@ static const uint32_t MAX_CHECK_FLOATS = 32;
 
 // Checks that every value is finite and in [minimum, maximum]. When one is not, reports each value with its bytes
 // ("ok" or " X") through a failed assertion and returns 0.
-// 12213 reference: sub_A12820 (cmath.cpp lines 633 and 669). Called from CGUnit_C::OnMonsterMove (16 checks),
-// CLightning, CGUnit_C::CorrectTrajectoryOfPendingMissiles, CWorldScene::FrustumSet / Update,
+// 12213 reference: sub_A12820 (cmath.cpp lines 633 and 669). Called from Units::OnMonsterMove (16 checks),
+// CLightning, Units::CorrectTrajectoryOfPendingMissiles, CWorldScene::FrustumSet / Update,
 // CGxDevice::XformSetViewport and CM2Model / CM2Scene animation; only the OnMonsterMove checks are restored.
 int32_t CMath::checkfloats(const float* values, uint32_t count, const char* name, float minimum, float maximum) {
     STORM_ASSERT(count <= MAX_CHECK_FLOATS);

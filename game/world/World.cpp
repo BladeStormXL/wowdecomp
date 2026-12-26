@@ -65,7 +65,10 @@
 #include "game/app/LoadingScreen.h"
 #include "game/entities/movement/Movement_C.h"
 #include "game/entities/players/Player_C.h"
-#include "game/entities/units/Unit_C.h"
+#include <cstdint>
+#include <windows.h>
+#include "engine/base/Types.h"
+#include "game/entities/units/UnitState.h"
 #include "game/entities/objects/WGUID.h"
 #include "game/entities/manager/ObjectMgrClient.h"
 #include "game/world/camera/Camera.h"

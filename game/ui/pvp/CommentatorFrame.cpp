@@ -8,7 +8,13 @@
 #include "game/ui/framework/WorldFrame.h"
 #include "game/network/client-services/ClientServices.h"
 #include "engine/ui/script/FrameScript.h"
-#include "game/entities/units/Unit_C.h"
+#include <windows.h>
+#include "engine/math/C3Vector.h"
+#include "game/entities/movement/Movement.h"
+#include "game/entities/objects/Object_C.h"
+#include "game/entities/units/Unit.h"
+#include "game/entities/units/UnitMotion.h"
+#include "game/entities/units/UnitState.h"
 #include "game/world/camera/Camera.h"
 #include "game/ui/input/Types.h"
 #include "game/ui/framework/Types.h"
@@ -155,13 +161,13 @@ void CGCommentator::SnapCameraToPlayer() {
         return;
     }
 
-    CGUnit_C* player = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
+    Unit player = Unit::From(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
 
     if (!player) {
         return;
     }
 
-    this->m_pitch = player->GetPitch();
+    this->m_pitch = Units::GetPitch(player);
     this->m_facing = player->GetFacing();
     this->m_position = player->GetPosition();
     this->m_position.z += 1.5f;
@@ -321,7 +327,7 @@ void CGCommentator::OnUpdate(float elapsed) {
         C3Vector target = follow->GetPosition();
 
         if (follow->m_obj->m_type & TYPE_PLAYER) {
-            target.z = static_cast<CGUnit_C*>(follow)->m_movement->m_collisionHeight * 0.75f + this->m_targetHeightOffset + target.z;
+            target.z = Unit::From(follow).State().m_movement->m_collisionHeight * 0.75f + this->m_targetHeightOffset + target.z;
         } else {
             target.z = this->m_targetHeightOffset + target.z + 1.5f;
         }
@@ -370,7 +376,7 @@ void CGCommentator::OnUpdate(float elapsed) {
             float z;
 
             if (lookAt->m_obj->m_type & TYPE_PLAYER) {
-                z = static_cast<CGUnit_C*>(lookAt)->m_movement->m_collisionHeight * 0.75f + this->m_targetHeightOffset + target.z;
+                z = Unit::From(lookAt).State().m_movement->m_collisionHeight * 0.75f + this->m_targetHeightOffset + target.z;
             } else {
                 z = this->m_targetHeightOffset + target.z + 1.5f;
             }
@@ -861,7 +867,7 @@ static int32_t Script_CommentatorSetBattlemaster(lua_State* L) {
         return 0;
     }
 
-    WOWGUID target = player->m_unit->unitFieldTarget;
+    WOWGUID target = player->Fields().unitFieldTarget;
 
     if (!target) {
         luaL_error(L, "Battlemaster must be targeted.");
@@ -875,7 +881,7 @@ static int32_t Script_CommentatorSetBattlemaster(lua_State* L) {
         return 0;
     }
 
-    if (!(static_cast<CGUnit_C*>(object)->m_unit->unitNpcFlags & UNIT_NPC_FLAGS::UNIT_NPC_FLAG_BATTLEMASTER)) {
+    if (!(Unit::From(object).Fields().unitNpcFlags & UNIT_NPC_FLAGS::UNIT_NPC_FLAG_BATTLEMASTER)) {
         luaL_error(L, "Targeted unit is not a Battlemaster.");
         return 0;
     }
@@ -1395,7 +1401,7 @@ static int32_t Script_CommentatorAddPlayer(lua_State* L) {
         return 0;
     }
 
-    CGObject_C* target = ClntObjMgrObjectPtr(player->m_unit->unitFieldTarget, TYPE_OBJECT, __FILE__, __LINE__);
+    CGObject_C* target = ClntObjMgrObjectPtr(player->Fields().unitFieldTarget, TYPE_OBJECT, __FILE__, __LINE__);
 
     if (!target || !(target->m_obj->m_type & TYPE_PLAYER)) {
         luaL_error(L, "Must target a player.");

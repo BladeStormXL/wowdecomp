@@ -792,7 +792,7 @@ static int32_t Script_UseContainerItem(lua_State* L) {
     ItemStats_C* stats = g_itemDBCache.GetRecord(item.Entry(), none, nullptr, nullptr, false);
 
     if (Items::GetInventoryType(item) && (!stats || !stats->m_startQuest)) {
-        if (CGGameUI::m_hasControl || (player->m_unit->unitFieldFlags & UNIT_FLAGS::UNIT_FLAG_ON_TAXI)) {
+        if (CGGameUI::m_hasControl || (player->Fields().unitFieldFlags & UNIT_FLAGS::UNIT_FLAG_ON_TAXI)) {
             player->AutoEquipItem(bag->m_guid, slot, 0);
         }
 
@@ -818,7 +818,7 @@ static int32_t Script_PickupContainerItem(lua_State* L) {
     int32_t slot;
     int32_t bank;
 
-    if (!player || (!CGGameUI::m_hasControl && !(player->m_unit->unitFieldFlags & UNIT_FLAGS::UNIT_FLAG_ON_TAXI)) || !CGContainerInfo::GetLuaBagAndSlot(L, &bag, &slot, &bank)) {
+    if (!player || (!CGGameUI::m_hasControl && !(player->Fields().unitFieldFlags & UNIT_FLAGS::UNIT_FLAG_ON_TAXI)) || !CGContainerInfo::GetLuaBagAndSlot(L, &bag, &slot, &bank)) {
         return 0;
     }
 
@@ -1168,7 +1168,7 @@ static int32_t Script_SplitContainerItem(lua_State* L) {
     int32_t slot;
     int32_t bank;
 
-    if (!player || (!CGGameUI::m_hasControl && !(player->m_unit->unitFieldFlags & UNIT_FLAGS::UNIT_FLAG_ON_TAXI)) || !CGContainerInfo::GetLuaBagAndSlot(L, &bag, &slot, &bank)) {
+    if (!player || (!CGGameUI::m_hasControl && !(player->Fields().unitFieldFlags & UNIT_FLAGS::UNIT_FLAG_ON_TAXI)) || !CGContainerInfo::GetLuaBagAndSlot(L, &bag, &slot, &bank)) {
         return 0;
     }
 

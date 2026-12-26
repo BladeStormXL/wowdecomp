@@ -22,7 +22,8 @@
 #include "game/data/cache/ArenaTeamCache.h"
 #include "game/ui/pvp/CGWorldStateInfo.h"
 #include "game/data/names/NameCache.h"
-#include "game/entities/units/Unit_C.h"
+#include <windows.h>
+#include "game/entities/units/UnitNames.h"
 
 static const ARENA_TEAM_SIZE s_arenaBracketTypes[MAX_ARENA_TEAMS] = { ARENA_TEAM_SIZE::TWO_VS_TWO, ARENA_TEAM_SIZE::THREE_VS_THREE, ARENA_TEAM_SIZE::FIVE_VS_FIVE };
 
@@ -625,7 +626,7 @@ static int32_t Script_GetArenaTeamRosterInfo(lua_State* L) {
 
     if (chrClass) {
         WOWGUID none = WOWGUID();
-        const char* className = CGUnit_C::GetDisplayClassName(nullptr, g_nameDBCache.GetRecord(member->m_guid.m_guid, none, nullptr, nullptr, false));
+        const char* className = Units::GetDisplayClassName(nullptr, g_nameDBCache.GetRecord(member->m_guid.m_guid, none, nullptr, nullptr, false));
 
         if (className) {
             lua_pushstring(L, className);

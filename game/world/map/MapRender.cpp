@@ -13,7 +13,10 @@
 #include "engine/graphics/shader-effects/CShaderEffect.h"
 #include "engine/math/cmath.h"
 #include "game/world/liquid/Liquid.h"
-#include "game/entities/units/Unit_C.h"
+#include <cstdint>
+#include "engine/math/C3Vector.h"
+#include "engine/math/CImVector.h"
+#include "engine/storm/stpl.h"
 #include "game/world/camera/Camera.h"
 #include "game/ui/input/Cursor.h"
 #include "game/ui/framework/WorldFrame.h"

@@ -12,7 +12,7 @@ struct lua_State;
 
 class TalentRec;
 class CGPlayer_C;
-class CGUnit_C;
+class Unit;
 
 // FrameXML NUM_GLYPH_SLOTS, MAX_TALENT_GROUPS, MAX_TALENT_TABS, PLAYER_TALENTS_PER_TIER and PET_TALENTS_PER_TIER.
 constexpr uint32_t NUM_GLYPH_SLOTS = 6;
@@ -101,7 +101,7 @@ class CGTalentInfo {
     static uint32_t GetUnspentTalentPoints(uint32_t index, int32_t pet);
     static CGTalentGroup_C* GetTalentGroup(uint32_t index, int32_t pet);
     static TalentTabInfo* GetTab(uint32_t index, int32_t inspect, int32_t pet);
-    static BOOL IsTalentAvailableForPet(CGUnit_C* pet, const TalentRec* talent);
+    static BOOL IsTalentAvailableForPet(Unit pet, const TalentRec* talent);
     static TalentGroupItem_C* GetTalentItem(uint32_t group, int32_t talentId, int32_t pet);
     static int32_t GetPreviewPointsSpent(uint32_t group, int32_t pet);
     static void AddPreviewTalentPoints(uint32_t group, uint32_t tab, uint32_t talentIndex, int32_t points, int32_t pet);

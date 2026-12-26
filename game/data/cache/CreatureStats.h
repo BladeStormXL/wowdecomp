@@ -6,7 +6,7 @@
 
 class CDataStore;
 
-// CreatureStats::m_rank, as returned by CGUnit_C::GetCreatureClassification;
+// CreatureStats::m_rank, as returned by Units::GetCreatureClassification;
 // named after the UnitClassification tokens it indexes.
 enum CREATURE_CLASSIFICATION : uint32_t {
     CREATURE_CLASSIFICATION_NORMAL     = 0, // "normal"

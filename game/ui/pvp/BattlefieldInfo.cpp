@@ -3,7 +3,13 @@
 #include "game/data/records/BattlemasterListRec.h"
 #include "game/data/records/PvpDifficultyRec.h"
 #include "game/ui/group/PartyFrame.h"
-#include "game/entities/units/Unit_C.h"
+#include <windows.h>
+#include "engine/math/C3Vector.h"
+#include "game/entities/objects/Object_C.h"
+#include "game/entities/units/UnitMoves.h"
+#include "game/entities/units/UnitNames.h"
+#include "game/entities/units/UnitState.h"
+#include "game/entities/units/Units.h"
 #include "game/entities/manager/ObjectMgrClient.h"
 #include <iterator>
 #include <cstring>
@@ -208,10 +214,10 @@ WOWGUID CGBattlefieldInfo::GetArenaOpponentPet(uint32_t index) {
         return WOWGUID();
     }
 
-    CGUnit_C* unit = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(CGBattlefieldInfo::m_arenaOpponents[index], TYPE_UNIT, __FILE__, __LINE__));
+    Unit unit = Unit::Find(CGBattlefieldInfo::m_arenaOpponents[index]);
 
     if (unit) {
-        CGUnitData* data = unit->m_unit;
+        CGUnitData* data = &unit.Fields();
         return data->unitFieldCharm ? data->unitFieldCharm : data->unitFieldSummon;
     }
 
@@ -323,10 +329,10 @@ void CGBattlefieldInfo::OnArenaUnitDestroyed(const WOWGUID& guid) {
         }
 
         if (opponent) {
-            CGUnit_C* unit = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(opponent, TYPE_UNIT, __FILE__, __LINE__));
+            Unit unit = Unit::Find(opponent);
 
             if (unit) {
-                const WOWGUID& pet = unit->m_unit->unitFieldCharm.m_guid ? unit->m_unit->unitFieldCharm : unit->m_unit->unitFieldSummon;
+                const WOWGUID& pet = unit.Fields().unitFieldCharm.m_guid ? unit.Fields().unitFieldCharm : unit.Fields().unitFieldSummon;
 
                 if (pet == guid) {
                     SStrPrintf(token, sizeof(token), "arenapet%d", i + 1);
@@ -1411,10 +1417,10 @@ void CGBattlefieldInfo::OnArenaUnitOutOfRange(const WOWGUID& guid) {
         }
 
         if (opponent) {
-            CGUnit_C* unit = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(opponent, TYPE_UNIT, __FILE__, __LINE__));
+            Unit unit = Unit::Find(opponent);
 
             if (unit) {
-                CGUnitData* data = unit->m_unit;
+                CGUnitData* data = &unit.Fields();
                 const WOWGUID& pet = data->unitFieldCharm ? data->unitFieldCharm : data->unitFieldSummon;
 
                 if (pet == guid) {
@@ -1664,7 +1670,7 @@ void CGBattlefieldInfo::RequestBattlegroundInstanceInfo(uint32_t index) {
     msg.Put(static_cast<uint8_t>(1));
     uint8_t flag;
 
-    if (player->m_unit->unitFieldLevel >= player->m_player->m_playerFieldMaxLevel) {
+    if (player->Fields().unitFieldLevel >= player->m_player->m_playerFieldMaxLevel) {
         flag = 0;
     } else {
         flag = (player->m_player->playerFlags & PLAYER_FLAGS::PLAYER_FLAG_NO_XP_GAIN) != 0;
@@ -1742,14 +1748,14 @@ int32_t Packet_SMSG_BATTLEFIELD_LIST(void* param, NETMESSAGE msgId, uint32_t tim
 }
 
 void CGBattlefieldInfo::AddArenaOpponentToSlot(const WOWGUID& guid, int32_t slot) {
-    CGUnit_C* unit = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(guid, TYPE_UNIT, __FILE__, __LINE__));
+    Unit unit = Unit::Find(guid);
 
     if (CGBattlefieldInfo::m_arenaOpponents[slot] != guid) {
         CGBattlefieldInfo::m_arenaOpponents[slot] = guid;
         memset(&CGBattlefieldInfo::m_arenaOpponentStats[slot], 0, sizeof(CGPartyMemberState));
 
         if (unit) {
-            unit->RegisterScript(CGUnit_C::SCRIPT_REGISTRATION_ARENA);
+            Units::RegisterScript(unit, Units::SCRIPT_REGISTRATION_ARENA);
         }
     }
 
@@ -1763,10 +1769,10 @@ void CGBattlefieldInfo::AddArenaOpponentToSlot(const WOWGUID& guid, int32_t slot
 }
 
 void CGBattlefieldInfo::AddArenaOpponentPetToSlot(const WOWGUID& petGuid, const WOWGUID& ownerGuid, int32_t slot, int32_t registerNew) {
-    CGUnit_C* unit = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(petGuid, TYPE_UNIT, __FILE__, __LINE__));
+    Unit unit = Unit::Find(petGuid);
 
     if (registerNew && CGBattlefieldInfo::m_arenaOpponentPets[slot][0] != petGuid && unit) {
-        unit->RegisterScript(CGUnit_C::SCRIPT_REGISTRATION_ARENA);
+        Units::RegisterScript(unit, Units::SCRIPT_REGISTRATION_ARENA);
     }
 
     CGBattlefieldInfo::m_arenaOpponentPets[slot][0] = petGuid;
@@ -1784,10 +1790,10 @@ void CGBattlefieldInfo::AddArenaOpponentPetToSlot(const WOWGUID& petGuid, const 
 void CGBattlefieldInfo::AddArenaOpponent(const WOWGUID& guid) {
     for (uint32_t i = 0; i < MAX_ARENA_ENEMIES; i++) {
         if (CGBattlefieldInfo::m_arenaOpponentPets[i][1] == guid) {
-            CGUnit_C* pet = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(CGBattlefieldInfo::m_arenaOpponentPets[i][0], TYPE_UNIT, __FILE__, __LINE__));
+            Unit pet = Unit::Find(CGBattlefieldInfo::m_arenaOpponentPets[i][0]);
 
             if (pet) {
-                pet->UnregisterScript(CGUnit_C::SCRIPT_REGISTRATION_ARENA);
+                Units::UnregisterScript(pet, Units::SCRIPT_REGISTRATION_ARENA);
             }
 
             CGBattlefieldInfo::AddArenaOpponentToSlot(guid, i);
@@ -2381,7 +2387,7 @@ static int32_t Script_GetBattlefieldInfo(lua_State* L) {
     lua_pushnumber(L, rec->m_maxGroupSize);
     int32_t bracket;
 
-    if (CGBattlefieldInfo::GetBracketForLevel(player->m_unit->unitFieldLevel, rec, &bracket)) {
+    if (CGBattlefieldInfo::GetBracketForLevel(player->Fields().unitFieldLevel, rec, &bracket)) {
         lua_pushnumber(L, 1.0);
     } else {
         lua_pushnil(L);
@@ -2424,7 +2430,7 @@ static int32_t Script_GetBattlegroundInfo(lua_State* L) {
     lua_pushstring(L, rec->m_name);
     int32_t bracket;
 
-    if (CGBattlefieldInfo::GetBracketForLevel(player->m_unit->unitFieldLevel, rec, &bracket)) {
+    if (CGBattlefieldInfo::GetBracketForLevel(player->Fields().unitFieldLevel, rec, &bracket)) {
         lua_pushnumber(L, 1.0);
     } else {
         lua_pushnil(L);
@@ -2501,9 +2507,9 @@ static int32_t Script_GetBattlefieldScore(lua_State* L) {
     lua_pushnumber(L, static_cast<int32_t>(score->m_bonusHonor));
     lua_pushnumber(L, score->m_faction);
     lua_pushnumber(L, 0.0);
-    lua_pushstring(L, CGUnit_C::GetDisplayRaceName(nullptr, name));
+    lua_pushstring(L, Units::GetDisplayRaceName(nullptr, name));
     ChrClassesRec* chrClass = g_chrClassesDB.GetRecord(name->m_class);
-    const char* className = CGUnit_C::GetDisplayClassName(nullptr, name);
+    const char* className = Units::GetDisplayClassName(nullptr, name);
 
     if (chrClass && className) {
         lua_pushstring(L, className);
@@ -2599,7 +2605,7 @@ static int32_t Script_GetBattlefieldVehicleInfo(lua_State* L) {
 
     uint32_t index = static_cast<int32_t>(lua_tonumber(L, 1)) - 1;
     WOWGUID guid = index >= CGBattlefieldInfo::m_numVehicles ? WOWGUID() : CGBattlefieldInfo::m_vehicleGuids[index];
-    CGUnit_C* unit = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(guid, TYPE_UNIT, __FILE__, __LINE__));
+    Unit unit = Unit::Find(guid);
 
     if (!unit) {
         return 0;
@@ -2612,12 +2618,12 @@ static int32_t Script_GetBattlefieldVehicleInfo(lua_State* L) {
         return 0;
     }
 
-    VehicleRec* vehicle = unit->GetVehicleRec();
+    VehicleRec* vehicle = Units::GetVehicleRec(unit);
     bool hasType = vehicle && (vehicle->m_flags & VehicleRec::FLAGS::BATTLEFIELD_VEHICLE);
     lua_pushnumber(L, x);
     lua_pushnumber(L, y);
-    lua_pushstring(L, unit->GetUnitName(nullptr, true));
-    lua_pushboolean(L, (unit->m_unit->unitFieldFlags & UNIT_FLAGS::UNIT_FLAG_POSSESSED) != 0);
+    lua_pushstring(L, Units::GetUnitName(unit, nullptr, true));
+    lua_pushboolean(L, (unit.Fields().unitFieldFlags & UNIT_FLAGS::UNIT_FLAG_POSSESSED) != 0);
 
     if (hasType) {
         lua_pushstring(L, s_vehicleTypes[vehicle->m_uiLocomotionType]);
@@ -2626,8 +2632,8 @@ static int32_t Script_GetBattlefieldVehicleInfo(lua_State* L) {
     }
 
     lua_pushnumber(L, unit->GetFacing());
-    lua_pushboolean(L, unit->IsLocalClientControlled());
-    lua_pushboolean(L, !unit->IsDeadOrGhost());
+    lua_pushboolean(L, Units::IsLocalClientControlled(unit));
+    lua_pushboolean(L, !Units::IsDeadOrGhost(unit));
     return 8;
 }
 
@@ -2653,19 +2659,19 @@ static int32_t Script_AcceptBattlefieldPort(lua_State* L) {
     CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
 
     if (player && accept && !IsCurrentMapArena()) {
-        if (player->m_unit->unitFieldFlags & UNIT_FLAGS::UNIT_FLAG_PET_IN_COMBAT) {
+        if (player->Fields().unitFieldFlags & UNIT_FLAGS::UNIT_FLAG_PET_IN_COMBAT) {
             CGGameUI::DisplayError(ERR_NOT_IN_COMBAT);
             lua_pushnil(L);
             return 1;
         }
 
-        if (player->IsDeadOrGhost()) {
+        if (Units::IsDeadOrGhost(player)) {
             CGGameUI::DisplayError(ERR_PLAYER_DEAD);
             lua_pushnil(L);
             return 1;
         }
 
-        if (player->m_movement->m_flags & MOVEMENTFLAG_FALLING) {
+        if (player->State().m_movement->m_flags & MOVEMENTFLAG_FALLING) {
             CGGameUI::DisplayError(ERR_NOT_WHILE_FALLING);
             lua_pushnil(L);
             return 1;

@@ -1,4 +1,5 @@
 #include "game/ui/abilities/SkillInfo.h"
+#include "game/entities/units/Units.h"
 #include "engine/storm/storm.h"
 #include "game/data/db/DBClient.h"
 #include <cstdlib>
@@ -50,7 +51,7 @@ void CGSkillInfo::AddSkillUp(uint32_t index) {
     }
 
     SkillLineRec* skillLine = g_skillLineDB.GetRecord(CGSkillInfo::m_lines.m_data[index]->m_skillLineID);
-    const SkillRaceClassInfoRec* info = SpellTableLookupInfo(player->m_unit->raceID, player->m_unit->classId, CGSkillInfo::m_lines.m_data[index]->m_skillLineID);
+    const SkillRaceClassInfoRec* info = SpellTableLookupInfo(player->Fields().raceID, player->Fields().classId, CGSkillInfo::m_lines.m_data[index]->m_skillLineID);
 
     if (!skillLine || !info) {
         return;
@@ -84,7 +85,7 @@ void CGSkillInfo::RemoveSkillUp(uint32_t index) {
     }
 
     SkillLineRec* skillLine = g_skillLineDB.GetRecord(CGSkillInfo::m_lines.m_data[index]->m_skillLineID);
-    const SkillRaceClassInfoRec* info = SpellTableLookupInfo(player->m_unit->raceID, player->m_unit->classId, CGSkillInfo::m_lines.m_data[index]->m_skillLineID);
+    const SkillRaceClassInfoRec* info = SpellTableLookupInfo(player->Fields().raceID, player->Fields().classId, CGSkillInfo::m_lines.m_data[index]->m_skillLineID);
 
     if (!skillLine || !info) {
         return;
@@ -282,14 +283,14 @@ void PlayerSignalSkillStatChanges() {
 
     for (uint32_t i = 0; i < 128; i++) {
         CGPlayerLocalData* data = static_cast<CGPlayerLocalData*>(player->m_player);
-        uint16_t skillId = player->IsActivePlayer() ? data->m_playerSkillInfo[i].m_skillId : 0;
+        uint16_t skillId = Units::IsActivePlayer(player) ? data->m_playerSkillInfo[i].m_skillId : 0;
 
         if (!skillId) {
             continue;
         }
 
         SkillLineRec* rec = g_skillLineDB.GetRecord(skillId);
-        const SkillRaceClassInfoRec* info = SpellTableLookupInfo(player->m_unit->raceID, player->m_unit->classId, skillId);
+        const SkillRaceClassInfoRec* info = SpellTableLookupInfo(player->Fields().raceID, player->Fields().classId, skillId);
 
         if (!rec || !info || !g_skillLineCategoryDB.GetRecord(rec->m_categoryID) || (info->m_flags & SKILL_RACE_CLASS_FLAG_HIDDEN)) {
             continue;
@@ -297,7 +298,7 @@ void PlayerSignalSkillStatChanges() {
 
         uint16_t rank = data->m_playerSkillInfo[i].m_rank;
 
-        if (!(info->m_flags & SKILL_RACE_CLASS_FLAG_SHOW_UNLEARNED) && !rank && (!(info->m_flags & SKILL_RACE_CLASS_FLAG_SHOW_AT_MIN_LEVEL) || static_cast<int32_t>(player->m_unit->unitFieldLevel) < info->m_minLevel)) {
+        if (!(info->m_flags & SKILL_RACE_CLASS_FLAG_SHOW_UNLEARNED) && !rank && (!(info->m_flags & SKILL_RACE_CLASS_FLAG_SHOW_AT_MIN_LEVEL) || static_cast<int32_t>(player->Fields().unitFieldLevel) < info->m_minLevel)) {
             continue;
         }
 
@@ -395,7 +396,7 @@ static int32_t Script_GetAdjustedSkillPoints(lua_State* L) {
     int32_t points = 0;
 
     if (player) {
-        if (player->IsActivePlayer()) {
+        if (Units::IsActivePlayer(player)) {
             points = player->m_player->m_playerCharacterPoints[1] - CGSkillInfo::m_skillUpPoints;
         } else {
             points = -CGSkillInfo::m_skillUpPoints;
@@ -443,7 +444,7 @@ static int32_t Script_GetSkillLineInfo(lua_State* L) {
             }
         } else {
             SkillLineRec* skillLine = g_skillLineDB.GetRecord(line->m_skillLineID);
-            const SkillRaceClassInfoRec* info = SpellTableLookupInfo(player->m_unit->raceID, player->m_unit->classId, line->m_skillLineID);
+            const SkillRaceClassInfoRec* info = SpellTableLookupInfo(player->Fields().raceID, player->Fields().classId, line->m_skillLineID);
 
             if (skillLine) {
                 lua_pushstring(L, skillLine->m_displayName_lang);
@@ -664,7 +665,7 @@ static int32_t Script_BuySkillTier(lua_State* L) {
     }
 
     SkillLineRec* skillLine = g_skillLineDB.GetRecord(line->m_skillLineID);
-    const SkillRaceClassInfoRec* info = SpellTableLookupInfo(player->m_unit->raceID, player->m_unit->classId, line->m_skillLineID);
+    const SkillRaceClassInfoRec* info = SpellTableLookupInfo(player->Fields().raceID, player->Fields().classId, line->m_skillLineID);
 
     if (!skillLine || !info) {
         return 0;

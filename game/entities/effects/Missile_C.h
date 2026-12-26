@@ -17,7 +17,7 @@ constexpr float MISSILE_MIN_GROUND_DROP_SPEED = 0.01f;
 
 class C44Matrix;
 class CGObject_C;
-class CGUnit_C;
+class Unit;
 struct CMapEntity;
 class CMissileCollision;
 class CM2Model;
@@ -227,7 +227,7 @@ class CMissile {
     int32_t WaitForModelFX();
     C3Vector* ResolveTargetPosition(C3Vector* position, WOWGUID* transport);
     void Link(CMissile** link);
-    int32_t AttachToVictim(CGUnit_C* victim, uint32_t duration);
+    int32_t AttachToVictim(Unit victim, uint32_t duration);
     void ClearTargetingEffects();
     void SetReadyToFire(CMissile** list);
     void UpdateImpactPos();
@@ -236,10 +236,10 @@ class CMissile {
     void FollowGround(const C3Vector& direction, float distance);
     void FireMissiles(const C3Vector* position);
     int32_t PossiblyHandleBounce();
-    void HitTarget(CGUnit_C* target, const SpellRec* spell, const SpellVisualRec* visual);
+    void HitTarget(Unit target, const SpellRec* spell, const SpellVisualRec* visual);
     void HitTargetAreaEffect(const SpellRec* spell, const SpellVisualRec* visual);
-    void MissedTarget(CGUnit_C* target, const C3Vector* direction);
-    void ReachedTarget(CGUnit_C* target, const C3Vector* direction);
+    void MissedTarget(Unit target, const C3Vector* direction);
+    void ReachedTarget(Unit target, const C3Vector* direction);
     void HandleMissileTrajectoryCollision(const C3Vector* direction);
     void ComputeModelMatrix(C44Matrix* matrix, const C3Vector* position, const C3Vector* direction);
     void InitializeTrajectory();

@@ -14,7 +14,24 @@
 #include "game/data/db/DBClient.h"
 #include "game/entities/objects/Object_C.h"
 #include "game/world/World.h"
-#include "game/entities/units/Unit_C.h"
+#include <cstdint>
+#include <windows.h>
+#include "engine/math/C3Vector.h"
+#include "engine/math/CImVector.h"
+#include "game/entities/movement/Movement.h"
+#include "game/entities/units/Types.h"
+#include "game/entities/units/Unit.h"
+#include "game/entities/units/UnitAnimation.h"
+#include "game/entities/units/UnitAppearance.h"
+#include "game/entities/units/UnitFight.h"
+#include "game/entities/units/UnitKeyBones.h"
+#include "game/entities/units/UnitLook.h"
+#include "game/entities/units/UnitMotion.h"
+#include "game/entities/units/UnitMount.h"
+#include "game/entities/units/UnitMoves.h"
+#include "game/entities/units/UnitState.h"
+#include "game/entities/units/UnitWeapons.h"
+#include "game/sound/SoundInterface2.h"
 #include "game/data/records/SpellVisualEffectNameRec.h"
 #include "game/entities/manager/ObjectMgrClient.h"
 #include "engine/console/ConsoleVar.h"
@@ -406,7 +423,7 @@ void CEffect::Release() {
 }
 
 void CEffect::InitFromUnit(C3Vector position, uint32_t time, int32_t spellId, const SpellVisualKitRec* kit, const SpellVisualEffectNameRec* effectName, const WOWGUID* guid, uint32_t flags, void (*callback)(CM2Model*, uint32_t, uint32_t, int32_t, uint32_t, uint64_t), uint32_t fadeTime, const SpellVisualKitModelAttachRec* attach, WOWGUID transport) {
-    CGUnit_C* unit = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(*guid, TYPE_UNIT, __FILE__, __LINE__));
+    Unit unit = Unit::Find(*guid);
 
     if (!unit) {
         return;
@@ -422,7 +439,7 @@ void CEffect::InitFromUnit(C3Vector position, uint32_t time, int32_t spellId, co
     this->m_spellId = spellId;
     this->m_startTime = time;
     this->m_fadeTime = fadeTime;
-    this->m_facing = unit->GetSmoothFacing();
+    this->m_facing = Units::GetSmoothFacing(unit);
     this->m_attachRec = attach;
     this->m_model = World::s_m2Scene->CreateModel(this->m_effectRec->m_fileName, 0);
 
@@ -455,14 +472,15 @@ void CEffect::CreateModelFromEffect(CM2Model* model, void* arg) {
 
 void CEffect::EffectEvent(CM2Model* model, uint32_t boneId, uint32_t eventId, uint32_t data, const C3Vector* position, uint32_t time, uint64_t param) {
     CEffect* effect = reinterpret_cast<CEffect*>(static_cast<uintptr_t>(param));
-    CGUnit_C* object = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(effect->m_targetGuid, TYPE_OBJECT, __FILE__, __LINE__));
+    CGObject_C* object = ClntObjMgrObjectPtr(effect->m_targetGuid, TYPE_OBJECT, __FILE__, __LINE__);
+    Unit unit = Unit::From(object);
 
     if (!object) {
         return;
     }
 
     if (eventId == M2_EVENT_ID::PlaySoundKit_SND) {
-        if ((object->m_obj->m_type & TYPE_UNIT) && object->IsActiveMover()) {
+        if (unit && Units::IsActiveMover(unit)) {
             SE2SoundKitProperties properties;
             properties.ResetToDefaults();
 
@@ -483,8 +501,8 @@ void CEffect::EffectEvent(CM2Model* model, uint32_t boneId, uint32_t eventId, ui
         if (!(effect->m_flags & EFFECT_FLAGS::EFFECT_DETACHED_SOUND)) {
             SI2::AttachToObject(&effect->m_soundKitObject, object->m_obj->m_guid);
         }
-    } else if (eventId == M2_EVENT_ID::PlayWoundAnimKit_HIT && (object->m_obj->m_type & TYPE_UNIT)) {
-        object->PlayWoundAnimKit(0);
+    } else if (eventId == M2_EVENT_ID::PlayWoundAnimKit_HIT && unit) {
+        Units::PlayWoundAnimKit(unit, 0);
     }
 }
 
@@ -583,7 +601,7 @@ void CEffect::AddSoundEffect(int32_t soundId, int32_t expireTime, int32_t spellI
         properties.m_maxAudibleBehavior = SE2_MAX_AUDIBLE_MUTE;
         properties.m_loopMode = SE2_LOOP_MODE_NONLOOPING;
 
-        if (CGUnit_C::s_activeMover == this->m_sourceGuid) {
+        if (Units::s_activeMover == this->m_sourceGuid) {
             properties.m_priority = SI2_PRIORITY_OBJECT;
         }
     }
@@ -598,7 +616,7 @@ void CEffect::AddSoundEffect(int32_t soundId, int32_t expireTime, int32_t spellI
 }
 
 void CEffect::AddAnimKitEffect(int32_t spellId, const SpellVisualKitRec* kit, const WOWGUID* guid, uint32_t flags, uint32_t fadeTime) {
-    CGUnit_C* unit = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(*guid, TYPE_UNIT, __FILE__, __LINE__));
+    Unit unit = Unit::Find(*guid);
 
     if (!unit) {
         return;
@@ -624,7 +642,7 @@ void CEffect::ReleaseLightningRef() {
 }
 
 void CEffect::AddSpecialEffect(int32_t type, const WOWGUID& target, void (*callback)(CM2Model* model, uint32_t boneId, uint32_t sequenceId, int32_t interrupted, uint32_t time, uint64_t param)) {
-    CGUnit_C* unit = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(target, TYPE_UNIT, __FILE__, __LINE__));
+    Unit unit = Unit::Find(target);
 
     if (!unit || static_cast<uint32_t>(type) >= NUM_UNITEFFECTSPECIALS) {
         return;
@@ -647,7 +665,7 @@ void CEffect::AddSpecialEffect(int32_t type, const WOWGUID& target, void (*callb
 
     this->m_effectRec = GetSpecialSpellVisualEffectNameRec(type);
     STORM_ASSERT(m_effectRec);
-    CEffect::DestroyMatchingEffects(unit, this->m_effectRec, attachment, 0, 0, nullptr);
+    CEffect::DestroyMatchingEffects(unit.Object(), this->m_effectRec, attachment, 0, 0, nullptr);
     this->m_model = World::s_m2Scene->CreateModel(this->m_effectRec->m_fileName, 0);
 
     if (this->m_model) {
@@ -661,7 +679,7 @@ void CEffect::AddSpecialEffect(int32_t type, const WOWGUID& target, void (*callb
 }
 
 void CEffect::AddSpecialByPosition(int32_t type, C3Vector position, const WOWGUID* guid, uint32_t flags, void (*callback)(CM2Model* model, uint32_t boneId, uint32_t sequenceId, int32_t interrupted, uint32_t time, uint64_t param)) {
-    CGUnit_C* unit = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(*guid, TYPE_UNIT, __FILE__, __LINE__));
+    Unit unit = Unit::Find(*guid);
 
     if (!unit) {
         return;
@@ -723,12 +741,12 @@ void CEffect::ClearItemVisualEffect() {
     }
 
     if (this->m_itemSlot < 12) {
-        CGUnit_C* unit = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(this->m_sourceGuid, TYPE_UNIT, __FILE__, __LINE__));
+        Unit unit = Unit::Find(this->m_sourceGuid);
 
         if (unit) {
-            if (unit->m_appearance->m_characterComponent) {
-                unit->m_appearance->m_characterComponent->RemoveItem(static_cast<ITEM_SLOT>(this->m_itemSlot));
-                unit->RefreshComponentItem(this->m_itemSlot);
+            if (unit.State().m_appearance->m_characterComponent) {
+                unit.State().m_appearance->m_characterComponent->RemoveItem(static_cast<ITEM_SLOT>(this->m_itemSlot));
+                Units::RefreshComponentItem(unit, this->m_itemSlot);
                 CGGameUI::UnitModelUpdate(this->m_sourceGuid, UI_MODEL_UPDATE_ALL);
             }
 
@@ -750,11 +768,11 @@ void CEffect::MoveToDestroyList() {
     this->m_flags |= (EFFECT_FLAGS::EFFECT_DESTROY_PENDING | EFFECT_FLAGS::EFFECT_POST_INITIALIZED);
 
     if (this->m_flags & EFFECT_FLAGS::EFFECT_FREEZE_ANIMATION) {
-        CGUnit_C* unit = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(this->m_sourceGuid, TYPE_UNIT, __FILE__, __LINE__));
+        Unit unit = Unit::Find(this->m_sourceGuid);
 
         if (unit) {
-            if (this->m_attachToMount && unit->Mount().m_model) {
-                unit->Mount().m_model->m_lastAnimTime = 0;
+            if (this->m_attachToMount && Units::Mount(unit).m_model) {
+                Units::Mount(unit).m_model->m_lastAnimTime = 0;
                 this->m_attachToMount = 0;
             }
 
@@ -763,7 +781,7 @@ void CEffect::MoveToDestroyList() {
                 this->m_attachToModel = 0;
             }
 
-            unit->UpdateBaseAnimation(ANIM_PLAY_FLAGS::PLAY_NONE, ANIM_SELECTION_FLAGS::ALL);
+            Units::UpdateBaseAnimation(unit, ANIM_PLAY_FLAGS::PLAY_NONE, ANIM_SELECTION_FLAGS::ALL);
         }
     }
 
@@ -774,16 +792,16 @@ void CEffect::MoveToDestroyList() {
     }
 
     if (this->m_mountTransition) {
-        CGUnit_C* unit = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(this->m_sourceGuid, TYPE_UNIT, __FILE__, __LINE__));
+        Unit unit = Unit::Find(this->m_sourceGuid);
 
         if (unit) {
             if (SpellVisualsIsMountTransitionFinished(this->m_mountTransition)) {
-                unit->CompleteMountTransition();
+                Units::CompleteMountTransition(unit);
             } else {
-                unit->StopMountTransition();
+                Units::StopMountTransition(unit);
             }
 
-            unit->UpdateBaseAnimation(ANIM_PLAY_FLAGS::PLAY_NONE, ANIM_SELECTION_FLAGS::ALL);
+            Units::UpdateBaseAnimation(unit, ANIM_PLAY_FLAGS::PLAY_NONE, ANIM_SELECTION_FLAGS::ALL);
         }
 
         SpellVisualsCancelMountTransition(this->m_mountTransition);
@@ -872,11 +890,11 @@ CEffect::~CEffect() {
     }
 
     if (this->m_mountTransition) {
-        CGUnit_C* unit = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(this->m_sourceGuid, TYPE_UNIT, __FILE__, __LINE__));
+        Unit unit = Unit::Find(this->m_sourceGuid);
 
         if (unit) {
-            unit->StopMountTransition();
-            unit->UpdateBaseAnimation(ANIM_PLAY_FLAGS::PLAY_NONE, ANIM_SELECTION_FLAGS::ALL);
+            Units::StopMountTransition(unit);
+            Units::UpdateBaseAnimation(unit, ANIM_PLAY_FLAGS::PLAY_NONE, ANIM_SELECTION_FLAGS::ALL);
         }
 
         SpellVisualsCancelMountTransition(this->m_mountTransition);
@@ -927,7 +945,7 @@ void CEffect::CleanUpStaticLists() {
     }
 }
 
-void CEffect::AddLootEffect(CGUnit_C* unit, void (*callback)(CM2Model* model, uint32_t boneId, uint32_t sequenceId, int32_t interrupted, uint32_t time, uint64_t param)) {
+void CEffect::AddLootEffect(Unit unit, void (*callback)(CM2Model* model, uint32_t boneId, uint32_t sequenceId, int32_t interrupted, uint32_t time, uint64_t param)) {
     this->m_sourceGuid = unit->m_obj->m_guid;
     this->m_flags = EFFECT_FLAGS::EFFECT_LOOT_ART;
     this->m_attachmentId = MODEL_ATTACHMENT_ID::ATTACH_UNITEFFECT_BASE;
@@ -981,7 +999,7 @@ float __stdcall CEffect::ComputeModelScaleFromTarget(CGObject_C* target) {
     float scale = 1.0f;
 
     if (target->m_obj->m_type & TYPE_UNIT) {
-        const CreatureModelRow* modelData = static_cast<CGUnit_C*>(target)->GetModelData();
+        const CreatureModelRow* modelData = Units::GetModelData(Unit::From(target));
 
         if (modelData) {
             scale = modelData->worldEffectScale;
@@ -1006,7 +1024,7 @@ float __stdcall CEffect::ComputeModelScaleFromTarget(CGObject_C* target) {
 }
 
 void CEffect::AddLightning(int32_t expireTime, uint32_t spellId, const SpellVisualKitRec* kit, const WOWGUID* guid, uint32_t flags) {
-    CGUnit_C* unit = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(*guid, TYPE_UNIT, __FILE__, __LINE__));
+    Unit unit = Unit::Find(*guid);
 
     if (!unit) {
         return;
@@ -1069,7 +1087,7 @@ C44Matrix* CEffect::TransformPosition(C44Matrix* matrix, CGObject_C* object) {
 
     if (object) {
         if (object->m_obj->m_type & TYPE_UNIT) {
-            facing = static_cast<CGUnit_C*>(object)->GetSmoothFacing();
+            facing = Units::GetSmoothFacing(Unit::From(object));
         } else {
             facing = object->GetFacing();
         }
@@ -1157,10 +1175,10 @@ int32_t CEffect::UpdateAttachment() {
         return 0;
     }
 
-    const CreatureModelRow* modelData = (object->m_obj->m_type & TYPE_UNIT) ? static_cast<CGUnit_C*>(object)->GetModelData() : nullptr;
+    const CreatureModelRow* modelData = (object->m_obj->m_type & TYPE_UNIT) ? Units::GetModelData(Unit::From(object)) : nullptr;
 
     if ((this->m_attachmentId == MODEL_ATTACHMENT_ID::ATTACH_HANDL || this->m_attachmentId == MODEL_ATTACHMENT_ID::ATTACH_HANDR) && modelData) {
-        const CreatureModelRow* data = static_cast<CGUnit_C*>(object)->GetModelData();
+        const CreatureModelRow* data = Units::GetModelData(Unit::From(object));
 
         if (data && (data->flags & CreatureModelDataRec::MODEL_FLAGS::NO_ATTACHED_WEAPONS)) {
             this->DetachFromParent();
@@ -1264,21 +1282,21 @@ void CEffect::EffectUpdate() {
     }
 
     if ((this->m_flags & EFFECT_FLAGS::EFFECT_FOLLOW_SOURCE_POSITION) || ((this->m_flags & EFFECT_FLAGS::EFFECT_WORLD_SPACE) && this->m_transportGuid)) {
-        CGUnit_C* unit = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(this->m_sourceGuid, TYPE_UNIT, __FILE__, __LINE__));
+        Unit unit = Unit::Find(this->m_sourceGuid);
 
         if (unit && this->m_mapEntity && this->m_model) {
             if (this->m_flags & EFFECT_FLAGS::EFFECT_FOLLOW_SOURCE_POSITION) {
                 this->m_position = unit->GetRawPosition();
 
-                if (unit->m_movement->m_flags & MOVEMENTFLAG_HOVER) {
-                    this->m_position.z -= unit->m_unit->unitFieldHoverheight;
+                if (unit.State().m_movement->m_flags & MOVEMENTFLAG_HOVER) {
+                    this->m_position.z -= unit.Fields().unitFieldHoverheight;
                 }
 
                 this->m_transportGuid.m_guid = unit->GetTransportGUID();
             }
 
             C44Matrix transform;
-            this->TransformPosition(&transform, unit);
+            this->TransformPosition(&transform, unit.Object());
             CAaBox box;
             CAaSphere sphere;
             C3Vector light;
@@ -1297,14 +1315,14 @@ void CEffect::EffectUpdate() {
     }
 
     if ((this->m_flags & EFFECT_FLAGS::EFFECT_FREEZE_ANIMATION) && this->m_expireTime && static_cast<int32_t>(FrameTime::s_curTimeMs - this->m_expireTime) > 0) {
-        CGUnit_C* unit = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(this->m_sourceGuid, TYPE_UNIT, __FILE__, __LINE__));
+        Unit unit = Unit::Find(this->m_sourceGuid);
 
         if (!unit) {
             return;
         }
 
-        if (this->m_attachToMount && unit->Mount().m_model) {
-            unit->Mount().m_model->m_lastAnimTime = 0;
+        if (this->m_attachToMount && Units::Mount(unit).m_model) {
+            Units::Mount(unit).m_model->m_lastAnimTime = 0;
             this->m_attachToMount = 0;
         }
 
@@ -1313,7 +1331,7 @@ void CEffect::EffectUpdate() {
             this->m_attachToModel = 0;
         }
 
-        unit->UpdateBaseAnimation(ANIM_PLAY_FLAGS::PLAY_NONE, ANIM_SELECTION_FLAGS::ALL);
+        Units::UpdateBaseAnimation(unit, ANIM_PLAY_FLAGS::PLAY_NONE, ANIM_SELECTION_FLAGS::ALL);
         this->MoveToDestroyList();
     } else if (this->unk_00D0 && static_cast<int32_t>(FrameTime::s_curTimeMs - this->unk_00D0) > 0) {
         CGObject_C* object = ClntObjMgrObjectPtr(this->m_sourceGuid, TYPE_OBJECT, __FILE__, __LINE__);
@@ -1448,7 +1466,7 @@ void CEffect::PostInitialize() {
         listenerAtCharacter = 1;
     }
 
-    if (focus || this->m_sourceGuid == CGUnit_C::s_activeMover) {
+    if (focus || this->m_sourceGuid == Units::s_activeMover) {
         properties.m_priority = SI2_PRIORITY_OBJECT;
     }
 
@@ -1541,7 +1559,7 @@ void CEffect::InitAtPosition(int32_t spellId, const SpellVisualKitRec* kit, cons
 }
 
 void CEffect::CreateProceduralEffectImpl(int32_t expireTime, float param, uint32_t spellId, const SpellVisualKitRec* kit, const WOWGUID* guid, uint32_t flags) {
-    CGUnit_C* unit = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(*guid, TYPE_UNIT, __FILE__, __LINE__));
+    Unit unit = Unit::Find(*guid);
 
     if (!unit) {
         return;
@@ -1550,24 +1568,24 @@ void CEffect::CreateProceduralEffectImpl(int32_t expireTime, float param, uint32
     this->LinkTo(&unit->m_effectList);
     this->m_refCount++;
 
-    if (unit->Mount().m_model && unit->Mount().m_model->IsLoaded(0, 0)) {
-        this->m_attachToMount = unit->Mount().m_model->m_lastAnimTime == 0;
+    if (Units::Mount(unit).m_model && Units::Mount(unit).m_model->IsLoaded(0, 0)) {
+        this->m_attachToMount = Units::Mount(unit).m_model->m_lastAnimTime == 0;
 
         if (param > 0.0f) {
             uint32_t duration = static_cast<uint32_t>(param * TIME_MILLISECONDS_PER_SECOND_FLOAT);
-            uint32_t animId = unit->GetCurrentTorsoAnimId();
+            uint32_t animId = Units::GetCurrentTorsoAnimId(unit);
             M2SequenceInfo info;
             info.Clear();
-            unit->Mount().m_model->GetSequenceInfo(animId, 0, info);
+            Units::Mount(unit).m_model->GetSequenceInfo(animId, 0, info);
 
             if (info.m_duration < duration) {
                 duration = info.m_duration;
             }
 
-            unit->SetBoneSequenceTimeRecursive(unit->Mount().m_model, M2_KEY_BONE_NONE, duration, FALSE);
+            Units::SetBoneSequenceTimeRecursive(unit, Units::Mount(unit).m_model, M2_KEY_BONE_NONE, duration, FALSE);
         }
 
-        unit->UpdateBoneSequenceFlags(unit->Mount().m_model, TRUE, FALSE);
+        Units::UpdateBoneSequenceFlags(unit, Units::Mount(unit).m_model, TRUE, FALSE);
     } else {
         this->m_attachToMount = 1;
     }
@@ -1577,7 +1595,7 @@ void CEffect::CreateProceduralEffectImpl(int32_t expireTime, float param, uint32
 
         if (param > 0.0f) {
             uint32_t duration = static_cast<uint32_t>(param * TIME_MILLISECONDS_PER_SECOND_FLOAT);
-            uint32_t animId = unit->GetCurrentTorsoAnimId();
+            uint32_t animId = Units::GetCurrentTorsoAnimId(unit);
             M2SequenceInfo info;
             info.Clear();
             unit->m_worldModel->GetSequenceInfo(animId, 0, info);
@@ -1586,10 +1604,10 @@ void CEffect::CreateProceduralEffectImpl(int32_t expireTime, float param, uint32
                 duration = info.m_duration;
             }
 
-            unit->SetBoneSequenceTimeRecursive(unit->m_worldModel, M2_KEY_BONE_NONE, duration, FALSE);
+            Units::SetBoneSequenceTimeRecursive(unit, unit->m_worldModel, M2_KEY_BONE_NONE, duration, FALSE);
         }
 
-        unit->UpdateBoneSequenceFlags(unit->m_worldModel, TRUE, FALSE);
+        Units::UpdateBoneSequenceFlags(unit, unit->m_worldModel, TRUE, FALSE);
     } else {
         this->m_attachToModel = 1;
     }
@@ -1606,7 +1624,7 @@ void CEffect::ApplyItemVisual() {
         return;
     }
 
-    CGUnit_C* unit = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(this->m_sourceGuid, TYPE_UNIT, __FILE__, __LINE__));
+    Unit unit = Unit::Find(this->m_sourceGuid);
 
     if (!unit) {
         return;
@@ -1614,10 +1632,10 @@ void CEffect::ApplyItemVisual() {
 
     ItemDisplayInfoRec rec;
     bool firstSlot = this->m_itemSlot == 0;
-    bool canEquip = unit->CanEquipItemsInThisForm() && (unit->m_obj->m_type & TYPE_PLAYER);
+    bool canEquip = Units::CanEquipItemsInThisForm(unit) && (unit->m_obj->m_type & TYPE_PLAYER);
 
     if ((firstSlot || canEquip) && g_itemDisplayInfoDB.GetRecord(this->m_displayId, &rec)) {
-        CCharacterComponent* component = unit->m_appearance->m_characterComponent;
+        CCharacterComponent* component = unit.State().m_appearance->m_characterComponent;
 
         if (component) {
             component->RemoveItem(static_cast<ITEM_SLOT>(this->m_itemSlot));
@@ -1669,7 +1687,7 @@ int32_t CEffect::LoadMountTransitionModel() {
 }
 
 void CEffect::InitProceduralEffect(int32_t expireTime, int32_t param, uint32_t spellId, const SpellVisualKitRec* kit, const WOWGUID* guid, uint32_t flags) {
-    CGUnit_C* unit = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(*guid, TYPE_UNIT, __FILE__, __LINE__));
+    Unit unit = Unit::Find(*guid);
 
     if (!unit) {
         return;
@@ -1761,7 +1779,7 @@ void CEffect::AddMountTransition(uint32_t spellId, const SpellVisualKitRec* kit,
     this->m_spellId = spellId;
     this->m_kitRec = kit;
     this->m_attachmentId = MODEL_ATTACHMENT_ID::ATTACH_UNITEFFECT_BASE;
-    CGUnit_C* unit = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(this->m_sourceGuid, TYPE_UNIT, __FILE__, __LINE__));
+    Unit unit = Unit::Find(this->m_sourceGuid);
 
     if (!unit) {
         return;
@@ -1795,6 +1813,6 @@ void CEffect::AddMountTransition(uint32_t spellId, const SpellVisualKitRec* kit,
         this->LinkTo(&unit->m_effectList);
         this->m_refCount++;
         this->m_mountTransition = SpellVisualsStartMountTransition(unit);
-        unit->StartMountTransition(this->m_mountTransition, this);
+        Units::StartMountTransition(unit, this->m_mountTransition, this);
     }
 }

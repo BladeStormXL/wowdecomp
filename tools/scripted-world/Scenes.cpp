@@ -16,7 +16,9 @@
 #include "game/entities/objects/Types.h"
 #include "game/entities/units/AuraData.h"
 #include "game/entities/units/Types.h"
-#include "game/entities/units/Unit_C.h"
+#include <cstdint>
+#include "engine/math/C3Vector.h"
+#include "game/entities/units/Unit.h"
 #include "game/network/Types.h"
 #include "game/world/World.h"
 #include "tools/scripted-world/Fields.h"
@@ -100,7 +102,7 @@ static void TraceSeen(const Thing& thing, CM2Model& model) {
 
 /// Which programs draw the model of a thing, by batches.
 static void TraceDrawing(const Thing& thing) {
-    CGUnit_C* const unit = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(WOWGUID{ thing.guid }, TYPE_UNIT, __FILE__, __LINE__));
+    Unit const unit = Unit::Find(WOWGUID{ thing.guid });
     CM2Model* const model = unit ? unit->GetObjectModel() : nullptr;
 
     if (!model || !model->m_shared || !model->IsLoaded(0, 0)) {

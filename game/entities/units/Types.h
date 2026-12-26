@@ -3,7 +3,7 @@
 #include <cstddef>
 #include <cstdint>
 
-// CGUnit_C::m_clientFlags. Names describe verified client behavior; original symbols are unavailable.
+// Units::m_clientFlags. Names describe verified client behavior; original symbols are unavailable.
 enum UNIT_CLIENT_FLAGS : uint32_t {
     UNIT_CLIENT_FLAG_SCRIPTED_FACING = 0x00000001u,
     UNIT_CLIENT_FLAG_LOW_HEALTH_BLOOD_POOL = 0x00000002u,
@@ -43,7 +43,7 @@ enum UNIT_CLIENT_FLAGS : uint32_t {
     UNIT_CLIENT_FLAG_HAS_ANIM_EVENT_POSITION = 0x80000000u,
 };
 
-// CGUnit_C::m_clientFlags2; reconstructed flag names from 3.3.5 writers/readers.
+// What a unit keeps in m_clientFlags2.
 enum UNIT_CLIENT_FLAGS2 : uint32_t {
     UNIT_CLIENT_FLAG2_NONE = 0x00000000u,
     UNIT_CLIENT_FLAG2_SMOOTH_SWIM_PITCH = 0x00000001u,
@@ -57,7 +57,7 @@ enum UNIT_CLIENT_FLAGS2 : uint32_t {
 };
 
 // ChooseAnimation selection and early-exit mask; animation IDs use ANIMATION_ID.
-// Guard composites retain native stopping rules, including the unclassified bit 0x400.
+// The groups say what stops an animation; what 0x400 means is not known.
 enum ANIM_SELECTION_FLAGS : int32_t {
     ALL = -1,
     DEATH = 0x1,
@@ -95,7 +95,7 @@ enum ANIM_PLAY_FLAGS : int32_t {
     PLAY_RAW_ANIMATION_ID_MASK = 0x6,
 };
 
-// CGUnit_C::m_animFlags; reconstructed flag names from 3.3.5 writers/readers.
+// What a unit keeps in m_animFlags.
 enum UNIT_ANIM_FLAGS : uint32_t {
     // Turning keys or CameraCanTurnPlayer(); inhibits automatic untwisting.
     UNIT_ANIM_FLAG_TURNING_OR_CAMERA_CONTROL = 0x00000001u,
@@ -216,9 +216,9 @@ enum UNITSTANDSTATE : uint32_t {
     UNIT_KNEEL = 8,
     UNIT_SUBMERGED = 9,
 
-    // Native animation-cache initialization marker, not an additional visible pose.
+    // No pose: the state before the first one is known.
     UNIT_STANDSTATE_UNINITIALIZED = 10,
-    // Native ChangeStandState accepts values below this exclusive bound.
+    // The states ChangeStandState takes are below this one.
     UNIT_NUMSTANDSTATES = 11,
     UNIT_NUMCHAIRSTATES = 3,
 };
@@ -314,11 +314,6 @@ enum UNITSOUNDTYPE : uint32_t {
     UNITSOUNDTYPE_INJURY_FALL = 13,
     NUM_UNITSOUNDTYPES = 14,
 
-    // Unused 0.5.3 names/values; these are not current 3.3.5 sound assignments.
-    // UNITSOUNDTYPE_DEATH = 4,
-    // UNITSOUNDTYPE_DEATHTHUD = 7,
-    // UNITSOUNDTYPE_FOOTFALL = 8,
-    // UNITSOUNDTYPE_AGGRO = 9,
 };
 
 enum PETITION_SIGN_RESULT : uint32_t {
@@ -387,7 +382,7 @@ enum AI_REACTION : uint32_t {
     NUM_AI_REACTIONS = 5,
 };
 
-// CGUnit_C::OnAiReaction reaction, also kept as UnitSound::m_reactionPriority (a playing sound is only
+// Units::OnAiReaction reaction, also kept as UnitSound::m_reactionPriority (a playing sound is only
 // replaced by a higher value). Named after the CreatureSoundData field each one plays.
 enum AI_REACTION_SOUND : int32_t {
     AI_REACTION_SOUND_AGGRO = 0,
@@ -418,7 +413,7 @@ enum UNIT_REACTION : int32_t {
     // UNIT_REACTION_AMIABLE = UNIT_REACTION_FRIENDLY,
 };
 
-// Global 3.3.5 AnimationData IDs, also used by m_behaviorID for the base behavior.
+// Rows of AnimationData, also used by m_behaviorID for the base behavior.
 // ANIM_COUNT is the missing-record/out-of-range result; INVALID_ANIMATION is -1.
 enum ANIMATION_ID {
     ANIM_STAND = 0,
@@ -931,7 +926,6 @@ enum ANIMATION_ID {
     INVALID_ANIMATION = -1,
 };
 
-// The 0.5.3 category-local indices were replaced by global IDs in 3.3.5.
 // These aliases describe the model's role; they are not gameobject ANIMSTATE indices.
 // Legacy FIRST/NUM/RESET markers do not describe the current global ID layout.
 enum GAMEOBJECT_ANIMATION_ID {

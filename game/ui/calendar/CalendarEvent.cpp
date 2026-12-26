@@ -1071,7 +1071,7 @@ bool CGCalendarEvent::ProcessInitialInviteList(CDataStore* msg) {
         EventInviteInfo* invite = this->m_invites.m_data[index];
         invite->m_inviteID = 0;
         invite->m_guid = playerGuid;
-        invite->m_level = player->m_unit->unitFieldLevel;
+        invite->m_level = player->Fields().unitFieldLevel;
         invite->m_status = CALENDAR_STATUS::CALENDAR_STATUS_CONFIRMED;
         invite->m_moderatorStatus = CALENDAR_MODERATOR_STATUS_CREATOR;
         invite->m_inviteType = CALENDAR_INVITE_TYPE_NORMAL;
