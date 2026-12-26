@@ -445,6 +445,7 @@ add_library(WorldClient STATIC
     world/lighting/DayNightRender.cpp
     world/lighting/DayNight_Debug.cpp
     world/lighting/MapFogs.cpp
+    world/lighting/MapFogsRead.cpp
     world/lighting/MapLight.cpp
     world/lighting/PlayerLamp.cpp
     world/lighting/SkyDraw.cpp

@@ -19,10 +19,18 @@
 #include <source_location>
 #include <span>
 #include <vector>
+#include "engine/graphics/device/ScreenFogLevel.h"
+#include "game/world/buildings/BuildingChunks.h"
 #include "game/world/lighting/LightState.h"
+#include "game/world/lighting/MapFogs.h"
 #include "game/world/terrain/GroundFogs.h"
 #include "game/world/terrain/GroundPlants.h"
 #include "game/world/terrain/SeenFogs.h"
+
+// Macros of the headers of Windows.
+#undef near
+#undef far
+#undef INFINITE
 
 namespace {
 
@@ -1000,6 +1008,176 @@ void CheckSeen() {
     Expect(right, "the change for a yard is that of what is left");
 }
 
+/// The line for what stands at one place, against the fogs themselves: in the view, at its side and behind the eye.
+void CheckLine() {
+    constexpr float CORNER = 1.4f;
+    constexpr float EYE_HEIGHT = 20.0f;
+    GroundFog fog;
+    fog.density = 0.004f;
+    GroundFogList list;
+    list.count = 1;
+    list.fogs[0] = fog;
+    const SeenFogs fogs(list, {});
+    const auto left = [](const FogLine& line, float depth) { return Part((line.end - depth) / (line.end - line.start)); };
+    // An angle from the axis, and the distance.
+    const auto lineAt = [&](float degrees, float distance) {
+        const float angle = degrees * 3.14159265f / 180.0f;
+        return fogs.LineAt({ distance * std::cos(angle), distance * std::sin(angle), 0.0f }, EYE_HEIGHT, distance * std::cos(angle), CORNER);
+    };
+
+    FogLine line = lineAt(30.0f, 100.0f);
+    const float depth = 100.0f * std::cos(3.14159265f / 6.0f);
+    Expect(Near(left(line, depth), std::exp(-0.4f), 1.0e-4f) && Near(left(line, depth + 1.0f), std::exp(-0.004f * (depth + 1.0f) * 100.0f / depth), 1.0e-4f), "in the view the line is the fog of the place, and its slope");
+
+    // At 80 degrees a yard of depth is 5.8 of the way, more than anything that is seen.
+    line = lineAt(80.0f, 100.0f);
+    const float edge = 100.0f * std::cos(80.0f * 3.14159265f / 180.0f);
+    Expect(Near(left(line, edge), std::exp(-0.004f * CORNER * edge), 1.0e-4f) && Near(left(line, edge + 10.0f), std::exp(-0.004f * CORNER * (edge + 10.0f)), 2.0e-3f), "beside the view it is the fog of the edge of the view");
+
+    line = lineAt(150.0f, 100.0f);
+    Expect(Near(left(line, 0.0f), 1.0f, 1.0e-3f) && Near(left(line, 10.0f), std::exp(-0.004f * CORNER * 10.0f), 2.0e-3f), "behind the eye it is the fog at the eye");
+
+    float jump = 0.0f;
+
+    for (float degrees = 0.0f; degrees < 180.0f; degrees += 0.1f) {
+        for (const float at : { 1.0f, 20.0f, 100.0f }) {
+            jump = std::max(jump, std::fabs(left(lineAt(degrees, 100.0f), at) - left(lineAt(degrees + 0.1f, 100.0f), at)));
+        }
+    }
+
+    Expect(jump < 1.0f / 255.0f, "a view that turns: no jump");
+}
+
+void Put(std::vector<std::byte>& bytes, size_t at, float value) {
+    std::memcpy(bytes.data() + at, &value, sizeof(value));
+}
+
+void PutChunk(std::vector<std::byte>& file, uint32_t tag, const std::vector<std::byte>& bytes) {
+    const std::array<uint32_t, 2> header = { tag, static_cast<uint32_t>(bytes.size()) };
+    const auto head = std::as_bytes(std::span(header));
+    file.insert(file.end(), head.begin(), head.end());
+    file.insert(file.end(), bytes.begin(), bytes.end());
+}
+
+/// Files of fogs that are not whole.
+void CheckFogFiles() {
+    // Two balls at 100 and 200 yards, whose numbers are 0 and 0x3F800000.
+    std::vector<std::byte> records(2 * ModernPrograms::FOG_FILE_BODY_BYTES);
+
+    for (size_t i = 0; i < 2; i++) {
+        const size_t at = i * ModernPrograms::FOG_FILE_BODY_BYTES;
+        const std::array<std::pair<size_t, float>, 7> numbers = { { { 12, 1.0f }, { 28, 100.0f * static_cast<float>(i + 1) }, { 44 + 12, 1.0f }, { 60, 50.0f }, { 64, 50.0f }, { 0, 1.0f }, { 100, static_cast<float>(i) } } };
+
+        for (const auto& [place, value] : numbers) {
+            Put(records, at + place, value);
+        }
+    }
+
+    const auto fileOf = [](const std::vector<std::byte>& bodies) {
+        std::vector<std::byte> file;
+        PutChunk(file, ChunkTag("MVER"), std::vector<std::byte>(4));
+        PutChunk(file, ChunkTag("VFOG"), bodies);
+        return file;
+    };
+    std::vector<std::byte> file = fileOf(records);
+    ReadReport report;
+    Expect(MapFogs::Read(file, report).size() == 2 && !report.reason, "a file with two bodies");
+
+    bool refused = true;
+
+    for (size_t size = 13; size < file.size(); size++) {
+        refused = refused && MapFogs::Read(Bytes(file).first(size), report).empty() && report.reason;
+    }
+
+    Expect(refused, "a file that ends inside a chunk is refused, wherever it ends");
+    Expect(MapFogs::Read(fileOf(std::vector<std::byte>(records.begin(), records.end() - 4)), report).empty() && report.reason, "bodies of another size are refused");
+
+    // The second part of the first body, whole and one byte short.
+    std::vector<std::byte> second(ModernPrograms::FOG_FILE_SECOND_BYTES);
+    Put(second, 6 * sizeof(float), 0.25f);
+    std::vector<std::byte> withSecond = file, withShort = file;
+    PutChunk(withSecond, ChunkTag("VFE2"), second);
+    second.pop_back();
+    PutChunk(withShort, ChunkTag("VFE2"), second);
+    const std::vector<ModernPrograms::FogBody> whole = MapFogs::Read(withSecond, report);
+    const std::vector<ModernPrograms::FogBody> shorter = MapFogs::Read(withShort, report);
+    Expect(whole.size() == 2 && whole[0].shadeDensity == 0.25f && whole[1].shadeDensity == ModernPrograms::FogBody().shadeDensity, "a second part goes to the body it names");
+    Expect(shorter.size() == 2 && shorter[0].shadeDensity == ModernPrograms::FogBody().shadeDensity, "one that is too short goes to none");
+
+    // A body with a number that is none is read, and no plan takes it.
+    ModernPrograms::SceneFrame frame;
+    frame.frame.width = 1280;
+    frame.frame.height = 720;
+    // Along the first axis of the world, with y up.
+    frame.frame.groundToView = { { 0.0f, 0.0f, 1.0f, 0.0f, -1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f } };
+    const auto planned = [&](const std::vector<ModernPrograms::FogBody>& bodies) {
+        ModernPrograms::FogInputs inputs;
+        inputs.bodies = bodies;
+        return ModernPrograms::PlanFog({}, frame, { 1.0f, 1.0f }, {}, inputs, {}).bodyCount;
+    };
+    Expect(planned(MapFogs::Read(file, report)) == 2, "both bodies are in the plan of a view of them");
+
+    for (const size_t place : { 12, 28, 44, 60 }) {
+        std::vector<std::byte> broken = records;
+        Put(broken, place, NOT_A_NUMBER);
+        Expect(planned(MapFogs::Read(fileOf(broken), report)) == 1, "a body with a number that is none is left out of it, the other one is not");
+    }
+}
+
+/// The level of the lit fog on a card with little memory.
+void CheckFogLevels() {
+    using Level = ScreenFogLevel;
+    constexpr uint64_t MB = 1 << 20;
+    constexpr uint64_t BUDGET = 1000 * MB;
+    Level::Time now;
+    ModernPrograms::FogSettings wished;
+    wished.blend = ModernPrograms::FogBlend::Plain;
+    Level level;
+    level.Ask(wished, 1920, 1080);
+    const auto bytesOf = [](const Level& of) { return ModernPrograms::FogPictureBytes(of.Settings(), 1920, 1080); };
+    const uint64_t most = bytesOf(level);
+    Expect(level.Fitting({ 700 * MB, BUDGET, 0 }) == 4 && !level.IsLess() && most > 140 * MB, "with room for it the level is that of the setting");
+
+    // 10 MB are left under what the client keeps free.
+    level.Take(level.Fitting({ 890 * MB, BUDGET, 0 }), now);
+    ModernPrograms::FogSettings settings = level.Settings();
+    Expect(level.Level() == 1 && ModernPrograms::FogSlices(settings) == 64 && settings.gridWidth == 160 && settings.gridHeight == 90 && settings.blend == ModernPrograms::FogBlend::Off
+            && settings.screenFilter == ModernPrograms::FogScreenFilter::Linear && !settings.bodyShadows && bytesOf(level) < 8 * MB,
+        "with 10 MB the lowest level fits, with all that goes with it");
+    level.Forget();
+    level.Take(level.Fitting({ 900 * MB, BUDGET, 0 }), now);
+    Expect(level.Level() == 0 && !ModernPrograms::HasFog(level.Settings()), "without any there is no fog");
+
+    // From 4 to 3 the pictures of 4 go first.
+    level.Forget();
+    wished.graphicsComputeEffects = 3;
+    level.Ask(wished, 1920, 1080);
+    Expect(level.Fitting({ 890 * MB, BUDGET, most }) == 3 && level.Fitting({ 890 * MB, BUDGET, 0 }) == 1, "the pictures that go are not counted with those that come");
+
+    // It looks again after a while, longer each time, and comes back.
+    level.Take(0, now);
+    uint32_t looks = 0;
+
+    for (uint32_t frame = 0; frame < 60 * 60; frame++) {
+        now += std::chrono::milliseconds(1000 / 60);
+
+        if (level.IsTime(now)) {
+            looks++;
+            level.Take(level.Fitting({ 900 * MB, BUDGET, 0 }), now);
+        }
+    }
+
+    Expect(looks == 5, "in a minute without room it looks five times");
+    now += Level::LONGEST_WAIT;
+    Expect(level.IsTime(now), "it still looks after that");
+    level.Take(level.Fitting({ 500 * MB, BUDGET, 0 }), now);
+    Expect(level.Level() == 3 && !level.IsLess() && !level.IsTime(now + Level::LONGEST_WAIT), "with room again it is what the setting asks for, and looks no more");
+    level.Refuse(now);
+    Expect(level.Level() == 2 && level.Fitting({ 0, BUDGET, 0 }) == 2, "what the card refused is not asked for again");
+    level.Forget();
+    Expect(level.Level() == 3, "until it is forgotten");
+}
+
 void CheckRandomSweeps() {
     std::mt19937 random(863);
     const auto below = [&](uint32_t count) { return static_cast<uint32_t>(random() % count); };
@@ -1139,6 +1317,9 @@ int main() {
     CheckNoDensity();
     CheckMoreThanFour();
     CheckSeen();
+    CheckLine();
+    CheckFogFiles();
+    CheckFogLevels();
     CheckOlderAlone();
     CheckTimes();
     CheckFarClip();
