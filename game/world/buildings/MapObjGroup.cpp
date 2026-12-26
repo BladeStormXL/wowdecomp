@@ -1278,6 +1278,7 @@ void CMapObjGroup::FreeLiquidVB() {
 
 void CMapObjGroup::Clear() {
     this->CancelLoad();
+    this->levels.clear();
 
     this->aaBsp.Clear();
     this->FreeVB();

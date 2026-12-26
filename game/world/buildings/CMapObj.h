@@ -198,6 +198,18 @@ class CMapObj : public CMapObjIndex, public TSHashObject<CMapObj, HASHKEY_NONE> 
     void RenderGroupCollidable(CMapObjGroup* group, uint32_t index);
     void Init();
     void ReadGroup(uint32_t index);
+    /// Has the file of a group read into it. The file is closed with the read.
+    void StartRead(CMapObjGroup& group, SFileImpl* file);
+    /**
+     * Chooses the level of detail of a group that is loaded, 0 for the whole one, and has it read when it is first wanted. On the main
+     * thread.
+     *
+     * @param shown  the level it is drawn at now, which it keeps while the other is on its way
+     * @return       a level that can be drawn: `wanted`, or a finer one
+     */
+    uint32_t AskGroupLevel(uint32_t index, uint32_t wanted, uint32_t shown);
+    /// What is drawn of a group that is loaded: its level, or the group itself when that one is not there.
+    CMapObjGroup* GetGroupLevel(CMapObjGroup* group, uint32_t level) const;
     /// Those of a group that was read, for a newer building.
     void AddLamps(const BuildingGroup& group);
     void AttachRoot(std::unique_ptr<BuildingRoot> read);
@@ -225,7 +237,8 @@ class CMapObj : public CMapObjIndex, public TSHashObject<CMapObj, HASHKEY_NONE> 
     BuildingMaterial* GetMaterial(uint32_t mtlId) const; // (inferred)
     const SMOFog& GetFog(uint32_t index) const; // (inferred)
     BOOL IsGroupLoading(int32_t index) const;
-    void RenderGroup(int32_t groupIndex, C44Matrix& matrix, TSExplicitList<CWFrustum, offsetof(CWFrustum, link)>* frustumList);
+    /// @param level  of detail: GetGroupLevel
+    void RenderGroup(int32_t groupIndex, uint32_t level, C44Matrix& matrix, TSExplicitList<CWFrustum, offsetof(CWFrustum, link)>* frustumList);
     bool TestBounds(CAaBox& box);
     bool TestBounds(C3Vector& v0, C3Vector& v1);
     bool VectorIntersect(C3Vector& start, C3Vector& end, uint32_t flags, uint32_t groupIgnoreFlags, float* t, CMapObjDef* mapObjDef, float* normalDot, uint32_t* hitGroup);

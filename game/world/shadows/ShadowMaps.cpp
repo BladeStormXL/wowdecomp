@@ -566,8 +566,9 @@ bool GatherMapObjDefs(Gathering& gathering, uint32_t& casters, uint32_t limit) {
 
             if (buffers.m_groupCount < 0x800) {
                 buffers.m_groupMatrices[buffers.m_groupCount] = &def->mat;
-                buffers.m_groups[buffers.m_groupCount++] = group;
-                gathering.map.groups += GroupSignature(def, group, gathering.map.lacked);
+                CMapObjGroup* const shown = def->mapObj->GetGroupLevel(group, defGroup->detailLevel);
+                buffers.m_groups[buffers.m_groupCount++] = shown;
+                gathering.map.groups += GroupSignature(def, shown, gathering.map.lacked);
             }
 
             for (CMapBaseObjLink* link = defGroup->doodadDefLinkList.Head(); link; link = defGroup->doodadDefLinkList.Next(link)) {

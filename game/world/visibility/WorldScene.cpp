@@ -2013,7 +2013,7 @@ void CWorldScene::RenderMapObjDefGroups() {
 
             s_curGroupIsInterior = interior;
             BuildingDraw::SetGroup(*mapObjDef, *group, lighting, highlighted);
-            mapObj->RenderGroup(group->groupNum, mapObjDef->invMat, &group->frustumList);
+            mapObj->RenderGroup(group->groupNum, group->detailLevel, mapObjDef->invMat, &group->frustumList);
         }
     };
 

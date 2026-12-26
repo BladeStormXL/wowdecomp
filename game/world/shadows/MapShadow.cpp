@@ -790,7 +790,7 @@ void CShadowQuery::QueryMapObjDefsBand(CShadowCacheQueryData& data, int32_t band
                 }
 
                 buffers.m_groupMatrices[buffers.m_groupCount] = &def->mat;
-                buffers.m_groups[buffers.m_groupCount++] = group;
+                buffers.m_groups[buffers.m_groupCount++] = def->mapObj->GetGroupLevel(group, defGroup->detailLevel);
             }
 
             for (CMapBaseObjLink* link = defGroup->doodadDefLinkList.Head(); link; link = defGroup->doodadDefLinkList.Next(link)) {
@@ -863,7 +863,7 @@ void CShadowQuery::QueryMapObjDef(CMapObjDef* def, CShadowCacheQueryData& data, 
                 }
 
                 buffers.m_groupMatrices[buffers.m_groupCount] = &def->mat;
-                buffers.m_groups[buffers.m_groupCount++] = group;
+                buffers.m_groups[buffers.m_groupCount++] = def->mapObj->GetGroupLevel(group, defGroup->detailLevel);
                 CShadowMaps::OnMovingCaster(band, defGroup->aaBox);
             }
         }
