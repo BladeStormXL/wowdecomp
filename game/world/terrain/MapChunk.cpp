@@ -560,6 +560,7 @@ void CMapChunk::CreateLiquids() {
         chunkLiquid->topLeftCoords = this->topLeftCoords;
         chunkLiquid->m_height.l = data.minLevel;
         chunkLiquid->m_height.h = data.maxLevel;
+        chunkLiquid->fileObject = data.object;
         chunkLiquid->tileBegin.x = data.y;
         chunkLiquid->tileBegin.y = data.x;
         chunkLiquid->tileEnd.x = data.y + data.height;
@@ -577,11 +578,13 @@ void CMapChunk::CreateLiquids() {
             LiquidTypeRec* typeRec = g_liquidTypeDB.GetRecord(type);
             LiquidMaterialRec* materialRec = g_liquidMaterialDB.GetRecord(typeRec->m_materialID);
             chunkLiquid->type = type;
+            chunkLiquid->fileType = type;
             chunkLiquid->vertexFormat = materialRec->m_lvf;
             chunkLiquid->tiles = data.oldCells.data();
             chunkLiquid->cells = 0;
         } else {
             chunkLiquid->type = KnownLiquidType(data.type);
+            chunkLiquid->fileType = data.type;
             chunkLiquid->vertexFormat = data.vertexKind;
             chunkLiquid->tiles = nullptr;
             chunkLiquid->cells = data.cells;

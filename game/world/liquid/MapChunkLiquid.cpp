@@ -12,6 +12,7 @@
 #include "game/world/liquid/LiquidEnvironment.h"
 #include "game/world/liquid/LiquidGeomFactories.h"
 #include "game/world/liquid/LiquidWaveManager.h"
+#include "game/world/liquid/WaterDraw.h"
 #include "game/world/map/CMap.h"
 #include "game/world/terrain/CMapArea.h"
 #include "game/world/map/CMapBaseObjLink.h"
@@ -147,6 +148,14 @@ bool CChunkLiquid::TileExists(uint32_t x, uint32_t y) const {
     }
 
     return y >= static_cast<uint32_t>(this->tileBegin.x) && x < static_cast<uint32_t>(this->tileEnd.y) && y < static_cast<uint32_t>(this->tileEnd.x) && this->CellHasLiquid(x + (this->tileEnd.y - this->tileBegin.y) * (y - this->tileBegin.x) - this->tileBegin.y);
+}
+
+float CChunkLiquid::FileHeight(uint32_t vertex) const {
+    return this->m_vtxData->GetHeight(vertex);
+}
+
+uint8_t CChunkLiquid::FileDepth(uint32_t vertex) const {
+    return this->m_vtxData->GetFileDepth(vertex);
 }
 
 void CChunkLiquid::BuildIndices(uint16_t* indices, uint16_t baseVertex, CGxBatch* batch) const {
@@ -409,7 +418,7 @@ void CChunkLiquid::Batch() {
                 CMapChunk* chunk = *slot;
 
                 for (CChunkLiquid* liquid = chunk->liquidsList.Head(); liquid; liquid = chunk->liquidsList.Next(liquid)) {
-                    if (liquid->type == this->type) {
+                    if (liquid->type == this->type && liquid->fileType == this->fileType && liquid->fileObject == this->fileObject) {
                         STORM_ASSERT(!liquid->m_instance);
                         batchedLiquids.New(liquid);
                     }
@@ -466,6 +475,7 @@ void CChunkLiquid::Batch() {
     instance->m_waveManager = CChunkLiquid::s_waveManager;
     CChunkLiquid::s_waveManager->AddRef();
     instance->m_transform = transform;
+    instance->m_sheet = WaterDraw::MakeSheet(std::span(batchedLiquids.m_data, batchedLiquids.Count()));
 
     float dx = bounds.t.x - bounds.b.x;
     float dy = bounds.t.y - bounds.b.y;

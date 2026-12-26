@@ -180,6 +180,8 @@ namespace Liquid {
         virtual float GetHeight(uint32_t index) = 0;
         virtual uint8_t GetDepth(uint32_t index) = 0;
         virtual const uint16_t* GetTexCoord(uint32_t index) = 0;
+        /// The depth the file has there, also where the kind of the vertices drawn has none.
+        virtual uint8_t GetFileDepth(uint32_t index) = 0;
     };
 
     /** The vertices of a liquid of the ground, read as the kind of vertices its material has. */
@@ -191,6 +193,7 @@ namespace Liquid {
         float GetHeight(uint32_t index) override;
         uint8_t GetDepth(uint32_t index) override;
         const uint16_t* GetTexCoord(uint32_t index) override;
+        uint8_t GetFileDepth(uint32_t index) override;
 
         CTerrainVertexData(const TerrainLiquid& liquid, uint32_t format);
     };
@@ -222,6 +225,17 @@ namespace Liquid {
         void InitTexture();
     };
 
+    /** What may draw an instance in the place of its material. It is of one instance, and goes with it. */
+    class ISheet {
+        public:
+        virtual void Release() = 0;
+        /// Gives back what it has on the card, until it is drawn again.
+        virtual void Purge() = 0;
+
+        protected:
+        ~ISheet() = default;
+    };
+
     class CInstance {
         public:
         static CInstance* Create();
@@ -235,6 +249,8 @@ namespace Liquid {
         CAaSphere m_bounds;
         int32_t m_queued;
         int32_t m_refCount;
+        /// Null where its material alone draws it.
+        ISheet* m_sheet = nullptr;
 
         CInstance();
         void AddRef();
@@ -258,6 +274,8 @@ namespace Liquid {
         ~CRenderer();
         void Draw(CInstance* instance);
         void Flush(const C3Vector& cameraPos, uint32_t pass);
+        /// Those queued that let what is behind them through. Whoever takes one out draws it.
+        TSGrowableArray<CInstance*>& Blended() { return this->m_drawList[1]; }
         void Validate();
     };
 

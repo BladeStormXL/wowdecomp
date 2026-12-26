@@ -90,6 +90,10 @@ void Liquid::CInstance::AddRef() {
 
 void Liquid::CInstance::Purge() {
     this->m_geomFactory->Purge();
+
+    if (this->m_sheet) {
+        this->m_sheet->Purge();
+    }
 }
 
 void Liquid::SetShadersEnabled(BOOL enabled) {
@@ -130,6 +134,10 @@ void Liquid::CInstance::Release() {
 
         if (this->m_waveManager) {
             this->m_waveManager->Release();
+        }
+
+        if (this->m_sheet) {
+            this->m_sheet->Release();
         }
 
         Liquid::s_instanceAllocator.PutData(this, nullptr, 0);

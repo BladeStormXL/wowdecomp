@@ -34,6 +34,10 @@ uint8_t Liquid::CTerrainVertexData::GetDepth(uint32_t index) {
     return this->liquid->depths.empty() ? 0xFF : this->liquid->depths[index];
 }
 
+uint8_t Liquid::CTerrainVertexData::GetFileDepth(uint32_t index) {
+    return this->liquid->flat || index >= this->liquid->depths.size() ? 0xFF : this->liquid->depths[index];
+}
+
 const uint16_t* Liquid::CTerrainVertexData::GetTexCoord(uint32_t index) {
     if (this->format == LIQUID_VERTEX_HEIGHT_TEXCOORD && !this->liquid->flat) {
         return &this->liquid->coords[2 * index];

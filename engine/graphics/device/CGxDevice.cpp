@@ -134,6 +134,10 @@ SkyRenderer* CGxDevice::Sky() {
     return nullptr;
 }
 
+WaterRenderer* CGxDevice::Water() {
+    return nullptr;
+}
+
 FileParticleRenderer* CGxDevice::FileParticles() {
     return nullptr;
 }
