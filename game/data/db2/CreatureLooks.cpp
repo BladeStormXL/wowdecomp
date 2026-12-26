@@ -1,5 +1,6 @@
 #include "game/data/db2/CreatureLooks.h"
 #include <algorithm>
+#include <array>
 #include <cctype>
 #include <cstdio>
 #include <cstring>
@@ -38,6 +39,8 @@ std::vector<std::pair<uint32_t, uint32_t>> s_geosets;
 // The id of the look that stands for a look without a model: the lowest id of the 3.3.5 file that has a look, else
 // of the newer file. -1: none.
 int32_t s_firstId = -1;
+// What the creatures wear whose own row does not say it, by the number of that row.
+std::unordered_map<uint32_t, std::array<int32_t, CreatureExtraRow::ITEMS>> s_itemsByExtra;
 bool s_newerAlone = false;
 
 // The way back to the 3.3.5 rows: what Watch has seen of each model of the newer file on this map, by the place of
@@ -216,29 +219,25 @@ void FinishDisplays(const Formats::FileNames& names) {
     }
 }
 
-/// What the creatures of the newer file wear, into their rows. The table has the creatures of the whole newer game, and
-/// goes once those the client knows have theirs.
-void DressExtras() {
-    std::unordered_map<uint32_t, CreatureExtraRow*> extras;
-    uint32_t dressed = 0;
+bool HasItems(const CreatureExtraRow& extra) {
+    return std::ranges::any_of(extra.items, [](int32_t item) { return item != 0; });
+}
 
-    for (CreatureExtraRow& row : g_creatureExtraTable.Finish()) {
-        if (g_creatureExtraTable.KindOf(row) == SourceKind::Modern) {
-            extras.emplace(row.id, &row);
-        }
-    }
+/// Keeps what is worn by the creatures whose own row does not say it. The table has the creatures of the whole newer
+/// game, and goes after that.
+void ListItems() {
+    s_itemsByExtra.clear();
 
     for (const CreatureItemRow& item : g_creatureItemTable.Rows()) {
-        const auto extra = item.slot < CreatureExtraRow::ITEMS ? extras.find(item.extraId) : extras.end();
+        const CreatureExtraRow* extra = item.slot < CreatureExtraRow::ITEMS ? g_creatureExtraTable.Find(item.extraId) : nullptr;
 
-        if (extra != extras.end()) {
-            extra->second->items[item.slot] = item.itemDisplayId;
-            dressed++;
+        if (extra && !HasItems(*extra)) {
+            s_itemsByExtra[item.extraId][item.slot] = item.itemDisplayId;
         }
     }
 
-    if (dressed) {
-        ConsoleWriteA("Creatures: the %u looks of the newer file made like characters wear %u items", DEFAULT_COLOR, static_cast<uint32_t>(extras.size()), dressed);
+    if (!s_itemsByExtra.empty()) {
+        ConsoleWriteA("Creatures: the clothes of %u made like characters are read from the newer file", DEFAULT_COLOR, static_cast<uint32_t>(s_itemsByExtra.size()));
     }
 
     g_creatureItemTable = {};
@@ -267,7 +266,7 @@ void CreatureLooks::Load() {
     s_damaged.clear();
     ForgetMap();
     ListGeosets();
-    DressExtras();
+    ListItems();
 
     uint32_t newerModels = 0, newerDisplays = 0;
 
@@ -464,6 +463,16 @@ const CreatureExtraRow* CreatureLooks::ExtraOf(const CreatureDisplayRow* display
 
     const CreatureExtraRow* extra = g_creatureExtraTable.FindOf(SourceKind::Modern, id);
     return extra && CharacterLooks::Find(extra->raceId, extra->sexId) ? extra : nullptr;
+}
+
+std::span<const int32_t, CreatureExtraRow::ITEMS> CreatureLooks::ItemsOf(const CreatureExtraRow& extra, const CreatureModelRow* body) {
+    if (IsNewer(extra) || (CharacterLooks::OfBody(body) && !HasItems(extra))) {
+        if (const auto listed = s_itemsByExtra.find(extra.id); listed != s_itemsByExtra.end()) {
+            return listed->second;
+        }
+    }
+
+    return extra.items;
 }
 
 bool CreatureLooks::IsNewer(const CreatureExtraRow& extra) {

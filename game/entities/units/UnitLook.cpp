@@ -922,8 +922,10 @@ int32_t Units::InitializeComponent(Unit unit) {
 
     if (!(unit->m_obj->m_type & TYPE_PLAYER) || !Players::RefreshVisibleItems(Player::From(unit))) {
         if ((!Players::IsXRayVisionActive() || !Units::UsesNpcBakedTexture(unit)) && unit.State().m_appearance->m_characterComponent && unit.State().m_appearance->m_displayInfoExtra) {
-            for (uint32_t i = 0; i < CreatureExtraRow::ITEMS; i++) {
-                int32_t displayId = unit.State().m_appearance->m_displayInfoExtra->items[i];
+            const auto items = CreatureLooks::ItemsOf(*unit.State().m_appearance->m_displayInfoExtra, unit.State().m_appearance->m_modelData);
+
+            for (uint32_t i = 0; i < items.size(); i++) {
+                int32_t displayId = items[i];
 
                 if (displayId) {
                     unit.State().m_appearance->m_characterComponent->AddItem(static_cast<ITEM_SLOT>(i), displayId, 0);
@@ -1228,8 +1230,10 @@ void Units::OnReceiveMirrorImageDataFromServer(Unit unit, CDataStore* msg) {
         unit.State().m_appearance->m_characterComponent->Init(&data, nullptr);
 
         if (unit.State().m_appearance->m_characterComponent && unit.State().m_appearance->m_displayInfoExtra) {
-            for (uint32_t i = 0; i < CreatureExtraRow::ITEMS; i++) {
-                int32_t itemDisplay = unit.State().m_appearance->m_displayInfoExtra->items[i];
+            const auto items = CreatureLooks::ItemsOf(*unit.State().m_appearance->m_displayInfoExtra, data.body);
+
+            for (uint32_t i = 0; i < items.size(); i++) {
+                int32_t itemDisplay = items[i];
 
                 if (itemDisplay) {
                     unit.State().m_appearance->m_characterComponent->AddItem(static_cast<ITEM_SLOT>(i), itemDisplay, 0);

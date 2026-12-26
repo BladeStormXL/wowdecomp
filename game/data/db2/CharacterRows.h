@@ -554,8 +554,8 @@ struct CreatureExtraRow {
     uint32_t hairStyleId = 0;
     uint32_t hairColorId = 0;
     uint32_t facialHairId = 0;
-    /// The ItemDisplayInfo rows of what it wears, by ITEM_SLOT. A 3.3.5 file has them in the row; those of a newer row
-    /// are rows of their own (CreatureItemRow), put here once the tables are read.
+    /// The ItemDisplayInfo rows of what it wears, by ITEM_SLOT, in a 3.3.5 file. The newer files have them in rows of their
+    /// own (CreatureItemRow): who dresses a creature asks CreatureLooks::ItemsOf.
     int32_t items[ITEMS] = {};
     /// Its skin with what it wears painted on it: the name of a file in a 3.3.5 row, its materials in a newer one. The
     /// second is for the model of today, the first for the one before; most rows have one of them.

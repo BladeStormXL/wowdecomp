@@ -70,7 +70,7 @@ extern Formats::Table<CharacterSkinnedModelRow> g_characterSkinnedModelTable;
 extern Formats::Table<CharacterBodyRow> g_characterBodyTable;
 extern Formats::Table<CharacterItemGeosetRow> g_characterItemGeosetTable;
 extern Formats::Table<CreatureChoiceRow> g_creatureChoiceTable;
-/// What the creatures of the newer file wear. CreatureLooks::Load puts it into their rows and empties the table.
+/// What the creatures dressed like characters wear. CreatureLooks::Load takes what it needs of it and empties the table.
 extern Formats::Table<CreatureItemRow> g_creatureItemTable;
 extern Formats::Table<HelmetGeosetRow> g_helmetGeosetTable;
 extern Formats::Table<TextureFileRow> g_textureFileTable;

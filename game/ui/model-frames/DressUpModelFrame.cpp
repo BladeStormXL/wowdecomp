@@ -632,9 +632,11 @@ void CGDressUpModelFrame::SetModel(CM2Model* model) {
     data.model2->m_refCount++;
     this->m_component->Init(&data, nullptr);
 
-    for (uint32_t i = 0; i < CreatureExtraRow::ITEMS; i++) {
-        if (extra->items[i]) {
-            this->m_component->AddItem(static_cast<ITEM_SLOT>(i), extra->items[i], 0);
+    const auto items = CreatureLooks::ItemsOf(*extra, data.body);
+
+    for (uint32_t i = 0; i < items.size(); i++) {
+        if (items[i]) {
+            this->m_component->AddItem(static_cast<ITEM_SLOT>(i), items[i], 0);
         }
     }
 }

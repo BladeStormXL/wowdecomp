@@ -124,6 +124,15 @@ const CreatureModelRow* ModelOf(const CreatureDisplayRow& display);
 /** What a creature made like the character of a player is made of, from the file its look is of. Null for any other. */
 const CreatureExtraRow* ExtraOf(const CreatureDisplayRow* display);
 
+/**
+ * What such a creature wears, by ITEM_SLOT, as rows of ItemDisplayInfo; 0: nothing. A row of the newer file has it in the
+ * newer files. So has a row of the 3.3.5 file that says nothing of it, for a creature drawn with a newer body: its
+ * clothes may only be painted on its skin otherwise, without its shoulders and its helmet.
+ *
+ * @param body    the row its model is made of
+ */
+std::span<const int32_t, CreatureExtraRow::ITEMS> ItemsOf(const CreatureExtraRow& extra, const CreatureModelRow* body);
+
 /** Whether a row comes from the newer file. */
 bool IsNewer(const CreatureDisplayRow& display);
 bool IsNewer(const CreatureExtraRow& extra);
