@@ -220,10 +220,10 @@ void DynamicObjects::PostInit(DynamicObject area, uint32_t time, const CClientOb
         return;
     }
 
-    CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
+    Player player = ClntObjMgrGetActivePlayerObj();
 
-    if (player && area.Guid().m_guid == player->GetFarSightGuid()) {
-        player->SetFarSightFocus(object);
+    if (player && area.Guid().m_guid == Players::GetFarSightGuid(player)) {
+        Players::SetFarSightFocus(player, object);
     }
 }
 

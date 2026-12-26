@@ -16,10 +16,10 @@ void CGTabardCreationFrame::EnterWorld() {
 
 void CGTabardCreationFrame::Open(const WOWGUID& vendor) {
     CGTabardCreationFrame::m_vendor = vendor;
-    CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
+    Player player = ClntObjMgrGetActivePlayerObj();
 
     if (player) {
-        player->TurnOnGuildTabardPurchase();
+        Players::TurnOnGuildTabardPurchase(player);
     }
 
     CGGameUI::SetInteractTarget(vendor);
@@ -31,10 +31,10 @@ void CGTabardCreationFrame::Close() {
         return;
     }
 
-    CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
+    Player player = ClntObjMgrGetActivePlayerObj();
 
     if (player) {
-        player->TurnOffGuildTabardPurchase();
+        Players::TurnOffGuildTabardPurchase(player);
     }
 
     CGGameUI::ClearInteractTarget(CGTabardCreationFrame::m_vendor, 0);

@@ -74,7 +74,7 @@ void Units::OnCollideFallLand(Unit unit, uint32_t oldFlags, int32_t jumping) {
     float distance = unit.State().m_movement->GetDistanceFallen();
 
     if (distance >= FALL_INJURY_DISTANCE_DEAD || (distance > FALL_INJURY_DISTANCE && !Units::IsDeadOrGhost(unit))) {
-        if (!(unit->m_obj->m_type & TYPE_PLAYER) || (!(static_cast<CGPlayer_C*>(unit.Object())->PlayerData().playerFlags & PLAYER_FLAGS::PLAYER_FLAG_OUT_OF_BOUNDS) && unit.Fields().unitFieldHealth > 0)) {
+        if (!(unit->m_obj->m_type & TYPE_PLAYER) || (!(Player::From(unit).PlayerData().playerFlags & PLAYER_FLAGS::PLAYER_FLAG_OUT_OF_BOUNDS) && unit.Fields().unitFieldHealth > 0)) {
             Units::PlayUnitSound(unit, UNITSOUNDTYPE_INJURY_FALL, 1);
         }
 
@@ -93,7 +93,7 @@ int32_t Units::OnCollideFallLandNotify(Unit unit, uint32_t time, uint32_t oldFla
     if (unit.State().m_clientFlags & UNIT_CLIENT_FLAGS::UNIT_CLIENT_FLAG_REPOP_ON_LANDING_PENDING) {
         unit.State().m_clientFlags &= ~UNIT_CLIENT_FLAGS::UNIT_CLIENT_FLAG_REPOP_ON_LANDING_PENDING;
         STORM_ASSERT(unit->IsA(TYPE_PLAYER));
-        static_cast<CGPlayer_C*>(unit.Object())->HandleRepopRequest(true);
+        Players::HandleRepopRequest(Player::From(unit), true);
     }
 
     return sent;
@@ -227,7 +227,7 @@ void Units::OnSetRawFacingLocal(Unit unit, uint32_t eventTime, float facing) {
     unit.State().m_movement->OnSetRawFacingLocal(eventTime, facing);
 
     if (Units::GetClientStandState(unit) == UNIT_SLEEPING && (unit->m_obj->m_type & TYPE_PLAYER)) {
-        static_cast<CGPlayer_C*>(unit.Object())->ChangeStandState(UNIT_STANDING);
+        Players::ChangeStandState(Player::From(unit), UNIT_STANDING);
     }
 }
 
@@ -267,7 +267,7 @@ void Units::OnTurnToAngleLocal(Unit unit, uint32_t eventTime, float facing) {
     unit.State().m_movement->OnTurnToAngleLocal(eventTime, facing);
 
     if (Units::GetClientStandState(unit) == UNIT_SLEEPING && (unit->m_obj->m_type & TYPE_PLAYER)) {
-        static_cast<CGPlayer_C*>(unit.Object())->ChangeStandState(UNIT_STANDING);
+        Players::ChangeStandState(Player::From(unit), UNIT_STANDING);
     }
 }
 
@@ -277,7 +277,7 @@ void Units::OnPitchToAngleLocal(Unit unit, uint32_t eventTime, float pitch) {
     unit.State().m_movement->OnPitchToAngleLocal(eventTime, pitch);
 
     if (Units::GetClientStandState(unit) == UNIT_SLEEPING && (unit->m_obj->m_type & TYPE_PLAYER)) {
-        static_cast<CGPlayer_C*>(unit.Object())->ChangeStandState(UNIT_STANDING);
+        Players::ChangeStandState(Player::From(unit), UNIT_STANDING);
     }
 }
 
@@ -287,7 +287,7 @@ void Units::OnFallLocal(Unit unit, uint32_t eventTime) {
 
 void Units::ChangeStandState(Unit unit, UNITSTANDSTATE standState) {
     if (unit->m_obj->m_type & TYPE_PLAYER) {
-        static_cast<CGPlayer_C*>(unit.Object())->ChangeStandState(standState);
+        Players::ChangeStandState(Player::From(unit), standState);
     }
 }
 

@@ -75,8 +75,8 @@ static GameObject Of(const CGObject_C& object) {
     return GameObject::From(const_cast<CGObject_C*>(&object));
 }
 
-static CGPlayer_C* ActivePlayer() {
-    return static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
+static Player ActivePlayer() {
+    return ClntObjMgrGetActivePlayerObj();
 }
 
 // ---- What its template says
@@ -226,9 +226,9 @@ static void RemoveName(GameObject object) {
 }
 
 void GameObjects::CheckForPassiveHighlight(GameObject object) {
-    CGPlayer_C* player;
+    Player player;
 
-    if ((object.Fields().m_dynamicFlags & CGGameObjectData::DYNFLAG_PASSIVE_HIGHLIGHT) || ((player = ActivePlayer()) != nullptr && player->CanTrackObject(object))) {
+    if ((object.Fields().m_dynamicFlags & CGGameObjectData::DYNFLAG_PASSIVE_HIGHLIGHT) || ((player = ActivePlayer()) != nullptr && Players::CanTrackObject(player, object))) {
         object.Object()->m_modelFlags |= OBJECT_MODEL_FLAGS::OBJECT_MODEL_FLAG_PASSIVE_HIGHLIGHT;
         ShowLootEffect(object);
     } else {
@@ -1050,7 +1050,7 @@ bool GameObjects::IsValidTargetForSpell(GameObject object, const WOWGUID& item, 
 }
 
 bool GameObjects::IsLocked(GameObject object, int32_t* spellId, int32_t* skillValue, int32_t* requiredSkill, Item* key, uint32_t* entry) {
-    CGPlayer_C* player = ActivePlayer();
+    Player player = ActivePlayer();
 
     if (!player) {
         return false;
@@ -1184,7 +1184,7 @@ bool GameObjects::IsLocked(GameObject object, int32_t* spellId, int32_t* skillVa
                 continue;
             }
 
-            Item item = player->State().m_items.m_bag.FindItemOfType(lock->m_Index[i], BAG_SEARCH_NONE);
+            Item item = player.State().m_items.m_bag.FindItemOfType(lock->m_Index[i], BAG_SEARCH_NONE);
 
             if (item) {
                 if (spellId) {
@@ -1251,7 +1251,7 @@ void GameObjects::Use(GameObject object) {
     if (error == ERR_USE_TOO_FAR && object.Fields().m_typeID != TYPE_FISHINGNODE) {
         WOWGUID guid = object.Guid();
 
-        if (ClntObjMgrGetActivePlayerObj()->CTMInteractGO(guid, distance)) {
+        if (Units::CTMInteractGO(ClntObjMgrGetActivePlayerObj(), guid, distance)) {
             return;
         }
     }
@@ -1289,8 +1289,8 @@ static void OnRightClick(CGObject_C& self) {
 
     CGGameUI::CloseLoot(true, false, false);
 
-    if (CGPlayer_C* player = ClntObjMgrGetActivePlayerObj()) {
-        player->SetAutoLoot(CGGameUI::IsAutoLooting());
+    if (Player player = ClntObjMgrGetActivePlayerObj()) {
+        Players::SetAutoLoot(player, CGGameUI::IsAutoLooting());
     }
 
     GameObjects::Use(object);
@@ -1312,14 +1312,14 @@ static BOOL CanHighlight(const CGObject_C& self) {
         return 1;
     }
 
-    CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
+    Player player = ClntObjMgrGetActivePlayerObj();
 
     if (!player) {
         return 0;
     }
 
     for (uint32_t i = 0; i < MAX_QUESTLOG_QUESTS; i++) {
-        if (player->GetQuestLogEntry(i)->m_questId == static_cast<uint32_t>(questId)) {
+        if (Players::GetQuestLogEntry(player, i)->m_questId == static_cast<uint32_t>(questId)) {
             return 1;
         }
     }
@@ -1409,14 +1409,14 @@ static BOOL IsQuestGiver(const CGObject_C& self) {
 }
 
 static void RefreshInteractIcon(CGObject_C& self) {
-    CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
+    Player player = ClntObjMgrGetActivePlayerObj();
 
     if (!player) {
         return;
     }
 
     if (GameObjects::GetReaction(Of(self), player) >= UNIT_REACTION_NEUTRAL && self.IsQuestGiver()) {
-        player->UpdateQuestStatus(&self);
+        Players::UpdateQuestStatus(player, &self);
     } else {
         self.m_questStatus = QUEST_GIVER_STATUS::QUEST_GIVER_NONE;
         self.m_interactIconType = CGObject_C::INTERACT_ICON_NONE;

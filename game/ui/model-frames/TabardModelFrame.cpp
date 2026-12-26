@@ -86,18 +86,18 @@ void EmblemTextureUpdate(EGxTexCommand command, uint32_t width, uint32_t height,
 }
 
 void CGTabardModelFrame::ApplyGuildColorFromPlayer() {
-    CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
+    Player player = ClntObjMgrGetActivePlayerObj();
 
-    if (player && player->State().m_appearance->m_characterComponent) {
-        player->State().m_appearance->m_characterComponent->ApplyGuildColor(this->m_variations[0], this->m_variations[1], this->m_variations[2], this->m_variations[3], this->m_variations[4]);
+    if (player && player.State().m_appearance->m_characterComponent) {
+        player.State().m_appearance->m_characterComponent->ApplyGuildColor(this->m_variations[0], this->m_variations[1], this->m_variations[2], this->m_variations[3], this->m_variations[4]);
     }
 }
 
 void CGTabardModelFrame::Save() {
-    CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
+    Player player = ClntObjMgrGetActivePlayerObj();
 
     if (player) {
-        player->SaveTabard(this->m_variations[0], this->m_variations[1], this->m_variations[2], this->m_variations[3], this->m_variations[4], CGGameUI::m_interactTarget);
+        Players::SaveTabard(player, this->m_variations[0], this->m_variations[1], this->m_variations[2], this->m_variations[3], this->m_variations[4], CGGameUI::m_interactTarget);
     }
 }
 
@@ -130,10 +130,10 @@ void CGTabardModelFrame::OnModelLoaded(CM2Model* model) {
     DataMgrSetCoord(reinterpret_cast<HDATAMGR>(camera), 8, coord, 0);
 }
 
-void CGTabardModelFrame::InitializeTabardColors(CGPlayer_C* player) {
+void CGTabardModelFrame::InitializeTabardColors(Player player) {
     CRndSeed seed;
     WOWGUID none = WOWGUID();
-    GuildStats_C* stats = g_guildInfoCache.GetRecord(player->PlayerData().playerGuildid, none, nullptr, nullptr, false);
+    GuildStats_C* stats = g_guildInfoCache.GetRecord(player.PlayerData().playerGuildid, none, nullptr, nullptr, false);
 
     if (!stats || stats->m_emblemStyle == -1 || stats->m_emblemColor == -1 || stats->m_borderStyle == -1 || stats->m_borderColor == -1 || stats->m_background == -1) {
         seed.SetSeed(0);
@@ -150,10 +150,10 @@ void CGTabardModelFrame::InitializeTabardColors(CGPlayer_C* player) {
         this->m_variations[4] = stats->m_background;
     }
 
-    CGPlayer_C* activePlayer = ClntObjMgrGetActivePlayerObj();
+    Player activePlayer = ClntObjMgrGetActivePlayerObj();
 
-    if (activePlayer && activePlayer->State().m_appearance->m_characterComponent) {
-        activePlayer->State().m_appearance->m_characterComponent->ApplyGuildColor(this->m_variations[0], this->m_variations[1], this->m_variations[2], this->m_variations[3], this->m_variations[4]);
+    if (activePlayer && activePlayer.State().m_appearance->m_characterComponent) {
+        activePlayer.State().m_appearance->m_characterComponent->ApplyGuildColor(this->m_variations[0], this->m_variations[1], this->m_variations[2], this->m_variations[3], this->m_variations[4]);
     }
 }
 
@@ -167,7 +167,7 @@ void CGTabardModelFrame::CreateScriptMetaTable() {
 }
 
 static int32_t Script_CanSaveTabardNow(lua_State* L) {
-    if (CGPlayer_C::CanSaveTabardNow()) {
+    if (Players::CanSaveTabardNow()) {
         lua_pushnumber(L, 1.0);
     } else {
         lua_pushnil(L);
@@ -235,7 +235,7 @@ static int32_t Script_CycleVariation(lua_State* L) {
 
 static int32_t Script_InitializeTabardColors(lua_State* L) {
     CGTabardModelFrame* frame = static_cast<CGTabardModelFrame*>(FrameScript_GetObjectThis(L, CGTabardModelFrame::GetObjectType()));
-    CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
+    Player player = ClntObjMgrGetActivePlayerObj();
 
     if (player) {
         frame->InitializeTabardColors(player);

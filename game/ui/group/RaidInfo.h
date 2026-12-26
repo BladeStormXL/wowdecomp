@@ -8,7 +8,7 @@
 #include "game/ui/group/PartyFrame.h"
 
 class CDataStore;
-class CGPlayer_C;
+class Player;
 
 uint32_t GetRaidTargetIndexFromGuid(WOWGUID guid);
 struct lua_State;
@@ -69,7 +69,7 @@ class CGRaidInfo {
     static CGRaidMember* FindMemberByGuid(WOWGUID guid);
     static CGPartyPetState* GetRemotePetStats(const WOWGUID& guid);
 
-    static void EnableMember(CGPlayer_C* player, BOOL enable);
+    static void EnableMember(Player player, BOOL enable);
     static void UpdateRealStats(uint32_t count, WOWGUID leader);
     static void ClearRoster();
     static void CheckReadyCheckTime();

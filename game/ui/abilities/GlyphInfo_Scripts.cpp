@@ -33,19 +33,19 @@ static int32_t Script_GetGlyphSocketInfo(lua_State* L) {
 
     uint32_t index = static_cast<uint32_t>(lua_tonumber(L, 1)) - 1;
     CGTalentGroup_C* group = TalentInfoGetTalentGroup(TalentInfoGetScriptGroupIndex(L, 2), 0, 0);
-    CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
+    Player player = ClntObjMgrGetActivePlayerObj();
 
     if (index >= NUM_GLYPH_SLOTS || !group || !player) {
         return 0;
     }
 
-    if (player->IsGlyphSlotEnabled(index)) {
+    if (Players::IsGlyphSlotEnabled(player, index)) {
         lua_pushnumber(L, 1.0);
     } else {
         lua_pushnil(L);
     }
 
-    GlyphSlotRec* slot = g_glyphSlotDB.GetRecord(player->GetGlyphSlot(index));
+    GlyphSlotRec* slot = g_glyphSlotDB.GetRecord(Players::GetGlyphSlot(player, index));
 
     if (slot) {
         lua_pushnumber(L, slot->m_type + 1);
@@ -79,7 +79,7 @@ static int32_t Script_GlyphMatchesSocket(lua_State* L) {
     }
 
     uint32_t index = static_cast<uint32_t>(lua_tonumber(L, 1)) - 1;
-    CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
+    Player player = ClntObjMgrGetActivePlayerObj();
 
     if (!player) {
         lua_pushnil(L);
@@ -99,7 +99,7 @@ static int32_t Script_GlyphMatchesSocket(lua_State* L) {
         }
 
         GlyphPropertiesRec* glyph = g_glyphPropertiesDB.GetRecord(spell.m_effectMiscValue[i]);
-        GlyphSlotRec* slot = g_glyphSlotDB.GetRecord(player->GetGlyphSlot(index));
+        GlyphSlotRec* slot = g_glyphSlotDB.GetRecord(Players::GetGlyphSlot(player, index));
 
         if (!glyph || !slot) {
             continue;
@@ -123,7 +123,7 @@ static int32_t Script_PlaceGlyphInSocket(lua_State* L) {
     }
 
     uint32_t index = static_cast<uint32_t>(lua_tonumber(L, 1)) - 1;
-    CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
+    Player player = ClntObjMgrGetActivePlayerObj();
 
     if (index >= NUM_GLYPH_SLOTS || !player) {
         return 0;
@@ -145,9 +145,9 @@ static int32_t Script_RemoveGlyphFromSocket(lua_State* L) {
     }
 
     uint32_t index = static_cast<uint32_t>(lua_tonumber(L, 1)) - 1;
-    CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
+    Player player = ClntObjMgrGetActivePlayerObj();
 
-    if (index < NUM_GLYPH_SLOTS && player && player->GetGlyphSlot(index)) {
+    if (index < NUM_GLYPH_SLOTS && player && Players::GetGlyphSlot(player, index)) {
         CDataStore msg;
         msg.Put(static_cast<uint32_t>(CMSG_REMOVE_GLYPH));
         msg.Put(index);
@@ -166,13 +166,13 @@ static int32_t Script_GetGlyphLink(lua_State* L) {
 
     uint32_t index = static_cast<uint32_t>(lua_tonumber(L, 1)) - 1;
     CGTalentGroup_C* group = TalentInfoGetTalentGroup(TalentInfoGetScriptGroupIndex(L, 2), 0, 0);
-    CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
+    Player player = ClntObjMgrGetActivePlayerObj();
 
     if (index >= NUM_GLYPH_SLOTS || !player || !group) {
         return 0;
     }
 
-    lua_pushstring(L, CGTooltip::GetGlyphLink(player->GetGlyphSlot(index), group->GetGlyph(index)));
+    lua_pushstring(L, CGTooltip::GetGlyphLink(Players::GetGlyphSlot(player, index), group->GetGlyph(index)));
     return 1;
 }
 

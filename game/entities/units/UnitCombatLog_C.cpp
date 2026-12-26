@@ -693,7 +693,7 @@ uint32_t GetCombatLogFlags(const WOWGUID& guid) {
         bool hostile = false;
 
         if (unit) {
-            CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
+            Player player = ClntObjMgrGetActivePlayerObj();
 
             if (player) {
                 UNIT_REACTION reaction = Units::UnitReaction(unit, player);

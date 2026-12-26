@@ -772,7 +772,7 @@ void Units::ClearCastingSpell(Unit unit, int32_t spellId, bool clearChannel, boo
                 float facing = CalculateFacingTo(&position, &targetPosition);
                 C3Vector none = C3Vector();
                 WOWGUID guid = WOWGUID();
-                static_cast<CGPlayer_C*>(unit.Object())->ClickToMove(TRACKTYPE_FACE, &guid, &none, facing);
+                Units::ClickToMove(unit, TRACKTYPE_FACE, &guid, &none, facing);
             }
         }
 

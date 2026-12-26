@@ -134,7 +134,7 @@ SPELLSBYNAME::~SPELLSBYNAME() {
 
 void CGSpellBook::UpdateUsable() {
     CGActionBar::UpdateUsable();
-    CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
+    Player player = ClntObjMgrGetActivePlayerObj();
 
     if (player) {
         SpellRec spell;
@@ -421,7 +421,7 @@ void CGSpellBook::AddKnownSpell(int32_t spellId, BOOL notify, int32_t learned) {
         }
 
         if (shapeshift) {
-            CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
+            Player player = ClntObjMgrGetActivePlayerObj();
             uint32_t count = s_shapeshiftSpells.Count();
 
             if (learned) {
@@ -517,7 +517,7 @@ void CGSpellBook::AddKnownSpell(int32_t spellId, BOOL notify, int32_t learned) {
         return;
     }
 
-    CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
+    Player player = ClntObjMgrGetActivePlayerObj();
     int32_t updateMultiCast = 0;
     bool canTriggerTotemTutorial = CanTriggerTutorial(TUTORIAL::TUTORIAL_TOTEM_BAR);
 
@@ -595,7 +595,7 @@ void CGSpellBook::AddKnownSpell(int32_t spellId, BOOL notify, int32_t learned) {
                 }
 
                 // The native test is inverted: it only triggers once the tutorial can no longer trigger.
-                if (!canTriggerTotemTutorial && updateMultiCast && player && player->State().m_items.m_bag.FindTotemCategory(category, BAG_SEARCH_BANK)) {
+                if (!canTriggerTotemTutorial && updateMultiCast && player && player.State().m_items.m_bag.FindTotemCategory(category, BAG_SEARCH_BANK)) {
                     CGTutorial::TriggerTutorial(TUTORIAL::TUTORIAL_TOTEM_BAR);
                     canTriggerTotemTutorial = true;
                 }
@@ -614,7 +614,7 @@ void CGSpellBook::AddKnownSpell(int32_t spellId, BOOL notify, int32_t learned) {
         SkillLineAbilityRec* ability = Units::LookupAbility(player, spellId);
 
         if (ability) {
-            const SkillRaceClassInfoRec* info = SpellTableLookupInfo(player->Fields().raceID, player->Fields().classId, ability->m_skillLine);
+            const SkillRaceClassInfoRec* info = SpellTableLookupInfo(player.Fields().raceID, player.Fields().classId, ability->m_skillLine);
 
             if (info && !(info->m_flags & SKILL_RACE_CLASS_FLAG_NO_SPELLBOOK_SKILL)) {
                 skillLine = info->m_skillID;
@@ -667,7 +667,7 @@ void CGSpellBook::AddKnownSpell(int32_t spellId, BOOL notify, int32_t learned) {
             }
         }
 
-        if (player && player->Fields().unitFieldLevel <= 10 && CGSpellBook::GetSpellProgressionRank(&spell) <= 1 && !(spell.m_attributes & SPELL_ATTR0::SPELL_ATTR0_PASSIVE) && !(spell.m_attributesExB & SPELL_ATTR2::SPELL_ATTR2_USE_SHAPESHIFT_BAR) && !SpellRec::HasAura(&spell, SPELL_AURA_MOD_SHAPESHIFT)) {
+        if (player && player.Fields().unitFieldLevel <= 10 && CGSpellBook::GetSpellProgressionRank(&spell) <= 1 && !(spell.m_attributes & SPELL_ATTR0::SPELL_ATTR0_PASSIVE) && !(spell.m_attributesExB & SPELL_ATTR2::SPELL_ATTR2_USE_SHAPESHIFT_BAR) && !SpellRec::HasAura(&spell, SPELL_AURA_MOD_SHAPESHIFT)) {
             int32_t offset = GetActionBarPageOffset(player, &spell);
 
             for (int32_t slot = offset; slot < offset + 12; slot++) {
@@ -802,8 +802,8 @@ void CGSpellBook::UpdateSpells(BOOL sortSpells, BOOL sortPetSpells, BOOL updateS
     FrameScript_SignalEvent(SCRIPT_EVENT_SPELLS_CHANGED, nullptr);
 }
 
-int32_t GetActionBarPageOffset(const CGPlayer_C* player, const SpellRec* spell) {
-    uint8_t classId = player->Fields().classId;
+int32_t GetActionBarPageOffset(Player player, const SpellRec* spell) {
+    uint8_t classId = player.Fields().classId;
 
     if (classId != CLASS_WARRIOR && classId != CLASS_ROGUE && classId != CLASS_DRUID) {
         return 0;
@@ -1126,13 +1126,13 @@ int32_t GetSpellSlot(int32_t spellId, int32_t petSpell) {
 
 static uint32_t GetSpellSkillInfoIndex(int32_t spellId) {
     int32_t skillLine = 0;
-    CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
+    Player player = ClntObjMgrGetActivePlayerObj();
 
     if (player) {
         SkillLineAbilityRec* ability = Units::LookupAbility(player, spellId);
 
         if (ability) {
-            const SkillRaceClassInfoRec* info = SpellTableLookupInfo(player->Fields().raceID, player->Fields().classId, ability->m_skillLine);
+            const SkillRaceClassInfoRec* info = SpellTableLookupInfo(player.Fields().raceID, player.Fields().classId, ability->m_skillLine);
 
             if (info && !(info->m_flags & SKILL_RACE_CLASS_FLAG_NO_SPELLBOOK_SKILL)) {
                 skillLine = info->m_skillID;
@@ -1472,7 +1472,7 @@ BOOL CGSpellBook::IsSelectedSlot(int32_t slot, int32_t petSpell) {
         return 0;
     }
 
-    CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
+    Player player = ClntObjMgrGetActivePlayerObj();
 
     if (player && spell.m_effect[0] == SPELL_EFFECT_TRADE_SKILL) {
         SkillLineAbilityRec* ability = Units::LookupAbility(player, spell.m_ID);
@@ -1861,9 +1861,9 @@ BOOL CGSpellBook::CanShowAura(const SpellRec* spell, const WOWGUID* caster, bool
         return 1;
     }
 
-    CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
+    Player player = ClntObjMgrGetActivePlayerObj();
 
-    if (player && player->HasAuraVision(spell->m_requiredAuraVision)) {
+    if (player && Players::HasAuraVision(player, spell->m_requiredAuraVision)) {
         return 1;
     }
 
@@ -2019,7 +2019,7 @@ BOOL CGSpellBook::CanStealAura(Unit unit, const AuraData* aura, const SpellRec* 
         return 0;
     }
 
-    CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
+    Player player = ClntObjMgrGetActivePlayerObj();
 
     if (!player || !Units::CanAttack(player, unit) || (aura->m_flags & AURA_FLAG_HARMFUL)) {
         return 0;
@@ -2205,13 +2205,13 @@ void CGSpellBook::DelKnownSpell(int32_t spellId, BOOL notify) {
 
     if (removed) {
         int32_t skillLine = 0;
-        CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
+        Player player = ClntObjMgrGetActivePlayerObj();
 
         if (player) {
             SkillLineAbilityRec* ability = Units::LookupAbility(player, spellId);
 
             if (ability) {
-                const SkillRaceClassInfoRec* info = SpellTableLookupInfo(player->Fields().raceID, player->Fields().classId, ability->m_skillLine);
+                const SkillRaceClassInfoRec* info = SpellTableLookupInfo(player.Fields().raceID, player.Fields().classId, ability->m_skillLine);
 
                 if (info && !(info->m_flags & SKILL_RACE_CLASS_FLAG_NO_SPELLBOOK_SKILL)) {
                     skillLine = info->m_skillID;
@@ -2415,14 +2415,14 @@ static int32_t Script_HasPetSpells(lua_State* L) {
     }
 
     lua_pushnumber(L, CGSpellBook::m_numPetSpells);
-    CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
+    Player player = ClntObjMgrGetActivePlayerObj();
 
     if (!player) {
         lua_pushstring(L, "PET");
         return 2;
     }
 
-    ChrClassesRec* rec = g_chrClassesDB.GetRecord(player->Fields().classId);
+    ChrClassesRec* rec = g_chrClassesDB.GetRecord(player.Fields().classId);
     lua_pushstring(L, rec->m_petNameToken);
     return 2;
 }
@@ -3125,10 +3125,10 @@ static int32_t Script_DismissCompanion(lua_State* L) {
 }
 
 static int32_t Script_SummonRandomCritter(lua_State* L) {
-    CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
+    Player player = ClntObjMgrGetActivePlayerObj();
 
     if (player) {
-        player->CastRandomCritter();
+        Players::CastRandomCritter(player);
     }
 
     return 1;
@@ -3140,7 +3140,7 @@ static int32_t Script_CastSpellByID(lua_State* L) {
         return 0;
     }
 
-    CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
+    Player player = ClntObjMgrGetActivePlayerObj();
 
     if (!player) {
         return 0;
@@ -3189,7 +3189,7 @@ static int32_t Script_CastSpellByID(lua_State* L) {
     SpellRec spell;
     g_spellDB.GetRecord(spellId, &spell);
 
-    if (!(spell.m_attributesExD & SPELL_ATTR4::SPELL_ATTR4_ALLOW_CLIENT_TARGETING) && player->GetPossessedUnit() != pet) {
+    if (!(spell.m_attributesExD & SPELL_ATTR4::SPELL_ATTR4_ALLOW_CLIENT_TARGETING) && Players::GetPossessedUnit(player) != pet) {
         Spell_C_StartSpellCooldown(&spell, pet);
 
         CDataStore msg;
@@ -3212,7 +3212,7 @@ static int32_t Script_CastSpellByName(lua_State* L) {
         return 0;
     }
 
-    CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
+    Player player = ClntObjMgrGetActivePlayerObj();
 
     if (!player) {
         return 0;
@@ -3285,7 +3285,7 @@ static int32_t Script_CastSpellByName(lua_State* L) {
     SpellRec spell;
     g_spellDB.GetRecord(spellId, &spell);
 
-    if ((spell.m_attributesExD & SPELL_ATTR4::SPELL_ATTR4_ALLOW_CLIENT_TARGETING) || player->GetPossessedUnit() == pet) {
+    if ((spell.m_attributesExD & SPELL_ATTR4::SPELL_ATTR4_ALLOW_CLIENT_TARGETING) || Players::GetPossessedUnit(player) == pet) {
         Spell_C_CastSpell(pet, spell.m_ID, nullptr, target, nullptr, false);
         return 0;
     }
@@ -3360,7 +3360,7 @@ static int32_t Script_GetSpellInfo(lua_State* L) {
         return 0;
     }
 
-    CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
+    Player player = ClntObjMgrGetActivePlayerObj();
     Unit caster = petSpell ? Unit::Find(CGPetInfo::GetPet(0)) : player;
 
     lua_pushstring(L, spell.m_name_lang);

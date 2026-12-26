@@ -317,7 +317,7 @@ CGTalentGroup_C* TalentInfoGetTalentGroup(uint32_t index, int32_t inspect, int32
     return &CGTalentInfo_Inspect::m_talentGroups[index];
 }
 
-static void BuildTabInfo(CGPlayer_C* player, TSFixedArray<TalentTabInfo*>* tabs, int32_t family) {
+static void BuildTabInfo(Player player, TSFixedArray<TalentTabInfo*>* tabs, int32_t family) {
     if (!tabs) {
         return;
     }
@@ -346,14 +346,14 @@ static void BuildTabInfo(CGPlayer_C* player, TSFixedArray<TalentTabInfo*>* tabs,
 
         if (player) {
             if (tab->m_raceMask) {
-                if (!(tab->m_raceMask & (1 << (player->Fields().raceID - 1)))) {
+                if (!(tab->m_raceMask & (1 << (player.Fields().raceID - 1)))) {
                     continue;
                 }
 
-                if (tab->m_classMask && !(tab->m_classMask & (1 << (player->Fields().classId - 1)))) {
+                if (tab->m_classMask && !(tab->m_classMask & (1 << (player.Fields().classId - 1)))) {
                     continue;
                 }
-            } else if (!tab->m_classMask || !(tab->m_classMask & (1 << (player->Fields().classId - 1)))) {
+            } else if (!tab->m_classMask || !(tab->m_classMask & (1 << (player.Fields().classId - 1)))) {
                 continue;
             }
         } else if (!tab->m_categoryEnumID || petTalentType < 0 || !(tab->m_categoryEnumID & (1 << petTalentType))) {
@@ -380,14 +380,14 @@ static void BuildTabInfo(CGPlayer_C* player, TSFixedArray<TalentTabInfo*>* tabs,
 
         if (player) {
             if (tab->m_raceMask) {
-                if (!(tab->m_raceMask & (1 << (player->Fields().raceID - 1)))) {
+                if (!(tab->m_raceMask & (1 << (player.Fields().raceID - 1)))) {
                     continue;
                 }
 
-                if (tab->m_classMask && !(tab->m_classMask & (1 << (player->Fields().classId - 1)))) {
+                if (tab->m_classMask && !(tab->m_classMask & (1 << (player.Fields().classId - 1)))) {
                     continue;
                 }
-            } else if (!tab->m_classMask || !(tab->m_classMask & (1 << (player->Fields().classId - 1)))) {
+            } else if (!tab->m_classMask || !(tab->m_classMask & (1 << (player.Fields().classId - 1)))) {
                 continue;
             }
         } else if (!tab->m_categoryEnumID || petTalentType < 0 || !(tab->m_categoryEnumID & (1 << petTalentType))) {
@@ -1032,7 +1032,7 @@ void CGTalentInfo::EnterWorld() {
         return;
     }
 
-    CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
+    Player player = ClntObjMgrGetActivePlayerObj();
     BuildTabInfo(player, &CGTalentInfo::m_tabs, 0);
     CGTalentInfo::m_tabsInitialized = 1;
     UpdateTalentGroups(&CGTalentInfo::m_tabs, CGTalentInfo::m_talentGroups, 2, CGTalentInfo::m_activeTalentGroup, CGTalentInfo::m_numTalentGroups, CGTalentInfo::m_unspentTalentPoints);
@@ -1104,7 +1104,7 @@ void CGTalentInfo_Inspect::ShutdownGame() {
 
 void CGTalentInfo_Inspect::SetInspectTarget(const WOWGUID& guid) {
     CGTalentInfo_Inspect::ResetTabInfo();
-    CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(guid, TYPE_PLAYER, __FILE__, __LINE__));
+    Player player = Player::Find(guid);
 
     if (player) {
         BuildTabInfo(player, &CGTalentInfo_Inspect::m_tabs, 0);

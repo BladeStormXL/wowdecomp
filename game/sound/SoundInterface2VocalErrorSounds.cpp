@@ -44,9 +44,9 @@ void SI2::PlayVocalErrorSound(VOCALUISOUNDS error) {
     properties.ResetToDefaults();
     properties.m_group = SI2_SOUND_GROUP_VOCAL_ERROR;
 
-    CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
+    Player player = ClntObjMgrGetActivePlayerObj();
 
-    if (player && player->Fields().classId == CLASS_DEATH_KNIGHT) {
+    if (player && player.Fields().classId == CLASS_DEATH_KNIGHT) {
         properties.m_useDspChain = 1;
         SI2::DK_GetPlayerFilterName(player, properties.m_dspChainName, sizeof(properties.m_dspChainName));
     }

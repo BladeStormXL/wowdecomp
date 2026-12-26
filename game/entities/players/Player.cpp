@@ -1093,9 +1093,9 @@ uint32_t PlayerFields::GetSavedIndexFromDataIndex(uint32_t index, uint32_t count
     return PlayerFields::NOT_SAVED;
 }
 
-float CGPlayer_C::GetDrunknessTurnValue() {
-    int32_t drunk = this->PlayerData().inebriation;
-    int32_t fakeDrunk = this->PlayerData().playerFakeInebriation;
+float Players::GetDrunknessTurnValue(Player player) {
+    int32_t drunk = player.PlayerData().inebriation;
+    int32_t fakeDrunk = player.PlayerData().playerFakeInebriation;
     int32_t value = drunk > fakeDrunk ? drunk : fakeDrunk;
 
     if (value >= 100) {
@@ -1113,30 +1113,30 @@ int32_t PlayerFields::TotalRemoteFieldsSaved() {
     return UnitFields::TotalFieldsSaved() + sizeof(PlayerFields::s_savedFields) / sizeof(PlayerFields::s_savedFields[0]);
 }
 
-bool CGPlayer_C::IsDrunk() {
-    return this->PlayerData().inebriation || this->PlayerData().playerFakeInebriation;
+bool Players::IsDrunk(Player player) {
+    return player.PlayerData().inebriation || player.PlayerData().playerFakeInebriation;
 }
 
-uint32_t CGPlayer_C::GetBuybackPrice(uint32_t slot) {
+uint32_t Players::GetBuybackPrice(Player player, uint32_t slot) {
     if (slot < 12) {
-        return this->PlayerData().m_playerFieldBuybackPrice1[slot];
+        return player.PlayerData().m_playerFieldBuybackPrice1[slot];
     }
 
     return 0;
 }
 
-bool CGPlayer_C::HasPvpMedal(uint32_t medal) {
-    return (this->PlayerData().m_playerFieldPvpMedals & (1 << (medal - 1))) != 0;
+bool Players::HasPvpMedal(Player player, uint32_t medal) {
+    return (player.PlayerData().m_playerFieldPvpMedals & (1 << (medal - 1))) != 0;
 }
 
-bool CGPlayer_C::HasAuraVision(uint8_t vision) {
-    return (this->PlayerData().m_auraVision & (1 << (vision - 1))) != 0;
+bool Players::HasAuraVision(Player player, uint8_t vision) {
+    return (player.PlayerData().m_auraVision & (1 << (vision - 1))) != 0;
 }
 
-PlayerQuestLogEntry* CGPlayer_C::GetQuestLogEntry(uint32_t slot) {
+PlayerQuestLogEntry* Players::GetQuestLogEntry(Player player, uint32_t slot) {
     if (slot > MAX_QUESTLOG_QUESTS) {
         return nullptr;
     }
 
-    return &this->PlayerData().playerQuestLog[slot];
+    return &player.PlayerData().playerQuestLog[slot];
 }

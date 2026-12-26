@@ -134,13 +134,13 @@ void Trade_C_CancelTrade() {
 }
 
 bool Trade_C_AddItem(WOWGUID item, WOWGUID bag, uint8_t slot, uint8_t tradeSlot) {
-    CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
+    Player player = ClntObjMgrGetActivePlayerObj();
 
     if (!player || !ClntObjMgrObjectPtr(item, TYPE_ITEM, __FILE__, __LINE__)) {
         return false;
     }
 
-    uint8_t bagIndex = player->FindSlotIndex(bag);
+    uint8_t bagIndex = Players::FindSlotIndex(player, bag);
 
     CDataStore msg;
     msg.Put(static_cast<uint32_t>(CMSG_SET_TRADE_ITEM));
@@ -169,9 +169,9 @@ bool CGTradeInfo::AddMoney(int32_t amount) {
     }
 
     uint32_t total = CGTradeInfo::m_playerTrade.m_money[0] + amount;
-    CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
+    Player player = ClntObjMgrGetActivePlayerObj();
 
-    if (!player || player->GetCoinage() < total) {
+    if (!player || Players::GetCoinage(player) < total) {
         return false;
     }
 
@@ -186,9 +186,9 @@ bool CGTradeInfo::AddMoney(int32_t amount) {
 }
 
 bool CGTradeInfo::SetMoney(uint32_t amount) {
-    CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
+    Player player = ClntObjMgrGetActivePlayerObj();
 
-    if (!player || player->GetCoinage() < amount) {
+    if (!player || Players::GetCoinage(player) < amount) {
         return false;
     }
 

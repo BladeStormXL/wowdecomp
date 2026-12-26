@@ -575,7 +575,7 @@ void CGWorldMap::SetMap(uint32_t continent, uint32_t zone, int32_t dungeonMap) {
         CGWorldMap::m_currentDungeonMap = dungeonMap;
     }
 
-    CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
+    Player player = ClntObjMgrGetActivePlayerObj();
     CGWorldMap::m_numLandmarks = 0;
 
     for (int32_t i = 0; i < g_areaPOIDB.GetNumRecords(); i++) {
@@ -591,7 +591,7 @@ void CGWorldMap::SetMap(uint32_t continent, uint32_t zone, int32_t dungeonMap) {
         if (poi->m_areaID > 0) {
             AreaTableRec* area = g_areaTableDB.GetRecord(poi->m_areaID);
 
-            if (!area || !player || (area->m_explorationLevel >= 0 && !player->HasZoneExplored(area->m_AreaBit))) {
+            if (!area || !player || (area->m_explorationLevel >= 0 && !Players::HasZoneExplored(player, area->m_AreaBit))) {
                 continue;
             }
         }
@@ -656,7 +656,7 @@ void CGWorldMap::SetMap(uint32_t continent, uint32_t zone, int32_t dungeonMap) {
             for (uint32_t j = 0; j < NUM_WORLD_MAP_OVERLAY_AREAS; j++) {
                 AreaTableRec* area = overlay->m_areaID[j] ? g_areaTableDB.GetRecord(overlay->m_areaID[j]) : nullptr;
 
-                if (!area || (area->m_explorationLevel >= 0 && !player->HasZoneExplored(area->m_AreaBit))) {
+                if (!area || (area->m_explorationLevel >= 0 && !Players::HasZoneExplored(player, area->m_AreaBit))) {
                     continue;
                 }
 
@@ -674,7 +674,7 @@ void CGWorldMap::SetMap(uint32_t continent, uint32_t zone, int32_t dungeonMap) {
 }
 
 void CGWorldMap::SetMapToCurrentZone(int32_t debug) {
-    CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
+    Player player = ClntObjMgrGetActivePlayerObj();
 
     if (!player) {
         CGWorldMap::SetMap(-1, -1, -1);
@@ -686,7 +686,7 @@ void CGWorldMap::SetMapToCurrentZone(int32_t debug) {
     float mapX;
     float mapY;
     int32_t dungeonMapID;
-    bool transformed = CGWorldMap::TransformPosition(CGPlayer_C::GetNewContinentID(), position.x, position.y, &mapID, &mapX, &mapY, &dungeonMapID);
+    bool transformed = CGWorldMap::TransformPosition(Players::GetNewContinentID(), position.x, position.y, &mapID, &mapX, &mapY, &dungeonMapID);
     uint32_t continent = -1;
 
     for (uint32_t i = 0; i < CGWorldMap::m_continents.m_count; i++) {
@@ -699,10 +699,10 @@ void CGWorldMap::SetMapToCurrentZone(int32_t debug) {
     char text[256];
 
     if (debug) {
-        if (!transformed || dungeonMapID || (CGPlayer_C::GetNewContinentID() == mapID && mapX == position.x && mapY == position.y)) {
-            SStrPrintf(text, sizeof(text) - 1, "Player at (%03d, %5.2f, %5.2f, %5.2f)", CGPlayer_C::GetNewContinentID(), position.x, position.y, position.z);
+        if (!transformed || dungeonMapID || (Players::GetNewContinentID() == mapID && mapX == position.x && mapY == position.y)) {
+            SStrPrintf(text, sizeof(text) - 1, "Player at (%03d, %5.2f, %5.2f, %5.2f)", Players::GetNewContinentID(), position.x, position.y, position.z);
         } else {
-            SStrPrintf(text, sizeof(text) - 1, "Player at (%03d, %5.2f, %5.2f, %5.2f), alternate position is (%03d, %5.2f, %5.2f, %5.2f)", CGPlayer_C::GetNewContinentID(), position.x, position.y, position.z, mapID, mapX, mapY, position.z);
+            SStrPrintf(text, sizeof(text) - 1, "Player at (%03d, %5.2f, %5.2f, %5.2f), alternate position is (%03d, %5.2f, %5.2f, %5.2f)", Players::GetNewContinentID(), position.x, position.y, position.z, mapID, mapX, mapY, position.z);
         }
     }
 
@@ -710,7 +710,7 @@ void CGWorldMap::SetMapToCurrentZone(int32_t debug) {
         for (uint32_t i = 0; i < CGWorldMap::m_orphanZones.m_count; i++) {
             WorldMapAreaRec* area = g_worldMapAreaDB.GetRecord(CGWorldMap::m_orphanZones.m_data[i]);
 
-            if (!area || area->m_mapID != CGPlayer_C::GetNewContinentID()) {
+            if (!area || area->m_mapID != Players::GetNewContinentID()) {
                 continue;
             }
 
@@ -1043,11 +1043,11 @@ bool CGWorldMap::GetPlayerPosition(WOWGUID guid, float* x, float* y) {
     *y = 0.0f;
     bool outland = false;
     bool result;
-    CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(guid, TYPE_PLAYER, __FILE__, __LINE__));
+    Player player = Player::Find(guid);
 
     if (player) {
         C3Vector position = player->GetPosition();
-        result = CGWorldMap::GetWorldPosition(position, CGPlayer_C::GetNewContinentID(), x, y, &outland, false, 0);
+        result = CGWorldMap::GetWorldPosition(position, Players::GetNewContinentID(), x, y, &outland, false, 0);
     } else {
         CGPartyMemberState* state = CGPartyMemberStateRepository::GetState(guid);
 

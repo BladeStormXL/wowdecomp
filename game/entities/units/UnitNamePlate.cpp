@@ -166,7 +166,7 @@ void Units::ChatBubbleShow(Unit unit, int32_t type, const char* text) {
                 return;
             }
 
-            CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
+            Player player = ClntObjMgrGetActivePlayerObj();
 
             if (!player) {
                 return;
@@ -397,7 +397,7 @@ BOOL Units::ShouldShowNamePlate(Unit unit, CGWorldFrame* worldFrame, C3Vector* p
         return FALSE;
     }
 
-    CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
+    Player player = ClntObjMgrGetActivePlayerObj();
 
     if (!player) {
         return FALSE;

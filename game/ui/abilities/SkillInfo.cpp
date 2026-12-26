@@ -44,29 +44,29 @@ void CGSkillInfo::AddSkillUp(uint32_t index) {
         return;
     }
 
-    CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
+    Player player = ClntObjMgrGetActivePlayerObj();
 
     if (!player) {
         return;
     }
 
     SkillLineRec* skillLine = g_skillLineDB.GetRecord(CGSkillInfo::m_lines.m_data[index]->m_skillLineID);
-    const SkillRaceClassInfoRec* info = SpellTableLookupInfo(player->Fields().raceID, player->Fields().classId, CGSkillInfo::m_lines.m_data[index]->m_skillLineID);
+    const SkillRaceClassInfoRec* info = SpellTableLookupInfo(player.Fields().raceID, player.Fields().classId, CGSkillInfo::m_lines.m_data[index]->m_skillLineID);
 
     if (!skillLine || !info) {
         return;
     }
 
-    int32_t skillIndex = player->GetSkillIndex(CGSkillInfo::m_lines.m_data[index]->m_skillLineID);
-    int32_t value = player->GetSkillValue(skillIndex);
+    int32_t skillIndex = Players::GetSkillIndex(player, CGSkillInfo::m_lines.m_data[index]->m_skillLineID);
+    int32_t value = Players::GetSkillValue(player, skillIndex);
 
-    if (value + CGSkillInfo::m_lines.m_data[index]->m_skillUps >= static_cast<int32_t>(player->GetSkillMaxRank(skillIndex))) {
+    if (value + CGSkillInfo::m_lines.m_data[index]->m_skillUps >= static_cast<int32_t>(Players::GetSkillMaxRank(player, skillIndex))) {
         return;
     }
 
     int32_t cost = CGSkillInfo::GetSkillCostField(info, CGSkillInfo::m_lines.m_data[index]->m_skillUps + value + 1);
 
-    if (cost + CGSkillInfo::m_skillUpPoints <= player->GetCharacterPoints(1)) {
+    if (cost + CGSkillInfo::m_skillUpPoints <= Players::GetCharacterPoints(player, 1)) {
         CGSkillInfo::m_lines.m_data[index]->m_skillUps++;
         CGSkillInfo::m_skillUpPoints += cost;
         FrameScript_SignalEvent(SCRIPT_EVENT_SKILL_LINES_CHANGED, nullptr);
@@ -78,21 +78,21 @@ void CGSkillInfo::RemoveSkillUp(uint32_t index) {
         return;
     }
 
-    CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
+    Player player = ClntObjMgrGetActivePlayerObj();
 
     if (!player || !CGSkillInfo::m_lines.m_data[index]->m_skillUps) {
         return;
     }
 
     SkillLineRec* skillLine = g_skillLineDB.GetRecord(CGSkillInfo::m_lines.m_data[index]->m_skillLineID);
-    const SkillRaceClassInfoRec* info = SpellTableLookupInfo(player->Fields().raceID, player->Fields().classId, CGSkillInfo::m_lines.m_data[index]->m_skillLineID);
+    const SkillRaceClassInfoRec* info = SpellTableLookupInfo(player.Fields().raceID, player.Fields().classId, CGSkillInfo::m_lines.m_data[index]->m_skillLineID);
 
     if (!skillLine || !info) {
         return;
     }
 
-    int32_t skillIndex = player->GetSkillIndex(CGSkillInfo::m_lines.m_data[index]->m_skillLineID);
-    int32_t value = player->GetSkillValue(skillIndex);
+    int32_t skillIndex = Players::GetSkillIndex(player, CGSkillInfo::m_lines.m_data[index]->m_skillLineID);
+    int32_t value = Players::GetSkillValue(player, skillIndex);
     int32_t cost = CGSkillInfo::GetSkillCostField(info, value + CGSkillInfo::m_lines.m_data[index]->m_skillUps);
     CGSkillInfo::m_lines.m_data[index]->m_skillUps--;
     CGSkillInfo::m_skillUpPoints -= cost;
@@ -269,7 +269,7 @@ void CGSkillInfo::ExpandHeader(uint32_t index) {
 }
 
 void PlayerSignalSkillStatChanges() {
-    CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
+    Player player = ClntObjMgrGetActivePlayerObj();
 
     if (!player) {
         return;
@@ -282,7 +282,7 @@ void PlayerSignalSkillStatChanges() {
     CGSkillInfo::m_skillUpPoints = 0;
 
     for (uint32_t i = 0; i < 128; i++) {
-        CGPlayerLocalData* data = static_cast<CGPlayerLocalData*>(&player->PlayerData());
+        CGPlayerLocalData* data = static_cast<CGPlayerLocalData*>(&player.PlayerData());
         uint16_t skillId = Units::IsActivePlayer(player) ? data->m_playerSkillInfo[i].m_skillId : 0;
 
         if (!skillId) {
@@ -290,7 +290,7 @@ void PlayerSignalSkillStatChanges() {
         }
 
         SkillLineRec* rec = g_skillLineDB.GetRecord(skillId);
-        const SkillRaceClassInfoRec* info = SpellTableLookupInfo(player->Fields().raceID, player->Fields().classId, skillId);
+        const SkillRaceClassInfoRec* info = SpellTableLookupInfo(player.Fields().raceID, player.Fields().classId, skillId);
 
         if (!rec || !info || !g_skillLineCategoryDB.GetRecord(rec->m_categoryID) || (info->m_flags & SKILL_RACE_CLASS_FLAG_HIDDEN)) {
             continue;
@@ -298,7 +298,7 @@ void PlayerSignalSkillStatChanges() {
 
         uint16_t rank = data->m_playerSkillInfo[i].m_rank;
 
-        if (!(info->m_flags & SKILL_RACE_CLASS_FLAG_SHOW_UNLEARNED) && !rank && (!(info->m_flags & SKILL_RACE_CLASS_FLAG_SHOW_AT_MIN_LEVEL) || static_cast<int32_t>(player->Fields().unitFieldLevel) < info->m_minLevel)) {
+        if (!(info->m_flags & SKILL_RACE_CLASS_FLAG_SHOW_UNLEARNED) && !rank && (!(info->m_flags & SKILL_RACE_CLASS_FLAG_SHOW_AT_MIN_LEVEL) || static_cast<int32_t>(player.Fields().unitFieldLevel) < info->m_minLevel)) {
             continue;
         }
 
@@ -392,12 +392,12 @@ static int32_t Script_GetSelectedSkill(lua_State* L) {
 }
 
 static int32_t Script_GetAdjustedSkillPoints(lua_State* L) {
-    CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
+    Player player = ClntObjMgrGetActivePlayerObj();
     int32_t points = 0;
 
     if (player) {
         if (Units::IsActivePlayer(player)) {
-            points = player->PlayerData().m_playerCharacterPoints[1] - CGSkillInfo::m_skillUpPoints;
+            points = player.PlayerData().m_playerCharacterPoints[1] - CGSkillInfo::m_skillUpPoints;
         } else {
             points = -CGSkillInfo::m_skillUpPoints;
         }
@@ -413,7 +413,7 @@ static int32_t Script_GetSkillLineInfo(lua_State* L) {
         return 0;
     }
 
-    CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
+    Player player = ClntObjMgrGetActivePlayerObj();
     uint32_t index = static_cast<uint32_t>(lua_tonumber(L, 1)) - 1;
     SkillLineInfo* line = index < CGSkillInfo::m_numLines ? CGSkillInfo::m_lines.m_data[index] : nullptr;
 
@@ -444,34 +444,34 @@ static int32_t Script_GetSkillLineInfo(lua_State* L) {
             }
         } else {
             SkillLineRec* skillLine = g_skillLineDB.GetRecord(line->m_skillLineID);
-            const SkillRaceClassInfoRec* info = SpellTableLookupInfo(player->Fields().raceID, player->Fields().classId, line->m_skillLineID);
+            const SkillRaceClassInfoRec* info = SpellTableLookupInfo(player.Fields().raceID, player.Fields().classId, line->m_skillLineID);
 
             if (skillLine) {
                 lua_pushstring(L, skillLine->m_displayName_lang);
                 lua_pushnil(L);
                 lua_pushnil(L);
 
-                int32_t skillIndex = player->GetSkillIndex(line->m_skillLineID);
-                int32_t value = player->GetSkillValue(skillIndex);
-                int32_t maxRank = player->GetSkillMaxRank(skillIndex);
-                uint32_t step = player->GetSkillStep(skillIndex);
+                int32_t skillIndex = Players::GetSkillIndex(player, line->m_skillLineID);
+                int32_t value = Players::GetSkillValue(player, skillIndex);
+                int32_t maxRank = Players::GetSkillMaxRank(player, skillIndex);
+                uint32_t step = Players::GetSkillStep(player, skillIndex);
                 int32_t hand = 0;
 
-                while (player->GetSkillLineForSlot(hand) != line->m_skillLineID) {
+                while (Players::GetSkillLineForSlot(player, hand) != line->m_skillLineID) {
                     if (++hand >= 3) {
                         break;
                     }
                 }
 
                 if (hand < 3) {
-                    int32_t bonus = static_cast<int32_t>(lrintf(player->GetCombatRatingPct(COMBAT_RATING::CR_WEAPON_SKILL) - 0.5f));
+                    int32_t bonus = static_cast<int32_t>(lrintf(Players::GetCombatRatingPct(player, COMBAT_RATING::CR_WEAPON_SKILL) - 0.5f));
 
                     if (hand == 0) {
-                        bonus = static_cast<int32_t>(lrintf(player->GetCombatRatingPct(COMBAT_RATING::CR_WEAPON_SKILL_MAINHAND) - 0.5f)) + bonus;
+                        bonus = static_cast<int32_t>(lrintf(Players::GetCombatRatingPct(player, COMBAT_RATING::CR_WEAPON_SKILL_MAINHAND) - 0.5f)) + bonus;
                     } else if (hand == 1) {
-                        bonus = static_cast<int32_t>(lrintf(player->GetCombatRatingPct(COMBAT_RATING::CR_WEAPON_SKILL_OFFHAND) - 0.5f)) + bonus;
+                        bonus = static_cast<int32_t>(lrintf(Players::GetCombatRatingPct(player, COMBAT_RATING::CR_WEAPON_SKILL_OFFHAND) - 0.5f)) + bonus;
                     } else if (hand == 2) {
-                        bonus = bonus + static_cast<int32_t>(lrintf(player->GetCombatRatingPct(COMBAT_RATING::CR_WEAPON_SKILL_RANGED) - 0.5f));
+                        bonus = bonus + static_cast<int32_t>(lrintf(Players::GetCombatRatingPct(player, COMBAT_RATING::CR_WEAPON_SKILL_RANGED) - 0.5f));
                     }
 
                     value += bonus;
@@ -487,7 +487,7 @@ static int32_t Script_GetSkillLineInfo(lua_State* L) {
 
                 lua_pushnumber(L, value);
                 lua_pushnumber(L, static_cast<uint32_t>(line->m_skillUps));
-                lua_pushnumber(L, player->GetSkillModifier(skillIndex));
+                lua_pushnumber(L, Players::GetSkillModifier(player, skillIndex));
                 lua_pushnumber(L, maxRank);
 
                 if (step && (info->m_flags & SKILL_RACE_CLASS_FLAG_ABANDONABLE)) {
@@ -656,7 +656,7 @@ static int32_t Script_BuySkillTier(lua_State* L) {
         return 0;
     }
 
-    CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
+    Player player = ClntObjMgrGetActivePlayerObj();
     uint32_t index = static_cast<uint32_t>(lua_tonumber(L, 1)) - 1;
     SkillLineInfo* line = index < CGSkillInfo::m_numLines ? CGSkillInfo::m_lines.m_data[index] : nullptr;
 
@@ -665,13 +665,13 @@ static int32_t Script_BuySkillTier(lua_State* L) {
     }
 
     SkillLineRec* skillLine = g_skillLineDB.GetRecord(line->m_skillLineID);
-    const SkillRaceClassInfoRec* info = SpellTableLookupInfo(player->Fields().raceID, player->Fields().classId, line->m_skillLineID);
+    const SkillRaceClassInfoRec* info = SpellTableLookupInfo(player.Fields().raceID, player.Fields().classId, line->m_skillLineID);
 
     if (!skillLine || !info) {
         return 0;
     }
 
-    uint32_t step = player->GetSkillStep(player->GetSkillIndex(line->m_skillLineID));
+    uint32_t step = Players::GetSkillStep(player, Players::GetSkillIndex(player, line->m_skillLineID));
 
     if (!(info->m_flags & SKILL_RACE_CLASS_FLAG_SHOW_TIER_COST) && (step || !(info->m_flags & SKILL_RACE_CLASS_FLAG_SHOW_AT_MIN_LEVEL))) {
         return 0;
@@ -679,7 +679,7 @@ static int32_t Script_BuySkillTier(lua_State* L) {
 
     int32_t cost = GetSkillTierCost(info, step);
 
-    if (cost && cost <= player->GetCharacterPoints(1)) {
+    if (cost && cost <= Players::GetCharacterPoints(player, 1)) {
         CDataStore msg;
         msg.Put(static_cast<uint32_t>(CMSG_SKILL_BUY_STEP));
         msg.Put(static_cast<uint32_t>(line->m_skillLineID));

@@ -124,16 +124,16 @@ Item CGActionBar::FindUseEnchantItemPtr(int32_t itemId) {
         return nullptr;
     }
 
-    CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
+    Player player = ClntObjMgrGetActivePlayerObj();
 
     if (!player) {
         return nullptr;
     }
 
-    Item item = player->State().m_items.m_bag.FindItemOfType(itemId, BAG_SEARCH_IGNORE_ITEM_STATE | BAG_SEARCH_REQUIRE_CHARGES | BAG_SEARCH_EQUIPMENT);
+    Item item = player.State().m_items.m_bag.FindItemOfType(itemId, BAG_SEARCH_IGNORE_ITEM_STATE | BAG_SEARCH_REQUIRE_CHARGES | BAG_SEARCH_EQUIPMENT);
 
     if (!item) {
-        return player->State().m_items.m_bag.FindItemOfType(itemId, BAG_SEARCH_IGNORE_ITEM_STATE | BAG_SEARCH_EQUIPMENT);
+        return player.State().m_items.m_bag.FindItemOfType(itemId, BAG_SEARCH_IGNORE_ITEM_STATE | BAG_SEARCH_EQUIPMENT);
     }
 
     return item;
@@ -238,13 +238,13 @@ BOOL CGActionBar::IsRangedAttackAction(uint32_t slot) {
 
 int32_t CGActionBar::UpdateUsableAction(uint32_t slot, int32_t& noMana) {
     noMana = 0;
-    CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
+    Player player = ClntObjMgrGetActivePlayerObj();
 
     if (!player) {
         return 0;
     }
 
-    int16_t overrideId = static_cast<int16_t>(player->PlayerData().m_overrideSpellsID);
+    int16_t overrideId = static_cast<int16_t>(player.PlayerData().m_overrideSpellsID);
     OverrideSpellDataRec* overrideRec = nullptr;
 
     if (overrideId) {
@@ -311,7 +311,7 @@ int32_t CGActionBar::UpdateUsableAction(uint32_t slot, int32_t& noMana) {
             return 0;
         }
 
-        if (player->Fields().unitFieldFlags & UNIT_FLAGS::UNIT_FLAG_ON_TAXI) {
+        if (player.Fields().unitFieldFlags & UNIT_FLAGS::UNIT_FLAG_ON_TAXI) {
             return 1;
         }
     }
@@ -372,7 +372,7 @@ int32_t CGActionBar::UpdateUsableAction(uint32_t slot, int32_t& noMana) {
     }
 
     if (attack) {
-        return !(player->Fields().unitFieldFlags & UNIT_FLAGS::UNIT_FLAG_PACIFIED) && !(player->PlayerData().playerFlags & PLAYER_FLAGS::PLAYER_FLAG_DISABLE_ATTACKS);
+        return !(player.Fields().unitFieldFlags & UNIT_FLAGS::UNIT_FLAG_PACIFIED) && !(player.PlayerData().playerFlags & PLAYER_FLAGS::PLAYER_FLAG_DISABLE_ATTACKS);
     }
 
     if (CGActionBar::IsItem(slot) || (CGActionBar::IsMacro(slot) && CGActionBar::HasMacro(slot))) {
@@ -577,7 +577,7 @@ BOOL CGActionBar::HasAction(uint32_t slot) {
 }
 
 const char* CGActionBar::GetAttackTexture() {
-    CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
+    Player player = ClntObjMgrGetActivePlayerObj();
 
     if (!player) {
         return nullptr;
@@ -615,13 +615,13 @@ const char* CGActionBar::GetAttackTexture() {
 }
 
 const char* CGActionBar::GetRangedTexture() {
-    CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
+    Player player = ClntObjMgrGetActivePlayerObj();
 
     if (!player) {
         return nullptr;
     }
 
-    if (player->Fields().unitFieldFlags2 & UNIT_FLAGS2::UNIT_FLAG2_DISARM_RANGED) {
+    if (player.Fields().unitFieldFlags2 & UNIT_FLAGS2::UNIT_FLAG2_DISARM_RANGED) {
         return nullptr;
     }
 
@@ -639,7 +639,7 @@ const char* CGActionBar::GetRangedTexture() {
 }
 
 int32_t CGActionBar::CalculateItemCount(int32_t itemId) {
-    CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
+    Player player = ClntObjMgrGetActivePlayerObj();
 
     if (!player) {
         return 0;
@@ -829,8 +829,8 @@ BOOL CGActionBar::IsCurrentAction(int32_t slot) {
     }
 
     if (CGActionBar::IsAttackAction(slot)) {
-        CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
-        return player && player->State().m_fight.m_combat.m_attacking.m_guid;
+        Player player = ClntObjMgrGetActivePlayerObj();
+        return player && player.State().m_fight.m_combat.m_attacking.m_guid;
     }
 
     int32_t petSpell;
@@ -934,9 +934,9 @@ void CGActionBar::SetAction(int32_t slot, uint32_t action, int32_t sendToServer,
         return;
     }
 
-    CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
+    Player player = ClntObjMgrGetActivePlayerObj();
 
-    if (!player || player->State().m_actionButtonsPending) {
+    if (!player || player.State().m_actionButtonsPending) {
         return;
     }
 
@@ -1232,7 +1232,7 @@ void CGActionBar::UseAction(int32_t slot, const WOWGUID& target, const char* but
     }
 
     if (CGActionBar::IsItem(slot)) {
-        CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
+        Player player = ClntObjMgrGetActivePlayerObj();
 
         if (!player) {
             return;
@@ -1251,24 +1251,24 @@ void CGActionBar::UseAction(int32_t slot, const WOWGUID& target, const char* but
 
         if (rec->m_inventoryType) {
             uint32_t flags = charges != -1 && charges ? 161 : 129;
-            item = player->State().m_items.m_bag.FindItemOfType(itemId, flags);
+            item = player.State().m_items.m_bag.FindItemOfType(itemId, flags);
 
             if (!item) {
                 WOWGUID container;
                 uint32_t itemSlot = 0;
 
-                if ((((flags & BAG_SEARCH_REQUIRE_CHARGES) && (item = player->State().m_items.m_bag.FindItemOfType(itemId, container, itemSlot, BAG_SEARCH_REQUIRE_CHARGES)) != nullptr) || (item = player->State().m_items.m_bag.FindItemOfType(itemId, container, itemSlot, BAG_SEARCH_IGNORE_ITEM_STATE)) != nullptr) && !item.State().m_locked) {
-                    player->AutoEquipItem(container, itemSlot, 0);
+                if ((((flags & BAG_SEARCH_REQUIRE_CHARGES) && (item = player.State().m_items.m_bag.FindItemOfType(itemId, container, itemSlot, BAG_SEARCH_REQUIRE_CHARGES)) != nullptr) || (item = player.State().m_items.m_bag.FindItemOfType(itemId, container, itemSlot, BAG_SEARCH_IGNORE_ITEM_STATE)) != nullptr) && !item.State().m_locked) {
+                    Players::AutoEquipItem(player, container, itemSlot, 0);
                 }
 
                 return;
             }
         } else {
             uint32_t flags = charges != -1 && charges ? 288 : 256;
-            item = player->State().m_items.m_bag.FindItemOfType(itemId, flags);
+            item = player.State().m_items.m_bag.FindItemOfType(itemId, flags);
 
             if (!item && (flags & BAG_SEARCH_REQUIRE_CHARGES)) {
-                item = player->State().m_items.m_bag.FindItemOfType(itemId, flags & ~BAG_SEARCH_REQUIRE_CHARGES);
+                item = player.State().m_items.m_bag.FindItemOfType(itemId, flags & ~BAG_SEARCH_REQUIRE_CHARGES);
             }
 
             if (!item) {
@@ -1314,7 +1314,7 @@ static int32_t FormHasActionBar(const SpellShapeshiftFormRec* form) {
 
 void CGActionBar::UpdateBonusBar() {
     int32_t offset = 0;
-    CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
+    Player player = ClntObjMgrGetActivePlayerObj();
 
     if (player) {
         if (CGActionBar::m_tempPageActiveFlags) {
@@ -1399,7 +1399,7 @@ BOOL CGActionBar::IsEquippedAction(uint32_t slot) {
         return 0;
     }
 
-    CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
+    Player player = ClntObjMgrGetActivePlayerObj();
 
     if (!player) {
         return 0;
@@ -1415,7 +1415,7 @@ BOOL CGActionBar::IsEquippedAction(uint32_t slot) {
     Item enchantItem = CGActionBar::FindUseEnchantItemPtr(itemId);
     int32_t charges = enchantItem ? Items::GetUsableSpellCharges(enchantItem) : Items::NumBaseCharges(itemId);
     uint32_t flags = charges != -1 && charges ? 161 : 129;
-    CGBag_C* bag = &player->State().m_items.m_bag;
+    CGBag_C* bag = &player.State().m_items.m_bag;
     return bag->FindItemOfType(itemId, flags) || ((flags & BAG_SEARCH_REQUIRE_CHARGES) && !bag->FindItemOfType(itemId, BAG_SEARCH_REQUIRE_CHARGES) && bag->FindItemOfType(itemId, flags & ~BAG_SEARCH_REQUIRE_CHARGES));
 }
 
@@ -1508,10 +1508,10 @@ static int32_t GetOverrideSpell(uint32_t index, const void* data) {
 }
 
 void CGActionBar::UpdateOverrideSpellBar() {
-    CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
+    Player player = ClntObjMgrGetActivePlayerObj();
     OverrideSpellDataRec* rec;
 
-    if (player && (rec = g_overrideSpellDataDB.GetRecord(static_cast<int16_t>(player->PlayerData().m_overrideSpellsID))) && HasOverrideSpellData(rec)) {
+    if (player && (rec = g_overrideSpellDataDB.GetRecord(static_cast<int16_t>(player.PlayerData().m_overrideSpellsID))) && HasOverrideSpellData(rec)) {
         CGActionBar::UpdateTemporaryActionBar(&GetOverrideSpell, rec);
         CGActionBar::m_tempPageActiveFlags |= CGActionBar::TEMP_PAGE_OVERRIDE_SPELLS;
     } else {
@@ -1561,9 +1561,9 @@ void CGActionBar::RemoveAction(uint32_t slot) {
         return;
     }
 
-    CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
+    Player player = ClntObjMgrGetActivePlayerObj();
 
-    if (!player || player->State().m_actionButtonsPending) {
+    if (!player || player.State().m_actionButtonsPending) {
         return;
     }
 
@@ -2270,10 +2270,10 @@ static int32_t Script_GetActionCount(lua_State* L) {
 
 static int32_t Script_GetActionBarToggles(lua_State* L) {
     uint8_t toggles = 0;
-    CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
+    Player player = ClntObjMgrGetActivePlayerObj();
 
     if (player) {
-        toggles = player->PlayerData().m_actionBarToggles;
+        toggles = player.PlayerData().m_actionBarToggles;
     }
 
     lua_checkstack(L, 4);

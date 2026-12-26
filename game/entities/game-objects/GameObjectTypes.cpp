@@ -204,7 +204,7 @@ int32_t AnyType::GetCursor(GameObject object) {
 }
 
 bool AnyType::CheckRange(GameObject object) {
-    CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
+    Player player = ClntObjMgrGetActivePlayerObj();
 
     if (!player) {
         return false;
@@ -267,7 +267,7 @@ bool AnyType::CheckRange(GameObject object) {
 }
 
 bool AnyType::CanUseNow(GameObject object, GAME_ERROR_TYPE* error, float* distance, const char** errorText) {
-    CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
+    Player player = ClntObjMgrGetActivePlayerObj();
 
     if (!player || Units::IsDeadOrGhost(player)) {
         if (error) {
@@ -285,7 +285,7 @@ bool AnyType::CanUseNow(GameObject object, GAME_ERROR_TYPE* error, float* distan
         return false;
     }
 
-    if (player->Fields().unitFieldFlags & UNIT_FLAGS::UNIT_FLAG_STUNNED) {
+    if (player.Fields().unitFieldFlags & UNIT_FLAGS::UNIT_FLAG_STUNNED) {
         if (error) {
             int32_t mechanic;
             Spell_C_CancelsStun(player, nullptr, &mechanic);
@@ -323,7 +323,7 @@ bool AnyType::CanUseNow(GameObject object, GAME_ERROR_TYPE* error, float* distan
         }
     }
 
-    if ((player->Fields().unitFieldFlags & UNIT_FLAGS::UNIT_FLAG_IN_COMBAT) && !GameObjects::IsUsableInCombat(object)) {
+    if ((player.Fields().unitFieldFlags & UNIT_FLAGS::UNIT_FLAG_IN_COMBAT) && !GameObjects::IsUsableInCombat(object)) {
         if (error) {
             *error = static_cast<GAME_ERROR_TYPE>(ERR_NOT_IN_COMBAT);
         }
@@ -331,7 +331,7 @@ bool AnyType::CanUseNow(GameObject object, GAME_ERROR_TYPE* error, float* distan
         return false;
     }
 
-    if ((player->Fields().unitFieldFlags & UNIT_FLAGS::UNIT_FLAG_IMMUNE) && !GameObjects::IsUsableWhileImmune(object)) {
+    if ((player.Fields().unitFieldFlags & UNIT_FLAGS::UNIT_FLAG_IMMUNE) && !GameObjects::IsUsableWhileImmune(object)) {
         if (error) {
             *error = static_cast<GAME_ERROR_TYPE>(ERR_USE_CANT_IMMUNE);
         }
@@ -412,7 +412,7 @@ bool AnyType::Use(GameObject object) {
         return false;
     }
 
-    CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
+    Player player = ClntObjMgrGetActivePlayerObj();
 
     if (spellId) {
         WOWGUID none = WOWGUID();
@@ -592,7 +592,7 @@ namespace Chair {
             return false;
         }
 
-        CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
+        Player player = ClntObjMgrGetActivePlayerObj();
         float reach = object.Type().m_interactDistance;
 
         if (player && IsSlotNear(object, player, reach * reach)) {
@@ -611,9 +611,9 @@ namespace Chair {
             return false;
         }
 
-        CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
+        Player player = ClntObjMgrGetActivePlayerObj();
 
-        if (player->Fields().unitFieldDisplayid == player->Fields().unitFieldNativedisplayid && !Units::IsShapeShifted(player)) {
+        if (player.Fields().unitFieldDisplayid == player.Fields().unitFieldNativedisplayid && !Units::IsShapeShifted(player)) {
             return true;
         }
 
@@ -661,7 +661,7 @@ namespace FishingNode {
 
 namespace Ritual {
     static bool CanUseNow(GameObject object, GAME_ERROR_TYPE* error, float* distance, const char** errorText) {
-        CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
+        Player player = ClntObjMgrGetActivePlayerObj();
 
         if (!player) {
             return false;
@@ -694,7 +694,7 @@ namespace Mailbox {
     }
 
     static bool Use(GameObject object) {
-        CGPlayer_C::TalkToMailbox(object.Guid());
+        Players::TalkToMailbox(object.Guid());
         return true;
     }
 }
@@ -706,7 +706,7 @@ namespace GuildBank {
 
     static bool Use(GameObject object) {
         if (ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__)) {
-            CGPlayer_C::TalkToGuildBanker(object.Guid());
+            Players::TalkToGuildBanker(object.Guid());
         }
 
         return true;
@@ -729,7 +729,7 @@ namespace MeetingStone {
     }
 
     static bool Use(GameObject object) {
-        CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
+        Player player = ClntObjMgrGetActivePlayerObj();
 
         if (!player) {
             return false;
@@ -745,7 +745,7 @@ namespace MeetingStone {
             return false;
         }
 
-        if (!IsLevelRight(object, player->Fields().unitFieldLevel)) {
+        if (!IsLevelRight(object, player.Fields().unitFieldLevel)) {
             CGGameUI::DisplayError(ERR_MEETING_STONE_INVALID_LEVEL);
             return false;
         }

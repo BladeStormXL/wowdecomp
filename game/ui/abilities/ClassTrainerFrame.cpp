@@ -369,7 +369,7 @@ void CGClassTrainer::RefreshList() {
         return;
     }
 
-    CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
+    Player player = ClntObjMgrGetActivePlayerObj();
 
     if (!player) {
         return;
@@ -405,10 +405,10 @@ void CGClassTrainer::RefreshList() {
                 total++;
 
                 for (int32_t i = 0; i < NUM_PLAYER_SKILLS; i++) {
-                    uint16_t skillId = Units::IsActivePlayer(player) ? player->PlayerData().m_playerSkillInfo[i].m_skillId : 0;
+                    uint16_t skillId = Units::IsActivePlayer(player) ? player.PlayerData().m_playerSkillInfo[i].m_skillId : 0;
 
                     if (skillId == spell.m_effectMiscValue[e]) {
-                        uint16_t step = Units::IsActivePlayer(player) ? player->PlayerData().m_playerSkillInfo[i].m_step : 0;
+                        uint16_t step = Units::IsActivePlayer(player) ? player.PlayerData().m_playerSkillInfo[i].m_step : 0;
 
                         if (step >= maxPoints) {
                             known++;
@@ -457,20 +457,20 @@ void CGClassTrainer::RefreshList() {
             int32_t maxRank = 0;
 
             for (int32_t i = 0; i < NUM_PLAYER_SKILLS; i++) {
-                uint16_t skillId = Units::IsActivePlayer(player) ? player->PlayerData().m_playerSkillInfo[i].m_skillId : 0;
+                uint16_t skillId = Units::IsActivePlayer(player) ? player.PlayerData().m_playerSkillInfo[i].m_skillId : 0;
 
                 if (skillId == CGClassTrainer::m_services.m_data[s]->skillReq) {
                     if (Units::IsActivePlayer(player)) {
-                        maxRank = player->PlayerData().m_playerSkillInfo[i].m_maxRank;
+                        maxRank = player.PlayerData().m_playerSkillInfo[i].m_maxRank;
 
                         if (maxRank > 0) {
-                            maxRank += player->PlayerData().m_playerSkillInfo[i].m_permBonus;
+                            maxRank += player.PlayerData().m_playerSkillInfo[i].m_permBonus;
                         }
                     } else {
                         maxRank = 0;
                     }
 
-                    if (static_cast<int32_t>(player->GetSkillValue(i)) < CGClassTrainer::m_services.m_data[s]->skillRankReq) {
+                    if (static_cast<int32_t>(Players::GetSkillValue(player, i)) < CGClassTrainer::m_services.m_data[s]->skillRankReq) {
                         CGClassTrainer::m_services.m_data[s]->state = static_cast<uint8_t>(TRAINER_SERVICE_UNAVAILABLE);
                     }
 
@@ -518,7 +518,7 @@ void CGClassTrainer::RefreshList() {
             service->state = static_cast<uint8_t>(TRAINER_SERVICE_USED);
         } else if (!abilitiesKnown) {
             service->state = static_cast<uint8_t>(TRAINER_SERVICE_UNAVAILABLE);
-        } else if (service->levelReq > 1 && static_cast<int32_t>(player->Fields().unitFieldLevel) < service->levelReq) {
+        } else if (service->levelReq > 1 && static_cast<int32_t>(player.Fields().unitFieldLevel) < service->levelReq) {
             service->state = static_cast<uint8_t>(TRAINER_SERVICE_UNAVAILABLE);
         }
     }
@@ -552,7 +552,7 @@ void CGClassTrainer::RefreshList() {
     FrameScript_SignalEvent(SCRIPT_EVENT_TRAINER_UPDATE, nullptr);
 }
 
-void CGPlayer_C::TrainerBuySpell(uint32_t index) {
+void Players::TrainerBuySpell(uint32_t index) {
     if (index >= CGClassTrainer::m_numServices) {
         return;
     }
@@ -573,7 +573,7 @@ void CGPlayer_C::TrainerBuySpell(uint32_t index) {
 
 void CGClassTrainer::BuyService() {
     for (uint32_t i = 0; i < CGClassTrainer::m_filteredServices; i++) {
-        CGPlayer_C::TrainerBuySpell(i);
+        Players::TrainerBuySpell(i);
     }
 }
 
@@ -687,7 +687,7 @@ static int32_t GetSkillLineFromService(int32_t spellId) {
         }
     }
 
-    CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
+    Player player = ClntObjMgrGetActivePlayerObj();
 
     if (!player) {
         return 0;
@@ -1014,7 +1014,7 @@ static int32_t Script_GetTrainerServiceSkillLine(lua_State* L) {
         return 0;
     }
 
-    CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
+    Player player = ClntObjMgrGetActivePlayerObj();
     uint32_t index = static_cast<uint32_t>(lua_tonumber(L, 1)) - 1;
     TrainerServiceInfo* service = index < CGClassTrainer::m_numServices ? CGClassTrainer::m_services.m_data[index] : nullptr;
 
@@ -1035,7 +1035,7 @@ static int32_t Script_GetTrainerServiceSkillLine(lua_State* L) {
                     skill = g_skillLineDB.GetRecord(spell.m_effectMiscValue[i]);
                 } else {
                     int32_t spellId = effect != SPELL_EFFECT_LEARN_SPELL || spell.m_implicitTargetA[i] == SPELL_IMPLICIT_TARGET::TARGET_UNIT_PET ? spell.m_ID : spell.m_effectTriggerSpell[i];
-                    SkillLineAbilityRec* ability = SpellTableLookupAbility(player->Fields().raceID, player->Fields().classId, spellId);
+                    SkillLineAbilityRec* ability = SpellTableLookupAbility(player.Fields().raceID, player.Fields().classId, spellId);
 
                     if (!ability) {
                         continue;
@@ -1111,11 +1111,11 @@ static int32_t Script_GetTrainerSelectionIndex(lua_State* L) {
 }
 
 static int32_t Script_OpenTrainer(lua_State* L) {
-    CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
+    Player player = ClntObjMgrGetActivePlayerObj();
 
     if (player) {
         WOWGUID guid = player->m_obj->m_guid;
-        CGPlayer_C::TalkToTrainer(guid);
+        Players::TalkToTrainer(guid);
     }
 
     return 0;
@@ -1190,7 +1190,7 @@ static int32_t Script_GetTrainerServiceSkillReq(lua_State* L) {
 
     uint32_t index = static_cast<uint32_t>(lua_tonumber(L, 1)) - 1;
     int32_t met = 1;
-    CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
+    Player player = ClntObjMgrGetActivePlayerObj();
     TrainerServiceInfo* service = index < CGClassTrainer::m_numServices ? CGClassTrainer::m_services.m_data[index] : nullptr;
     SkillLineRec* skillLine;
 
@@ -1198,12 +1198,12 @@ static int32_t Script_GetTrainerServiceSkillReq(lua_State* L) {
         int32_t i;
 
         for (i = 0; i < NUM_PLAYER_SKILLS; i++) {
-            if (player->GetSkillLineID(i) == service->skillReq) {
+            if (Players::GetSkillLineID(player, i) == service->skillReq) {
                 break;
             }
         }
 
-        if (i >= NUM_PLAYER_SKILLS || static_cast<int32_t>(player->GetSkillValue(i)) < service->skillRankReq) {
+        if (i >= NUM_PLAYER_SKILLS || static_cast<int32_t>(Players::GetSkillValue(player, i)) < service->skillRankReq) {
             met = 0;
         }
 
@@ -1243,7 +1243,7 @@ static int32_t Script_GetTrainerServiceAbilityReq(lua_State* L) {
     char text[256] = { 0 };
     uint32_t ability = static_cast<uint32_t>(lua_tonumber(L, 2)) - 1;
     int32_t met = 1;
-    CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
+    Player player = ClntObjMgrGetActivePlayerObj();
     TrainerServiceInfo* service = index < CGClassTrainer::m_numServices ? CGClassTrainer::m_services.m_data[index] : nullptr;
 
     if (player && service && ability < 3) {
@@ -1286,7 +1286,7 @@ static int32_t Script_GetTrainerServiceStepReq(lua_State* L) {
     uint32_t index = static_cast<uint32_t>(lua_tonumber(L, 1)) - 1;
     const char* name = nullptr;
     int32_t met = 1;
-    CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
+    Player player = ClntObjMgrGetActivePlayerObj();
     TrainerServiceInfo* service = index < CGClassTrainer::m_numServices ? CGClassTrainer::m_services.m_data[index] : nullptr;
 
     if (player && service && service->stepSpellID) {
@@ -1304,14 +1304,14 @@ static int32_t Script_GetTrainerServiceStepReq(lua_State* L) {
 
             if (effect < NUM_SPELL_EFFECTS) {
                 for (int32_t i = 0; i < NUM_PLAYER_SKILLS; i++) {
-                    uint16_t skillId = Units::IsActivePlayer(player) ? player->PlayerData().m_playerSkillInfo[i].m_skillId : 0;
+                    uint16_t skillId = Units::IsActivePlayer(player) ? player.PlayerData().m_playerSkillInfo[i].m_skillId : 0;
 
                     if (skillId == spell.m_effectMiscValue[effect]) {
                         int32_t minPoints;
                         int32_t maxPoints;
                         Spell_C_GetMinMaxPoints(&spell, effect, &minPoints, &maxPoints, 0, 0, 0, 0);
 
-                        if (static_cast<int32_t>(player->GetSkillMaxRank(i)) >= 5 * maxPoints) {
+                        if (static_cast<int32_t>(Players::GetSkillMaxRank(player, i)) >= 5 * maxPoints) {
                             met = 1;
                         }
 
@@ -1447,7 +1447,7 @@ static int32_t Script_BuyTrainerService(lua_State* L) {
     int32_t index = static_cast<int32_t>(lua_tonumber(L, 1)) - 1;
 
     if (index >= 0) {
-        CGPlayer_C::TrainerBuySpell(index);
+        Players::TrainerBuySpell(index);
     } else {
         CGClassTrainer::BuyService();
     }

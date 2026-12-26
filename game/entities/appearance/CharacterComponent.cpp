@@ -5272,7 +5272,7 @@ bool CCharacterComponent::Destroy() {
 
     delete s_componentHeap;
     s_componentHeap = nullptr;
-    CGPlayer_C::s_displayId = 0;
+    Players::s_displayId = 0;
     EventUnregisterEx(EVENT_ID_POLL, &CCharacterComponent::Update, nullptr, 0xFFFFFFFF);
 
     return true;

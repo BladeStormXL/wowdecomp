@@ -1255,11 +1255,11 @@ CGObject_C* CGObject_C::GetFocusObject() {
         }
     }
 
-    if (!(object->m_obj->m_type & TYPE_PLAYER) || !(static_cast<CGPlayer_C*>(object)->State().m_combatMode.m_combatModeFlags & COMBAT_MODE_FLAGS::COMBAT_MODE_FAR_SIGHT)) {
+    if (!(object->m_obj->m_type & TYPE_PLAYER) || !(Player::From(object).State().m_combatMode.m_combatModeFlags & COMBAT_MODE_FLAGS::COMBAT_MODE_FAR_SIGHT)) {
         return object;
     }
 
-    uint64_t farSight = static_cast<CGPlayer_C*>(object)->GetFarSightGuid();
+    uint64_t farSight = Players::GetFarSightGuid(Player::From(object));
 
     if (!farSight) {
         return object;

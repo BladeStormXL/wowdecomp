@@ -82,7 +82,7 @@ BOOL Units::IsInCombat(Unit unit) {
 
 void Units::GetRangedAttackSkillRank(Unit unit, int32_t& rank, int32_t& bonus) {
     if (unit->m_obj->m_type & TYPE_PLAYER) {
-        static_cast<CGPlayer_C*>(unit.Object())->GetRangedAttackSkillRank(rank, bonus);
+        Players::GetRangedAttackSkillRank(Player::From(unit), rank, bonus);
         return;
     }
 

@@ -709,7 +709,7 @@ namespace Building {
     // Never from the inside.
     static bool CanHighlight(GameObject object) {
         const BuildingState& own = object.Own<BuildingState>();
-        CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
+        Player player = ClntObjMgrGetActivePlayerObj();
 
         if (player && object.Guid().m_guid == World::QueryObjectParentParam64(player->m_worldObject)) {
             return false;

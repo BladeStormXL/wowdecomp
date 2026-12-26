@@ -800,7 +800,7 @@ void Units::UpdateFlightStatus(Unit unit, uint32_t time) {
         }
     }
 
-    if (time - Units::s_flightStatusTime > 2000 && unit->m_obj->m_guid == Units::s_activeMover && Units::GetHeightAboveGround(unit) < 1.5f && (!(unit->m_obj->m_type & TYPE_PLAYER) || !static_cast<CGPlayer_C*>(unit.Object())->IsCommentatorUberOrInArena())) {
+    if (time - Units::s_flightStatusTime > 2000 && unit->m_obj->m_guid == Units::s_activeMover && Units::GetHeightAboveGround(unit) < 1.5f && (!(unit->m_obj->m_type & TYPE_PLAYER) || !Players::IsCommentatorUberOrInArena(Player::From(unit)))) {
         unit.State().m_movement->OnFlightLocal(time, 0);
     }
 }

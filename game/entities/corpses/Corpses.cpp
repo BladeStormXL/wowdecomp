@@ -625,7 +625,7 @@ static int32_t Animate(CGObject_C& object, float elapsed) {
 // ---- A click
 
 static void OnRightClick(CGObject_C& object) {
-    CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
+    Player player = ClntObjMgrGetActivePlayerObj();
 
     if (!player) {
         return;
@@ -633,7 +633,7 @@ static void OnRightClick(CGObject_C& object) {
 
     Corpse corpse = Corpse::From(&object);
 
-    if ((Units::Mount(player).m_displayId <= 0 || (player->State().m_clientFlags & UNIT_CLIENT_FLAGS::UNIT_CLIENT_FLAG_DISMOUNT_PENDING)) && corpse.Fields().IsLootable()) {
+    if ((Units::Mount(player).m_displayId <= 0 || (player.State().m_clientFlags & UNIT_CLIENT_FLAGS::UNIT_CLIENT_FLAG_DISMOUNT_PENDING)) && corpse.Fields().IsLootable()) {
         if (player->m_obj->m_guid != Units::s_activeMover) {
             return;
         }
@@ -644,13 +644,13 @@ static void OnRightClick(CGObject_C& object) {
                 return;
             }
 
-            player->ChangeStandState(UNIT_STANDING);
+            Players::ChangeStandState(player, UNIT_STANDING);
         }
 
-        player->SetAutoLoot(CGGameUI::IsAutoLooting());
-        player->LootCorpse(corpse, Units::CanAutoInteract(player));
+        Players::SetAutoLoot(player, CGGameUI::IsAutoLooting());
+        Players::LootCorpse(player, corpse, Units::CanAutoInteract(player));
     } else if (corpse.Fields().IsSkinnable() && CGSpellBook::GetSkinningSpell(&object) && !Units::CanAssist(player, corpse)) {
-        player->HandleSkinning(&object, Units::CanAutoInteract(player), true);
+        Players::HandleSkinning(player, &object, Units::CanAutoInteract(player), true);
     }
 }
 

@@ -420,7 +420,7 @@ void CGMinimapFrame::OnFrameRender(CRenderBatch* batch, uint32_t layer) {
 
 void CGMinimapFrame::EnterWorld() {
     s_inWorld = 1;
-    MinimapInitialize(CGPlayer_C::GetNewContinentID());
+    MinimapInitialize(Players::GetNewContinentID());
     s_indoor.m_radius = 10.0f;
     EGxTexFormat format = GxTex_Unknown;
 
@@ -535,8 +535,8 @@ void CGMinimapFrame::InitializeGame() {
 
 int32_t CGMinimapFrame::CountAvailableTrackingTypes() {
     int32_t count = 0;
-    CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
-    uint32_t classMask = player ? 1 << player->Fields().classId : 0;
+    Player player = ClntObjMgrGetActivePlayerObj();
+    uint32_t classMask = player ? 1 << player.Fields().classId : 0;
 
     for (uint32_t i = 0; i < sizeof(CGMinimapFrame::s_trackingTypes) / sizeof(CGMinimapFrame::s_trackingTypes[0]); i++) {
         uint32_t mask = CGMinimapFrame::s_trackingTypes[i].m_classMask;
@@ -551,8 +551,8 @@ int32_t CGMinimapFrame::CountAvailableTrackingTypes() {
 
 const TrackingTypeInfo* CGMinimapFrame::GetTrackingTypeByIndex(int32_t index) {
     int32_t count = 0;
-    CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
-    uint32_t classMask = player ? 1 << player->Fields().classId : 0;
+    Player player = ClntObjMgrGetActivePlayerObj();
+    uint32_t classMask = player ? 1 << player.Fields().classId : 0;
 
     for (uint32_t i = 0; i < sizeof(CGMinimapFrame::s_trackingTypes) / sizeof(CGMinimapFrame::s_trackingTypes[0]); i++) {
         uint32_t mask = CGMinimapFrame::s_trackingTypes[i].m_classMask;
@@ -736,7 +736,7 @@ void CGMinimapFrame::Render() {
     if (target) {
         worldObject = target->m_worldObject;
     } else {
-        CGPlayer_C* playerPtr = ClntObjMgrGetActivePlayerObj();
+        Player playerPtr = ClntObjMgrGetActivePlayerObj();
 
         if (!playerPtr) {
             return;
@@ -795,7 +795,7 @@ void CGMinimapFrame::Render() {
 
     C2Vector center(0.0f, 0.0f);
     float scale;
-    int32_t updated = MinimapUpdate(worldObject, CGPlayer_C::GetNewContinentID(), &position, &center, &scale, s_tiles, &s_indoor, s_scaleChanged);
+    int32_t updated = MinimapUpdate(worldObject, Players::GetNewContinentID(), &position, &center, &scale, s_tiles, &s_indoor, s_scaleChanged);
 
     if ((updated || s_scaleChanged) && !s_indoor.m_active) {
         STORM_ASSERT(scale >= 0.0f);
@@ -1018,7 +1018,7 @@ void CGMinimapFrame::Render() {
         vehicleColor.a = 0xAA;
         CImVector* playerColor;
 
-        if (param.m_player->State().m_vehiclePassenger && param.m_player->State().m_vehiclePassenger->m_state) {
+        if (param.m_player.State().m_vehiclePassenger && param.m_player.State().m_vehiclePassenger->m_state) {
             playerColor = &vehicleColor;
         } else {
             playerColor = &iconColor;
@@ -1171,7 +1171,7 @@ C2Vector CGMinimapFrame::WorldPosToMinimapFrameCoords(C3Vector center, float rad
 }
 
 void CGMinimapFrame::SetPingPosition(const WOWGUID& guid, const C2Vector& position) {
-    CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
+    Player player = ClntObjMgrGetActivePlayerObj();
 
     if (!player) {
         return;
@@ -1226,7 +1226,7 @@ int32_t CGMinimapFrame::ObjectEnumProc(WOWGUID guid, void* param) {
         return 1;
     }
 
-    CGPlayer_C* player = info->m_player;
+    Player player = info->m_player;
     CGObject_C* object = ClntObjMgrObjectPtr(guid, TYPE_OBJECT, __FILE__, __LINE__);
 
     if (!object) {
@@ -1262,7 +1262,7 @@ int32_t CGMinimapFrame::ObjectEnumProc(WOWGUID guid, void* param) {
             } else if (status == QUEST_GIVER_STATUS::QUEST_GIVER_UNKNOWN_7 || (status == QUEST_GIVER_STATUS::QUEST_GIVER_UNKNOWN_4 && CGMinimapFrame::IsTrackingTrivialQuests())) {
                 type = MINIMAP_QUEST_REPEATABLE;
             } else {
-                if (!player->CanTrackObject(gameObject)) {
+                if (!Players::CanTrackObject(player, gameObject)) {
                     return 1;
                 }
 
@@ -1288,7 +1288,7 @@ int32_t CGMinimapFrame::ObjectEnumProc(WOWGUID guid, void* param) {
                 return 1;
             }
 
-            if (Units::IsTracked(unit) && player->CanInteract(unit)) {
+            if (Units::IsTracked(unit) && Players::CanInteract(player, unit)) {
                 const TrackingTypeInfo* info = CGMinimapFrame::s_trackingInfo;
                 STORM_ASSERT(info);
 
@@ -1310,7 +1310,7 @@ int32_t CGMinimapFrame::ObjectEnumProc(WOWGUID guid, void* param) {
                     type = MINIMAP_FLIGHTMASTER;
                     questGiver = 1; // The native tooltip flag identifies a flight master.
                 } else {
-                    if (!player->CanTrackUnit(unit)) {
+                    if (!Players::CanTrackUnit(player, unit)) {
                         return 1;
                     }
 
@@ -1318,8 +1318,8 @@ int32_t CGMinimapFrame::ObjectEnumProc(WOWGUID guid, void* param) {
                         if (Units::CanAttack(player, unit)) {
                             type = MINIMAP_PLAYER_HOSTILE;
                         } else {
-                            int32_t faction = static_cast<CGPlayer_C*>(unit.Object())->GetPVPFactionIndex();
-                            type = MINIMAP_PLAYER_SAME_FACTION - (faction != player->GetPVPFactionIndex());
+                            int32_t faction = Players::GetPVPFactionIndex(Player::From(unit));
+                            type = MINIMAP_PLAYER_SAME_FACTION - (faction != Players::GetPVPFactionIndex(player));
                         }
                     } else {
                         UNIT_REACTION reaction = Units::UnitReaction(unit, player);
@@ -2556,7 +2556,7 @@ static int32_t Script_SetPlayerTexture(lua_State* L) {
 }
 
 static int32_t Script_PingLocation(lua_State* L) {
-    CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
+    Player player = ClntObjMgrGetActivePlayerObj();
 
     if (!player) {
         return 0;
@@ -2606,7 +2606,7 @@ static int32_t Script_PingLocation(lua_State* L) {
 }
 
 static int32_t Script_GetPingPosition(lua_State* L) {
-    CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
+    Player player = ClntObjMgrGetActivePlayerObj();
 
     if (!player) {
         lua_pushnumber(L, 0.0);

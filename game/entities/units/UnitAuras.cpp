@@ -745,11 +745,11 @@ void Units::AuraVisionUpdated(Unit unit, uint8_t vision) {
             continue;
         }
 
-        CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
+        Player player = ClntObjMgrGetActivePlayerObj();
 
         STORM_ASSERT(player);
 
-        if (static_cast<uint8_t>(requiredAuraVisionBitmask) & player->PlayerData().m_auraVision) {
+        if (static_cast<uint8_t>(requiredAuraVisionBitmask) & player.PlayerData().m_auraVision) {
             Units::AddAuraEffect(unit, i, &spell);
         } else {
             Units::RemoveAuraEffect(unit, i, &spell);
@@ -807,9 +807,9 @@ void Units::AddAuraEffect(Unit unit, uint32_t index, const SpellRec* spell) {
         uint32_t mask = GetRequiredAuraVisionBitmask(spell);
 
         if (mask) {
-            CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
+            Player player = ClntObjMgrGetActivePlayerObj();
 
-            if (!player || !(static_cast<uint8_t>(mask) & player->PlayerData().m_auraVision)) {
+            if (!player || !(static_cast<uint8_t>(mask) & player.PlayerData().m_auraVision)) {
                 return;
             }
         }
@@ -849,7 +849,7 @@ store:
                     break;
 
                 case SPELL_AURA_X_RAY:
-                    CGPlayer_C::UpdateXRayVision(spell);
+                    Players::UpdateXRayVision(spell);
                     break;
 
                 default:
@@ -876,7 +876,7 @@ store:
         }
     }
 
-    CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
+    Player player = ClntObjMgrGetActivePlayerObj();
 
     if (Units::GetControllingPlayer(unit) == player || Units::IsActivePlayer(unit)) {
         for (uint32_t i = 0; i < NUM_SPELL_EFFECTS; i++) {
@@ -974,7 +974,7 @@ void Units::RemoveAuraEffect(Unit unit, uint32_t index, const SpellRec* spell) {
                     break;
 
                 case SPELL_AURA_X_RAY:
-                    CGPlayer_C::UpdateXRayVision(spell);
+                    Players::UpdateXRayVision(spell);
                     break;
 
                 case SPELL_AURA_OPEN_STABLE:
@@ -994,7 +994,7 @@ void Units::RemoveAuraEffect(Unit unit, uint32_t index, const SpellRec* spell) {
         }
     }
 
-    CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
+    Player player = ClntObjMgrGetActivePlayerObj();
 
     if (Units::GetControllingPlayer(unit) == player || Units::IsActivePlayer(unit)) {
         for (uint32_t i = 0; i < NUM_SPELL_EFFECTS; i++) {

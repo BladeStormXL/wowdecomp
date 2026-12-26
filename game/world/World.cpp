@@ -635,9 +635,9 @@ void CWorld::UpdateTextureCacheBudget() {
 }
 
 int32_t World::QueryCameraFog(SMOFog* fog, CMapObjDef** mapObjDef, uint8_t* found, TSGrowableArray<uint32_t>** groups, float* distance) {
-    CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
+    Player player = ClntObjMgrGetActivePlayerObj();
 
-    if (player && (player->PlayerData().playerFlags & PLAYER_FLAGS::PLAYER_FLAG_GHOST)) {
+    if (player && (player.PlayerData().playerFlags & PLAYER_FLAGS::PLAYER_FLAG_GHOST)) {
         return 0;
     }
 
@@ -1512,7 +1512,7 @@ void CWorld::Update(C3Vector* camPos, C3Vector* camTarget, C3Vector* position
         World::s_weather->Update();
     }
 
-    CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
+    Player player = ClntObjMgrGetActivePlayerObj();
 
     if (player && !s_disableAreaAmbient) {
         uint32_t areaId;

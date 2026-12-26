@@ -293,7 +293,7 @@ BOOL __stdcall CGInputControl::CanControl(Unit unit) {
         return 0;
     }
 
-    return !Units::AnimSuppressesMovement(unit) && (!Units::IsActivePlayer(unit) || !(static_cast<CGPlayer_C*>(unit.Object())->State().m_combatMode.m_combatModeFlags & COMBAT_MODE_FLAGS::COMBAT_MODE_FAR_SIGHT)) && !Units::IsAlteredFormTransitionPreventingMovement(unit);
+    return !Units::AnimSuppressesMovement(unit) && (!Units::IsActivePlayer(unit) || !(Player::From(unit).State().m_combatMode.m_combatModeFlags & COMBAT_MODE_FLAGS::COMBAT_MODE_FAR_SIGHT)) && !Units::IsAlteredFormTransitionPreventingMovement(unit);
 }
 
 int32_t CGInputControl::CameraCanTurnPlayer() const {
@@ -305,7 +305,7 @@ int32_t CGInputControl::CameraCanTurnPlayer() const {
 
     CGCamera* camera = CGWorldFrame::GetActiveCamera();
 
-    if (!(((mover->m_obj->m_type >> 4) & 1) && static_cast<CGPlayer_C*>(mover.Object())->IsCommentatorUberOrInArena())) {
+    if (!(((mover->m_obj->m_type >> 4) & 1) && Players::IsCommentatorUberOrInArena(Player::From(mover)))) {
         if (mover.Fields().unitFieldHealth <= 0) {
             return 0;
         }
@@ -441,7 +441,7 @@ int32_t CGInputControl::CameraCanPitchPlayer() {
 
     CGCamera* camera = CGWorldFrame::GetActiveCamera();
 
-    if (((mover->m_obj->m_type >> 4) & 1) && static_cast<CGPlayer_C*>(mover.Object())->IsCommentatorUberOrInArena()) {
+    if (((mover->m_obj->m_type >> 4) & 1) && Players::IsCommentatorUberOrInArena(Player::From(mover))) {
         return 1;
     }
 
@@ -576,7 +576,7 @@ void CGInputControl::OnMouseMoveRel(const CMouseEvent& evt) {
     float y = evt.y;
     Unit mover = Unit::Find(Units::s_activeMover);
 
-    if (mover && (mover->m_obj->m_type & TYPE_PLAYER) && static_cast<CGPlayer_C*>(mover.Object())->IsCommentatorUberOrInArena()) {
+    if (mover && (mover->m_obj->m_type & TYPE_PLAYER) && Players::IsCommentatorUberOrInArena(Player::From(mover))) {
         ScaleMouseDeltaByFov(&x, &y);
     }
 
@@ -621,7 +621,7 @@ void CGInputControl::CameraTurnPlayer(uint32_t time, float facing) {
         return;
     }
 
-    if ((mover->m_obj->m_type & TYPE_PLAYER) && static_cast<CGPlayer_C*>(mover.Object())->IsCommentatorUberOrInArena()) {
+    if ((mover->m_obj->m_type & TYPE_PLAYER) && Players::IsCommentatorUberOrInArena(Player::From(mover))) {
         CGCommentator::s_Commentator.m_facing = facing;
         return;
     }
@@ -705,7 +705,7 @@ void CGInputControl::CameraPitchPlayer(uint32_t time, float pitch) {
         return;
     }
 
-    if ((mover->m_obj->m_type & TYPE_PLAYER) && static_cast<CGPlayer_C*>(mover.Object())->IsCommentatorUberOrInArena()) {
+    if ((mover->m_obj->m_type & TYPE_PLAYER) && Players::IsCommentatorUberOrInArena(Player::From(mover))) {
         CGCommentator::s_Commentator.m_pitch = pitch;
         return;
     }
@@ -728,14 +728,14 @@ void CGInputControl::OnTurnToAngleStop() {
 }
 
 void CheckToCancelCurrentChannelSpell() {
-    CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
+    Player player = ClntObjMgrGetActivePlayerObj();
 
     if (!player || player->m_obj->m_guid != Units::s_activeMover) {
         return;
     }
 
     Spell_C_CancelCastingSpellByMovement();
-    int32_t channelSpell = player->Fields().unitChannelSpell;
+    int32_t channelSpell = player.Fields().unitChannelSpell;
 
     if (!channelSpell) {
         return;
@@ -930,7 +930,7 @@ void CGInputControl::AscendDescendPlayer(uint32_t time, Unit unit) {
     }
 
     if (ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__)) {
-        CGPlayer_C::ClearAFK(0);
+        Players::ClearAFK(0);
     }
 
     if (direction > 0) {
@@ -990,7 +990,7 @@ void CGInputControl::MovePlayer(uint32_t now, Unit player) {
     }
 
     if (ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__)) {
-        CGPlayer_C::ClearAFK(0);
+        Players::ClearAFK(0);
     }
 
     if (direction > 0) {
@@ -1036,7 +1036,7 @@ void CGInputControl::StrafePlayer(uint32_t now, Unit player) {
     }
 
     if (ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__)) {
-        CGPlayer_C::ClearAFK(0);
+        Players::ClearAFK(0);
     }
 
     if (direction > 0) {
@@ -1066,7 +1066,7 @@ void CGInputControl::TurnPlayer(uint32_t now, Unit player) {
         }
 
         if (ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__)) {
-            CGPlayer_C::ClearAFK(0);
+            Players::ClearAFK(0);
         }
 
         if (direction > 0) {
@@ -1123,7 +1123,7 @@ void CGInputControl::UpdatePlayer(uint32_t time, BOOL canControl) {
         return;
     }
 
-    if ((mover->m_obj->m_type & TYPE_PLAYER) && static_cast<CGPlayer_C*>(mover.Object())->IsCommentatorUberOrInArena()) {
+    if ((mover->m_obj->m_type & TYPE_PLAYER) && Players::IsCommentatorUberOrInArena(Player::From(mover))) {
         CGCommentator::s_Commentator.UpdateCameraVelocity(this->m_flags, canControl);
         return;
     }
@@ -1294,7 +1294,7 @@ static int32_t Script_JumpOrAscendStart(lua_State* L) {
     }
 
     if (ClntObjMgrGetActivePlayerObj()) {
-        CGPlayer_C::ClearAFK(0);
+        Players::ClearAFK(0);
     }
 
     if (Units::GetCanFly(mover)) {

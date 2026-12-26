@@ -524,7 +524,7 @@ const char* Units::GetFrameScriptText(Unit unit, const char* token, int32_t coun
     UNIT_SEX sex;
 
     if (Units::IsActivePlayer(unit)) {
-        sex = static_cast<UNIT_SEX>(static_cast<const CGPlayer_C*>(unit.Object())->PlayerData().sex);
+        sex = static_cast<UNIT_SEX>(Player::From(unit).PlayerData().sex);
     } else {
         sex = static_cast<UNIT_SEX>(unit.Fields().sex);
     }
@@ -534,7 +534,7 @@ const char* Units::GetFrameScriptText(Unit unit, const char* token, int32_t coun
 
 // The same text for a caller that formats it.
 const char* Units::GetFrameScriptFormat(Unit unit, const char* token, int32_t count) {
-    bool female = Units::IsActivePlayer(unit) ? static_cast<const CGPlayer_C*>(unit.Object())->PlayerData().sex == UNITSEX_FEMALE : unit.Fields().sex == UNITSEX_FEMALE;
+    bool female = Units::IsActivePlayer(unit) ? Player::From(unit).PlayerData().sex == UNITSEX_FEMALE : unit.Fields().sex == UNITSEX_FEMALE;
     return FrameScript_GetFormat(token, count, female ? GENDER_FEMALE : GENDER_MALE);
 }
 
@@ -730,7 +730,7 @@ void Units::InitializeActivePlayerComponent(Unit unit) {
         return;
     }
 
-    if (unit.State().m_appearance->m_modelData && (unit.State().m_appearance->m_modelData->flags & CreatureModelDataRec::MODEL_FLAGS::IS_PLAYER_MODEL) && CGPlayer_C::s_displayId == unit.Fields().unitFieldDisplayid) {
+    if (unit.State().m_appearance->m_modelData && (unit.State().m_appearance->m_modelData->flags & CreatureModelDataRec::MODEL_FLAGS::IS_PLAYER_MODEL) && Players::s_displayId == unit.Fields().unitFieldDisplayid) {
         Units::SetCharacterModel(unit, CCharacterComponent::m_activePlayerComponent->m_data.model2);
         unit.State().m_appearance->m_characterComponent = component;
         CCharacterComponent::m_activePlayerComponent = nullptr;
@@ -783,10 +783,10 @@ void Units::PostInit(Unit unit, uint32_t time, const CClientObjCreate& create, b
 
     Units::CheckLoopSound(unit);
 
-    if ((create.updateFlags & OBJECT_UPDATE_FLAGS::UPDATEFLAG_SELF) && unit.State().m_appearance->m_modelData && (unit.State().m_appearance->m_modelData->flags & CreatureModelDataRec::MODEL_FLAGS::IS_PLAYER_MODEL) && CGPlayer_C::s_displayId == unit.Fields().unitFieldDisplayid && unit.State().m_appearance->m_characterComponent) {
+    if ((create.updateFlags & OBJECT_UPDATE_FLAGS::UPDATEFLAG_SELF) && unit.State().m_appearance->m_modelData && (unit.State().m_appearance->m_modelData->flags & CreatureModelDataRec::MODEL_FLAGS::IS_PLAYER_MODEL) && Players::s_displayId == unit.Fields().unitFieldDisplayid && unit.State().m_appearance->m_characterComponent) {
         unit.State().m_clientFlags &= ~(UNIT_CLIENT_FLAGS::UNIT_CLIENT_FLAG_MIRROR_IMAGE_DATA_PENDING | UNIT_CLIENT_FLAGS::UNIT_CLIENT_FLAG_COMPONENT_INITIALIZATION_PENDING);
         unit.State().m_appearance->m_characterComponent->Follow(Units::SubjectOf(unit));
-        static_cast<CGPlayer_C*>(unit.Object())->RefreshVisibleItems();
+        Players::RefreshVisibleItems(Player::From(unit));
     } else {
         if (unit.State().m_appearance->m_characterComponent) {
             CCharacterComponent::FreeComponent(unit.State().m_appearance->m_characterComponent);
@@ -1065,7 +1065,7 @@ void UnitBase::PostReenable(CGObject_C& object) {
 
 void Units::OnDeath(Unit unit) {
     if (unit->m_obj->m_type & TYPE_PLAYER) {
-        static_cast<CGPlayer_C*>(unit.Object())->OnDeath();
+        Players::OnDeath(Player::From(unit));
     }
 
     unit.State().m_fight.m_combat.m_attacking = WOWGUID();
@@ -1160,7 +1160,7 @@ void Units::Dying(Unit unit) {
             CCharacterComponent::m_activePlayerComponent->Follow({});
         }
 
-        CGPlayer_C::s_displayId = unit.Fields().unitFieldDisplayid;
+        Players::s_displayId = unit.Fields().unitFieldDisplayid;
     } else {
         Units::FreeComponent(unit);
     }
@@ -1526,7 +1526,7 @@ void Units::OnLife(Unit unit, bool deadFlagCleared) {
 }
 
 void Units::UpdateScriptRegistration(Unit unit) {
-    CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
+    Player player = ClntObjMgrGetActivePlayerObj();
     uint32_t flags = SCRIPT_REGISTRATION_NONE;
 
     if (Units::IsActivePlayer(unit)) {
@@ -1534,7 +1534,7 @@ void Units::UpdateScriptRegistration(Unit unit) {
     }
 
     if (player) {
-        const WOWGUID& pet = player->Fields().unitFieldCharm.m_guid ? player->Fields().unitFieldCharm : player->Fields().unitFieldSummon;
+        const WOWGUID& pet = player.Fields().unitFieldCharm.m_guid ? player.Fields().unitFieldCharm : player.Fields().unitFieldSummon;
 
         if (pet == unit->m_obj->m_guid) {
             flags |= SCRIPT_REGISTRATION_PET;
@@ -1625,8 +1625,8 @@ void Units::UpdatePartyMemberPetState(Unit unit) {
 
     CGPartyMemberState newState = *source;
     Units::FillPartyMemberPetState(unit, &newState.m_pet);
-    uint32_t changes = CGPlayer_C::BuildPartyMemberStatsChanges(&oldState, &newState);
-    CGPlayer_C::DispatchPartyMemberStatsChanges(newState.m_guid, changes, &oldState, &newState);
+    uint32_t changes = Players::BuildPartyMemberStatsChanges(&oldState, &newState);
+    Players::DispatchPartyMemberStatsChanges(newState.m_guid, changes, &oldState, &newState);
 }
 
 void Units::PostShutdown() {

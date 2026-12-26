@@ -79,6 +79,8 @@ enum QUEST_LOG_ENTRY_STATE : uint32_t {
 
 constexpr uint32_t QUESTLOG_FLAGS_NUM_COUNTS = 4;
 
+struct PlayerState;
+
 struct PlayerQuestLogEntry {
     uint16_t GetCount(uint32_t n) const { // (inferred)
         STORM_ASSERT(n < QUESTLOG_FLAGS_NUM_COUNTS);
@@ -536,3 +538,41 @@ constexpr uint32_t PlayerFields::GetRemoteDataSize() {
 constexpr uint32_t PlayerFields::TotalFields() {
     return sizeof(PlayerFields) / sizeof(uint32_t);
 }
+
+/**
+ * A player in the world of the client, or none. It is a unit, and goes where a unit is asked for. It is as good as the
+ * object behind it: valid until the object goes. What outlives a call keeps the GUID and asks again.
+ */
+class Player : public Unit {
+    public:
+    Player() = default;
+    Player(std::nullptr_t) {}
+
+    /** The player with this GUID; none when it is not there or is something else. */
+    static Player Find(WOWGUID guid);
+
+    /** The object itself when it is a player. */
+    static Player From(const CGObject_C* object) {
+        return object && object->m_typeId == ID_PLAYER ? Player(object) : Player();
+    }
+
+    static Player From(Unit unit) {
+        return Player::From(unit.Object());
+    }
+
+    /** An object known to be a player, for the functions of its table. */
+    static Player Of(const CGObject_C& object) {
+        return Player(&object);
+    }
+
+    /** The fields only players have. What follows CGPlayerData is there for the own character alone. */
+    CGPlayerLocalData& PlayerData() const {
+        return static_cast<PlayerFields*>(this->Object()->m_obj)->m_player;
+    }
+
+    /** What the client keeps of it beside its fields. */
+    PlayerState& State() const;
+
+    private:
+    explicit Player(const CGObject_C* object) : Unit(object) {}
+};

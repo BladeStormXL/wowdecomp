@@ -209,7 +209,7 @@ static bool Loaded() {
         }
     }
 
-    CGPlayer_C* self = ClntObjMgrGetActivePlayerObj();
+    Player self = ClntObjMgrGetActivePlayerObj();
     return self && self->GetObjectModel() && self->GetObjectModel()->IsLoaded(0, 0);
 }
 
@@ -1026,7 +1026,7 @@ static void StepsFight(Script& script) {
 
 // The first emote that has a voice for the character.
 static uint32_t EmoteWithVoice() {
-    CGPlayer_C* self = ClntObjMgrGetActivePlayerObj();
+    Player self = ClntObjMgrGetActivePlayerObj();
 
     for (uint32_t emote = 1; self && emote < 500; emote++) {
         if (SI2::GetTextEmoteSoundID(emote, Units::GetDisplayRace(self), Units::GetVoiceSex(self))) {

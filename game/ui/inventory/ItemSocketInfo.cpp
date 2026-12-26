@@ -221,8 +221,8 @@ bool CGItemSocketInfo::IsSocketItemRefundable() {
         return false;
     }
 
-    CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
-    return static_cast<int32_t>(purchase->m_purchasePlayedTime + ItemPurchaseData::REFUND_PERIOD_SECONDS - player->GetPlayedTime()) > 0;
+    Player player = ClntObjMgrGetActivePlayerObj();
+    return static_cast<int32_t>(purchase->m_purchasePlayedTime + ItemPurchaseData::REFUND_PERIOD_SECONDS - Players::GetPlayedTime(player)) > 0;
 }
 
 void CGItemSocketInfo::LeaveWorld() {
@@ -230,10 +230,10 @@ void CGItemSocketInfo::LeaveWorld() {
 }
 
 void CGItemSocketInfo::UpdateItem(WOWGUID item) {
-    CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
+    Player player = ClntObjMgrGetActivePlayerObj();
 
     if (player) {
-        player->CountEquippedGems();
+        Players::CountEquippedGems(player);
     }
 
     if (item == CGItemSocketInfo::m_socketItem) {
@@ -258,10 +258,10 @@ void CGItemSocketInfo::RemoveItem(WOWGUID item) {
         }
     }
 
-    CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
+    Player player = ClntObjMgrGetActivePlayerObj();
 
     if (player) {
-        player->CountEquippedGems();
+        Players::CountEquippedGems(player);
     }
 }
 

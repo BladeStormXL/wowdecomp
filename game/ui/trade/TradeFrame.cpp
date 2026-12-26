@@ -668,7 +668,7 @@ bool CGTradeInfo::AddPlayerItem(WOWGUID item, WOWGUID container, uint8_t slot) {
                 return false;
             }
 
-            CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
+            Player player = ClntObjMgrGetActivePlayerObj();
 
             if (static_cast<uint32_t>(player->GetBag()->FindItemSlot(object) - 19) <= 3) {
                 CGGameUI::DisplayError(ERR_TRADE_EQUIPPED_BAG);
@@ -914,7 +914,7 @@ static int32_t Script_ClickTradeButton(lua_State* L) {
                     return 0;
                 }
 
-                CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
+                Player player = ClntObjMgrGetActivePlayerObj();
 
                 if (static_cast<uint32_t>(player->GetBag()->FindItemSlot(item) - 19) <= 3) {
                     CGGameUI::DisplayError(ERR_TRADE_EQUIPPED_BAG);
@@ -967,10 +967,10 @@ static int32_t Script_GetTradeTargetItemInfo(lua_State* L) {
     lua_pushstring(L, texture);
     lua_pushnumber(L, CGTradeInfo::m_targetCount[index]);
     lua_pushnumber(L, stats->m_inventoryType ? static_cast<int32_t>(stats->m_quality) : -1);
-    CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
+    Player player = ClntObjMgrGetActivePlayerObj();
     int32_t error;
 
-    if (!player || player->CanUseItem(stats, error)) {
+    if (!player || Players::CanUseItem(player, stats, error)) {
         lua_pushnumber(L, 1.0);
     } else {
         lua_pushnil(L);

@@ -449,7 +449,7 @@ static void InviteNameCacheCallback(int32_t id, const WOWGUID& guid, void* param
 }
 
 bool CGCalendarEvent::IsModerator() {
-    CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
+    Player player = ClntObjMgrGetActivePlayerObj();
     WOWGUID guid = player ? player->m_obj->m_guid : WOWGUID();
     return this->m_moderatorInviteID || guid == this->m_creatorGUID;
 }
@@ -465,9 +465,9 @@ bool CGCalendarEvent::AddEvent() {
     }
 
     if (this->m_flags & CALENDAR_EVENT_FLAGS::CALENDAR_EVENT_FLAG_GUILD_MASK) {
-        CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
+        Player player = ClntObjMgrGetActivePlayerObj();
 
-        if (player && !player->PlayerData().playerGuildid) {
+        if (player && !player.PlayerData().playerGuildid) {
             CGCalendar::CalendarError("ERR_GUILD_PLAYER_NOT_IN_GUILD", 0);
             return false;
         }
@@ -633,7 +633,7 @@ bool CGCalendarEvent::RemoveInvite(uint32_t index) {
 
     SmartGUID guid;
     guid.m_guid = this->m_invites.m_data[index]->m_guid.m_guid;
-    CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
+    Player player = ClntObjMgrGetActivePlayerObj();
 
     if (player && this->m_invites.m_data[index]->m_guid != player->m_obj->m_guid && !this->IsModerator()) {
         CGCalendar::CalendarError("CALENDAR_ERROR_PERMISSIONS", 0);
@@ -682,7 +682,7 @@ bool CGCalendarEvent::InviteRSVP(uint32_t status) {
         return false;
     }
 
-    CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
+    Player player = ClntObjMgrGetActivePlayerObj();
 
     if (!player) {
         return false;
@@ -721,7 +721,7 @@ bool CGCalendarEvent::SignUp(uint8_t tentative) {
         return false;
     }
 
-    CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
+    Player player = ClntObjMgrGetActivePlayerObj();
 
     if (player) {
         WOWGUID guid = player->m_obj->m_guid;
@@ -749,7 +749,7 @@ void CGCalendarEvent::UpdateInviteModeratorStatus(WOWGUID guid, uint8_t status) 
         }
 
         this->m_invites.m_data[i]->m_moderatorStatus = status;
-        CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
+        Player player = ClntObjMgrGetActivePlayerObj();
 
         if (player && player->m_obj->m_guid == guid) {
             if (status == 1) {
@@ -839,7 +839,7 @@ CGCalendarEvent::CGCalendarEvent() {
 
 CGCalendarEvent::CGCalendarEvent(WOWGUID guid, uint8_t level, int32_t calendarType) {
     this->Clear();
-    CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
+    Player player = ClntObjMgrGetActivePlayerObj();
 
     if (!player) {
         return;
@@ -900,7 +900,7 @@ CGCalendarEvent::~CGCalendarEvent() {
 }
 
 bool CGCalendarEvent::ProcessGetEvent(CDataStore* msg, int32_t* status) {
-    CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
+    Player player = ClntObjMgrGetActivePlayerObj();
     WOWGUID playerGuid = player ? player->m_obj->m_guid : WOWGUID();
 
     SmartGUID creator;
@@ -1002,7 +1002,7 @@ bool CGCalendarEvent::ProcessGetEvent(CDataStore* msg, int32_t* status) {
 }
 
 bool CGCalendarEvent::ProcessInitialInviteList(CDataStore* msg) {
-    CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
+    Player player = ClntObjMgrGetActivePlayerObj();
     WOWGUID playerGuid = player ? player->m_obj->m_guid : WOWGUID();
 
     // The character is a guest of its own event.
@@ -1071,7 +1071,7 @@ bool CGCalendarEvent::ProcessInitialInviteList(CDataStore* msg) {
         EventInviteInfo* invite = this->m_invites.m_data[index];
         invite->m_inviteID = 0;
         invite->m_guid = playerGuid;
-        invite->m_level = player->Fields().unitFieldLevel;
+        invite->m_level = player.Fields().unitFieldLevel;
         invite->m_status = CALENDAR_STATUS::CALENDAR_STATUS_CONFIRMED;
         invite->m_moderatorStatus = CALENDAR_MODERATOR_STATUS_CREATOR;
         invite->m_inviteType = CALENDAR_INVITE_TYPE_NORMAL;
@@ -1093,7 +1093,7 @@ bool CGCalendarEvent::ProcessInitialInviteList(CDataStore* msg) {
 }
 
 void CGCalendarEvent::AddInvite(uint64_t inviteID, WOWGUID guid, uint8_t level, uint8_t status, uint8_t inviteType, uint32_t responseTime) {
-    CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
+    Player player = ClntObjMgrGetActivePlayerObj();
     WOWGUID playerGuid = player ? player->m_obj->m_guid : WOWGUID();
 
     uint32_t index = this->m_numInvites;

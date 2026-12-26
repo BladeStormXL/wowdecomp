@@ -1730,7 +1730,7 @@ static int32_t Script_GetLFGRoles(lua_State* L) {
 }
 
 static int32_t Script_GetLFGRandomCooldownExpiration(lua_State* L) {
-    CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
+    Player player = ClntObjMgrGetActivePlayerObj();
 
     if (!player) {
         return 0;
@@ -1747,7 +1747,7 @@ static int32_t Script_GetLFGRandomCooldownExpiration(lua_State* L) {
 }
 
 static int32_t Script_GetLFGDeserterExpiration(lua_State* L) {
-    CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
+    Player player = ClntObjMgrGetActivePlayerObj();
 
     if (!player) {
         return 0;
@@ -3328,7 +3328,7 @@ static int32_t Script_SetLFGDungeonEnabled(lua_State* L) {
 }
 
 static int32_t Script_LFGTeleport(lua_State* L) {
-    CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
+    Player player = ClntObjMgrGetActivePlayerObj();
 
     if (!player) {
         return 0;
@@ -3360,13 +3360,13 @@ static int32_t Script_LFGTeleport(lua_State* L) {
         return 1;
     }
 
-    if (player->State().m_movement->m_flags & MOVEMENTFLAG_FALLING) {
+    if (player.State().m_movement->m_flags & MOVEMENTFLAG_FALLING) {
         CGGameUI::DisplayError(ERR_NOT_WHILE_FALLING);
         lua_pushboolean(L, 0);
         return 1;
     }
 
-    if (IsOnTransport(player)) {
+    if (IsOnTransport(player.Object())) {
         CGGameUI::DisplayError(ERR_CLIENT_LOCKED_OUT);
         lua_pushboolean(L, 0);
         return 1;

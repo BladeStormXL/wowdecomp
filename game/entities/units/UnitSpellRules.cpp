@@ -446,7 +446,7 @@ uint8_t Units::GetActivePlayerFieldBytes0(Unit unit) {
         return CGPlayerLocalData::LOCAL_FLAG_NONE;
     }
 
-    return static_cast<CGPlayer_C*>(unit.Object())->PlayerData().m_playerLocalFlags;
+    return Player::From(unit).PlayerData().m_playerLocalFlags;
 }
 
 bool Units::GetSpellRequiredLevel(Unit unit, int32_t spellId, int32_t* level) {
@@ -477,6 +477,10 @@ bool Units::GetSpellRequiredLevel(Unit unit, int32_t spellId, int32_t* level) {
 
     *level = spell.m_spellLevel;
     return true;
+}
+
+bool Units::IsInFlyableZone(Unit unit, int32_t checkContinent) {
+    return IsInFlyableArea() && (!(unit->m_obj->m_type & TYPE_PLAYER) || !checkContinent || CGGameUI::m_iCurrentMapID != MAP_NORTHREND || HasSpell(SPELL_ID_COLD_WEATHER_FLYING));
 }
 
 bool Units::CheckAndReportSpellInhibitFlags(Unit unit, PendingSpellCast* cast, const SpellRec* spell, Item item) {
@@ -607,7 +611,7 @@ bool Units::CheckAndReportSpellInhibitFlags(Unit unit, PendingSpellCast* cast, c
     int32_t reason;
 
     if (unit.Fields().unitFieldHealth > 0) {
-        if ((unit->m_obj->m_type & TYPE_PLAYER) && (static_cast<CGPlayer_C*>(unit.Object())->PlayerData().m_playerLocalFlags & CGPlayerLocalData::LOCAL_FLAG_UNKNOWN_2)) {
+        if ((unit->m_obj->m_type & TYPE_PLAYER) && (Player::From(unit).PlayerData().m_playerLocalFlags & CGPlayerLocalData::LOCAL_FLAG_UNKNOWN_2)) {
             Spell_C_SpellFailed(cast, spell, SPELL_FAILED_SPELL_IN_PROGRESS, -1, -1, false);
             return false;
         }
@@ -805,7 +809,7 @@ bool Units::CheckAndReportSpellInhibitFlags(Unit unit, PendingSpellCast* cast, c
         }
     }
 
-    if ((spell->m_attributesExD & SPELL_ATTR4::SPELL_ATTR4_ONLY_FLYING_AREAS) && !static_cast<CGPlayer_C*>(unit.Object())->IsInFlyableZone(!(spell->m_attributesExG & SPELL_ATTR7::SPELL_ATTR7_IGNORES_COLD_WEATHER_FLYING_REQUIREMENT))) {
+    if ((spell->m_attributesExD & SPELL_ATTR4::SPELL_ATTR4_ONLY_FLYING_AREAS) && !Units::IsInFlyableZone(unit, !(spell->m_attributesExG & SPELL_ATTR7::SPELL_ATTR7_IGNORES_COLD_WEATHER_FLYING_REQUIREMENT))) {
         Spell_C_SpellFailed(cast, spell, SPELL_FAILED_NOT_HERE, -1, -1, false);
         return false;
     }
@@ -945,7 +949,7 @@ int32_t Units::GetAbilitySkillLine(Unit unit, int32_t spellId) {
 }
 
 bool Units::CheckSelfResurrect(Unit unit) {
-    CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
+    Player player = ClntObjMgrGetActivePlayerObj();
 
     if (!player || !Units::HasAuraEffect(unit, SPELL_AURA_PREVENT_RESURRECTION)) {
         return true;
@@ -953,7 +957,7 @@ bool Units::CheckSelfResurrect(Unit unit) {
 
     SpellRec spell;
 
-    if (g_spellDB.GetRecord(player->PlayerData().m_playerSelfResSpell, &spell) && (spell.m_attributesExG & SPELL_ATTR7::SPELL_ATTR7_BYPASS_NO_RESURRECT_AURA)) {
+    if (g_spellDB.GetRecord(player.PlayerData().m_playerSelfResSpell, &spell) && (spell.m_attributesExG & SPELL_ATTR7::SPELL_ATTR7_BYPASS_NO_RESURRECT_AURA)) {
         return true;
     }
 

@@ -7,7 +7,7 @@
 #include "game/ui/model-frames/CharacterModelBase.h"
 
 class CSimpleFrame;
-class CGPlayer_C;
+class Player;
 struct lua_State;
 
 class CGTabardModelFrame : public CGCharacterModelBase {
@@ -20,7 +20,7 @@ class CGTabardModelFrame : public CGCharacterModelBase {
 
     void Save();
     void CycleVariation(uint32_t index, int32_t delta);
-    void InitializeTabardColors(CGPlayer_C* player);
+    void InitializeTabardColors(Player player);
 
     ~CGTabardModelFrame() override;
     int32_t GetScriptMetaTable() override;

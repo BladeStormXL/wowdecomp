@@ -251,7 +251,7 @@ void Units::HandlePendingTrackEvents(Unit unit) {
 
     if (Units::s_pendingAttackTarget) {
         if (ClntObjMgrObjectPtr(Units::s_pendingAttackTarget, TYPE_UNIT, __FILE__, __LINE__) && Units::IsActivePlayer(unit)) {
-            static_cast<CGPlayer_C*>(unit.Object())->CombatModeEnter(Units::s_pendingAttackTarget, 0, 0);
+            Players::CombatModeEnter(Player::From(unit), Units::s_pendingAttackTarget, 0, 0);
         }
 
         Units::s_pendingAttackTarget = WOWGUID();
@@ -259,7 +259,7 @@ void Units::HandlePendingTrackEvents(Unit unit) {
         Unit other = Unit::Find(Units::s_pendingLootTarget);
 
         if (other && Units::IsActivePlayer(unit)) {
-            static_cast<CGPlayer_C*>(unit.Object())->LootUnit(other, false);
+            Players::LootUnit(Player::From(unit), other, false);
         }
 
         Units::s_pendingLootTarget = WOWGUID();
@@ -274,7 +274,7 @@ void Units::HandlePendingTrackEvents(Unit unit) {
         CGObject_C* body = ClntObjMgrObjectPtr(Units::s_pendingSkinTarget, TYPE_OBJECT, __FILE__, __LINE__);
 
         if (body && Units::IsActivePlayer(unit)) {
-            static_cast<CGPlayer_C*>(unit.Object())->HandleSkinning(body, false, false);
+            Players::HandleSkinning(Player::From(unit), body, false, false);
         }
 
         Units::s_pendingSkinTarget = WOWGUID();
@@ -282,7 +282,7 @@ void Units::HandlePendingTrackEvents(Unit unit) {
         Unit other = Unit::Find(Units::s_pendingInteractTarget);
 
         if (other && Units::IsActivePlayer(unit)) {
-            static_cast<CGPlayer_C*>(unit.Object())->HandleOnRightClick(other, false);
+            Players::HandleOnRightClick(Player::From(unit), other, false);
         }
 
         Units::s_pendingInteractTarget = WOWGUID();
@@ -409,8 +409,8 @@ bool Units::GetInteractDistanceOfAction(Unit unit, int32_t action, const WOWGUID
     return true;
 }
 
-bool CGPlayer_C::ClickToMove(int32_t type, const WOWGUID* guid, const C3Vector* position, float facing) {
-    if (this->m_obj->m_guid == Units::s_activeMover && Units::s_trackingType != TRACKTYPE_NONE) {
+bool Units::ClickToMove(Unit unit, int32_t type, const WOWGUID* guid, const C3Vector* position, float facing) {
+    if (unit->m_obj->m_guid == Units::s_activeMover && Units::s_trackingType != TRACKTYPE_NONE) {
         if (Units::s_trackingType == TRACKTYPE_FOLLOW) {
             FrameScript_SignalEvent(SCRIPT_EVENT_AUTOFOLLOW_END, nullptr);
         }
@@ -423,33 +423,33 @@ bool CGPlayer_C::ClickToMove(int32_t type, const WOWGUID* guid, const C3Vector* 
         Units::s_trackingType = TRACKTYPE_NONE;
     }
 
-    if (!Units::CanMoveTo(this, type, *position)) {
+    if (!Units::CanMoveTo(unit, type, *position)) {
         return false;
     }
 
     STORM_ASSERT((type >= 0) && (type < TRACKTYPE_NUMTRACKTYPES));
 
-    if (!Units::GetInteractDistanceOfAction(this, type, *guid, &s_trackingInteractDistanceSq)) {
+    if (!Units::GetInteractDistanceOfAction(unit, type, *guid, &s_trackingInteractDistanceSq)) {
         return false;
     }
 
     Units::s_trackingType = type;
     s_trackingLastTime = OsGetAsyncTimeMs();
-    s_trackingStartPosition = this->State().m_movement->GetPosition(this->GetPosition());
+    s_trackingStartPosition = unit.State().m_movement->GetPosition(unit->GetPosition());
     Units::s_trackingDirection = facing;
     Units::s_trackingGUID = *guid;
     Units::s_trackingPosition = *position;
-    s_trackingTurnRate = (this->State().m_movement->m_moveFlags2 & MOVEFLAG2_FULL_SPEED_TURNING) ? this->State().m_movement->m_turnRate : PI;
+    s_trackingTurnRate = (unit.State().m_movement->m_moveFlags2 & MOVEFLAG2_FULL_SPEED_TURNING) ? unit.State().m_movement->m_turnRate : PI;
     Units::s_trackingStuckCount = 0;
     s_trackingInteractDistance = CMath::sqrt_(s_trackingInteractDistanceSq);
     Units::s_unknown_CA11D0 = 0.0f;
 
     if (0.0f == Units::s_forcedRunSpeed) {
-        Units::s_forcedRunSpeed = this->State().m_movement->m_runSpeed;
+        Units::s_forcedRunSpeed = unit.State().m_movement->m_runSpeed;
     }
 
-    if ((Units::GetClientStandState(this) != UNIT_STANDING) && (this->m_obj->m_type & TYPE_PLAYER)) {
-        this->ChangeStandState(UNIT_STANDING);
+    if ((Units::GetClientStandState(unit) != UNIT_STANDING) && (unit->m_obj->m_type & TYPE_PLAYER)) {
+        Players::ChangeStandState(Player::From(unit), UNIT_STANDING);
     }
 
     return true;
@@ -572,7 +572,7 @@ bool Units::SetTrackingTarget(Unit unit, const WOWGUID& target, int32_t type) {
 
     C3Vector position = object->GetPosition();
 
-    if (!static_cast<CGPlayer_C*>(unit.Object())->ClickToMove(type, &target, &position, 0.0f)) {
+    if (!Units::ClickToMove(unit, type, &target, &position, 0.0f)) {
         return false;
     }
 
@@ -583,27 +583,27 @@ bool Units::SetTrackingTarget(Unit unit, const WOWGUID& target, int32_t type) {
     return true;
 }
 
-bool CGPlayer_C::CTMFace(float facing) {
-    if (!Units::CanAutoInteract(this)) {
+bool Units::CTMFace(Unit unit, float facing) {
+    if (!Units::CanAutoInteract(unit)) {
         return false;
     }
 
     C3Vector position = C3Vector();
     WOWGUID guid = WOWGUID();
-    return this->ClickToMove(TRACKTYPE_FACE, &guid, &position, facing);
+    return Units::ClickToMove(unit, TRACKTYPE_FACE, &guid, &position, facing);
 }
 
-bool CGPlayer_C::CTMClickTerrain(const C3Vector& position) {
-    if (!Units::CanAutoInteract(this)) {
+bool Units::CTMClickTerrain(Unit unit, const C3Vector& position) {
+    if (!Units::CanAutoInteract(unit)) {
         return false;
     }
 
     WOWGUID guid = WOWGUID();
-    return this->ClickToMove(TRACKTYPE_MOVE, &guid, &position, 0.0f);
+    return Units::ClickToMove(unit, TRACKTYPE_MOVE, &guid, &position, 0.0f);
 }
 
-bool CGPlayer_C::CTMInteractGO(const WOWGUID& guid, float range) {
-    if (!Units::CanAutoInteract(this)) {
+bool Units::CTMInteractGO(Unit unit, const WOWGUID& guid, float range) {
+    if (!Units::CanAutoInteract(unit)) {
         return false;
     }
 
@@ -615,7 +615,7 @@ bool CGPlayer_C::CTMInteractGO(const WOWGUID& guid, float range) {
 
     C3Vector position = object->GetPosition();
 
-    if (!this->ClickToMove(TRACKTYPE_USE_OBJECT, &guid, &position, 0.0f)) {
+    if (!Units::ClickToMove(unit, TRACKTYPE_USE_OBJECT, &guid, &position, 0.0f)) {
         return false;
     }
 
@@ -641,26 +641,26 @@ void Units::TrackingSetPitch(Unit unit, uint32_t time, float pitch) {
     }
 }
 
-bool CGPlayer_C::CTMAttackUnit(Unit unit) {
+bool Units::CTMAttackUnit(Unit unit, Unit other) {
     int32_t modalSpell = 0;
-    float range = unit.Fields().unitFieldCombatreach + this->Fields().unitFieldCombatreach + MELEE_COMBAT_REACH_OFFSET;
+    float range = other.Fields().unitFieldCombatreach + unit.Fields().unitFieldCombatreach + MELEE_COMBAT_REACH_OFFSET;
 
     if (range < MELEE_RANGE_MIN) {
         range = MELEE_RANGE_MIN;
     }
 
-    C3Vector target = unit->GetPosition();
-    C3Vector position = this->GetPosition();
+    C3Vector target = other->GetPosition();
+    C3Vector position = unit->GetPosition();
     float dz = position.z - target.z;
     float dy = position.y - target.y;
     float dx = position.x - target.x;
 
     if (range * range > dx * dx + (dy * dy + dz * dz)) {
-        C3Vector current = this->GetPosition();
-        return this->CTMFace(CalculateFacingTo(&current, &target));
+        C3Vector current = unit->GetPosition();
+        return Units::CTMFace(unit, CalculateFacingTo(&current, &target));
     }
 
-    if (this->Fields().unitFieldHealth <= 0 || this->m_obj->m_guid != Units::s_activeMover || !g_cvAutoInteract->m_intValue) {
+    if (unit.Fields().unitFieldHealth <= 0 || unit->m_obj->m_guid != Units::s_activeMover || !g_cvAutoInteract->m_intValue) {
         return false;
     }
 
@@ -678,12 +678,12 @@ bool CGPlayer_C::CTMAttackUnit(Unit unit) {
         target.z = -((plane.n.y * target.y + plane.n.x * target.x + plane.d) / plane.n.z);
     }
 
-    if (Units::IsActivePlayer(this)) {
+    if (Units::IsActivePlayer(unit)) {
         modalSpell = GetModalNextSpell();
     }
 
-    WOWGUID guid = unit->m_obj->m_guid;
-    return this->ClickToMove(modalSpell != 0 ? TRACKTYPE_RANGED_ATTACK : TRACKTYPE_ATTACK, &guid, &target, 0.0f);
+    WOWGUID guid = other->m_obj->m_guid;
+    return Units::ClickToMove(unit, modalSpell != 0 ? TRACKTYPE_RANGED_ATTACK : TRACKTYPE_ATTACK, &guid, &target, 0.0f);
 }
 
 void Units::SetTrackingDirection(Unit unit, const C3Vector& direction) {
@@ -728,7 +728,7 @@ void Units::SetTrackingDirection(Unit unit, const C3Vector& direction) {
     float facing = CalculateFacingTo(&position, &target);
     C3Vector zero = C3Vector();
     WOWGUID guid = WOWGUID();
-    static_cast<CGPlayer_C*>(unit.Object())->ClickToMove(TRACKTYPE_MOVE_DIRECTION, &guid, &zero, facing);
+    Units::ClickToMove(unit, TRACKTYPE_MOVE_DIRECTION, &guid, &zero, facing);
 }
 
 bool Units::HandleTrackingPitch(Unit unit, float targetZ, float z, float pitch, float maxStep, uint32_t time, bool* overshoot) {

@@ -1005,12 +1005,12 @@ int32_t STORMAPI WowLogHeader(char* buffer, uint32_t bufferchars) {
     if (ClntObjMgrIsValid(0)) {
         CGObject_C* player = ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__);
 
-        if (player && SMemIsValidPointer(player, sizeof(CGPlayer_C), 0)) {
+        if (player && SMemIsValidPointer(player, sizeof(CGObject_C), 0)) {
             LogRealmInfo(buffer, bufferchars);
             LogZoneInfo(player, buffer, bufferchars);
             LogObjectInfo(player, "Local Player", buffer, bufferchars);
 
-            CGObject_C* object = ClntObjMgrObjectPtr(static_cast<CGPlayer_C*>(player)->State().m_fight.m_combat.m_attacking, TYPE_OBJECT, __FILE__, __LINE__);
+            CGObject_C* object = ClntObjMgrObjectPtr(Player::From(player).State().m_fight.m_combat.m_attacking, TYPE_OBJECT, __FILE__, __LINE__);
 
             if (object) {
                 LogObjectInfo(object, "Attacking Target", buffer, bufferchars);
@@ -1130,7 +1130,7 @@ void ClientInitializeGame(uint32_t mapId, C3Vector position) {
     Units::Initialize();
     GameObjects::Initialize();
     PlayerClientInitialize();
-    CGPlayer_C::Initialize();
+    Players::Initialize();
     Items::Initialize();
     Corpses::Initialize();
     FriendList::Initialize();
@@ -1413,7 +1413,7 @@ void ClientDestroyGame(int32_t charSelect, int32_t resumeGlue, int32_t loginErro
     FriendList::Destroy();
     AreaListShutdown();
     Items::Shutdown();
-    CGPlayer_C::Shutdown();
+    Players::Shutdown();
     PlayerClientShutdown();
     LootDestroy();
     SpellTableDestroy();
@@ -1837,9 +1837,9 @@ int32_t STORMAPI SendErrorLog(uint32_t errorcode, const char* description, const
 }
 
 static void ClientBeginTaxiBenchmarkMode() {
-    CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
+    Player player = ClntObjMgrGetActivePlayerObj();
 
-    if (!player || !(player->PlayerData().playerFlags & PLAYER_FLAGS::PLAYER_FLAG_TAXI_BENCHMARK)) {
+    if (!player || !(player.PlayerData().playerFlags & PLAYER_FLAGS::PLAYER_FLAG_TAXI_BENCHMARK)) {
         return;
     }
 
@@ -1864,7 +1864,7 @@ static void ClientEndTaxiBenchmarkMode(BOOL silent) {
         return;
     }
 
-    CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
+    Player player = ClntObjMgrGetActivePlayerObj();
 
     if (!player || Units::IsDeadOrGhost(player)) {
         return;
@@ -1881,17 +1881,17 @@ static void ClientEndTaxiBenchmarkMode(BOOL silent) {
 }
 
 void ClientUpdateTaxiBenchmarkMode() {
-    CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
+    Player player = ClntObjMgrGetActivePlayerObj();
 
     if (!player) {
         return;
     }
 
     if (s_clientTaxiBenchIsOnTaxi) {
-        if (!(player->Fields().unitFieldFlags & UNIT_FLAGS::UNIT_FLAG_ON_TAXI) || !(player->PlayerData().playerFlags & PLAYER_FLAGS::PLAYER_FLAG_TAXI_BENCHMARK)) {
+        if (!(player.Fields().unitFieldFlags & UNIT_FLAGS::UNIT_FLAG_ON_TAXI) || !(player.PlayerData().playerFlags & PLAYER_FLAGS::PLAYER_FLAG_TAXI_BENCHMARK)) {
             ClientEndTaxiBenchmarkMode(0);
         }
-    } else if ((player->Fields().unitFieldFlags & UNIT_FLAGS::UNIT_FLAG_ON_TAXI) && (player->PlayerData().playerFlags & PLAYER_FLAGS::PLAYER_FLAG_TAXI_BENCHMARK)) {
+    } else if ((player.Fields().unitFieldFlags & UNIT_FLAGS::UNIT_FLAG_ON_TAXI) && (player.PlayerData().playerFlags & PLAYER_FLAGS::PLAYER_FLAG_TAXI_BENCHMARK)) {
         ClientBeginTaxiBenchmarkMode();
     }
 
@@ -1989,10 +1989,10 @@ int32_t Packet_SMSG_PLAYED_TIME(void* param, NETMESSAGE msgId, uint32_t time, CD
     WOWGUID guid = ClntObjMgrGetActivePlayer();
 
     if (guid) {
-        CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(guid, TYPE_PLAYER, __FILE__, __LINE__));
+        Player player = Player::Find(guid);
 
         if (player) {
-            player->SetPlayedTime(total);
+            Players::SetPlayedTime(player, total);
         }
     }
 

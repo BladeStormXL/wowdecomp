@@ -73,7 +73,7 @@ static int32_t _OkToQueryLiquidSounds() {
         return 0;
     }
 
-    CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
+    Player player = ClntObjMgrGetActivePlayerObj();
 
     if (!player || !player->m_worldObject) {
         return 0;
@@ -98,7 +98,7 @@ int32_t SI2::HandleWaterSounds(const void* data, void* param) {
         return 1;
     }
 
-    CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
+    Player player = ClntObjMgrGetActivePlayerObj();
 
     if (!player || !player->m_worldObject || !_OkToQueryLiquidSounds()) {
         return 1;

@@ -67,18 +67,18 @@ void CGGuildRegistrar::BuyGuildCharter(const char* name) {
         return;
     }
 
-    CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
+    Player player = ClntObjMgrGetActivePlayerObj();
 
     if (!player) {
         return;
     }
 
-    if (player->PlayerData().playerGuildid) {
+    if (player.PlayerData().playerGuildid) {
         CGGameUI::DisplayError(ERR_ALREADY_IN_GUILD);
         return;
     }
 
-    if (player->GetCoinage() < CGGuildRegistrar::m_petition.m_cost) {
+    if (Players::GetCoinage(player) < CGGuildRegistrar::m_petition.m_cost) {
         CGGameUI::DisplayError(ERR_NOT_ENOUGH_MONEY);
         return;
     }
@@ -88,7 +88,7 @@ void CGGuildRegistrar::BuyGuildCharter(const char* name) {
     CGPetition* petition = reinterpret_cast<CGPetition*>(buffer);
     SStrCopy(petition->m_title, name, sizeof(petition->m_title));
     petition->m_muid = CGGuildRegistrar::m_petition.m_index;
-    CGPlayer_C::BuyPetition(CGGuildRegistrar::m_registrar, petition);
+    Players::BuyPetition(CGGuildRegistrar::m_registrar, petition);
 }
 
 static int32_t Script_GetGuildCharterCost(lua_State* L) {
@@ -127,21 +127,21 @@ static int32_t Script_BuyGuildCharter(lua_State* L) {
 }
 
 static int32_t Script_TurnInGuildCharter(lua_State* L) {
-    CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
+    Player player = ClntObjMgrGetActivePlayerObj();
 
     if (player) {
-        player->TurnInGuildCharter();
+        Players::TurnInGuildCharter(player);
     }
 
     return 0;
 }
 
 static int32_t Script_GetTabardInfo(lua_State* L) {
-    CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
+    Player player = ClntObjMgrGetActivePlayerObj();
 
     if (player) {
         WOWGUID registrar = CGGuildRegistrar::m_registrar;
-        player->TalkToTabardVendor(registrar);
+        Players::TalkToTabardVendor(player, registrar);
     }
 
     if (CGGuildRegistrar::m_registrar) {

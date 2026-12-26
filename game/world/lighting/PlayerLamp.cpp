@@ -18,7 +18,7 @@ float s_facing = 0.0f;
 
 /// The feet of the character and the way the lamp is held.
 bool FindBearer(C3Vector& feet, float& facing) {
-    const CGPlayer_C* const player = ClntObjMgrGetActivePlayerObj();
+    Player const player = ClntObjMgrGetActivePlayerObj();
 
     if (player) {
         feet = player->GetPosition();

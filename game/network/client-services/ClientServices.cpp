@@ -654,17 +654,17 @@ int32_t SendBugOpcode(uint32_t suggestion, const char* text) {
         SStrPack(info, line, sizeof(info));
 
         if (ClientServices::Connection() && ClientServices::Connection()->m_inGame) {
-            CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
+            Player player = ClntObjMgrGetActivePlayerObj();
 
             if (player) {
-                CGUnitData* unit = &player->Fields();
+                CGUnitData* unit = &player.Fields();
                 ChrRacesRec* race = g_chrRacesDB.GetRecord(unit->raceID);
                 ChrClassesRec* playerClass = g_chrClassesDB.GetRecord(unit->classId);
                 const char* className = playerClass ? playerClass->m_name_lang : "Unknown";
                 const char* raceName = race ? race->m_name_lang : "Unknown";
-                SStrPrintf(line, sizeof(line), "Character:\t%s (level %i %s %s %s)\n", Units::GetUnitName(player, nullptr, 1), player->Fields().unitFieldLevel, raceName, s_sexNames[player->Fields().sex], className);
+                SStrPrintf(line, sizeof(line), "Character:\t%s (level %i %s %s %s)\n", Units::GetUnitName(player, nullptr, 1), player.Fields().unitFieldLevel, raceName, s_sexNames[player.Fields().sex], className);
                 SStrPack(info, line, sizeof(info));
-                int32_t mapId = CGPlayer_C::GetNewContinentID();
+                int32_t mapId = Players::GetNewContinentID();
                 MapRec* map = g_mapDB.GetRecord(mapId);
 
                 if (map) {

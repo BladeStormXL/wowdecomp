@@ -926,10 +926,10 @@ int32_t MACRONODE::FindSpellID() {
                 if (second.m_end == second.m_start) {
                     slot = first.ToNumber() - 1;
                     maxSlot = 22;
-                    CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
+                    Player player = ClntObjMgrGetActivePlayerObj();
 
                     if (player) {
-                        bag = &player->State().m_items.m_bag;
+                        bag = &player.State().m_items.m_bag;
                     }
                 } else {
                     int32_t bagIndex = first.ToNumber() - 1;
@@ -938,10 +938,10 @@ int32_t MACRONODE::FindSpellID() {
                     if (bagIndex == -1) {
                         slot += 23;
                         maxSlot = 38;
-                        CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
+                        Player player = ClntObjMgrGetActivePlayerObj();
 
                         if (player) {
-                            bag = &player->State().m_items.m_bag;
+                            bag = &player.State().m_items.m_bag;
                         }
                     } else if (static_cast<uint32_t>(bagIndex) <= 3) {
                         CGObject_C* container = ClntObjMgrObjectPtr(GetBagAtIndex(bagIndex), TYPE_CONTAINER, __FILE__, __LINE__);
@@ -1500,10 +1500,10 @@ static int32_t Script_GetMacroItem(lua_State* L) {
     }
 
     char name[1024];
-    CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
+    Player player = ClntObjMgrGetActivePlayerObj();
 
     if (player) {
-        Item item = player->State().m_items.m_bag.FindItemOfType(macro->itemID, BAG_SEARCH_NONE);
+        Item item = player.State().m_items.m_bag.FindItemOfType(macro->itemID, BAG_SEARCH_NONE);
 
         if (item) {
             lua_pushstring(L, Items::GetFullItemName(item, name, sizeof(name)));

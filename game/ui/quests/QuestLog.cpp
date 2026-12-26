@@ -105,13 +105,13 @@ void CGQuestLog::EnterWorld() {
 }
 
 int32_t CGQuestLog::GetQuestGreenRange() {
-    CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
+    Player player = ClntObjMgrGetActivePlayerObj();
 
     if (!player) {
         return 0;
     }
 
-    uint32_t index = static_cast<int32_t>(player->Fields().unitFieldLevel) / 5;
+    uint32_t index = static_cast<int32_t>(player.Fields().unitFieldLevel) / 5;
 
     if (index >= 20) {
         index = 19;
@@ -215,7 +215,7 @@ int32_t CGQuestLog::SetQuestExpired(uint32_t index) {
     CGQuestLog::m_quests[index].m_expired = 1;
 
     if (ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__)) {
-        CGPlayer_C::QueryQuestGiverStatusMultiple();
+        Players::QueryQuestGiverStatusMultiple();
     }
 
     return 1;
@@ -288,14 +288,14 @@ BOOL CGQuestLog::IsQuestCompleteEx(uint32_t index, BOOL requireObjectives) {
         return 0;
     }
 
-    CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
+    Player player = ClntObjMgrGetActivePlayerObj();
 
     if (!player) {
         return 0;
     }
 
     int32_t slot = CGQuestLog::m_quests[index].m_logSlot;
-    PlayerQuestLogEntry* entry = slot >= 0 && slot <= MAX_QUESTLOG_QUESTS ? &player->PlayerData().playerQuestLog[slot] : nullptr;
+    PlayerQuestLogEntry* entry = slot >= 0 && slot <= MAX_QUESTLOG_QUESTS ? &player.PlayerData().playerQuestLog[slot] : nullptr;
     WOWGUID none = { 0 };
     QuestCache* quest = g_questDBCache.GetRecord(CGQuestLog::m_quests[index].m_questId, none, QuestQueryCallback, nullptr, false);
 
@@ -339,7 +339,7 @@ BOOL CGQuestLog::IsQuestCompleteEx(uint32_t index, BOOL requireObjectives) {
         return 0;
     }
 
-    if (quest->m_rewardMoney < 0 && player->GetCoinage() < static_cast<uint32_t>(-quest->m_rewardMoney)) {
+    if (quest->m_rewardMoney < 0 && Players::GetCoinage(player) < static_cast<uint32_t>(-quest->m_rewardMoney)) {
         return 0;
     }
 
@@ -350,7 +350,7 @@ BOOL CGQuestLog::IsQuestCompleteEx(uint32_t index, BOOL requireObjectives) {
     }
 
     for (uint32_t i = 0; i < QUEST_COLLECT_ITEMS; i++) {
-        if (quest->m_collectItemId[i] && player->State().m_items.m_bag.GetItemTypeCount(quest->m_collectItemId[i], BAG_SEARCH_BANK) < static_cast<int32_t>(quest->m_collectItemCount[i])) {
+        if (quest->m_collectItemId[i] && player.State().m_items.m_bag.GetItemTypeCount(quest->m_collectItemId[i], BAG_SEARCH_BANK) < static_cast<int32_t>(quest->m_collectItemCount[i])) {
             return 0;
         }
     }
@@ -363,14 +363,14 @@ bool CGQuestLog::HasNoObjectives(uint32_t index) {
         return false;
     }
 
-    CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
+    Player player = ClntObjMgrGetActivePlayerObj();
 
     if (!player) {
         return false;
     }
 
     int32_t slot = CGQuestLog::m_quests[index].m_logSlot;
-    PlayerQuestLogEntry* entry = static_cast<uint32_t>(slot) <= MAX_QUESTLOG_QUESTS ? &player->PlayerData().playerQuestLog[slot] : nullptr;
+    PlayerQuestLogEntry* entry = static_cast<uint32_t>(slot) <= MAX_QUESTLOG_QUESTS ? &player.PlayerData().playerQuestLog[slot] : nullptr;
     WOWGUID none = { 0 };
     QuestCache* quest = g_questDBCache.GetRecord(CGQuestLog::m_quests[index].m_questId, none, QuestQueryCallback, nullptr, false);
 
@@ -415,7 +415,7 @@ void CGQuestLog::AbandonSelectedQuest() {
 
     for (int32_t i = 0; i < MAX_QUESTLOG_ENTRIES; i++) {
         if (!CGQuestLog::m_quests[i].m_isHeader && CGQuestLog::m_quests[i].m_questId == CGQuestLog::m_abandonQuest) {
-            CGPlayer_C::QuestLogRemoveQuest(static_cast<uint8_t>(CGQuestLog::m_quests[i].m_logSlot));
+            Players::QuestLogRemoveQuest(static_cast<uint8_t>(CGQuestLog::m_quests[i].m_logSlot));
             return;
         }
     }
@@ -460,7 +460,7 @@ int32_t GetNumQuestLeaderBoards(int32_t questId, void (*callback)(int32_t id, co
 }
 
 int32_t CountQuestItemDropsNeeded(int32_t questId, void (*callback)(int32_t id, const WOWGUID& guid, void* param, bool success), void* param) {
-    CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
+    Player player = ClntObjMgrGetActivePlayerObj();
 
     if (!player) {
         return 0;
@@ -474,7 +474,7 @@ int32_t CountQuestItemDropsNeeded(int32_t questId, void (*callback)(int32_t id, 
         for (uint32_t i = 0; i < QUEST_INTERMEDIATE_ITEMS; i++) {
             int32_t itemId = quest->m_intermediateItemId[i];
 
-            if (itemId > 0 && (static_cast<uint32_t>(itemId) != quest->m_startingItemId || static_cast<int32_t>(quest->m_intermediateItemCount[i]) > 1) && !player->State().m_items.m_bag.GetItemTypeCount(itemId, BAG_SEARCH_BANK)) {
+            if (itemId > 0 && (static_cast<uint32_t>(itemId) != quest->m_startingItemId || static_cast<int32_t>(quest->m_intermediateItemCount[i]) > 1) && !player.State().m_items.m_bag.GetItemTypeCount(itemId, BAG_SEARCH_BANK)) {
                 count++;
             }
         }
@@ -826,15 +826,15 @@ static int32_t QSortQuestLogEntries(const void* a, const void* b) {
 
     int32_t levelA = questA->m_level;
     int32_t levelB = questB->m_level;
-    CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
+    Player player = ClntObjMgrGetActivePlayerObj();
 
     if (player) {
         if (levelA == -1) {
-            levelA = player->Fields().unitFieldLevel;
+            levelA = player.Fields().unitFieldLevel;
         }
 
         if (levelB == -1) {
-            levelB = player->Fields().unitFieldLevel;
+            levelB = player.Fields().unitFieldLevel;
         }
     }
 
@@ -895,10 +895,10 @@ int32_t GetQuestLevel(int32_t questId) {
         return 0;
     }
 
-    CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
+    Player player = ClntObjMgrGetActivePlayerObj();
 
     if (player && quest->m_level == 0xFFFFFFFF) {
-        return player->Fields().unitFieldLevel;
+        return player.Fields().unitFieldLevel;
     }
 
     return quest->m_level;
@@ -916,13 +916,13 @@ Item CGQuestLog::GetQuestSpecialItem(uint32_t index) {
         return nullptr;
     }
 
-    CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
+    Player player = ClntObjMgrGetActivePlayerObj();
 
     if (!player) {
         return nullptr;
     }
 
-    CGBag_C* bag = &player->State().m_items.m_bag;
+    CGBag_C* bag = &player.State().m_items.m_bag;
     Item item = bag->FindItemOfType(quest->m_startingItemId, BAG_SEARCH_NONE);
 
     if (item && Items::CanBeUsed(item)) {
@@ -972,7 +972,7 @@ void CGQuestLog::Update(BOOL rebuild) {
         return;
     }
 
-    CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
+    Player player = ClntObjMgrGetActivePlayerObj();
 
     if (!player) {
         return;
@@ -1000,7 +1000,7 @@ void CGQuestLog::Update(BOOL rebuild) {
     int32_t timeOffset = CGQuestLog::m_timeOffset;
 
     for (uint32_t slot = 0; slot < MAX_QUESTLOG_QUESTS; slot++) {
-        PlayerQuestLogEntry* entry = slot > MAX_QUESTLOG_QUESTS ? nullptr : &player->PlayerData().playerQuestLog[slot];
+        PlayerQuestLogEntry* entry = slot > MAX_QUESTLOG_QUESTS ? nullptr : &player.PlayerData().playerQuestLog[slot];
         int32_t questId = entry->m_questId;
 
         if (questId <= 0) {
@@ -1213,14 +1213,14 @@ int32_t CalculateExperience(int32_t questId, int32_t level) {
 }
 
 BOOL CGQuestLog::IsOnQuest(int32_t questId) {
-    CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
+    Player player = ClntObjMgrGetActivePlayerObj();
 
     if (!player || (player->m_modelFlags & OBJECT_MODEL_FLAGS::OBJECT_MODEL_FLAG_DISABLED)) {
         return 0;
     }
 
     for (uint32_t slot = 0; slot < MAX_QUESTLOG_QUESTS; slot++) {
-        PlayerQuestLogEntry* entry = slot > MAX_QUESTLOG_QUESTS ? nullptr : &player->PlayerData().playerQuestLog[slot];
+        PlayerQuestLogEntry* entry = slot > MAX_QUESTLOG_QUESTS ? nullptr : &player.PlayerData().playerQuestLog[slot];
 
         if (entry && entry->m_questId && static_cast<int32_t>(entry->m_questId) == questId) {
             return 1;
@@ -1241,7 +1241,7 @@ int32_t CGQuestLog::GetQuestLeaderBoardByID(int32_t questId, QuestLogLeaderBoard
     params->m_type[0] = 0;
     params->m_complete = 0;
     int32_t showProgress = params->m_showProgress;
-    CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
+    Player player = ClntObjMgrGetActivePlayerObj();
 
     if (!player) {
         return 0;
@@ -1271,7 +1271,7 @@ int32_t CGQuestLog::GetQuestLeaderBoardByID(int32_t questId, QuestLogLeaderBoard
 
     WOWGUID none = { 0 };
     QuestCache* quest = g_questDBCache.GetRecord(questId, none, params->m_questCallback, params->m_param, false);
-    PlayerQuestLogEntry* entry = static_cast<uint32_t>(slot) > MAX_QUESTLOG_QUESTS ? nullptr : &player->PlayerData().playerQuestLog[slot];
+    PlayerQuestLogEntry* entry = static_cast<uint32_t>(slot) > MAX_QUESTLOG_QUESTS ? nullptr : &player.PlayerData().playerQuestLog[slot];
 
     if (!quest || (params->m_requireLogEntry && !entry)) {
         return 0;
@@ -1374,8 +1374,8 @@ int32_t CGQuestLog::GetQuestLeaderBoardByID(int32_t questId, QuestLogLeaderBoard
         if (showProgress) {
             int32_t have = required;
 
-            if (player->State().m_items.m_bag.GetItemTypeCount(itemId, BAG_SEARCH_BANK) < required) {
-                have = player->State().m_items.m_bag.GetItemTypeCount(itemId, BAG_SEARCH_BANK);
+            if (player.State().m_items.m_bag.GetItemTypeCount(itemId, BAG_SEARCH_BANK) < required) {
+                have = player.State().m_items.m_bag.GetItemTypeCount(itemId, BAG_SEARCH_BANK);
             }
 
             const char* format = FrameScript_GetFormat("QUEST_ITEMS_NEEDED", -1, GENDER_NOT_APPLICABLE);
@@ -1409,7 +1409,7 @@ int32_t CGQuestLog::GetQuestLeaderBoardByID(int32_t questId, QuestLogLeaderBoard
 
             ItemStats_C* item = g_itemDBCache.GetRecord(itemId, none, params->m_itemCallback, params->m_param, false);
             uint32_t plural = FrameScript_GetPluralIndex(1);
-            int32_t have = player->State().m_items.m_bag.GetItemTypeCount(itemId, BAG_SEARCH_BANK);
+            int32_t have = player.State().m_items.m_bag.GetItemTypeCount(itemId, BAG_SEARCH_BANK);
             const char* format = FrameScript_GetFormat("QUEST_INTERMEDIATE_ITEMS_NEEDED", -1, GENDER_NOT_APPLICABLE);
             const char* name;
 
@@ -1510,7 +1510,7 @@ int32_t CGQuestLog::GetQuestLogItemDropByID(int32_t questId, QuestLogLeaderBoard
     char* type = params->m_type;
     params->m_type[0] = 0;
     params->m_complete = 0;
-    CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
+    Player player = ClntObjMgrGetActivePlayerObj();
 
     if (!player) {
         return 0;
@@ -1540,7 +1540,7 @@ int32_t CGQuestLog::GetQuestLogItemDropByID(int32_t questId, QuestLogLeaderBoard
 
     WOWGUID none = { 0 };
     QuestCache* quest = g_questDBCache.GetRecord(questId, none, params->m_questCallback, params->m_param, false);
-    PlayerQuestLogEntry* entry = static_cast<uint32_t>(slot) > MAX_QUESTLOG_QUESTS ? nullptr : &player->PlayerData().playerQuestLog[slot];
+    PlayerQuestLogEntry* entry = static_cast<uint32_t>(slot) > MAX_QUESTLOG_QUESTS ? nullptr : &player.PlayerData().playerQuestLog[slot];
 
     if (!quest || (params->m_requireLogEntry && !entry)) {
         return 0;
@@ -1570,8 +1570,8 @@ int32_t CGQuestLog::GetQuestLogItemDropByID(int32_t questId, QuestLogLeaderBoard
             int32_t required = quest->m_intermediateItemCount[i];
             int32_t count = required;
 
-            if (player->State().m_items.m_bag.GetItemTypeCount(quest->m_intermediateItemId[i], BAG_SEARCH_BANK) < required) {
-                count = player->State().m_items.m_bag.GetItemTypeCount(quest->m_intermediateItemId[i], BAG_SEARCH_BANK);
+            if (player.State().m_items.m_bag.GetItemTypeCount(quest->m_intermediateItemId[i], BAG_SEARCH_BANK) < required) {
+                count = player.State().m_items.m_bag.GetItemTypeCount(quest->m_intermediateItemId[i], BAG_SEARCH_BANK);
             }
 
             const char* format = FrameScript_GetFormat("QUEST_ITEMS_NEEDED", -1, GENDER_NOT_APPLICABLE);
@@ -1600,7 +1600,7 @@ int32_t CGQuestLog::GetQuestLeaderBoardForObject(int32_t questId, int32_t object
     char* type = params->m_type;
     params->m_type[0] = 0;
     params->m_complete = 0;
-    CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
+    Player player = ClntObjMgrGetActivePlayerObj();
 
     if (!player) {
         return 0;
@@ -1615,7 +1615,7 @@ int32_t CGQuestLog::GetQuestLeaderBoardForObject(int32_t questId, int32_t object
         uint32_t slot = CGQuestLog::m_quests[index].m_logSlot;
 
         if (slot <= MAX_QUESTLOG_QUESTS) {
-            entry = &player->PlayerData().playerQuestLog[slot];
+            entry = &player.PlayerData().playerQuestLog[slot];
         }
     }
 
@@ -1809,7 +1809,7 @@ void CGQuestLog::UpdateQuestItem(int32_t itemId) {
                 Script_SendUniqueSignal(SCRIPT_EVENT_QUEST_LOG_UPDATE);
 
                 if (ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__)) {
-                    CGPlayer_C::QueryQuestGiverStatusMultiple();
+                    Players::QueryQuestGiverStatusMultiple();
                 }
 
                 return;
@@ -1838,7 +1838,7 @@ int32_t CGQuestLog::SetQuestExpiredByID(int32_t questId) {
     CGQuestLog::m_quests[index].m_expired = 1;
 
     if (ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__)) {
-        CGPlayer_C::QueryQuestGiverStatusMultiple();
+        Players::QueryQuestGiverStatusMultiple();
     }
 
     return 1;
@@ -1852,7 +1852,7 @@ int32_t CGQuestLog::GetQuestPOILeaderBoardByID(int32_t questId, QuestLogLeaderBo
     params->m_text[0] = 0;
     params->m_type[0] = 0;
     params->m_complete = 0;
-    CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
+    Player player = ClntObjMgrGetActivePlayerObj();
 
     if (!player) {
         return 0;
@@ -1898,7 +1898,7 @@ int32_t CGQuestLog::GetQuestPOILeaderBoardByID(int32_t questId, QuestLogLeaderBo
     }
 
     int32_t slot = CGQuestLog::GetQuestLogSlot(logIndex);
-    PlayerQuestLogEntry* entry = player->GetQuestLogEntry(slot);
+    PlayerQuestLogEntry* entry = Players::GetQuestLogEntry(player, slot);
 
     if (!entry || !quest->m_endText[0]) {
         return 0;
@@ -1993,14 +1993,14 @@ uint32_t CGQuestLog::ComputeBlobQuestObjectives(int32_t questId) {
         return 0;
     }
 
-    CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
+    Player player = ClntObjMgrGetActivePlayerObj();
 
     if (!player) {
         return 0;
     }
 
     uint32_t slot = CGQuestLog::m_quests[index].m_logSlot;
-    PlayerQuestLogEntry* entry = slot <= MAX_QUESTLOG_QUESTS ? &player->PlayerData().playerQuestLog[slot] : nullptr;
+    PlayerQuestLogEntry* entry = slot <= MAX_QUESTLOG_QUESTS ? &player.PlayerData().playerQuestLog[slot] : nullptr;
     WOWGUID none = { 0 };
     QuestCache* quest = g_questDBCache.GetRecord(CGQuestLog::m_quests[index].m_questId, none, nullptr, nullptr, false);
 
@@ -2019,7 +2019,7 @@ uint32_t CGQuestLog::ComputeBlobQuestObjectives(int32_t questId) {
     }
 
     for (uint32_t i = 0; i < QUEST_COLLECT_ITEMS; i++) {
-        if (quest->m_collectItemId[i] && player->State().m_items.m_bag.GetItemTypeCount(quest->m_collectItemId[i], BAG_SEARCH_BANK) < static_cast<int32_t>(quest->m_collectItemCount[i])) {
+        if (quest->m_collectItemId[i] && player.State().m_items.m_bag.GetItemTypeCount(quest->m_collectItemId[i], BAG_SEARCH_BANK) < static_cast<int32_t>(quest->m_collectItemCount[i])) {
             result |= 1 << (i + QUEST_OBJECTIVES);
         }
     }
@@ -2027,7 +2027,7 @@ uint32_t CGQuestLog::ComputeBlobQuestObjectives(int32_t questId) {
     for (uint32_t i = 0; i < QUEST_INTERMEDIATE_ITEMS; i++) {
         uint32_t itemId = quest->m_intermediateItemId[i];
 
-        if (itemId && itemId != quest->m_startingItemId && !player->State().m_items.m_bag.GetItemTypeCount(itemId, BAG_SEARCH_BANK)) {
+        if (itemId && itemId != quest->m_startingItemId && !player.State().m_items.m_bag.GetItemTypeCount(itemId, BAG_SEARCH_BANK)) {
             result |= 1 << (i + QUEST_OBJECTIVES + QUEST_COLLECT_ITEMS);
         }
     }
@@ -2094,7 +2094,7 @@ void CGQuestLog::UpdatePOIIcons() {
         return;
     }
 
-    CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
+    Player player = ClntObjMgrGetActivePlayerObj();
 
     if (!player) {
         return;
@@ -2438,7 +2438,7 @@ int32_t CGQuestLog::GetQuestLeaderBoardForItem(int32_t questId, int32_t itemId, 
     char* type = params->m_type;
     params->m_type[0] = 0;
     params->m_complete = 0;
-    CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
+    Player player = ClntObjMgrGetActivePlayerObj();
 
     if (!player) {
         return 0;
@@ -2453,7 +2453,7 @@ int32_t CGQuestLog::GetQuestLeaderBoardForItem(int32_t questId, int32_t itemId, 
         uint32_t slot = CGQuestLog::m_quests[index].m_logSlot;
 
         if (slot <= MAX_QUESTLOG_QUESTS) {
-            entry = &player->PlayerData().playerQuestLog[slot];
+            entry = &player.PlayerData().playerQuestLog[slot];
         }
     }
 
@@ -2474,8 +2474,8 @@ int32_t CGQuestLog::GetQuestLeaderBoardForItem(int32_t questId, int32_t itemId, 
     int32_t required = quest->m_collectItemCount[i];
     int32_t have = required;
 
-    if (player->State().m_items.m_bag.GetItemTypeCount(quest->m_collectItemId[i], BAG_SEARCH_BANK) < required) {
-        have = player->State().m_items.m_bag.GetItemTypeCount(quest->m_collectItemId[i], BAG_SEARCH_BANK);
+    if (player.State().m_items.m_bag.GetItemTypeCount(quest->m_collectItemId[i], BAG_SEARCH_BANK) < required) {
+        have = player.State().m_items.m_bag.GetItemTypeCount(quest->m_collectItemId[i], BAG_SEARCH_BANK);
     }
 
     const char* format = FrameScript_GetFormat("QUEST_ITEMS_NEEDED", -1, GENDER_NOT_APPLICABLE);
@@ -2488,7 +2488,7 @@ int32_t CGQuestLog::GetQuestLeaderBoardForItem(int32_t questId, int32_t itemId, 
 }
 
 int32_t CGQuestLog::GetQuestWorldMapAreaID(int32_t questId, int32_t* floor) {
-    CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
+    Player player = ClntObjMgrGetActivePlayerObj();
 
     if (!player || questId <= 0) {
         return 0;
@@ -2641,7 +2641,7 @@ static int QSortQuestWatches(const void* a, const void* b) {
 }
 
 static float GetQuestPOIDistance(int32_t questId) {
-    CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
+    Player player = ClntObjMgrGetActivePlayerObj();
 
     if (!player) {
         return 0.0f;
@@ -2655,7 +2655,7 @@ static float GetQuestPOIDistance(int32_t questId) {
 
     float bestDistance = FLT_MAX;
     int32_t bestFloorDelta = 0x7FFFFFFF;
-    int32_t continent = CGPlayer_C::GetNewContinentID();
+    int32_t continent = Players::GetNewContinentID();
     int32_t dungeonMapId = CGWorldMap::m_currentOrphanZone != -1 ? CGWorldMap::m_currentDungeonMap : -1;
     DungeonMapRec* dungeonMap = g_dungeonMapDB.GetRecord(dungeonMapId);
     int32_t currentFloor = dungeonMap ? dungeonMap->m_floorIndex : 0;
@@ -2937,7 +2937,7 @@ static int32_t Script_GetQuestLogPushable(lua_State* L) {
 
 static int32_t Script_GetQuestTimers(lua_State* L) {
     int32_t count = 0;
-    CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
+    Player player = ClntObjMgrGetActivePlayerObj();
 
     if (!player) {
         return 0;
@@ -2962,7 +2962,7 @@ static int32_t Script_GetQuestTimers(lua_State* L) {
             continue;
         }
 
-        PlayerQuestLogEntry* entry = &player->PlayerData().playerQuestLog[slot];
+        PlayerQuestLogEntry* entry = &player.PlayerData().playerQuestLog[slot];
 
         if (!entry || !entry->m_time || (entry->m_state & QUEST_LOG_ENTRY_FAILED) || (i < CGQuestLog::m_numQuest && CGQuestLog::m_quests[i].m_expired)) {
             continue;
@@ -3193,7 +3193,7 @@ static int32_t Script_GetQuestLogCompletionText(lua_State* L) {
 }
 
 static int32_t Script_GetAbandonQuestItems(lua_State* L) {
-    CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
+    Player player = ClntObjMgrGetActivePlayerObj();
     uint32_t count = 0;
 
     if (!player) {
@@ -3212,7 +3212,7 @@ static int32_t Script_GetAbandonQuestItems(lua_State* L) {
     for (uint32_t i = 0; i < QUEST_COLLECT_ITEMS; i++) {
         int32_t itemId = abandon->m_collectItemId[i];
 
-        if (itemId > 0 && player->State().m_items.m_bag.GetItemTypeCount(itemId, BAG_SEARCH_BANK) > 0) {
+        if (itemId > 0 && player.State().m_items.m_bag.GetItemTypeCount(itemId, BAG_SEARCH_BANK) > 0) {
             ItemStats_C* stats = g_itemDBCache.GetRecord(itemId, none, nullptr, nullptr, false);
 
             if (stats && stats->m_bonding == ITEM_BINDING::ITEM_BINDING_QUEST) {
@@ -3230,7 +3230,7 @@ static int32_t Script_GetAbandonQuestItems(lua_State* L) {
 
     int32_t startingItem = abandon->m_startingItemId;
 
-    if (startingItem > 0 && player->State().m_items.m_bag.GetItemTypeCount(startingItem, BAG_SEARCH_BANK) > 0) {
+    if (startingItem > 0 && player.State().m_items.m_bag.GetItemTypeCount(startingItem, BAG_SEARCH_BANK) > 0) {
         ItemStats_C* stats = g_itemDBCache.GetRecord(startingItem, none, nullptr, nullptr, false);
 
         if (stats && stats->m_bonding == ITEM_BINDING::ITEM_BINDING_QUEST) {
@@ -3248,7 +3248,7 @@ static int32_t Script_GetAbandonQuestItems(lua_State* L) {
     for (uint32_t i = 0; i < QUEST_INTERMEDIATE_ITEMS; i++) {
         int32_t itemId = abandon->m_intermediateItemId[i];
 
-        if (itemId > 0 && player->State().m_items.m_bag.GetItemTypeCount(itemId, BAG_SEARCH_BANK) > 0) {
+        if (itemId > 0 && player.State().m_items.m_bag.GetItemTypeCount(itemId, BAG_SEARCH_BANK) > 0) {
             uint32_t j;
 
             for (j = 0; j < count && items[j] != itemId; j++) {
@@ -3398,10 +3398,10 @@ static int32_t Script_GetQuestLogRewardInfo(lua_State* L) {
     lua_pushnumber(L, quest->m_rewardItemCount[index]);
     lua_pushnumber(L, stats->m_inventoryType ? static_cast<int32_t>(stats->m_quality) : -1);
 
-    CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
+    Player player = ClntObjMgrGetActivePlayerObj();
     int32_t error;
 
-    if (!player || player->CanUseItem(stats, error)) {
+    if (!player || Players::CanUseItem(player, stats, error)) {
         lua_pushnumber(L, 1.0);
     } else {
         lua_pushnil(L);
@@ -3437,10 +3437,10 @@ static int32_t Script_GetQuestLogChoiceInfo(lua_State* L) {
     lua_pushnumber(L, quest->m_rewardChoiceItemCount[index]);
     lua_pushnumber(L, stats->m_inventoryType ? static_cast<int32_t>(stats->m_quality) : -1);
 
-    CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
+    Player player = ClntObjMgrGetActivePlayerObj();
     int32_t error;
 
-    if (!player || player->CanUseItem(stats, error)) {
+    if (!player || Players::CanUseItem(player, stats, error)) {
         lua_pushnumber(L, 1.0);
     } else {
         lua_pushnil(L);
@@ -3450,8 +3450,8 @@ static int32_t Script_GetQuestLogChoiceInfo(lua_State* L) {
 }
 
 static int32_t Script_GetQuestLogRewardMoney(lua_State* L) {
-    CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
-    bool maxLevel = player && static_cast<int32_t>(player->Fields().unitFieldLevel) >= static_cast<int32_t>(player->PlayerData().m_playerFieldMaxLevel);
+    Player player = ClntObjMgrGetActivePlayerObj();
+    bool maxLevel = player && static_cast<int32_t>(player.Fields().unitFieldLevel) >= static_cast<int32_t>(player.PlayerData().m_playerFieldMaxLevel);
     WOWGUID none = { 0 };
     QuestCache* quest = g_questDBCache.GetRecord(CGQuestLog::m_selectedQuest, none, nullptr, nullptr, false);
     int32_t money = 0;
@@ -3471,7 +3471,7 @@ static int32_t Script_GetQuestLogRewardMoney(lua_State* L) {
 }
 
 static int32_t Script_GetQuestLogRewardHonor(lua_State* L) {
-    CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
+    Player player = ClntObjMgrGetActivePlayerObj();
     int32_t honor = 0;
 
     if (player) {
@@ -3479,7 +3479,7 @@ static int32_t Script_GetQuestLogRewardHonor(lua_State* L) {
         QuestCache* quest = g_questDBCache.GetRecord(CGQuestLog::m_selectedQuest, none, nullptr, nullptr, false);
 
         if (quest && (static_cast<int32_t>(quest->m_rewardHonor) > 0 || quest->m_rewardHonorBonus > 0.0f)) {
-            float bonus = player->CalcRewardHonor(quest->m_rewardHonorBonus) * 0.1f;
+            float bonus = Players::CalcRewardHonor(player, quest->m_rewardHonorBonus) * 0.1f;
             honor = static_cast<int32_t>(bonus) + quest->m_rewardHonor;
         }
     }
@@ -3557,7 +3557,7 @@ static int32_t Script_GetQuestIndexForTimer(lua_State* L) {
 
     int32_t index = static_cast<int32_t>(lua_tonumber(L, 1)) - 1;
     int32_t found = 0;
-    CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
+    Player player = ClntObjMgrGetActivePlayerObj();
 
     if (player) {
         uint32_t numQuest = CGQuestLog::m_numQuest;
@@ -3574,7 +3574,7 @@ static int32_t Script_GetQuestIndexForTimer(lua_State* L) {
                 continue;
             }
 
-            PlayerQuestLogEntry* entry = &player->PlayerData().playerQuestLog[slot];
+            PlayerQuestLogEntry* entry = &player.PlayerData().playerQuestLog[slot];
 
             if (!entry || !entry->m_time || (entry->m_state & QUEST_LOG_ENTRY_FAILED) || timeOffset - static_cast<int32_t>(time(nullptr)) + static_cast<int32_t>(entry->m_time) - 1 < 0) {
                 continue;
@@ -3626,8 +3626,8 @@ static int32_t Script_GetQuestLink(lua_State* L) {
         return 1;
     }
 
-    CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
-    int32_t level = player && quest->m_level == 0xFFFFFFFF ? player->Fields().unitFieldLevel : quest->m_level;
+    Player player = ClntObjMgrGetActivePlayerObj();
+    int32_t level = player && quest->m_level == 0xFFFFFFFF ? player.Fields().unitFieldLevel : quest->m_level;
     lua_pushstring(L, CGTooltip::GetQuestLink(questId, level));
     return 1;
 }
@@ -3730,14 +3730,14 @@ static int32_t Script_ShiftQuestWatches(lua_State* L) {
 }
 
 static int32_t Script_GetQuestLogTimeLeft(lua_State* L) {
-    CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
+    Player player = ClntObjMgrGetActivePlayerObj();
 
     if (player) {
         int32_t index = CGQuestLog::GetSelectedLogEntry();
         uint32_t slot = index < 0 ? 0 : CGQuestLog::m_quests[index].m_logSlot;
 
         if (slot <= MAX_QUESTLOG_QUESTS) {
-            PlayerQuestLogEntry* entry = &player->PlayerData().playerQuestLog[slot];
+            PlayerQuestLogEntry* entry = &player.PlayerData().playerQuestLog[slot];
             int32_t timeOffset = CGQuestLog::m_timeOffset;
 
             if (entry && entry->m_time && !(entry->m_state & QUEST_LOG_ENTRY_FAILED) && timeOffset) {
@@ -3758,14 +3758,14 @@ static int32_t Script_GetQuestLogTimeLeft(lua_State* L) {
 }
 
 static int32_t Script_IsCurrentQuestFailed(lua_State* L) {
-    CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
+    Player player = ClntObjMgrGetActivePlayerObj();
 
     if (player) {
         int32_t index = CGQuestLog::GetSelectedLogEntry();
         uint32_t slot = index < 0 ? 0 : CGQuestLog::m_quests[index].m_logSlot;
 
         if (slot <= MAX_QUESTLOG_QUESTS) {
-            PlayerQuestLogEntry* entry = &player->PlayerData().playerQuestLog[slot];
+            PlayerQuestLogEntry* entry = &player.PlayerData().playerQuestLog[slot];
 
             if (entry && ((entry->m_state & QUEST_LOG_ENTRY_FAILED) || CGQuestLog::IsSelectedQuestExpired())) {
                 lua_pushnumber(L, 1.0);
@@ -3785,7 +3785,7 @@ static int32_t Script_IsUnitOnQuest(lua_State* L) {
 
     int32_t index = static_cast<int32_t>(lua_tonumber(L, 1)) - 1;
     int32_t questId;
-    CGPlayer_C* member;
+    Player member;
     WOWGUID guid;
 
     if (index >= 0
@@ -3793,10 +3793,10 @@ static int32_t Script_IsUnitOnQuest(lua_State* L) {
         && !CGQuestLog::m_quests[index].m_isHeader
         && (questId = CGQuestLog::m_quests[index].m_questId)
         && (guid = GetGuidByKeyword(lua_tolstring(L, 2, nullptr)), CGPartyInfo::IsMember(guid))
-        && (member = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(guid, TYPE_PLAYER, __FILE__, __LINE__)))
+        && (member = Player::Find(guid))
         && !(member->m_modelFlags & OBJECT_MODEL_FLAGS::OBJECT_MODEL_FLAG_DISABLED)) {
         for (uint32_t slot = 0; slot < MAX_QUESTLOG_QUESTS; slot++) {
-            PlayerQuestLogEntry* entry = member->GetQuestLogEntry(slot);
+            PlayerQuestLogEntry* entry = Players::GetQuestLogEntry(member, slot);
 
             if (entry && static_cast<int32_t>(entry->m_questId) == questId) {
                 lua_pushnumber(L, 1.0);
@@ -3827,48 +3827,48 @@ static int32_t Script_GetQuestLogSpellLink(lua_State* L) {
 }
 
 static int32_t Script_GetQuestLogRewardXP(lua_State* L) {
-    CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
+    Player player = ClntObjMgrGetActivePlayerObj();
     int32_t questId = CGQuestLog::m_selectedQuest;
     WOWGUID none = { 0 };
     QuestCache* quest = g_questDBCache.GetRecord(questId, none, nullptr, nullptr, false);
     int32_t xp = 0;
 
     if (player && quest) {
-        int32_t level = player->Fields().unitFieldLevel;
+        int32_t level = player.Fields().unitFieldLevel;
 
-        if (level < static_cast<int32_t>(player->PlayerData().m_playerFieldMaxLevel)) {
+        if (level < static_cast<int32_t>(player.PlayerData().m_playerFieldMaxLevel)) {
             xp = CalculateExperience(questId, level);
 
             for (uint32_t i = 0; i < 5; i++) {
                 WOWGUID guid = GetPartyMemberGUID(i);
-                CGPlayer_C* member = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(guid, TYPE_PLAYER, __FILE__, __LINE__));
+                Player member = Player::Find(guid);
 
-                if (!member || !player->IsRAFPlayer(guid) || !(Units::GetDistanceToPos(player, member->GetPosition()) < 10000.0f)) {
+                if (!member || !Players::IsRAFPlayer(guid) || !(Units::GetDistanceToPos(player, member->GetPosition()) < 10000.0f)) {
                     continue;
                 }
 
                 int32_t questLevel = quest->m_level;
 
                 if (questLevel != -1) {
-                    int32_t playerLevel = player->Fields().unitFieldLevel;
+                    int32_t playerLevel = player.Fields().unitFieldLevel;
 
                     if (playerLevel > questLevel + Units::GetQuestGreenRange(player)) {
                         continue;
                     }
 
-                    int32_t memberLevel = member->Fields().unitFieldLevel;
+                    int32_t memberLevel = member.Fields().unitFieldLevel;
 
                     if (memberLevel > questLevel + Units::GetQuestGreenRange(member) || playerLevel < static_cast<int32_t>(quest->m_requiredLevel) || memberLevel < static_cast<int32_t>(quest->m_requiredLevel)) {
                         continue;
                     }
                 }
 
-                if (static_cast<int32_t>(player->Fields().unitFieldLevel) < 60) {
+                if (static_cast<int32_t>(player.Fields().unitFieldLevel) < 60) {
                     xp *= 3;
                 }
             }
 
-            xp = static_cast<int32_t>(player->GetQuestXPMultiplier() * xp);
+            xp = static_cast<int32_t>(Players::GetQuestXPMultiplier(player) * xp);
         }
     }
 
@@ -3880,7 +3880,7 @@ static int32_t Script_GetQuestLogRewardTitle(lua_State* L) {
     WOWGUID none = { 0 };
     QuestCache* quest = g_questDBCache.GetRecord(CGQuestLog::m_selectedQuest, none, nullptr, nullptr, false);
     int32_t titleId = quest ? quest->m_rewardTitleId : 0;
-    CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
+    Player player = ClntObjMgrGetActivePlayerObj();
     CharTitlesRec* title = g_charTitlesDB.GetRecord(titleId);
 
     if (!title) {
@@ -3892,7 +3892,7 @@ static int32_t Script_GetQuestLogRewardTitle(lua_State* L) {
     const char* name;
 
     if (player) {
-        gender = player->PlayerData().sex;
+        gender = player.PlayerData().sex;
         name = Units::GetUnitName(player, nullptr, 1);
     } else {
         gender = UNITSEX_MALE;
@@ -3922,12 +3922,12 @@ static int32_t Script_QuestLogPushQuest(lua_State* L) {
         questId = CGQuestLog::m_selectedQuest;
     }
 
-    CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
+    Player player = ClntObjMgrGetActivePlayerObj();
     WOWGUID none = { 0 };
     QuestCache* quest = g_questDBCache.GetRecord(questId, none, nullptr, nullptr, false);
 
     if (player && quest && (quest->m_flags & QUEST_TEMPLATE_FLAGS::QUEST_FLAG_SHARABLE) && (CGPartyInfo::m_members[0] || CGRaidInfo::m_numMembers)) {
-        CGPlayer_C::PushQuestToParty(questId);
+        Players::PushQuestToParty(questId);
     }
 
     return 0;
@@ -3981,11 +3981,11 @@ static int32_t Script_IsQuestLogSpecialItemInRange(lua_State* L) {
     Item item = CGQuestLog::GetQuestSpecialItem(static_cast<uint32_t>(static_cast<int64_t>(lua_tonumber(L, 1))) - 1);
     int32_t spellId = item ? Items::GetEnchantmentSpell(item, SPELL_EFFECT_NONE) : 0;
     SpellRec spell;
-    CGPlayer_C* player;
+    Player player;
     WOWGUID target;
     uint8_t inRange;
 
-    if (g_spellDB.GetRecord(spellId, &spell) && (player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__))) && Script_GetGUIDFromToken(lua_tolstring(L, 2, nullptr), target, true) && Spell_C_RangeCheckSelected(player, &spell, target, &inRange, false, nullptr)) {
+    if (g_spellDB.GetRecord(spellId, &spell) && (player = ClntObjMgrGetActivePlayerObj()) && Script_GetGUIDFromToken(lua_tolstring(L, 2, nullptr), target, true) && Spell_C_RangeCheckSelected(player, &spell, target, &inRange, false, nullptr)) {
         lua_pushnumber(L, inRange ? 1.0 : 0.0);
         return 1;
     }
@@ -4068,7 +4068,7 @@ static int32_t Script_GetQuestLogTitle(lua_State* L) {
         lua_pushnil(L);
     }
 
-    CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
+    Player player = ClntObjMgrGetActivePlayerObj();
     bool failed = false;
 
     if (player) {
@@ -4076,7 +4076,7 @@ static int32_t Script_GetQuestLogTitle(lua_State* L) {
             uint32_t slot = CGQuestLog::m_quests[index].m_logSlot;
 
             if (slot <= MAX_QUESTLOG_QUESTS) {
-                PlayerQuestLogEntry* entry = &player->PlayerData().playerQuestLog[slot];
+                PlayerQuestLogEntry* entry = &player.PlayerData().playerQuestLog[slot];
 
                 if (entry && (entry->m_state & QUEST_LOG_ENTRY_FAILED)) {
                     failed = true;

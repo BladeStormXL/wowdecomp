@@ -22,6 +22,7 @@
 #include "game/entities/units/UnitMount.h"
 #include "game/entities/units/UnitNames.h"
 #include "game/entities/units/UnitReactions.h"
+#include "game/entities/units/UnitSpellRules.h"
 #include "game/entities/units/UnitState.h"
 #include "game/entities/units/Units.h"
 #include "game/entities/vehicles/UnitVehicles.h"
@@ -77,8 +78,8 @@ int32_t EvaluateRaid(const WOWGUID* unit, const TSGrowableArray<MacroSubstring>*
 }
 
 int32_t EvaluateFlyable(const WOWGUID* unit, const TSGrowableArray<MacroSubstring>* args) {
-    CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(*unit, TYPE_UNIT, __FILE__, __LINE__));
-    bool flyable = player ? player->IsInFlyableZone(1) : IsInFlyableArea() != 0;
+    Unit subject = Unit::Find(*unit);
+    bool flyable = subject ? Units::IsInFlyableZone(subject, 1) : IsInFlyableArea() != 0;
 
     if (args->m_count) {
         return flyable == args->m_data->ToNumber();
@@ -337,10 +338,10 @@ int32_t EvaluateCursor(const WOWGUID* unit, const TSGrowableArray<MacroSubstring
 }
 
 int32_t EvaluateCombat(const WOWGUID* unit, const TSGrowableArray<MacroSubstring>* args) {
-    CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
+    Player player = ClntObjMgrGetActivePlayerObj();
     int32_t combat;
 
-    if (player && (player->Fields().unitFieldFlags & UNIT_FLAGS::UNIT_FLAG_IN_COMBAT)) {
+    if (player && (player.Fields().unitFieldFlags & UNIT_FLAGS::UNIT_FLAG_IN_COMBAT)) {
         combat = 1;
     } else {
         Unit pet = Unit::Find(CGPetInfo::GetPet(0));
@@ -355,7 +356,7 @@ int32_t EvaluateCombat(const WOWGUID* unit, const TSGrowableArray<MacroSubstring
 }
 
 int32_t EvaluateHelp(const WOWGUID* unit, const TSGrowableArray<MacroSubstring>* args) {
-    CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
+    Player player = ClntObjMgrGetActivePlayerObj();
     Unit target = Unit::Find(*unit);
     int32_t help = player && target && Units::CanAssist(player, target, false);
 
@@ -367,7 +368,7 @@ int32_t EvaluateHelp(const WOWGUID* unit, const TSGrowableArray<MacroSubstring>*
 }
 
 int32_t EvaluateHarm(const WOWGUID* unit, const TSGrowableArray<MacroSubstring>* args) {
-    CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
+    Player player = ClntObjMgrGetActivePlayerObj();
     Unit target = Unit::Find(*unit);
     int32_t harm = player && target && Units::CanAttack(player, target);
 
@@ -387,7 +388,7 @@ int32_t EvaluateDead(const WOWGUID* unit, const TSGrowableArray<MacroSubstring>*
             dead = 1;
         } else if ((object.Fields().unitDynamicFlags & UNIT_DYNAMIC_FLAGS::UNIT_DYNFLAG_DEAD) && !CGGameUI::IsRaidMemberOrPet(object->m_obj->m_guid)) {
             dead = 1;
-        } else if ((object->m_obj->m_type & TYPE_PLAYER) && (static_cast<CGPlayer_C*>(object.Object())->PlayerData().playerFlags & PLAYER_FLAGS::PLAYER_FLAG_GHOST)) {
+        } else if ((object->m_obj->m_type & TYPE_PLAYER) && (Player::From(object).PlayerData().playerFlags & PLAYER_FLAGS::PLAYER_FLAG_GHOST)) {
             dead = 1;
         } else {
             dead = 0;
@@ -405,7 +406,7 @@ int32_t EvaluateDead(const WOWGUID* unit, const TSGrowableArray<MacroSubstring>*
 }
 
 int32_t EvaluateIndoors(const WOWGUID* unit, const TSGrowableArray<MacroSubstring>* args) {
-    CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
+    Player player = ClntObjMgrGetActivePlayerObj();
     int32_t indoors = player && !Units::IsOutdoors(player);
 
     if (args->m_count) {
@@ -416,7 +417,7 @@ int32_t EvaluateIndoors(const WOWGUID* unit, const TSGrowableArray<MacroSubstrin
 }
 
 int32_t EvaluateOutdoors(const WOWGUID* unit, const TSGrowableArray<MacroSubstring>* args) {
-    CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
+    Player player = ClntObjMgrGetActivePlayerObj();
     int32_t outdoors = player && Units::IsOutdoors(player);
 
     if (args->m_count) {
@@ -427,8 +428,8 @@ int32_t EvaluateOutdoors(const WOWGUID* unit, const TSGrowableArray<MacroSubstri
 }
 
 int32_t EvaluateSwimming(const WOWGUID* unit, const TSGrowableArray<MacroSubstring>* args) {
-    CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
-    int32_t swimming = player && (player->State().m_clientFlags & UNIT_CLIENT_FLAGS::UNIT_CLIENT_FLAG_SWIMMING);
+    Player player = ClntObjMgrGetActivePlayerObj();
+    int32_t swimming = player && (player.State().m_clientFlags & UNIT_CLIENT_FLAGS::UNIT_CLIENT_FLAG_SWIMMING);
 
     if (args->m_count) {
         return swimming == args->m_data->ToNumber();
@@ -438,8 +439,8 @@ int32_t EvaluateSwimming(const WOWGUID* unit, const TSGrowableArray<MacroSubstri
 }
 
 int32_t EvaluateFlying(const WOWGUID* unit, const TSGrowableArray<MacroSubstring>* args) {
-    CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
-    int32_t flying = player && (player->State().m_movement->m_flags & MOVEMENTFLAG_FLYING);
+    Player player = ClntObjMgrGetActivePlayerObj();
+    int32_t flying = player && (player.State().m_movement->m_flags & MOVEMENTFLAG_FLYING);
 
     if (args->m_count) {
         return flying == args->m_data->ToNumber();
@@ -449,7 +450,7 @@ int32_t EvaluateFlying(const WOWGUID* unit, const TSGrowableArray<MacroSubstring
 }
 
 int32_t EvaluateMounted(const WOWGUID* unit, const TSGrowableArray<MacroSubstring>* args) {
-    CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
+    Player player = ClntObjMgrGetActivePlayerObj();
     int32_t mounted = player && Units::IsMounted(player);
 
     if (args->m_count) {
@@ -460,8 +461,8 @@ int32_t EvaluateMounted(const WOWGUID* unit, const TSGrowableArray<MacroSubstrin
 }
 
 int32_t EvaluateStealth(const WOWGUID* unit, const TSGrowableArray<MacroSubstring>* args) {
-    CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
-    int32_t stealth = player && (player->Fields().visFlags & UNIT_VIS_FLAG_CREEP);
+    Player player = ClntObjMgrGetActivePlayerObj();
+    int32_t stealth = player && (player.Fields().visFlags & UNIT_VIS_FLAG_CREEP);
 
     if (args->m_count) {
         return stealth == args->m_data->ToNumber();
@@ -471,13 +472,13 @@ int32_t EvaluateStealth(const WOWGUID* unit, const TSGrowableArray<MacroSubstrin
 }
 
 int32_t EvaluatePet(const WOWGUID* unit, const TSGrowableArray<MacroSubstring>* args) {
-    CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
+    Player player = ClntObjMgrGetActivePlayerObj();
 
     if (!player) {
         return 0;
     }
 
-    const WOWGUID* petGuid = player->Fields().unitFieldCharm.m_guid ? &player->Fields().unitFieldCharm : &player->Fields().unitFieldSummon;
+    const WOWGUID* petGuid = player.Fields().unitFieldCharm.m_guid ? &player.Fields().unitFieldCharm : &player.Fields().unitFieldSummon;
     Unit pet = Unit::Find(*petGuid);
 
     if (!pet) {
@@ -522,7 +523,7 @@ int32_t EvaluatePet(const WOWGUID* unit, const TSGrowableArray<MacroSubstring>* 
 }
 
 int32_t EvaluateEquipped(const WOWGUID* unit, const TSGrowableArray<MacroSubstring>* args) {
-    CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
+    Player player = ClntObjMgrGetActivePlayerObj();
 
     if (!player) {
         return 0;
@@ -554,9 +555,9 @@ int32_t EvaluateEquipped(const WOWGUID* unit, const TSGrowableArray<MacroSubstri
         Item item;
 
         if (inventoryType > INVTYPE_NON_EQUIP) {
-            item = player->State().m_items.m_bag.FindItem(&CanEquipInSlotCallback, &inventoryType, container, slot, BAG_SEARCH_EQUIPMENT);
+            item = player.State().m_items.m_bag.FindItem(&CanEquipInSlotCallback, &inventoryType, container, slot, BAG_SEARCH_EQUIPMENT);
         } else {
-            item = player->State().m_items.m_bag.FindItem(&FindItemClassTypeCallback, text, container, slot, BAG_SEARCH_EQUIPMENT);
+            item = player.State().m_items.m_bag.FindItem(&FindItemClassTypeCallback, text, container, slot, BAG_SEARCH_EQUIPMENT);
         }
 
         if (item) {
@@ -568,7 +569,7 @@ int32_t EvaluateEquipped(const WOWGUID* unit, const TSGrowableArray<MacroSubstri
 }
 
 int32_t EvaluateChanneling(const WOWGUID* unit, const TSGrowableArray<MacroSubstring>* args) {
-    CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
+    Player player = ClntObjMgrGetActivePlayerObj();
 
     if (!player) {
         return 0;

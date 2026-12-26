@@ -100,35 +100,26 @@ enum ITEM_REFUND_RESULT : uint32_t {
     ITEM_REFUND_RESULT_CURRENCY_FULL = 11,
 };
 
-class CGPlayer_C : public CGObject_C {
-    public:
-    /** What the client keeps of it beside its fields. */
-    PlayerState& State() const {
-        return static_cast<PlayerState&>(*this->m_state);
-    }
+/** What is done with players and asked of them. A `player` is one that is there. */
+namespace Players {
+    // ---- The life of a player, as the object manager calls it.
 
-    /** The fields the server sends of it as a unit. */
-    CGUnitData& Fields() const {
-        return static_cast<UnitFields*>(this->m_obj)->m_unit;
-    }
+    void Born(CGObject_C* object, const CClientObjCreate& create);
+    /** Before the destructor of the object: what the client keeps of the player goes, then what it keeps of the unit. */
+    void Dying(Player player);
 
-    /** The fields the server sends of players alone. What follows CGPlayerData is there for the own character only. */
-    CGPlayerLocalData& PlayerData() const {
-        return static_cast<PlayerFields*>(this->m_obj)->m_player;
-    }
-
-    PlayerQuestLogEntry* GetQuestLogEntry(uint32_t slot);
-    uint32_t GetBuybackPrice(uint32_t slot);
-    float GetRuneRegen(int32_t i) const;
-    uint32_t GetNoReagentCostMask(int32_t i) const;
-    uint32_t GetGlyphSlot(uint32_t index) const;
-    uint32_t GetGlyph(uint32_t index) const;
-    bool IsGlyphSlotEnabled(uint32_t index) const;
-    static uint32_t GetGlyphFieldIndex(uint32_t offset);
-    bool HasPvpMedal(uint32_t medal);
-    bool HasAuraVision(uint8_t vision);
-    float GetDrunknessTurnValue();
-    bool IsDrunk();
+    PlayerQuestLogEntry* GetQuestLogEntry(Player player, uint32_t slot);
+    uint32_t GetBuybackPrice(Player player, uint32_t slot);
+    float GetRuneRegen(Player player, int32_t i);
+    uint32_t GetNoReagentCostMask(Player player, int32_t i);
+    uint32_t GetGlyphSlot(Player player, uint32_t index);
+    uint32_t GetGlyph(Player player, uint32_t index);
+    bool IsGlyphSlotEnabled(Player player, uint32_t index);
+    uint32_t GetGlyphFieldIndex(uint32_t offset);
+    bool HasPvpMedal(Player player, uint32_t medal);
+    bool HasAuraVision(Player player, uint8_t vision);
+    float GetDrunknessTurnValue(Player player);
+    bool IsDrunk(Player player);
 
     // Build 12340 UI outcomes; 13 and 18 share ALREADY_ON without proved distinct meanings.
     enum QUEST_INVALID_REASON : int32_t {
@@ -146,83 +137,83 @@ class CGPlayer_C : public CGObject_C {
         ALREADY_DONE_DAILY = 29,
     };
 
-    void DanceMoveAnimComplete();
-    static BOOL IsXRayVisionActive();
-    void AddKnownSpell(int32_t spellID, int32_t slot, BOOL learned, int32_t addToBook);
-    void AutoEquipItem(WOWGUID container, uint32_t slot, BOOL ignoreBind);
-    void TurnOffGuildTabardPurchase();
-    static int32_t GetNewContinentID();
-    void CountEquippedGems();
-    static void Initialize();
-    static void Shutdown();
-    static uint32_t s_displayId;
-    static WOWGUID s_lastUpdateGroup;
-    static WOWGUID s_lastUpdatePVPGroup;
-    static uint32_t s_lastUpdatePVPSequence;
-    static uint32_t s_lastUpdatePVPTime;
-    static uint32_t s_lastUpdateSequence;
-    static uint32_t s_lastUpdateTime;
-    static WOWGUID s_lastVendorListReceived;
-    static WOWGUID s_resurrectOfferer;
-    static uint32_t s_resurrectOfferSickness;
-    static uint32_t s_resurrectOfferUseTimer;
+    void DanceMoveAnimComplete(Player player);
+    BOOL IsXRayVisionActive();
+    void AddKnownSpell(Player player, int32_t spellID, int32_t slot, BOOL learned, int32_t addToBook);
+    void AutoEquipItem(Player player, WOWGUID container, uint32_t slot, BOOL ignoreBind);
+    void TurnOffGuildTabardPurchase(Player player);
+    int32_t GetNewContinentID();
+    void CountEquippedGems(Player player);
+    void Initialize();
+    void Shutdown();
+    extern uint32_t s_displayId;
+    extern WOWGUID s_lastUpdateGroup;
+    extern WOWGUID s_lastUpdatePVPGroup;
+    extern uint32_t s_lastUpdatePVPSequence;
+    extern uint32_t s_lastUpdatePVPTime;
+    extern uint32_t s_lastUpdateSequence;
+    extern uint32_t s_lastUpdateTime;
+    extern WOWGUID s_lastVendorListReceived;
+    extern WOWGUID s_resurrectOfferer;
+    extern uint32_t s_resurrectOfferSickness;
+    extern uint32_t s_resurrectOfferUseTimer;
 
-    static void __stdcall AcceptArenaTeam();
-    static void __stdcall AcceptGroup(uint32_t roles);
-    static void __stdcall AcceptGuild();
-    static void __stdcall AcceptQuest(const WOWGUID& questGiver, int32_t questId, int32_t startCheat);
-    static void __stdcall AcceptResurrectRequest(int32_t accept);
-    static void __stdcall AutoStoreLootItem(uint8_t slot);
-    static void __stdcall BuyPetition(const WOWGUID& vendor, CGPetition* petition);
-    static int32_t s_turnInArenaCharter;
-    void TurnInGuildCharter();
-    int32_t TurnInArenaCharter(int32_t turnIn);
-    static void __stdcall ClearAFK(BOOL force);
-    static void __stdcall ClearPartyAssignment(uint8_t assignment, WOWGUID guid);
-    static void __stdcall CompleteQuest(const WOWGUID& questGiver, int32_t questId);
-    static void __stdcall DeclineArenaTeam();
-    static void __stdcall DeclineGroup();
-    static void __stdcall DeclineGuild();
-    static void __stdcall EnableTaxiNode(const WOWGUID& guid);
-    static uint32_t GetBindAreaID();
-    static int32_t GetCombatModeFlashDuration();
-    static const char* GetFacialHairCustomizationName();
-    static const char* GetHairCustomizationName();
-    static uint32_t GetPendingMovie();
-    static uint32_t GetProficiency(uint8_t itemClass);
-    static bool CanDualWield();
-    BOOL CanLoot(const CGObject_C* object);
-    static void __stdcall GetQuestReward(const WOWGUID& questGiver, int32_t questId, int32_t reward);
-    static void __stdcall GiveQuestItems(const WOWGUID& questGiver, int32_t questId);
-    static BOOL IsGiftWrapping();
-    static void BuyItemInSlot(WOWGUID merchant, const MerchantItem* item, uint32_t count, WOWGUID bag, uint8_t slot);
-    static void CancelGiftWrap();
-    static int32_t AutoCombatModeEventHandler(const void* data, void* param);
-    static void __stdcall LeaveGroup();
-    static void __stdcall OnTaxiNodeStatus(CDataStore* msg);
-    static int32_t __stdcall OnLootItemNotify(CDataStore* msg);
-    static int32_t __stdcall OnQuestGiverStatus(CDataStore* msg);
-    static int32_t __stdcall OnQuestGiverStatusMultiple(CDataStore* msg);
-    static int32_t __stdcall OnRefundInfo(CDataStore* msg);
-    static int32_t __stdcall OnQuestGiverQuestList(CDataStore* msg);
-    static int32_t __stdcall OnQuestGiverQuestDetails(CDataStore* msg);
-    static int32_t __stdcall OnQuestGiverRequestItems(CDataStore* msg);
-    static int32_t __stdcall OnQuestGiverOfferReward(CDataStore* msg);
-    static int32_t __stdcall OnQuestGiverQuestInvalid(CDataStore* msg);
-    static int32_t __stdcall OnQuestGiverQuestComplete(CDataStore* msg);
-    static int32_t __stdcall OnQuestGiverQuestFailed(CDataStore* msg);
-    static int32_t __stdcall OnTrainerList(CDataStore* msg);
-    static int32_t __stdcall OnSellResponse(CDataStore* msg);
-    static int32_t __stdcall OnBuySucceeded(CDataStore* msg);
-    static int32_t __stdcall OnBuyFailed(CDataStore* msg);
-    static int32_t __stdcall OnPetitionShowList(CDataStore* msg);
-    static int32_t __stdcall OnPetitionShowSignatures(CDataStore* msg);
-    static int32_t __stdcall OnPetitionDecline(CDataStore* msg);
-    static int32_t __stdcall OnTurnInPetitionResults(CDataStore* msg);
-    static int32_t __stdcall OnPetitionRename(CDataStore* msg);
-    static int32_t __stdcall OnLootMoneyNotify(CDataStore* msg);
-    static void OnLootClearMoney();
-    static void __stdcall ReadItemResult(NETMESSAGE msgId, CDataStore* msg);
+    void AcceptArenaTeam();
+    void AcceptGroup(uint32_t roles);
+    void AcceptGuild();
+    void AcceptQuest(const WOWGUID& questGiver, int32_t questId, int32_t startCheat);
+    void AcceptResurrectRequest(int32_t accept);
+    void AutoStoreLootItem(uint8_t slot);
+    void BuyPetition(const WOWGUID& vendor, CGPetition* petition);
+    extern int32_t s_turnInArenaCharter;
+    void TurnInGuildCharter(Player player);
+    int32_t TurnInArenaCharter(Player player, int32_t turnIn);
+    void ClearAFK(BOOL force);
+    void ClearPartyAssignment(uint8_t assignment, WOWGUID guid);
+    void CompleteQuest(const WOWGUID& questGiver, int32_t questId);
+    void DeclineArenaTeam();
+    void DeclineGroup();
+    void DeclineGuild();
+    void EnableTaxiNode(const WOWGUID& guid);
+    uint32_t GetBindAreaID();
+    int32_t GetCombatModeFlashDuration();
+    const char* GetFacialHairCustomizationName();
+    const char* GetHairCustomizationName();
+    uint32_t GetPendingMovie();
+    uint32_t GetProficiency(uint8_t itemClass);
+    bool CanDualWield();
+    BOOL CanLoot(Player player, const CGObject_C* object);
+    void GetQuestReward(const WOWGUID& questGiver, int32_t questId, int32_t reward);
+    void GiveQuestItems(const WOWGUID& questGiver, int32_t questId);
+    BOOL IsGiftWrapping();
+    void BuyItemInSlot(WOWGUID merchant, const MerchantItem* item, uint32_t count, WOWGUID bag, uint8_t slot);
+    void CancelGiftWrap();
+    int32_t AutoCombatModeEventHandler(const void* data, void* param);
+    void LeaveGroup();
+    void OnTaxiNodeStatus(CDataStore* msg);
+    int32_t OnLootItemNotify(CDataStore* msg);
+    int32_t OnQuestGiverStatus(CDataStore* msg);
+    int32_t OnQuestGiverStatusMultiple(CDataStore* msg);
+    int32_t OnRefundInfo(CDataStore* msg);
+    int32_t OnQuestGiverQuestList(CDataStore* msg);
+    int32_t OnQuestGiverQuestDetails(CDataStore* msg);
+    int32_t OnQuestGiverRequestItems(CDataStore* msg);
+    int32_t OnQuestGiverOfferReward(CDataStore* msg);
+    int32_t OnQuestGiverQuestInvalid(CDataStore* msg);
+    int32_t OnQuestGiverQuestComplete(CDataStore* msg);
+    int32_t OnQuestGiverQuestFailed(CDataStore* msg);
+    int32_t OnTrainerList(CDataStore* msg);
+    int32_t OnSellResponse(CDataStore* msg);
+    int32_t OnBuySucceeded(CDataStore* msg);
+    int32_t OnBuyFailed(CDataStore* msg);
+    int32_t OnPetitionShowList(CDataStore* msg);
+    int32_t OnPetitionShowSignatures(CDataStore* msg);
+    int32_t OnPetitionDecline(CDataStore* msg);
+    int32_t OnTurnInPetitionResults(CDataStore* msg);
+    int32_t OnPetitionRename(CDataStore* msg);
+    int32_t OnLootMoneyNotify(CDataStore* msg);
+    void OnLootClearMoney();
+    void ReadItemResult(NETMESSAGE msgId, CDataStore* msg);
     // SMSG_RAID_GROUP_ONLY displays a reason only when its boot time is zero.
     enum RAID_GROUP_ONLY_REASON : int32_t {
         RG_REASON_UI_LOW_LEVEL = 1,
@@ -265,11 +256,11 @@ class CGPlayer_C : public CGObject_C {
         QP_RESULT_UI_DIFFERENT_SERVER_DAILY = 11,
     };
 
-    static void __stdcall PushQuestToParty(int32_t questId);
-    static void __stdcall QueryQuest(const WOWGUID& questGiver, int32_t questId);
-    static void __stdcall QueryQuestGiverStatus(const WOWGUID& questGiver);
-    static void QueryQuestGiverStatusMultiple();
-    static bool __stdcall IsRAFPlayer(WOWGUID guid);
+    void PushQuestToParty(int32_t questId);
+    void QueryQuest(const WOWGUID& questGiver, int32_t questId);
+    void QueryQuestGiverStatus(const WOWGUID& questGiver);
+    void QueryQuestGiverStatusMultiple();
+    bool IsRAFPlayer(WOWGUID guid);
     // Shared client/server result word; UI_* names describe display outcomes,
     // without claiming original server enumerator spellings.
     enum REFER_A_FRIEND_RESULT : int32_t {
@@ -289,266 +280,256 @@ class CGPlayer_C : public CGObject_C {
         RAF_RESULT_UI_SUMMON_OFFLINE = 13,
     };
 
-    static int32_t __stdcall CanSummonFriend(WOWGUID guid);
-    int32_t CanGrantLevel(WOWGUID guid);
-    void TurnOnGuildTabardPurchase();
-    void GetRangedAttackSkillRank(int32_t& rank, int32_t& bonus);
-    static void __stdcall ReportPVPAFK(WOWGUID guid);
-    static void __stdcall QueryTaxiNodes(const WOWGUID& guid);
-    static void __stdcall QuestLogRemoveQuest(uint8_t slot);
-    static void __stdcall ReadItem(uint8_t packSlot, uint8_t slot);
-    static void __stdcall RemoveTempEnchantment(int32_t slot);
-    static void __stdcall RequestPetitionSignatures(WOWGUID petition);
-    static void SaveBindPoint(CDataStore* msg);
-    static void __stdcall ShowTaxiNodes(CDataStore* msg);
-    static void __stdcall HandleActivateTaxiReply(uint32_t code);
-    static void __stdcall ServerBindConfirm(WOWGUID item, uint64_t srcContainer, uint32_t srcSlot, uint64_t dstContainer, uint8_t dstSlot);
-    static void SellItem(WOWGUID vendor, WOWGUID item, uint32_t count);
-    static void __stdcall SetLootMethod(LOOT_METHOD method, WOWGUID master, uint32_t threshold);
-    static void __stdcall SetPartyAssignment(uint8_t assignment, WOWGUID guid);
-    static void __stdcall SilencePlayer(WOWGUID guid, bool silence);
-    void StartTaxi(WOWGUID guid, uint32_t source, uint32_t destination);
-    void StartTaxiExpress(WOWGUID guid, const uint32_t* nodes, int32_t count);
-    static void TalkToMailbox(WOWGUID guid);
-    static void PlayerInitializeMessageHandlers();
-    static void PlayerShutdownMessageHandlers();
-    static void __stdcall TalkToAuctioneer(const WOWGUID& guid);
-    static void __stdcall TalkToBanker(const WOWGUID& guid);
-    static void __stdcall TalkToBattleMaster(const WOWGUID& guid);
-    static void __stdcall TalkToPetitionVendor(const WOWGUID& guid);
-    static void __stdcall TalkToRideVehicle(const WOWGUID& guid);
-    static void __stdcall TalkToSpellClick(const WOWGUID& guid);
-    static void __stdcall TalkToStableMaster(const WOWGUID& guid);
-    static void __stdcall TalkToGossip(const WOWGUID& guid);
-    static void __stdcall TalkToQuestUnit(const WOWGUID& guid);
-    static void __stdcall TalkToTrainer(const WOWGUID& guid);
-    static void TrainerBuySpell(uint32_t index);
-    static void __stdcall TalkToGuildBanker(const WOWGUID& guid);
-    static void __stdcall ShopFromMerchant(const WOWGUID& guid);
-    static void __stdcall Uninvite(WOWGUID guid, const char* name);
-    static bool UnitIsTrivial(Unit unit);
-    static void __stdcall UnSilencePlayer(WOWGUID guid, bool silence);
+    int32_t CanSummonFriend(WOWGUID guid);
+    int32_t CanGrantLevel(Player player, WOWGUID guid);
+    void TurnOnGuildTabardPurchase(Player player);
+    void GetRangedAttackSkillRank(Player player, int32_t& rank, int32_t& bonus);
+    void ReportPVPAFK(WOWGUID guid);
+    void QueryTaxiNodes(const WOWGUID& guid);
+    void QuestLogRemoveQuest(uint8_t slot);
+    void ReadItem(uint8_t packSlot, uint8_t slot);
+    void RemoveTempEnchantment(int32_t slot);
+    void RequestPetitionSignatures(WOWGUID petition);
+    void SaveBindPoint(CDataStore* msg);
+    void ShowTaxiNodes(CDataStore* msg);
+    void HandleActivateTaxiReply(uint32_t code);
+    void ServerBindConfirm(WOWGUID item, uint64_t srcContainer, uint32_t srcSlot, uint64_t dstContainer, uint8_t dstSlot);
+    void SellItem(WOWGUID vendor, WOWGUID item, uint32_t count);
+    void SetLootMethod(LOOT_METHOD method, WOWGUID master, uint32_t threshold);
+    void SetPartyAssignment(uint8_t assignment, WOWGUID guid);
+    void SilencePlayer(WOWGUID guid, bool silence);
+    void StartTaxi(Player player, WOWGUID guid, uint32_t source, uint32_t destination);
+    void StartTaxiExpress(Player player, WOWGUID guid, const uint32_t* nodes, int32_t count);
+    void TalkToMailbox(WOWGUID guid);
+    void PlayerInitializeMessageHandlers();
+    void PlayerShutdownMessageHandlers();
+    void TalkToAuctioneer(const WOWGUID& guid);
+    void TalkToBanker(const WOWGUID& guid);
+    void TalkToBattleMaster(const WOWGUID& guid);
+    void TalkToPetitionVendor(const WOWGUID& guid);
+    void TalkToRideVehicle(const WOWGUID& guid);
+    void TalkToSpellClick(const WOWGUID& guid);
+    void TalkToStableMaster(const WOWGUID& guid);
+    void TalkToGossip(const WOWGUID& guid);
+    void TalkToQuestUnit(const WOWGUID& guid);
+    void TalkToTrainer(const WOWGUID& guid);
+    void TrainerBuySpell(uint32_t index);
+    void TalkToGuildBanker(const WOWGUID& guid);
+    void ShopFromMerchant(const WOWGUID& guid);
+    void Uninvite(WOWGUID guid, const char* name);
+    bool UnitIsTrivial(Unit unit);
+    void UnSilencePlayer(WOWGUID guid, bool silence);
 
-    ~CGPlayer_C();
-    void StopDance();
-    void Dance();
-    void StartDance(PlayerDance* dance);
-    void DanceMoveComplete();
-    void PlayDanceMove(const DanceMovesRec* move);
-    void DestructActivePlayer();
+    void StopDance(Player player);
+    void Dance(Player player);
+    void StartDance(Player player, PlayerDance* dance);
+    void DanceMoveComplete(Player player);
+    void PlayDanceMove(Player player, const DanceMovesRec* move);
+    void DestructActivePlayer(Player player);
 
-    void AutoBankItem(WOWGUID bagGuid, uint32_t slot);
-    void AutoStoreBankItem(WOWGUID bagGuid, uint32_t slot);
-    bool CanTrackObject(GameObject object);
-    bool CanTrackUnit(Unit unit);
-    int32_t CheckBinderDistance();
-    int32_t CheckSpiritHealerDistance();
-    int32_t CheckTalentMasterDistance();
-    void AutoEquipCursorItem(BOOL ignoreBind);
-    void AutoEquipItemToSlot(Item item, uint32_t slot, BOOL ignoreBind);
-    void ClearPendingEquip(uint32_t index, int32_t equip);
-    void GroupInvite(const char* name, uint32_t flags);
-    Item GetSoulstone();
-    void ShowHelm();
-    void HideHelm();
-    void ShowCloak();
-    void HideCloak();
-    void ToggleSheathe();
-    void AutoStoreItemInBag(WOWGUID item, WOWGUID srcContainer, uint32_t srcSlot, WOWGUID dstBag, int32_t unused5);
-    static uint8_t FindItemSlot(WOWGUID container, Item item);
-    void SaveTabard(int32_t emblemStyle, int32_t emblemColor, int32_t borderStyle, int32_t borderColor, int32_t background, WOWGUID npc);
-    static bool CanSaveTabardNow();
-    uint8_t FindSlotIndex(WOWGUID guid) const;
-    void GiftWrap(Item item);
-    void SplitItem(WOWGUID item, WOWGUID srcContainer, uint32_t srcSlot, WOWGUID dstContainer, uint32_t dstSlot, uint32_t count);
-    void SwapGuildBankItem(int32_t itemId, uint32_t virtualSlot, uint8_t bag, uint8_t slot, uint32_t count);
-    void SwapItems(WOWGUID item, WOWGUID srcContainer, uint32_t srcSlot, WOWGUID dstContainer, uint32_t dstSlot, BOOL ignoreBind);
-    int32_t ValidateSlot(uint32_t slot, WOWGUID item);
-    bool GetPackAndSlot(Item item, uint8_t* bag, uint8_t* slot);
-    void OpenLootItem(Item item);
-    void OpenWrappedItem(Item item);
-    static void StartGiftWrap(Item item);
-    uint32_t GetCoinage() const;
-    uint32_t GetCreatureTracking() const;
-    uint32_t GetCurrentXP() const;
-    uint32_t GetNextLevelXP() const;
-    uint32_t GetDefaultLanguage() const;
-    int32_t GetLanguageSkill(uint32_t language, uint32_t& skill);
-    int16_t GetSkillModifier(int32_t index);
-    uint16_t GetSkillStep(int32_t index) const;
-    int32_t GetCharacterPoints(int32_t index) const;
-    int32_t GetSkillLineForSlot(int32_t hand);
-    int32_t GetEquipBypassSkill(uint32_t index) const;
-    uint32_t GetEquippedAmmoDisplayId() const;
-    bool GetExpandedSkillRank(int32_t skillId, int32_t& rank, int32_t& bonus) const;
-    uint64_t GetFarSightGuid() const;
-    void GetPendingEnchantTime(Item item);
-    int32_t GetPlayedTime() const;
-    int32_t GetPVPFactionIndex() const;
-    const char* GetPVPRankString(int32_t rank) const;
-    int32_t GetPVPToggleTimer() const;
-    int32_t GetSkillIndex(int32_t skillId) const;
-    TSGrowableArray<int32_t>* GetTradeSkillSpells(int32_t skillLine);
-    uint32_t GetSkillMaxRank(int32_t index) const;
-    int32_t GetSkillRank(int32_t skillId) const;
-    uint32_t GetSkillValue(int32_t index) const;
-    uint16_t GetSkillLineID(int32_t index) const;
-    const VisibleItem_C* GetVisibleItem(int32_t slot) const;
-    void EquipVisibleItem(const VisibleItem_C* item, int32_t slot);
-    bool ClickToMove(int32_t type, const WOWGUID* guid, const C3Vector* position, float facing);
-    bool CTMFace(float facing);
-    bool CTMInteractGO(const WOWGUID& guid, float range);
-    int32_t GetModDamageDonePos(int32_t school) const;
-    bool MeetsItemSetSkill(const ItemSetRec* set) const;
-    InspectItem* GetInspectedItem(int32_t slot);
-    int32_t GetModDamageDoneNeg(int32_t school) const;
-    float GetModDamageDonePct(int32_t school) const;
-    Item EquippedItemMeetSpellRequirements(const SpellRec* spell, uint32_t slotMask);
-    BOOL HasZoneExplored(int32_t zone);
-    int32_t UpdateUnitCollisionBox(int32_t skipFitCheck, BOOL force);
-    int32_t UpdateMountedCollisionBox(float mountHeight, BOOL force);
-    BOOL IsCommentatorUberOrInArena() const;
-    BOOL IsInMelee() const;
-    void OnLootGameObject(const WOWGUID& guid);
-    bool HasEquipBypassSkill(int32_t skillId) const;
-    void LootMoney();
-    void PutLootInSlot(WOWGUID bagGuid, uint8_t slot, uint8_t lootSlot);
-    void QueueItemEnchantTime(WOWGUID item, int32_t slot, int32_t duration);
-    void ReadItem(WOWGUID guid, uint8_t slot);
-    void SetFarSightFocus(CGObject_C* object);
-    void SetPlayedTime(int32_t playedTime);
-    void ChangeStandState(UNITSTANDSTATE standState);
-    void SendTextEmote(const EmotesTextRec* emote, WOWGUID target);
-    void SetAFK(const char* message);
-    void UpdateActiveMoverDisplay(uint32_t time);
-    void SetPvpCooldownTimestamp(uint32_t flags);
-    void TalkToBinder(const WOWGUID& guid);
-    bool ReportBagItemSubtypeMismatch(uint8_t bag);
-    void CheckForQuestItemLoot(uint32_t itemId, uint32_t count, uint32_t totalCount);
-    void TalkToTalentMaster(const WOWGUID& guid, uint32_t cost);
-    void UpdateRepopTimer();
-    void ReceiveResurrectRequest(const char* name);
-    void ClearFarSight();
-    void TalkToTabardVendor(const WOWGUID& guid);
-    void TalkToSpiritHealer(const WOWGUID& guid);
-    void TalkToSpiritGuide(const WOWGUID& guid);
-    void CastRandomCritter();
-    void RemoveEquipBypassSkill(int32_t spellId);
-    static void UpdateXRayVision(const SpellRec* spell);
-    static int32_t XRayVisionEffectProc(WOWGUID guid, void* param);
-    bool ToggleFarSight(CGObject_C* object);
-    void UpdateAttackPosition(Unit target);
-    void UpdateQuestStatus(CGObject_C* object);
-    void UpdateTaxiStatus(Unit unit);
-    void HandleRepopRequest(bool automatic);
-    void SetClientStandState(UNITSTANDSTATE standState);
-    void SetCombatMode();
-    Unit GetPossessedUnit();
-    int32_t OnLootResponse(uint32_t eventTime, CDataStore* msg);
-    void ClearLootingObject();
-    void LootCorpse(Corpse corpse, bool autoInteract);
-    static int32_t GetLootItem(uint32_t slot);
-    static void ClearLootItemSlotType(WOWGUID lootObject, uint32_t slot);
-    static int32_t GetLootItemDisplayId(uint32_t slot);
-    static int32_t GetLootItemCount(uint32_t slot);
-    static int32_t GetLootItemRandomSuffix(uint32_t slot);
-    static int32_t GetLootItemRandomPropertyId(uint32_t slot);
-    static int32_t GetLootItemSlotType(uint32_t slot);
-    int32_t OnLootReleaseResponse(CDataStore* msg);
-    int32_t OnLootRemoved(CDataStore* msg);
-    int32_t OnLootSlotChanged(CDataStore* msg);
-    int32_t OnSignedResults(CDataStore* msg);
-    int32_t OnListInventory(CDataStore* msg);
-    void RequestAllItemPurchaseData();
-    float CalcRewardHonor(float honor);
-    float GetQuestXPMultiplier();
-    BOOL CanUseItem(const ItemStats_C* stats, int32_t& error);
-    static void BuyItem(WOWGUID vendor, const MerchantItem* item, uint32_t count, uint8_t unknown5);
-    int32_t OnItemRefundResult(CDataStore* msg);
-    void DelKnownSpell(int32_t spellId, BOOL silent);
-    bool VehicleAllowsInteraction() const;
-    void SetAutoLoot(int32_t autoLoot);
-    bool CanInteract(Unit unit) const;
-    void LootUnit(Unit unit, bool autoInteract);
-    void HandleSkinning(CGObject_C* object, bool autoInteract, bool updateAutoLoot);
-    void HandleOnRightClick(Unit unit, bool autoInteract);
-    bool CTMAttackUnit(Unit unit);
-    void CombatModeEnter(const WOWGUID& target, int32_t queueRanged, BOOL silent);
-    void MeleeModeEnter(const WOWGUID& target);
-    void ExitAutoCombatMode();
-    void OnLevelChange();
-    bool CTMClickTerrain(const C3Vector& position);
-    bool IsInFlyableZone(int32_t checkContinent);
-    int32_t SpellUsesWeaponSkill(const SpellRec* spell);
-    CGPlayer_C(uint32_t time, const CClientObjCreate& create);
-    void PostInit(uint32_t time, const CClientObjCreate& create, bool reenable);
-    int32_t RefreshVisibleItems();
-    void OnDeath();
-    void EquipItem(Item item);
-    bool OnGuildChanged(int32_t guildIdChanged);
-    void FillPartyMemberState(CGPartyMemberState* state);
-    static uint32_t BuildPartyMemberStatsChanges(const CGPartyMemberState* oldState, const CGPartyMemberState* newState);
-    static void DispatchPartyMemberStatsChanges(const WOWGUID& guid, uint32_t changes, const CGPartyMemberState* oldState, const CGPartyMemberState* newState);
-    uint32_t GetDuelTeam() const {
-        return this->PlayerData().playerDuelTeam;
+    void AutoBankItem(Player player, WOWGUID bagGuid, uint32_t slot);
+    void AutoStoreBankItem(Player player, WOWGUID bagGuid, uint32_t slot);
+    bool CanTrackObject(Player player, GameObject object);
+    bool CanTrackUnit(Player player, Unit unit);
+    int32_t CheckBinderDistance(Player player);
+    int32_t CheckSpiritHealerDistance(Player player);
+    int32_t CheckTalentMasterDistance(Player player);
+    void AutoEquipCursorItem(Player player, BOOL ignoreBind);
+    void AutoEquipItemToSlot(Player player, Item item, uint32_t slot, BOOL ignoreBind);
+    void ClearPendingEquip(Player player, uint32_t index, int32_t equip);
+    void GroupInvite(Player player, const char* name, uint32_t flags);
+    Item GetSoulstone(Player player);
+    void ShowHelm(Player player);
+    void HideHelm(Player player);
+    void ShowCloak(Player player);
+    void HideCloak(Player player);
+    void ToggleSheathe(Player player);
+    void AutoStoreItemInBag(Player player, WOWGUID item, WOWGUID srcContainer, uint32_t srcSlot, WOWGUID dstBag, int32_t unused5);
+    uint8_t FindItemSlot(WOWGUID container, Item item);
+    void SaveTabard(Player player, int32_t emblemStyle, int32_t emblemColor, int32_t borderStyle, int32_t borderColor, int32_t background, WOWGUID npc);
+    bool CanSaveTabardNow();
+    uint8_t FindSlotIndex(Player player, WOWGUID guid);
+    void GiftWrap(Player player, Item item);
+    void SplitItem(Player player, WOWGUID item, WOWGUID srcContainer, uint32_t srcSlot, WOWGUID dstContainer, uint32_t dstSlot, uint32_t count);
+    void SwapGuildBankItem(Player player, int32_t itemId, uint32_t virtualSlot, uint8_t bag, uint8_t slot, uint32_t count);
+    void SwapItems(Player player, WOWGUID item, WOWGUID srcContainer, uint32_t srcSlot, WOWGUID dstContainer, uint32_t dstSlot, BOOL ignoreBind);
+    int32_t ValidateSlot(Player player, uint32_t slot, WOWGUID item);
+    bool GetPackAndSlot(Player player, Item item, uint8_t* bag, uint8_t* slot);
+    void OpenLootItem(Player player, Item item);
+    void OpenWrappedItem(Player player, Item item);
+    void StartGiftWrap(Item item);
+    uint32_t GetCoinage(Player player);
+    uint32_t GetCreatureTracking(Player player);
+    uint32_t GetCurrentXP(Player player);
+    uint32_t GetNextLevelXP(Player player);
+    uint32_t GetDefaultLanguage(Player player);
+    int32_t GetLanguageSkill(Player player, uint32_t language, uint32_t& skill);
+    int16_t GetSkillModifier(Player player, int32_t index);
+    uint16_t GetSkillStep(Player player, int32_t index);
+    int32_t GetCharacterPoints(Player player, int32_t index);
+    int32_t GetSkillLineForSlot(Player player, int32_t hand);
+    int32_t GetEquipBypassSkill(Player player, uint32_t index);
+    uint32_t GetEquippedAmmoDisplayId(Player player);
+    bool GetExpandedSkillRank(Player player, int32_t skillId, int32_t& rank, int32_t& bonus);
+    uint64_t GetFarSightGuid(Player player);
+    void GetPendingEnchantTime(Player player, Item item);
+    int32_t GetPlayedTime(Player player);
+    int32_t GetPVPFactionIndex(Player player);
+    const char* GetPVPRankString(Player player, int32_t rank);
+    int32_t GetPVPToggleTimer(Player player);
+    int32_t GetSkillIndex(Player player, int32_t skillId);
+    TSGrowableArray<int32_t>* GetTradeSkillSpells(Player player, int32_t skillLine);
+    uint32_t GetSkillMaxRank(Player player, int32_t index);
+    int32_t GetSkillRank(Player player, int32_t skillId);
+    uint32_t GetSkillValue(Player player, int32_t index);
+    uint16_t GetSkillLineID(Player player, int32_t index);
+    const VisibleItem_C* GetVisibleItem(Player player, int32_t slot);
+    void EquipVisibleItem(Player player, const VisibleItem_C* item, int32_t slot);
+    int32_t GetModDamageDonePos(Player player, int32_t school);
+    bool MeetsItemSetSkill(Player player, const ItemSetRec* set);
+    InspectItem* GetInspectedItem(Player player, int32_t slot);
+    int32_t GetModDamageDoneNeg(Player player, int32_t school);
+    float GetModDamageDonePct(Player player, int32_t school);
+    Item EquippedItemMeetSpellRequirements(Player player, const SpellRec* spell, uint32_t slotMask);
+    BOOL HasZoneExplored(Player player, int32_t zone);
+    int32_t UpdateUnitCollisionBox(Player player, int32_t skipFitCheck, BOOL force);
+    int32_t UpdateMountedCollisionBox(Player player, float mountHeight, BOOL force);
+    BOOL IsCommentatorUberOrInArena(Player player);
+    BOOL IsInMelee(Player player);
+    void OnLootGameObject(Player player, const WOWGUID& guid);
+    bool HasEquipBypassSkill(Player player, int32_t skillId);
+    void LootMoney(Player player);
+    void PutLootInSlot(Player player, WOWGUID bagGuid, uint8_t slot, uint8_t lootSlot);
+    void QueueItemEnchantTime(Player player, WOWGUID item, int32_t slot, int32_t duration);
+    void ReadItem(Player player, WOWGUID guid, uint8_t slot);
+    void SetFarSightFocus(Player player, CGObject_C* object);
+    void SetPlayedTime(Player player, int32_t playedTime);
+    void ChangeStandState(Player player, UNITSTANDSTATE standState);
+    void SendTextEmote(Player player, const EmotesTextRec* emote, WOWGUID target);
+    void SetAFK(Player player, const char* message);
+    void UpdateActiveMoverDisplay(Player player, uint32_t time);
+    void SetPvpCooldownTimestamp(Player player, uint32_t flags);
+    void TalkToBinder(Player player, const WOWGUID& guid);
+    bool ReportBagItemSubtypeMismatch(Player player, uint8_t bag);
+    void CheckForQuestItemLoot(Player player, uint32_t itemId, uint32_t count, uint32_t totalCount);
+    void TalkToTalentMaster(Player player, const WOWGUID& guid, uint32_t cost);
+    void UpdateRepopTimer(Player player);
+    void ReceiveResurrectRequest(Player player, const char* name);
+    void ClearFarSight(Player player);
+    void TalkToTabardVendor(Player player, const WOWGUID& guid);
+    void TalkToSpiritHealer(Player player, const WOWGUID& guid);
+    void TalkToSpiritGuide(Player player, const WOWGUID& guid);
+    void CastRandomCritter(Player player);
+    void RemoveEquipBypassSkill(Player player, int32_t spellId);
+    void UpdateXRayVision(const SpellRec* spell);
+    int32_t XRayVisionEffectProc(WOWGUID guid, void* param);
+    bool ToggleFarSight(Player player, CGObject_C* object);
+    void UpdateAttackPosition(Player player, Unit target);
+    void UpdateQuestStatus(Player player, CGObject_C* object);
+    void UpdateTaxiStatus(Player player, Unit unit);
+    void HandleRepopRequest(Player player, bool automatic);
+    void SetClientStandState(Player player, UNITSTANDSTATE standState);
+    void SetCombatMode(Player player);
+    Unit GetPossessedUnit(Player player);
+    int32_t OnLootResponse(Player player, uint32_t eventTime, CDataStore* msg);
+    void ClearLootingObject(Player player);
+    void LootCorpse(Player player, Corpse corpse, bool autoInteract);
+    int32_t GetLootItem(uint32_t slot);
+    void ClearLootItemSlotType(WOWGUID lootObject, uint32_t slot);
+    int32_t GetLootItemDisplayId(uint32_t slot);
+    int32_t GetLootItemCount(uint32_t slot);
+    int32_t GetLootItemRandomSuffix(uint32_t slot);
+    int32_t GetLootItemRandomPropertyId(uint32_t slot);
+    int32_t GetLootItemSlotType(uint32_t slot);
+    int32_t OnLootReleaseResponse(Player player, CDataStore* msg);
+    int32_t OnLootRemoved(Player player, CDataStore* msg);
+    int32_t OnLootSlotChanged(Player player, CDataStore* msg);
+    int32_t OnSignedResults(Player player, CDataStore* msg);
+    int32_t OnListInventory(Player player, CDataStore* msg);
+    void RequestAllItemPurchaseData(Player player);
+    float CalcRewardHonor(Player player, float honor);
+    float GetQuestXPMultiplier(Player player);
+    BOOL CanUseItem(Player player, const ItemStats_C* stats, int32_t& error);
+    void BuyItem(WOWGUID vendor, const MerchantItem* item, uint32_t count, uint8_t unknown5);
+    int32_t OnItemRefundResult(Player player, CDataStore* msg);
+    void DelKnownSpell(Player player, int32_t spellId, BOOL silent);
+    bool VehicleAllowsInteraction(Player player);
+    void SetAutoLoot(Player player, int32_t autoLoot);
+    bool CanInteract(Player player, Unit unit);
+    void LootUnit(Player player, Unit unit, bool autoInteract);
+    void HandleSkinning(Player player, CGObject_C* object, bool autoInteract, bool updateAutoLoot);
+    void HandleOnRightClick(Player player, Unit unit, bool autoInteract);
+    void CombatModeEnter(Player player, const WOWGUID& target, int32_t queueRanged, BOOL silent);
+    void MeleeModeEnter(Player player, const WOWGUID& target);
+    void ExitAutoCombatMode(Player player);
+    void OnLevelChange(Player player);
+    int32_t SpellUsesWeaponSkill(Player player, const SpellRec* spell);
+    void PostInit(Player player, uint32_t time, const CClientObjCreate& create, bool reenable);
+    int32_t RefreshVisibleItems(Player player);
+    void OnDeath(Player player);
+    void EquipItem(Player player, Item item);
+    bool OnGuildChanged(Player player, int32_t guildIdChanged);
+    void FillPartyMemberState(Player player, CGPartyMemberState* state);
+    uint32_t BuildPartyMemberStatsChanges(const CGPartyMemberState* oldState, const CGPartyMemberState* newState);
+    void DispatchPartyMemberStatsChanges(const WOWGUID& guid, uint32_t changes, const CGPartyMemberState* oldState, const CGPartyMemberState* newState);
+    inline uint32_t GetDuelTeam(Player player) {
+        return player.PlayerData().playerDuelTeam;
     }
 
-    const char* GetPlayerGuildNameText();
-    void TogglePlayerFlag(uint32_t oldFlags);
-    void UpdateGhostStatus();
-    void UpdateInventoryComponent(INVENTORY_SLOTS slot, const VisibleItem_C* oldItem);
-    uint32_t GetEquippedItemDisplayId();
-    int32_t GetAttackPowerContributionFromStat(int32_t stat, int32_t value);
-    float GetCombatRatingPct(int32_t rating);
-    bool LoadGuildTextures(int32_t displayId);
-    static void TabardDrawCallback(int32_t guildID, const WOWGUID& guid, void* param, bool success);
-    void UpdateHandItemVisual(MODEL_ATTACHMENT_ID link, int32_t hand);
-    void UpdateObjComponentVisuals(const VisibleItem_C* item, MODEL_ATTACHMENT_ID link);
-    void UpdateObjComponentVisualsSlot(const VisibleItem_C* item, int32_t slot);
-    void PostInitActivePlayer();
-    void UpdatePartyMemberState();
-    void SetActiveMirrorHandlers();
-    void MeleeModeLeave();
+    const char* GetPlayerGuildNameText(Player player);
+    void TogglePlayerFlag(Player player, uint32_t oldFlags);
+    void UpdateGhostStatus(Player player);
+    void UpdateInventoryComponent(Player player, INVENTORY_SLOTS slot, const VisibleItem_C* oldItem);
+    uint32_t GetEquippedItemDisplayId(Player player);
+    int32_t GetAttackPowerContributionFromStat(Player player, int32_t stat, int32_t value);
+    float GetCombatRatingPct(Player player, int32_t rating);
+    bool LoadGuildTextures(Player player, int32_t displayId);
+    void TabardDrawCallback(int32_t guildID, const WOWGUID& guid, void* param, bool success);
+    void UpdateHandItemVisual(Player player, MODEL_ATTACHMENT_ID link, int32_t hand);
+    void UpdateObjComponentVisuals(Player player, const VisibleItem_C* item, MODEL_ATTACHMENT_ID link);
+    void UpdateObjComponentVisualsSlot(Player player, const VisibleItem_C* item, int32_t slot);
+    void PostInitActivePlayer(Player player);
+    void UpdatePartyMemberState(Player player);
+    void SetActiveMirrorHandlers(Player player);
+    void MeleeModeLeave(Player player);
 
 #ifdef WOWDECOMP_DEBUG_FEATURES
     // Debug feature (UnitDebug.cpp), stripped from the 3.3.5 release build.
-    static void TogglePlayerBounds();
+    void TogglePlayerBounds();
 #endif
 
-    void UnsetActiveMirrorHandlers();
-};
+    void UnsetActiveMirrorHandlers(Player player);
+}
 
-inline Unit::Unit(const CGPlayer_C* player) : m_object(const_cast<CGPlayer_C*>(player)) {}
-
-inline float CGPlayer_C::GetRuneRegen(int32_t i) const {
+inline float Players::GetRuneRegen(Player player, int32_t i) {
 #if defined(WOWDECOMP_ASSERTIONS)
     constexpr int32_t NUM_RUNE_TYPES = CGPlayerLocalData::NUM_RUNE_TYPES;
     STORM_ASSERT(i >= 0 && i < NUM_RUNE_TYPES);
 #endif
-    return this->PlayerData().m_playerRuneRegen1[i];
+    return player.PlayerData().m_playerRuneRegen1[i];
 }
 
-inline uint32_t CGPlayer_C::GetNoReagentCostMask(int32_t i) const {
+inline uint32_t Players::GetNoReagentCostMask(Player player, int32_t i) {
     STORM_ASSERT(i >= 0 && i < NUM_SPELL_CLASSES_MASK);
-    return this->PlayerData().m_playerNoReagentCost1[i];
+    return player.PlayerData().m_playerNoReagentCost1[i];
 }
 
-inline uint32_t CGPlayer_C::GetGlyphSlot(uint32_t index) const {
+inline uint32_t Players::GetGlyphSlot(Player player, uint32_t index) {
     STORM_ASSERT(index < 6);
-    return this->PlayerData().m_playerFieldGlyphSlots1[index];
+    return player.PlayerData().m_playerFieldGlyphSlots1[index];
 }
 
-inline uint32_t CGPlayer_C::GetGlyph(uint32_t index) const {
+inline uint32_t Players::GetGlyph(Player player, uint32_t index) {
     STORM_ASSERT(index < 6);
-    return this->PlayerData().m_playerFieldGlyphs1[index];
+    return player.PlayerData().m_playerFieldGlyphs1[index];
 }
 
-inline bool CGPlayer_C::IsGlyphSlotEnabled(uint32_t index) const {
+inline bool Players::IsGlyphSlotEnabled(Player player, uint32_t index) {
     STORM_ASSERT(index < 6);
-    return (this->PlayerData().m_playerGlyphsEnabled & (1 << index)) != 0;
+    return (player.PlayerData().m_playerGlyphsEnabled & (1 << index)) != 0;
 }
 
-inline uint32_t CGPlayer_C::GetGlyphFieldIndex(uint32_t offset) {
+inline uint32_t Players::GetGlyphFieldIndex(uint32_t offset) {
     return (offset - offsetof(CGPlayerLocalData, m_playerFieldGlyphs1)) / sizeof(uint32_t);
 }
 

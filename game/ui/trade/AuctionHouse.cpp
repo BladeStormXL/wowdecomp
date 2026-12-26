@@ -1557,7 +1557,7 @@ static int32_t FindSellItemsCallback(Item item, void* param) {
 }
 
 int32_t FindItemForAuction(WOWGUID item, uint32_t count) {
-    CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
+    Player player = ClntObjMgrGetActivePlayerObj();
 
     if (!player) {
         return 0;
@@ -1578,11 +1578,11 @@ int32_t FindItemForAuction(WOWGUID item, uint32_t count) {
 
     WOWGUID container;
     uint32_t slot;
-    return player->State().m_items.m_bag.FindItem(FindSellItemsCallback, &find, container, slot, BAG_SEARCH_FLAGS::BAG_SEARCH_BAG_SLOTS | BAG_SEARCH_FLAGS::BAG_SEARCH_BACKPACK | BAG_SEARCH_FLAGS::BAG_SEARCH_KEYRING) ? CGAuctionHouse::m_numSellItems : 0;
+    return player.State().m_items.m_bag.FindItem(FindSellItemsCallback, &find, container, slot, BAG_SEARCH_FLAGS::BAG_SEARCH_BAG_SLOTS | BAG_SEARCH_FLAGS::BAG_SEARCH_BACKPACK | BAG_SEARCH_FLAGS::BAG_SEARCH_KEYRING) ? CGAuctionHouse::m_numSellItems : 0;
 }
 
 int32_t FindSellableItems(int32_t itemId) {
-    CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
+    Player player = ClntObjMgrGetActivePlayerObj();
 
     if (!player) {
         return 0;
@@ -1596,7 +1596,7 @@ int32_t FindSellableItems(int32_t itemId) {
 
     WOWGUID container;
     uint32_t slot;
-    player->State().m_items.m_bag.FindItem(FindSellItemsCallback, &find, container, slot, BAG_SEARCH_FLAGS::BAG_SEARCH_BAG_SLOTS | BAG_SEARCH_FLAGS::BAG_SEARCH_BACKPACK | BAG_SEARCH_FLAGS::BAG_SEARCH_KEYRING);
+    player.State().m_items.m_bag.FindItem(FindSellItemsCallback, &find, container, slot, BAG_SEARCH_FLAGS::BAG_SEARCH_BAG_SLOTS | BAG_SEARCH_FLAGS::BAG_SEARCH_BACKPACK | BAG_SEARCH_FLAGS::BAG_SEARCH_KEYRING);
     return find.m_total;
 }
 
@@ -2262,9 +2262,9 @@ static int32_t Script_CancelAuction(lua_State* L) {
     }
 
     if (auction->m_bid) {
-        CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
+        Player player = ClntObjMgrGetActivePlayerObj();
 
-        if (!player || player->GetCoinage() < static_cast<uint32_t>(auction->m_bid * 0.05f)) {
+        if (!player || Players::GetCoinage(player) < static_cast<uint32_t>(auction->m_bid * 0.05f)) {
             CGGameUI::DisplayError(ERR_NOT_ENOUGH_MONEY);
             return 0;
         }
@@ -2838,10 +2838,10 @@ static int32_t Script_GetAuctionItemInfo(lua_State* L) {
     lua_pushnumber(L, auction->m_count);
     lua_pushnumber(L, stats->m_quality);
 
-    CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
+    Player player = ClntObjMgrGetActivePlayerObj();
     int32_t error;
 
-    if (!player || player->CanUseItem(stats, error)) {
+    if (!player || Players::CanUseItem(player, stats, error)) {
         lua_pushnumber(L, 1.0);
     } else {
         lua_pushnil(L);
@@ -2903,7 +2903,7 @@ static int32_t Script_PlaceAuctionBid(lua_State* L) {
         auction = GetListAuction(index);
     }
 
-    CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
+    Player player = ClntObjMgrGetActivePlayerObj();
 
     if (!auction || !player) {
         return 0;
@@ -2944,7 +2944,7 @@ static int32_t Script_PlaceAuctionBid(lua_State* L) {
         cost = bid - auction->m_bid;
     }
 
-    if (player->GetCoinage() < cost) {
+    if (Players::GetCoinage(player) < cost) {
         CGGameUI::DisplayError(ERR_NOT_ENOUGH_MONEY);
         return 0;
     }
@@ -3026,10 +3026,10 @@ static int32_t Script_GetAuctionSellItemInfo(lua_State* L) {
     lua_pushnumber(L, item.Fields().m_itemFieldStackCount);
     lua_pushnumber(L, stats->m_quality);
 
-    CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
+    Player player = ClntObjMgrGetActivePlayerObj();
     int32_t error;
 
-    if (!player || player->CanUseItem(stats, error)) {
+    if (!player || Players::CanUseItem(player, stats, error)) {
         lua_pushnumber(L, 1.0);
     } else {
         lua_pushnil(L);

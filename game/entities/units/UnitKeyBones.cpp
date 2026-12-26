@@ -232,7 +232,7 @@ BOOL Units::ShouldSplitTorsoAnimation(Unit unit, uint32_t animId, uint32_t curre
     BOOL split = FALSE;
 
     if (unit->m_obj->m_type & TYPE_PLAYER) {
-        split = static_cast<CGPlayer_C*>(unit.Object())->State().m_dancing.m_dance != nullptr;
+        split = Player::From(unit).State().m_dancing.m_dance != nullptr;
     }
 
     if (IsUpperBodyAnim(animId) && ((unit.State().m_animation.m_animFlags & UNIT_ANIM_FLAGS::UNIT_ANIM_FLAG_TURNING) || (moveFlags & (MOVEMENTFLAG_MOTION_MASK | MOVEMENTFLAG_ASCEND_DESCEND_MASK | MOVEMENTFLAG_SWIMMING_OR_FLYING_MASK)) || unit.State().m_movement->IsFalling() || (Units::GetClientStandState(unit) != UNIT_STANDING) || (IsWeaponReadyAnim(animId) && static_cast<int32_t>(unit.Fields().unitFieldMountdisplayid) > 0) || split)) {
@@ -743,8 +743,8 @@ void Units::AnimEndHandler(Unit unit, CM2Model* model, uint32_t boneId, uint32_t
 
     unit.State().m_animation.m_animFlags = (unit.State().m_animation.m_animFlags & ~(UNIT_ANIM_FLAGS::UNIT_ANIM_FLAG_UPDATE_MOUNT | UNIT_ANIM_FLAGS::UNIT_ANIM_FLAG_UPDATE_TORSO)) | UNIT_ANIM_FLAGS::UNIT_ANIM_FLAG_UPDATE_BASE;
 
-    if ((unit->m_obj->m_type & TYPE_PLAYER) && static_cast<CGPlayer_C*>(unit.Object())->State().m_dancing.m_dance) {
-        static_cast<CGPlayer_C*>(unit.Object())->DanceMoveAnimComplete();
+    if ((unit->m_obj->m_type & TYPE_PLAYER) && Player::From(unit).State().m_dancing.m_dance) {
+        Players::DanceMoveAnimComplete(Player::From(unit));
         return;
     }
 
@@ -1259,7 +1259,7 @@ void Units::HandleAnimEvent(Unit unit, uint32_t boneId, uint32_t eventId, uint32
 
             int32_t type;
 
-            if ((unit->m_obj->m_type & TYPE_PLAYER) && static_cast<CGPlayer_C*>(unit.Object())->GetDrunknessTurnValue() >= 0.5f) {
+            if ((unit->m_obj->m_type & TYPE_PLAYER) && Players::GetDrunknessTurnValue(Player::From(unit)) >= 0.5f) {
                 type = SPECIALEFFECT_INEBRIATEDBUBBLES;
             } else if (unit.State().m_clientFlags & UNIT_CLIENT_FLAGS::UNIT_CLIENT_FLAG_UNDERWATER_BREATH_PARTICLES) {
                 type = SPECIALEFFECT_UNDERWATERBUBBLES;
@@ -1312,7 +1312,7 @@ void Units::HandleAnimEvent(Unit unit, uint32_t boneId, uint32_t eventId, uint32
 
         case M2_EVENT_ID::SpellEventSound_TRD:
             if (unit->m_obj->m_type & TYPE_PLAYER) {
-                Units::HandleSpellEventSound(static_cast<CGPlayer_C*>(unit.Object()));
+                Units::HandleSpellEventSound(unit);
             }
             return;
 

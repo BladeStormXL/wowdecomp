@@ -101,3 +101,7 @@ struct PlayerState : UnitState {
     PlayerDancing m_dancing;
     PlayerPlayedTime m_played;
 };
+
+inline PlayerState& Player::State() const {
+    return static_cast<PlayerState&>(*this->Object()->m_state);
+}

@@ -895,7 +895,7 @@ void Units::DestroyVehicleData(Unit unit, int32_t removePassengers) {
 }
 
 void Units::VehicleExit(Unit unit) {
-    CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
+    Player player = ClntObjMgrGetActivePlayerObj();
 
     if (unit->m_obj->m_guid == Units::s_activeMover && player && player->GetTransportGUID() == unit->m_obj->m_guid.m_guid) {
         CGPetInfo::PetDismiss();
@@ -909,12 +909,12 @@ void Units::VehicleExit(Unit unit) {
 }
 
 void Units::VehiclePrevSeat(Unit unit) {
-    CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
+    Player player = ClntObjMgrGetActivePlayerObj();
     WOWGUID guid = unit->m_obj->m_guid;
 
     if (guid == Units::s_activeMover && player && player->GetTransportGUID() == guid.m_guid) {
-        if (player->State().m_vehiclePassenger) {
-            player->State().m_vehiclePassenger->StopMovement();
+        if (player.State().m_vehiclePassenger) {
+            player.State().m_vehiclePassenger->StopMovement();
         }
 
         unit.State().m_movement->OnChangeSeatsOnControlledVehicleLocal(FrameTime::s_curTimeMs, WOWGUID(), 0xFF);
@@ -928,12 +928,12 @@ void Units::VehiclePrevSeat(Unit unit) {
 }
 
 void Units::VehicleNextSeat(Unit unit) {
-    CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
+    Player player = ClntObjMgrGetActivePlayerObj();
     WOWGUID guid = unit->m_obj->m_guid;
 
     if (guid == Units::s_activeMover && player && player->GetTransportGUID() == guid.m_guid) {
-        if (player->State().m_vehiclePassenger) {
-            player->State().m_vehiclePassenger->StopMovement();
+        if (player.State().m_vehiclePassenger) {
+            player.State().m_vehiclePassenger->StopMovement();
         }
 
         unit.State().m_movement->OnChangeSeatsOnControlledVehicleLocal(FrameTime::s_curTimeMs, WOWGUID(), 1);
@@ -998,7 +998,7 @@ void Units::CheckVehicleExitOnCast(Unit unit) {
         return;
     }
 
-    CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
+    Player player = ClntObjMgrGetActivePlayerObj();
 
     if (unit->m_obj->m_guid != Units::s_activeMover || !player || player->GetTransportGUID() != unit->m_obj->m_guid.m_guid) {
         Units::VehicleExit(unit);

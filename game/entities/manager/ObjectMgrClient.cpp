@@ -521,7 +521,8 @@ static void InitObject(CGObject_C* object, const CClientObjCreate& create, uint3
         }
 
         case ID_PLAYER: {
-            new (object) CGPlayer_C(time, create);
+            new (object) CGObject_C(time, create);
+            Players::Born(object, create);
             object->AddWorldObject();
             break;
         }
@@ -572,7 +573,8 @@ static void DestroyRemovedObject(CGObject_C* object) {
             break;
         }
         case ID_PLAYER: {
-            static_cast<CGPlayer_C*>(object)->~CGPlayer_C();
+            Players::Dying(Player::From(object));
+            object->~CGObject_C();
             break;
         }
         case ID_GAMEOBJECT: {
@@ -1046,7 +1048,7 @@ static int32_t PostInitObject(uint32_t time, CDataStore* msg, bool reenable) {
         }
 
         case ID_PLAYER: {
-            static_cast<CGPlayer_C*>(object)->PostInit(time, create, reenable);
+            Players::PostInit(Player::From(object), time, create, reenable);
             break;
         }
 
@@ -1607,7 +1609,7 @@ void ClntObjMgrUnlockObject(WOWGUID guid, const char* fileName, int32_t lineNumb
     }
 }
 
-CGPlayer_C* ClntObjMgrGetActivePlayerObj() {
-    return static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
+Player ClntObjMgrGetActivePlayerObj() {
+    return Player::Find(ClntObjMgrGetActivePlayer());
 }
 

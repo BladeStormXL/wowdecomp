@@ -877,7 +877,7 @@ void CGMailInfo::RemoveItem(uint32_t messageID, uint32_t itemGuid) {
 }
 
 bool CGMailInfo::CanComplain(uint32_t index) {
-    CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
+    Player player = ClntObjMgrGetActivePlayerObj();
 
     if (!player || index >= CGMailInfo::m_numInboxItems) {
         return false;
@@ -928,7 +928,7 @@ void CGMailInfo::Complain(uint32_t index) {
 }
 
 void CGMailInfo::UpdateStationeryList() {
-    CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
+    Player player = ClntObjMgrGetActivePlayerObj();
 
     if (!player) {
         return;
@@ -938,7 +938,7 @@ void CGMailInfo::UpdateStationeryList() {
 
     for (uint32_t i = 0; i < CGMailInfo::m_stationeries.m_count; i++) {
         StationeryRec* rec = g_stationeryDB.GetRecord(CGMailInfo::m_stationeries.m_data[i]->m_id);
-        Item item = player->State().m_items.m_bag.FindItemOfType(rec->m_itemID, BAG_SEARCH_NONE);
+        Item item = player.State().m_items.m_bag.FindItemOfType(rec->m_itemID, BAG_SEARCH_NONE);
         CGMailInfo::m_stationeries.m_data[i]->m_itemGUID = item ? item.Guid() : WOWGUID{ 0 };
 
         if (CGMailInfo::m_stationeries.m_data[i]->m_isDefault || CGMailInfo::m_stationeries.m_data[i]->m_itemGUID) {
@@ -952,9 +952,9 @@ void CGMailInfo::UpdateStationeryList() {
 }
 
 int32_t CGMailInfo::SetSendMoney(uint32_t money) {
-    CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
+    Player player = ClntObjMgrGetActivePlayerObj();
 
-    if (player && player->GetCoinage() >= money) {
+    if (player && Players::GetCoinage(player) >= money) {
         CGMailInfo::m_sendMoney = money;
         FrameScript_SignalEvent(SCRIPT_EVENT_SEND_MAIL_MONEY_CHANGED, nullptr);
         return 1;
@@ -1081,12 +1081,12 @@ bool CGMailInfo::AddItemToOutgoingMail(uint32_t index, WOWGUID item, WOWGUID con
     CGMailInfo::SetSendItem(sendIndex, item, container, slot);
     CGGameUI::LockItem(item);
     SndInterfacePlayItemSound(ITEMSOUND_DROP, object);
-    CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
+    Player player = ClntObjMgrGetActivePlayerObj();
 
     if (player) {
         ItemPurchaseData* purchase = object.State().m_purchaseData.get();
 
-        if (purchase && static_cast<int32_t>(purchase->m_purchasePlayedTime - player->GetPlayedTime() + ItemPurchaseData::REFUND_PERIOD_SECONDS) > 0 && !Items::HasEnchantments(object)) {
+        if (purchase && static_cast<int32_t>(purchase->m_purchasePlayedTime - Players::GetPlayedTime(player) + ItemPurchaseData::REFUND_PERIOD_SECONDS) > 0 && !Items::HasEnchantments(object)) {
             CGMailInfo::m_lockSendItems = 1;
             FrameScript_SignalEvent(SCRIPT_EVENT_MAIL_LOCK_SEND_ITEMS, "%d%s", sendIndex + 1, CGTooltip::GetItemHyperlinkString(object));
         }
@@ -1097,9 +1097,9 @@ bool CGMailInfo::AddItemToOutgoingMail(uint32_t index, WOWGUID item, WOWGUID con
 }
 
 void CGMailInfo::ProcessAutoLootAttachments(MailboxMessageInfo* message) {
-    CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
+    Player player = ClntObjMgrGetActivePlayerObj();
 
-    if (!player || player->GetCoinage() < static_cast<uint32_t>(message->m_cod)) {
+    if (!player || Players::GetCoinage(player) < static_cast<uint32_t>(message->m_cod)) {
         CGGameUI::DisplayError(ERR_NOT_ENOUGH_MONEY);
         return;
     }
@@ -2481,10 +2481,10 @@ static int32_t Script_GetInboxItem(lua_State* L) {
     lua_pushstring(L, texture);
     lua_pushnumber(L, static_cast<int32_t>(attachment->m_count));
     lua_pushnumber(L, stats->m_inventoryType ? static_cast<int32_t>(stats->m_quality) : -1);
-    CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
+    Player player = ClntObjMgrGetActivePlayerObj();
     int32_t error;
 
-    if (!player || player->CanUseItem(stats, error)) {
+    if (!player || Players::CanUseItem(player, stats, error)) {
         lua_pushnumber(L, 1.0);
     } else {
         lua_pushnil(L);
@@ -2528,9 +2528,9 @@ static int32_t Script_TakeInboxItem(lua_State* L) {
         return 0;
     }
 
-    CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
+    Player player = ClntObjMgrGetActivePlayerObj();
 
-    if (!player || player->GetCoinage() < static_cast<uint32_t>(message->m_cod)) {
+    if (!player || Players::GetCoinage(player) < static_cast<uint32_t>(message->m_cod)) {
         CGGameUI::DisplayError(ERR_NOT_ENOUGH_MONEY);
         return 0;
     }
@@ -2685,7 +2685,7 @@ void CGMailInfo::ClearSendMail(bool signal) {
     }
 }
 
-void CGPlayer_C::TalkToMailbox(WOWGUID guid) {
+void Players::TalkToMailbox(WOWGUID guid) {
     CGGameUI::SetInteractTarget(guid);
     CGMailInfo::m_object = guid;
     CGMailInfo::ClearSendMail(true);

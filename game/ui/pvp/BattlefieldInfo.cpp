@@ -1461,16 +1461,16 @@ const char* CGBattlefieldInfo::GetFlagToken(uint32_t index) {
     }
 
     uint32_t faction = index;
-    CGPlayer_C* carrier = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(CGBattlefieldInfo::m_flagCarriers[index], TYPE_PLAYER, __FILE__, __LINE__));
+    Player carrier = Player::Find(CGBattlefieldInfo::m_flagCarriers[index]);
 
     if (carrier) {
-        faction = carrier->GetPVPFactionIndex();
+        faction = Players::GetPVPFactionIndex(carrier);
     } else {
-        CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
+        Player player = ClntObjMgrGetActivePlayerObj();
 
         if (player) {
             CGRaidMember* member = CGRaidInfo::FindMemberByGuid(CGBattlefieldInfo::m_flagCarriers[index]);
-            faction = player->GetPVPFactionIndex();
+            faction = Players::GetPVPFactionIndex(player);
 
             if (!member) {
                 faction = faction == 0;
@@ -1652,7 +1652,7 @@ void CGBattlefieldInfo::ShutdownGame() {
 }
 
 void CGBattlefieldInfo::RequestBattlegroundInstanceInfo(uint32_t index) {
-    CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
+    Player player = ClntObjMgrGetActivePlayerObj();
 
     if (!player || static_cast<int32_t>(index) < 0 || index >= CGBattlefieldInfo::m_battlegroundTypes.m_count) {
         return;
@@ -1670,10 +1670,10 @@ void CGBattlefieldInfo::RequestBattlegroundInstanceInfo(uint32_t index) {
     msg.Put(static_cast<uint8_t>(1));
     uint8_t flag;
 
-    if (player->Fields().unitFieldLevel >= player->PlayerData().m_playerFieldMaxLevel) {
+    if (player.Fields().unitFieldLevel >= player.PlayerData().m_playerFieldMaxLevel) {
         flag = 0;
     } else {
-        flag = (player->PlayerData().playerFlags & PLAYER_FLAGS::PLAYER_FLAG_NO_XP_GAIN) != 0;
+        flag = (player.PlayerData().playerFlags & PLAYER_FLAGS::PLAYER_FLAG_NO_XP_GAIN) != 0;
     }
 
     msg.Put(flag);
@@ -2354,7 +2354,7 @@ static int32_t Script_SortBGList(lua_State* L) {
 }
 
 static int32_t Script_GetBattlefieldInfo(lua_State* L) {
-    CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
+    Player player = ClntObjMgrGetActivePlayerObj();
 
     if (!player) {
         return 0;
@@ -2374,7 +2374,7 @@ static int32_t Script_GetBattlefieldInfo(lua_State* L) {
 
     lua_checkstack(L, 10);
     lua_pushstring(L, rec->m_name);
-    int32_t faction = player->GetPVPFactionIndex();
+    int32_t faction = Players::GetPVPFactionIndex(player);
 
     if (faction == 0) {
         lua_pushstring(L, map->m_mapDescription0);
@@ -2387,7 +2387,7 @@ static int32_t Script_GetBattlefieldInfo(lua_State* L) {
     lua_pushnumber(L, rec->m_maxGroupSize);
     int32_t bracket;
 
-    if (CGBattlefieldInfo::GetBracketForLevel(player->Fields().unitFieldLevel, rec, &bracket)) {
+    if (CGBattlefieldInfo::GetBracketForLevel(player.Fields().unitFieldLevel, rec, &bracket)) {
         lua_pushnumber(L, 1.0);
     } else {
         lua_pushnil(L);
@@ -2415,7 +2415,7 @@ static int32_t Script_GetBattlegroundInfo(lua_State* L) {
     }
 
     int32_t index = static_cast<int32_t>(lua_tonumber(L, 1)) - 1;
-    CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
+    Player player = ClntObjMgrGetActivePlayerObj();
 
     if (!player || index < 0 || index >= static_cast<int32_t>(CGBattlefieldInfo::m_battlegroundTypes.m_count)) {
         return 0;
@@ -2430,7 +2430,7 @@ static int32_t Script_GetBattlegroundInfo(lua_State* L) {
     lua_pushstring(L, rec->m_name);
     int32_t bracket;
 
-    if (CGBattlefieldInfo::GetBracketForLevel(player->Fields().unitFieldLevel, rec, &bracket)) {
+    if (CGBattlefieldInfo::GetBracketForLevel(player.Fields().unitFieldLevel, rec, &bracket)) {
         lua_pushnumber(L, 1.0);
     } else {
         lua_pushnil(L);
@@ -2567,7 +2567,7 @@ static int32_t Script_GetBattlefieldPosition(lua_State* L) {
     }
 
     C3Vector position(0.0f, 0.0f, 0.0f);
-    CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(guid, TYPE_PLAYER, __FILE__, __LINE__));
+    Player player = Player::Find(guid);
 
     if (player) {
         position = player->GetPosition();
@@ -2656,10 +2656,10 @@ static int32_t Script_AcceptBattlefieldPort(lua_State* L) {
     }
 
     uint8_t accept = StringToBOOL(L, 2, 0) != 0;
-    CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
+    Player player = ClntObjMgrGetActivePlayerObj();
 
     if (player && accept && !IsCurrentMapArena()) {
-        if (player->Fields().unitFieldFlags & UNIT_FLAGS::UNIT_FLAG_PET_IN_COMBAT) {
+        if (player.Fields().unitFieldFlags & UNIT_FLAGS::UNIT_FLAG_PET_IN_COMBAT) {
             CGGameUI::DisplayError(ERR_NOT_IN_COMBAT);
             lua_pushnil(L);
             return 1;
@@ -2671,13 +2671,13 @@ static int32_t Script_AcceptBattlefieldPort(lua_State* L) {
             return 1;
         }
 
-        if (player->State().m_movement->m_flags & MOVEMENTFLAG_FALLING) {
+        if (player.State().m_movement->m_flags & MOVEMENTFLAG_FALLING) {
             CGGameUI::DisplayError(ERR_NOT_WHILE_FALLING);
             lua_pushnil(L);
             return 1;
         }
 
-        if (IsOnTransport(player)) {
+        if (IsOnTransport(player.Object())) {
             CGGameUI::DisplayError(ERR_CLIENT_LOCKED_OUT);
             lua_pushnil(L);
             return 1;

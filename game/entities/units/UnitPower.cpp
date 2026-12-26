@@ -171,7 +171,7 @@ BOOL Packet_SMSG_POWER_UPDATE(void* param, NETMESSAGE msgId, uint32_t time, CDat
 }
 
 void Units::DoPowerRegen(Unit unit, POWER_TYPE powerType, uint32_t elapsed) {
-    if (Units::IsActivePlayer(unit) && (static_cast<CGPlayer_C*>(unit.Object())->PlayerData().m_powerRegenDisabledMask & (1 << powerType))) {
+    if (Units::IsActivePlayer(unit) && (Player::From(unit).PlayerData().m_powerRegenDisabledMask & (1 << powerType))) {
         return;
     }
 

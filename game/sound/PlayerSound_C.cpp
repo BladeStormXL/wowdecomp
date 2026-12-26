@@ -14,7 +14,7 @@
 #include "game/sound/SoundInterface2.h"
 
 uint32_t PlayerBase::GetImpactType(const CGObject_C& object) {
-    const CGPlayer_C* player = static_cast<const CGPlayer_C*>(&object);
+    Player player = Player::Of(object);
 
     const CGBag_C* bag = player->GetBag();
     WOWGUID guid = static_cast<uint32_t>(bag->m_numSlots) > 4 ? bag->m_slots[4] : WOWGUID();
@@ -41,7 +41,7 @@ uint32_t PlayerBase::GetImpactType(const CGObject_C& object) {
 static const uint32_t s_playerSoundChance[NUM_UNITSOUNDTYPES] = { 35, 100, 30, 100, 100, 40, 100, 100, 100, 100, 100, 100, 100, 0 };
 
 void PlayerBase::PlayUnitSound(CGObject_C& object, UNITSOUNDTYPE soundType, BOOL force) {
-    CGPlayer_C* player = static_cast<CGPlayer_C*>(&object);
+    Player player = Player::Of(object);
 
     if (!force && CRandom::dice_(101, g_rndSeed) > s_playerSoundChance[soundType]) {
         return;
@@ -84,7 +84,7 @@ void PlayerBase::PlayUnitSound(CGObject_C& object, UNITSOUNDTYPE soundType, BOOL
 
         if (soundType == UNITSOUNDTYPE_WINGFLAP) {
             properties.m_maxAudibleBehavior = SE2_MAX_AUDIBLE_MUTE;
-        } else if (soundType != UNITSOUNDTYPE_STAND && soundType != UNITSOUNDTYPE::UNITSOUNDTYPE_UNUSED_6 && soundType != UNITSOUNDTYPE_WINGGLIDE && soundType != UNITSOUNDTYPE_JUMPSTART && soundType != UNITSOUNDTYPE_JUMPEND && soundType != UNITSOUNDTYPE_INJURY_FALL && player->Fields().classId == CLASS_DEATH_KNIGHT) {
+        } else if (soundType != UNITSOUNDTYPE_STAND && soundType != UNITSOUNDTYPE::UNITSOUNDTYPE_UNUSED_6 && soundType != UNITSOUNDTYPE_WINGGLIDE && soundType != UNITSOUNDTYPE_JUMPSTART && soundType != UNITSOUNDTYPE_JUMPEND && soundType != UNITSOUNDTYPE_INJURY_FALL && player.Fields().classId == CLASS_DEATH_KNIGHT) {
             properties.m_useDspChain = 1;
             SI2::DK_GetPlayerFilterName(player, properties.m_dspChainName, sizeof(properties.m_dspChainName));
         }
@@ -94,7 +94,7 @@ void PlayerBase::PlayUnitSound(CGObject_C& object, UNITSOUNDTYPE soundType, BOOL
         properties.ResetToDefaults();
         properties.m_group = group;
 
-        if (soundType != UNITSOUNDTYPE_STAND && soundType != UNITSOUNDTYPE::UNITSOUNDTYPE_UNUSED_6 && soundType != UNITSOUNDTYPE_WINGFLAP && soundType != UNITSOUNDTYPE_WINGGLIDE && soundType != UNITSOUNDTYPE_JUMPSTART && soundType != UNITSOUNDTYPE_JUMPEND && soundType != UNITSOUNDTYPE_INJURY_FALL && player->Fields().classId == CLASS_DEATH_KNIGHT) {
+        if (soundType != UNITSOUNDTYPE_STAND && soundType != UNITSOUNDTYPE::UNITSOUNDTYPE_UNUSED_6 && soundType != UNITSOUNDTYPE_WINGFLAP && soundType != UNITSOUNDTYPE_WINGGLIDE && soundType != UNITSOUNDTYPE_JUMPSTART && soundType != UNITSOUNDTYPE_JUMPEND && soundType != UNITSOUNDTYPE_INJURY_FALL && player.Fields().classId == CLASS_DEATH_KNIGHT) {
             properties.m_useDspChain = 1;
             SI2::DK_GetPlayerFilterName(player, properties.m_dspChainName, sizeof(properties.m_dspChainName));
         }
@@ -106,13 +106,13 @@ void PlayerBase::PlayUnitSound(CGObject_C& object, UNITSOUNDTYPE soundType, BOOL
 }
 
 void PlayerBase::PlayFoleySound(CGObject_C& object) {
-    CGPlayer_C* player = static_cast<CGPlayer_C*>(&object);
+    Player player = Player::Of(object);
 
     static CVar* s_enableForSelf = CVar::Lookup("Sound_EnableArmorFoleySoundForSelf");
     static CVar* s_enableForOthers = CVar::Lookup("Sound_EnableArmorFoleySoundForOthers");
 
     if ((Units::IsActivePlayer(player) && s_enableForSelf && s_enableForSelf->m_intValue) || (player->m_obj->m_guid != ClntObjMgrGetActivePlayer() && s_enableForOthers && s_enableForOthers->m_intValue)) {
-        VisibleItem_C* chest = const_cast<VisibleItem_C*>(player->GetVisibleItem(4));
+        VisibleItem_C* chest = const_cast<VisibleItem_C*>(Players::GetVisibleItem(player, 4));
 
         if (chest) {
             int32_t local = Units::IsActivePlayer(player);
