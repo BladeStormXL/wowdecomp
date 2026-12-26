@@ -370,12 +370,22 @@ void CGxDeviceVulkan::IPassBegin() {
 
     GxVk::Transition(commands, color, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL, VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT, VK_ACCESS_2_COLOR_ATTACHMENT_READ_BIT | VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT);
 
-    VkRenderingAttachmentInfo colorInfo = { VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO };
+    VkRenderingAttachmentInfo colorInfos[2] = {};
+    VkRenderingAttachmentInfo& colorInfo = colorInfos[0];
+    colorInfo.sType = VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO;
     colorInfo.imageView = color.targetViews[this->m_targets.color.layer];
     colorInfo.imageLayout = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
     colorInfo.loadOp = state.clearMask & GxBufferBit_Color ? VK_ATTACHMENT_LOAD_OP_CLEAR : VK_ATTACHMENT_LOAD_OP_LOAD;
     colorInfo.storeOp = VK_ATTACHMENT_STORE_OP_STORE;
     colorInfo.clearValue.color = state.clearColor;
+
+    if (this->m_depthBeside) {
+        colorInfos[1].sType = VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO;
+        colorInfos[1].imageView = this->m_depthBeside->LinearDepth().targetViews[0];
+        colorInfos[1].imageLayout = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
+        colorInfos[1].loadOp = VK_ATTACHMENT_LOAD_OP_LOAD;
+        colorInfos[1].storeOp = VK_ATTACHMENT_STORE_OP_STORE;
+    }
 
     VkRenderingAttachmentInfo depthInfo = { VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO };
 
@@ -391,8 +401,8 @@ void CGxDeviceVulkan::IPassBegin() {
     VkRenderingInfo info = { VK_STRUCTURE_TYPE_RENDERING_INFO };
     info.renderArea.extent = { this->m_targets.width, this->m_targets.height };
     info.layerCount = 1;
-    info.colorAttachmentCount = 1;
-    info.pColorAttachments = &colorInfo;
+    info.colorAttachmentCount = this->m_depthBeside ? 2 : 1;
+    info.pColorAttachments = colorInfos;
     info.pDepthAttachment = depth ? &depthInfo : nullptr;
     vkCmdBeginRendering(commands, &info);
 
@@ -437,6 +447,22 @@ void CGxDeviceVulkan::IPrepassClose() {
 
     this->m_prepass.passes->PrepassBecomesRead(this->m_frames.Commands());
     this->m_prepass = {};
+}
+
+void CGxDeviceVulkan::IDepthBesideOpen(GxVk::ScreenPasses& passes) {
+    this->IPassEnd();
+    passes.DepthBecomesTarget(this->m_frames.Commands());
+    this->m_depthBeside = &passes;
+}
+
+void CGxDeviceVulkan::IDepthBesideClose() {
+    if (!this->m_depthBeside) {
+        return;
+    }
+
+    this->IPassEnd();
+    this->m_depthBeside->DepthBecomesRead(this->m_frames.Commands());
+    this->m_depthBeside = nullptr;
 }
 
 GxVk::TargetFormats CGxDeviceVulkan::IPrepassFormats(const GxVk::ScreenPasses& passes) const {

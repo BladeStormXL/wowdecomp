@@ -4,6 +4,8 @@
 #include "engine/graphics/device/GxPerf.h"
 #include "engine/graphics/device/vulkan/BuildingRendererVulkan.h"
 #include "engine/graphics/device/vulkan/DrawState.h"
+#include "engine/graphics/device/vulkan/ScreenFogRendererVulkan.h"
+#include "engine/graphics/device/vulkan/ScreenPassRendererVulkan.h"
 #include "engine/graphics/device/vulkan/WorldRendererVulkan.h"
 
 using namespace GxVk;
@@ -63,13 +65,25 @@ bool GrassRendererVulkan::Prepare(const GrassView& view) {
         this->m_pictures.push_back(data ? data->slot : 0);
     }
 
-    return this->m_grass.Prepare({ view, this->m_device.m_buildings->Buildings().Scene(), this->m_pictures }, this->m_device.m_world->CurrentFormats());
+    TargetFormats targets = this->m_device.m_world->CurrentFormats();
+    ScreenPasses& passes = this->m_device.m_screenPasses->Passes();
+
+    // The fog over the screen goes by the depth of the prepass, which has no plant: it would give a blade the fog of what is behind it.
+    if (this->m_device.m_screenFog->Grid().farEnd > 0.0f && passes.IsReady() && targets.samples == VK_SAMPLE_COUNT_1_BIT) {
+        targets.more[0] = passes.LinearDepth().format;
+    }
+
+    return this->m_grass.Prepare({ view, this->m_device.m_buildings->Buildings().Scene(), this->m_pictures }, targets);
 }
 
 void GrassRendererVulkan::Draw() {
     JOBS_ASSERT_SERIAL();
     const uint32_t parts = this->m_grass.PartCount();
     const VkCommandBuffer commands = parts ? this->m_device.m_frames.Commands() : VK_NULL_HANDLE;
+
+    if (parts && this->m_grass.WritesDepth()) {
+        this->m_device.IDepthBesideOpen(this->m_device.m_screenPasses->Passes());
+    }
 
     for (uint32_t part = 0; part < parts; part++) {
         WorldPipeline states;
@@ -78,7 +92,7 @@ void GrassRendererVulkan::Draw() {
         states.depthWrite = true;
 
         if (!this->m_device.m_world->BeginStates(commands, states)) {
-            return;
+            break;
         }
 
         this->m_grass.Draw(commands, part);
@@ -92,6 +106,8 @@ void GrassRendererVulkan::Draw() {
         state.pushMin = 0;
         state.pushMax = sizeof(Push);
     }
+
+    this->m_device.IDepthBesideClose();
 
 #ifdef WOWDECOMP_DEBUG_FEATURES
     GxPerfAdd(GxPerf_Batches, parts);

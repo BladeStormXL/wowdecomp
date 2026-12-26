@@ -63,7 +63,10 @@ class Grass {
     uint32_t AddChunk(const GrassChunkPlants& chunk);
     void RemoveChunk(uint32_t chunk);
     bool IsFull() const { return this->m_isFull; }
+    /// @param targets  with a second colour target the plants write their distance along the view there, once the pipeline for it is made
     bool Prepare(const GrassPass& pass, const TargetFormats& targets);
+    /// Whether the last view is to be drawn with that second target.
+    bool WritesDepth() const { return this->m_writesDepth; }
     /// The parts of the last view, in the submission it was made ready in: each is drawn with one culling.
     uint32_t PartCount() const { return this->CanDraw() ? static_cast<uint32_t>(this->m_parts.size()) : 0; }
     bool IsOneSided(uint32_t part) const { return this->m_parts[part].isOneSided; }
@@ -235,6 +238,7 @@ class Grass {
     bool m_waited = false;
     bool m_isReady = false;
     VkPipeline m_pipeline = VK_NULL_HANDLE;
+    bool m_writesDepth = false;
     VkDescriptorSet m_set = VK_NULL_HANDLE;
     /// Something was drawn since the last Update, and since when nothing was.
     bool m_isUsed = false;

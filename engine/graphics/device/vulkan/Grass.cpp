@@ -1197,7 +1197,16 @@ bool Grass::Prepare(const GrassPass& pass, const TargetFormats& targets) {
     this->m_ways.shadowMaps &= pass.scene->quality.shadows;
     std::array<VkPipeline, 4> cullers;
     bool isRefused = false;
-    this->m_pipeline = this->FindPipeline(Work::Plants, Modern::ChooseGrassPrograms(pass.view.settings, { false, false }, this->m_ways), targets, isRefused);
+    this->m_writesDepth = targets.more[0] != VK_FORMAT_UNDEFINED;
+    this->m_pipeline = this->FindPipeline(Work::Plants, Modern::ChooseGrassPrograms(pass.view.settings, { this->m_writesDepth, false }, this->m_ways), targets, isRefused);
+
+    // Those with the depth are on their way, or refused: the plants are drawn without it.
+    if (!this->m_pipeline && this->m_writesDepth) {
+        TargetFormats colour = targets;
+        colour.more = {};
+        this->m_writesDepth = false;
+        this->m_pipeline = this->FindPipeline(Work::Plants, Modern::ChooseGrassPrograms(pass.view.settings, { false, false }, this->m_ways), colour, isRefused);
+    }
 
     if (!this->m_pipeline || !this->FindCullers(cullers)) {
         return false;

@@ -174,6 +174,12 @@ class CGxDeviceVulkan : public CGxDevice {
     void IPrepassClose();
     /// What the pipelines of the prepass are made for, with the targets of now.
     GxVk::TargetFormats IPrepassFormats(const GxVk::ScreenPasses& passes) const;
+    /// Not null: IPassBegin gives the pass of the targets the distance along the view of these passes as its second picture.
+    GxVk::ScreenPasses* m_depthBeside = nullptr;
+    /// Until IDepthBesideClose what is drawn writes the distance along the view too, over what the prepass left there: with pipelines that
+    /// have its format as their second one. The targets have the size of the passes and one sample.
+    void IDepthBesideOpen(GxVk::ScreenPasses& passes);
+    void IDepthBesideClose();
 
     CGxDeviceVulkan();
     ~CGxDeviceVulkan() override;
