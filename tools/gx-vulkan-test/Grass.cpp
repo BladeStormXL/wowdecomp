@@ -10,9 +10,12 @@
 #include <numbers>
 #include <set>
 #include <thread>
+#include "Shaders/LayerVs.h"
+#include "Shaders/ReadDepthPs.h"
 #include "engine/graphics/device/modern-programs/Grass.h"
 #include "engine/graphics/device/vulkan/Buildings.h"
 #include "engine/graphics/device/vulkan/Grass.h"
+#include "engine/graphics/device/vulkan/ScreenPasses.h"
 #include "engine/graphics/device/vulkan/TranslatedPrograms.h"
 #include "engine/graphics/device/world-programs/GrassRecords.h"
 #include "tools/gx-vulkan-test/Test.h"
@@ -40,7 +43,7 @@ cbuffer Projection : register(b4) { float4 toClip[4]; };
 struct In {
     float3 position : P0; float2 texel : P1; float2 sways : P2; float2 second : P3; float4 normal : P4; float4 colour : P5; float4 again : P6; float3 place : P7; float4 turn : P8; float4 size : P9;
 };
-struct Out { float4 position : SV_Position; float2 texel : A; float2 lamps : B; float4 colour : C; };
+struct Out { float4 position : SV_Position; float2 texel : A; float2 lamps : B; float4 colour : C; float away : D; };
 Out main(In input) {
     float3 at = input.place + input.position * input.size.x * 2 * scale.x;
     float4 view = float4(at.x * toView[0].xyz + at.y * toView[1].xyz + at.z * toView[2].xyz + toView[3].xyz, 1);
@@ -49,6 +52,7 @@ Out main(In input) {
     result.texel = input.texel;
     result.lamps = (input.place.xy - lampSquare.xy) * lampSquare.z;
     result.colour = input.colour;
+    result.away = view.z;
     return result;
 }
 )";
@@ -59,9 +63,23 @@ Texture2D image : register(t0);
 Texture2D lamps : register(t1);
 SamplerState repeats : register(s0);
 SamplerState clamps : register(s1);
-struct In { float4 position : SV_Position; float2 texel : A; float2 lampsAt : B; float4 colour : C; };
+struct In { float4 position : SV_Position; float2 texel : A; float2 lampsAt : B; float4 colour : C; float away : D; };
 float4 main(In input) : SV_Target {
     return float4(image.Sample(repeats, input.texel).r, lamps.SampleLevel(clamps, float2(0.5, 0.5), 0).r, surface.z != 0 ? input.colour.a : 0, 1);
+}
+)";
+
+/// The same with the distance along the view in a second target.
+const char* const PLANT_DEPTH_PIXEL = R"(
+Texture2D image : register(t0);
+SamplerState repeats : register(s0);
+struct In { float4 position : SV_Position; float2 texel : A; float2 lampsAt : B; float4 colour : C; float away : D; };
+struct Out { float4 colour : SV_Target0; float away : SV_Target1; };
+Out main(In input) {
+    Out result;
+    result.colour = float4(image.Sample(repeats, input.texel).r, 0, 0, 1);
+    result.away = input.away;
+    return result;
 }
 )";
 
@@ -149,6 +167,13 @@ std::map<std::string, std::pair<const char*, const char*>> Sources() {
     return sources;
 }
 
+/// The entries of the programs of the plants that write their distance along the view.
+std::set<uint32_t> DepthEntries() {
+    Modern::GrassWays ways;
+    ways.depthTarget = true;
+    return { Modern::ChooseGrassPrograms({}, ways, { Modern::LightSource::Cells, false }).pixel.entry, Modern::ChooseGrassPrograms({}, ways, { Modern::LightSource::Cells, true }).pixel.entry };
+}
+
 /// A file for each of them, with its program at every entry.
 bool MakeFiles(Files& files) {
     const ModernProgramsTest::Compiler compiler(DXC_EXECUTABLE);
@@ -162,7 +187,19 @@ bool MakeFiles(Files& files) {
             return false;
         }
 
-        files[name] = ModernProgramsTest::MakeContainer({ program }, std::vector<uint32_t>(64, 0));
+        std::vector<Bytes> programs = { program };
+        std::vector<uint32_t> entries(64, 0);
+
+        if (source.first == PLANT_PIXEL) {
+            if (!compiler.Compile(PLANT_DEPTH_PIXEL, source.second, programs.emplace_back(), message)) {
+                printf("  %s: %s\n", name.c_str(), message.c_str());
+                return false;
+            }
+
+            std::ranges::for_each(DepthEntries(), [&entries](uint32_t entry) { entries[entry] = 1; });
+        }
+
+        files[name] = ModernProgramsTest::MakeContainer(programs, entries);
     }
 
     return true;
@@ -344,7 +381,7 @@ class Lawn {
         return right;
     }
 
-    TargetFormats Targets() const { return { this->m_test.desc.colorFormat, this->m_test.desc.depthFormat, this->m_test.depth.samples }; }
+    TargetFormats Targets() const { return { this->m_test.desc.colorFormat, this->m_test.desc.depthFormat, this->m_test.depth.samples, { this->m_depthFormat } }; }
 
     /// Frames until the programs are there, those of the ways of the view as well, 20 seconds at most.
     bool WaitForPrograms() {
@@ -385,9 +422,10 @@ class Lawn {
         return this->m_grass.Prepare({ view, this->m_buildings.Scene(), pictures }, this->Targets());
     }
 
-    void Draw() {
-        const VkCommandBuffer commands = this->m_test.BeginPass();
+    void Draw() { this->DrawIn(this->m_test.BeginPass()); }
 
+    /// In a pass that has begun, which it ends.
+    void DrawIn(VkCommandBuffer commands) {
         for (uint32_t i = 0; i < this->m_grass.PartCount(); i++) {
             vkCmdSetCullMode(commands, this->m_grass.IsOneSided(i) ? VK_CULL_MODE_FRONT_BIT : VK_CULL_MODE_NONE);
             this->m_grass.Draw(commands, i);
@@ -438,6 +476,8 @@ class Lawn {
     };
 
     Test& m_test;
+    /// Of a second colour target, VK_FORMAT_UNDEFINED for none.
+    VkFormat m_depthFormat = VK_FORMAT_UNDEFINED;
     Buildings m_buildings;
     BuildingPicture m_picture;
     Grass m_grass;
@@ -740,6 +780,126 @@ void CheckRefusals(Test& test, const Files& files) {
 }
 #endif
 
+/// The distance along the view the prepass left, once the plants were drawn over it: theirs where one is seen, and as it was beside them.
+void CheckDepth(Test& test, const Files& files) {
+    constexpr float BEHIND = 100.0f;
+    const uint32_t lines = s_logLines;
+    const std::shared_ptr<TranslatedPrograms> programs = MakePrograms(files);
+    Lawn lawn(test, programs);
+    ScreenPasses passes;
+    passes.Create(test.context, test.frames, test.bindless, test.pipelines, programs);
+    Modern::PassSettings settings;
+    settings.ssao = 0;
+    settings.shadowMaps = 0;
+    settings.localLights = false;
+    settings.depthReadLater = true;
+    const bool hasPasses = passes.Prepare(settings, SIDE, SIDE, VK_SAMPLE_COUNT_1_BIT);
+    Expect(hasPasses, "a prepass for what reads its depth later alone");
+
+    if (!hasPasses) {
+        passes.Destroy();
+        return;
+    }
+
+    lawn.m_depthFormat = passes.LinearDepth().format;
+    lawn.AddAll();
+    const Clock::time_point start = Clock::now();
+
+    while (!(lawn.Prepare() && lawn.m_grass.WritesDepth()) && MillisecondsSince(start) < 20000.0) {
+        lawn.m_grass.HasPrograms(lawn.m_settings, { test.desc.colorFormat, test.desc.depthFormat, test.depth.samples });
+        test.frames.Submit();
+        std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    }
+
+    Expect(lawn.m_grass.WritesDepth(), "the plants are drawn with a second target");
+    const auto target = [](VkImageView view, VkImageLayout layout, VkAttachmentLoadOp load) {
+        VkRenderingAttachmentInfo info = { VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO };
+        info.imageView = view;
+        info.imageLayout = layout;
+        info.loadOp = load;
+        info.storeOp = VK_ATTACHMENT_STORE_OP_STORE;
+        return info;
+    };
+    VkRenderingInfo rendering = { VK_STRUCTURE_TYPE_RENDERING_INFO };
+    rendering.renderArea.extent = { SIDE, SIDE };
+    rendering.layerCount = 1;
+    rendering.colorAttachmentCount = 2;
+
+    // A wall behind all of them stands for what the prepass draws.
+    const VkCommandBuffer commands = test.frames.Commands();
+    passes.PrepassBecomesTarget(commands, false);
+    VkRenderingAttachmentInfo colours[2] = { target(passes.LinearDepth().targetViews[0], VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL, VK_ATTACHMENT_LOAD_OP_CLEAR),
+        target(passes.Normals().targetViews[0], VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL, VK_ATTACHMENT_LOAD_OP_CLEAR) };
+    colours[0].clearValue.color.float32[0] = BEHIND;
+    rendering.pColorAttachments = colours;
+    vkCmdBeginRendering(commands, &rendering);
+    vkCmdEndRendering(commands);
+    passes.PrepassBecomesRead(commands);
+
+    // The states of a pass, and both targets cleared.
+    test.BeginPass();
+    vkCmdEndRendering(commands);
+
+    if (lawn.m_grass.WritesDepth()) {
+        passes.DepthBecomesTarget(commands);
+        colours[0] = target(test.color.targetViews[0], VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL, VK_ATTACHMENT_LOAD_OP_LOAD);
+        colours[1] = target(passes.LinearDepth().targetViews[0], VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL, VK_ATTACHMENT_LOAD_OP_LOAD);
+        const VkRenderingAttachmentInfo depth = target(test.depth.targetViews[0], VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL, VK_ATTACHMENT_LOAD_OP_LOAD);
+        rendering.pDepthAttachment = &depth;
+        vkCmdBeginRendering(commands, &rendering);
+        lawn.DrawIn(commands);
+        passes.DepthBecomesRead(commands);
+    } else {
+        test.BeginPass();
+        lawn.DrawIn(commands);
+    }
+
+    // The colours are kept in a picture of their own by the first reading.
+    test.ReadBack();
+    std::vector<bool> isPlant;
+
+    for (uint32_t i = 0; i < SIDE * SIDE; i++) {
+        isPlant.push_back(test.Pixel(i % SIDE, i / SIDE)[2] != 0);
+    }
+
+    PipelineDesc desc;
+    desc.vertex = test.pipelines.GetProgram(Shaders::LayerVs, sizeof(Shaders::LayerVs), "LayerVs", nullptr, 0);
+    desc.pixel = test.pipelines.GetProgram(Shaders::ReadDepthPs, sizeof(Shaders::ReadDepthPs), "ReadDepthPs", nullptr, 0);
+    desc.colorFormat = test.desc.colorFormat;
+    desc.depthFormat = test.desc.depthFormat;
+    const VkPipeline reader = test.pipelines.Get(desc);
+    const VkCommandBuffer reading = test.BeginPass();
+    vkCmdSetPrimitiveTopology(reading, VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST);
+    vkCmdBindPipeline(reading, VK_PIPELINE_BIND_POINT_GRAPHICS, reader);
+    vkCmdDraw(reading, 3, 1, 0, passes.ViewDepthSlot());
+    vkCmdEndRendering(reading);
+    test.ReadBack();
+    const auto yards = [](uint8_t red) { return static_cast<float>(red) / 255.0f * 128.0f; };
+    uint32_t plants = 0;
+    uint32_t wrong = 0;
+    float nearest = BEHIND;
+    float farthest = 0.0f;
+
+    for (uint32_t i = 0; i < SIDE * SIDE; i++) {
+        const float away = yards(test.Pixel(i % SIDE, i / SIDE)[2]);
+
+        if (isPlant[i]) {
+            plants++;
+            nearest = std::min(nearest, away);
+            farthest = std::max(farthest, away);
+            wrong += away > 70.0f;
+        } else {
+            wrong += std::fabs(away - BEHIND) > 0.5f;
+        }
+    }
+
+    printf("  %u pixels of plants, from %.1f to %.1f yards\n", plants, nearest, farthest);
+    Expect(plants > 100 && plants < SIDE * SIDE - 100 && !wrong && nearest < 10.0f && farthest > 30.0f, "under a plant the depth is that of the plant, beside it what the prepass left");
+    Expect(s_logLines == lines, "the card has nothing to say to it");
+    test.frames.Finish();
+    passes.Destroy();
+}
+
 void CheckMemory(Test& test, const Files& files) {
     Lawn lawn(test, MakePrograms(files));
     lawn.WaitForPrograms();
@@ -866,6 +1026,7 @@ void CheckGrass(Test& test, const char* folder) {
     CheckRecords(test, files);
     CheckOrigin(test, files);
     CheckMadeAgain(test, files);
+    CheckDepth(test, files);
     CheckMemory(test, files);
 #ifdef WOWDECOMP_DEBUG_FEATURES
     CheckRefusals(test, files);

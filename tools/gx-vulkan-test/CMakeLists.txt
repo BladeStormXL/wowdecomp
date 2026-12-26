@@ -45,6 +45,7 @@ add_executable(GxVulkanTest EXCLUDE_FROM_ALL
     ${GX_VULKAN}/PipelineList.cpp
     ${GX_VULKAN}/Pipelines.cpp
     ${GX_VULKAN}/ShaderPack.cpp
+    ${GX_VULKAN}/ScreenPasses.cpp
     ${GX_VULKAN}/SlotRuns.cpp
     ${GX_VULKAN}/SmoothingPass.cpp
     ${GX_VULKAN}/SunMaps.cpp
@@ -92,6 +93,7 @@ target_compile_features(GxVulkanTest PRIVATE cxx_std_20)
 wowdecomp_add_hlsl(GxVulkanTest Blends.hlsl ENTRY LayerVs PROFILE vs_6_6)
 wowdecomp_add_hlsl(GxVulkanTest Blends.hlsl ENTRY LayerPs PROFILE ps_6_6)
 wowdecomp_add_hlsl(GxVulkanTest Blends.hlsl ENTRY LayerJoinedPs PROFILE ps_6_6)
+wowdecomp_add_hlsl(GxVulkanTest ReadDepth.hlsl ENTRY ReadDepthPs PROFILE ps_6_6)
 wowdecomp_add_hlsl(GxVulkanTest ReadScreen.hlsl ENTRY ReadScreenPs PROFILE ps_6_6)
 wowdecomp_add_hlsl(GxVulkanTest ReadTables.hlsl ENTRY ReadTables PROFILE cs_6_6)
 wowdecomp_add_hlsl(GxVulkanTest ${CMAKE_SOURCE_DIR}/engine/graphics/device/world-programs/World.hlsl ENTRY WorldVs PROFILE vs_6_6)

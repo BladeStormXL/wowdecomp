@@ -663,7 +663,7 @@ static void WriteResults(const Scene& scene) {
     }
 
     if (const GrassCounts grass = g_theGxDevicePtr->Grass() ? g_theGxDevicePtr->Grass()->Counts() : GrassCounts(); grass.bytes) {
-        printf("; grass: %u draws for %u plants, %u chunks and %u models kept in %.1f MB, chosen %u times, lamps %u + %u", grass.draws, grass.plants, grass.chunks, grass.models, static_cast<double>(grass.bytes) / (1024.0 * 1024.0),
+        printf("; grass: %u draws for %u plants %s their depth, %u chunks and %u models kept in %.1f MB, chosen %u times, lamps %u + %u", grass.draws, grass.plants, grass.writesDepth ? "with" : "without", grass.chunks, grass.models, static_cast<double>(grass.bytes) / (1024.0 * 1024.0),
             grass.cullings, grass.lampGrounds, grass.lampPictures);
     }
 

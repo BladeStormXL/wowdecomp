@@ -1318,6 +1318,7 @@ void Grass::Draw(VkCommandBuffer commands, uint32_t number) {
 
 GrassCounts Grass::Counts() const {
     GrassCounts counts = this->m_counts;
+    counts.writesDepth = this->m_writesDepth;
     counts.chunks = this->m_chunkCount;
     counts.models = static_cast<uint32_t>(this->m_models.size());
 

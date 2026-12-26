@@ -62,6 +62,8 @@ struct GrassCounts {
     /// Of the last view: its draws, and the plants the card was given to choose from.
     uint32_t draws = 0;
     uint32_t plants = 0;
+    /// Of the last view: the plants write their distance along the view beside their colour.
+    bool writesDepth = false;
     /// What is kept.
     uint32_t chunks = 0;
     uint32_t models = 0;

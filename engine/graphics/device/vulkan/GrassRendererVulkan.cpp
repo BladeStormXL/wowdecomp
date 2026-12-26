@@ -68,8 +68,11 @@ bool GrassRendererVulkan::Prepare(const GrassView& view) {
     TargetFormats targets = this->m_device.m_world->CurrentFormats();
     ScreenPasses& passes = this->m_device.m_screenPasses->Passes();
 
-    // The fog over the screen goes by the depth of the prepass, which has no plant: it would give a blade the fog of what is behind it.
-    if (this->m_device.m_screenFog->Grid().farEnd > 0.0f && passes.IsReady() && targets.samples == VK_SAMPLE_COUNT_1_BIT) {
+    // The prepass has no plant. What reads its depth afterwards would take a blade for what is behind it: the fog over the screen, and the soft
+    // edges of the water, the particles and the models. With a fog alone they would change as the last body of fog leaves the view.
+    const bool isRead = this->m_device.m_screenFog->Grid().farEnd > 0.0f || this->m_device.m_screenPasses->FindViewDepth().picture;
+
+    if (isRead && passes.IsReady() && targets.samples == VK_SAMPLE_COUNT_1_BIT && passes.LinearDepth().width == this->m_device.m_targets.width && passes.LinearDepth().height == this->m_device.m_targets.height) {
         targets.more[0] = passes.LinearDepth().format;
     }
 
