@@ -11,6 +11,8 @@ class CGxTex;
 struct WaterLook {
     ModernPrograms::WaterLiquid liquid;
     ModernPrograms::WaterValues values;
+    /// It has the far colour at every depth: the depth says only how much of what lies under it shows.
+    bool hasOneColour = false;
     CGxTex* waves = nullptr;
     /// None for a liquid without foam at the banks.
     CGxTex* foam = nullptr;

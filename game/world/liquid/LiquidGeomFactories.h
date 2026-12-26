@@ -2,6 +2,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <vector>
 #include <windows.h>
 #include "engine/graphics/device/Types.h"
 #include "engine/storm/stpl.h"
@@ -37,6 +38,14 @@ namespace Liquid {
         CChunkGeomFactory();
     };
 
+    /** A corner of the liquid of a building. */
+    struct MeshCorner {
+        /// In the space of the building.
+        C3Vector place = C3Vector(0.0f, 0.0f, 0.0f);
+        /// The second number is 0 where the liquid has its close colour, 1 where it has the far one.
+        C2Vector depth = C2Vector(0.0f, 0.0f);
+    };
+
     class CMeshGeomFactory : public IGeomFactory {
         public:
         static CMeshGeomFactory* Create(CMapObj* mapObj, CMapObjGroup* mapObjGroup);
@@ -44,6 +53,8 @@ namespace Liquid {
         void SetDiffuseColor(const CImVector& color);
         void SetMagma(int32_t magma);
         void SetTexCoord1ValueX(float value);
+        /// Its surface as the buffers have it: cut at the portals where two groups share its cells, and in one strip of triangles.
+        void GetSurface(std::vector<MeshCorner>& corners, std::vector<uint16_t>& strip) const;
 
         private:
         int32_t m_refs;

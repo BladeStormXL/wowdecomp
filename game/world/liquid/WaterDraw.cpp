@@ -3,6 +3,7 @@
 #include <array>
 #include <cmath>
 #include <deque>
+#include <limits>
 #include <vector>
 #include "engine/base/Status.h"
 #include "engine/blizzard-core/files/SFile2-Core.h"
@@ -24,6 +25,7 @@
 #include "game/world/lighting/ViewFrame.h"
 #include "game/world/liquid/CChunkLiquid.h"
 #include "game/world/liquid/Liquid.h"
+#include "game/world/liquid/LiquidGeomFactories.h"
 #include "game/world/map/CMap.h"
 
 namespace {
@@ -40,6 +42,8 @@ CVar* s_refraction;
 constexpr size_t DEPTH_NAME = 1;
 constexpr size_t WAVES_NAME = 2;
 constexpr size_t FOAM_NAME = 3;
+//// The depth name of the liquids that have the far colour of the rivers at every depth.
+constexpr char ONE_COLOUR_NAME[] = "proceduralWmoWaterTex";
 /// How sharp the glint of the sun is.
 constexpr float GLINT_POWER = 50.0f;
 /// The depth byte at which the far colour is whole, as the tables of depths of the client have it (CMap::InitializeLiquidTables): the one
@@ -58,6 +62,8 @@ struct Look {
     bool isWater = false;
     Modern::WaterLiquid liquid;
     Modern::WaterValues values;
+    /// That of buildings.
+    bool hasOneColour = false;
     HTEXTURE waves = nullptr;
     HTEXTURE foam = nullptr;
 };
@@ -137,6 +143,7 @@ Look ReadLook(uint32_t type, uint32_t object) {
     look.foam = OpenPicture(row->texture[FOAM_NAME]);
     std::copy_n(row->floats, look.liquid.numbers.size(), look.liquid.numbers.begin());
     look.values.glintPower = GLINT_POWER;
+    look.hasOneColour = SStrCmpI(row->texture[DEPTH_NAME], ONE_COLOUR_NAME, STORM_MAX_STR) == 0;
     look.values.fullDepth = row->ints[0] == 1 ? OCEAN_DEPTH : RIVER_DEPTH;
 
     if (const LiquidObjectRow* const flow = object ? g_liquidObjectTable.Find(object) : nullptr) {
@@ -164,11 +171,12 @@ float PlaceOf(float value) {
     return static_cast<float>(std::round(value / PLACE_SIDE) * PLACE_SIDE);
 }
 
-/** The mesh of the liquids of a batch, and what draws it. */
-class Sheet final : public Liquid::ISheet {
+/** A mesh of water on the card, and what draws it. */
+class Sheet : public Liquid::ISheet {
     public:
-    Sheet(const Look& look, std::span<CChunkLiquid* const> liquids) : m_look(look), m_liquids(liquids.begin(), liquids.end()) {}
-    ~Sheet() { this->Sheet::Purge(); }
+    /// @param place  from the space of the vertices to the world
+    Sheet(const Look& look, const C44Matrix& place) : m_look(look), m_place(place) {}
+    virtual ~Sheet() { this->Sheet::Purge(); }
 
     void Release() override { delete this; }
     void Purge() override;
@@ -177,24 +185,66 @@ class Sheet final : public Liquid::ISheet {
     bool Build();
 
     const Look& Kind() const { return this->m_look; }
-    const C3Vector& Origin() const { return this->m_origin; }
+    const C44Matrix& Place() const { return this->m_place; }
+    /// The heights of the world it lies between.
     float Lowest() const { return this->m_lowest; }
     float Highest() const { return this->m_highest; }
     CGxBuf* Vertices() const { return this->m_vertices; }
     CGxBuf* Indices() const { return this->m_indices; }
     uint32_t IndexCount() const { return this->m_indexCount; }
 
+    protected:
+    /// Writes the mesh to two empty lists: three indices a triangle, 16 bits at most.
+    virtual void Fill(std::vector<Modern::WaterVertex>& vertices, std::vector<uint16_t>& indices) const = 0;
+
     private:
     const Look& m_look;
-    std::vector<CChunkLiquid*> m_liquids;
+    const C44Matrix m_place;
     CGxPool* m_vertexPool = nullptr;
     CGxPool* m_indexPool = nullptr;
     CGxBuf* m_vertices = nullptr;
     CGxBuf* m_indices = nullptr;
     uint32_t m_indexCount = 0;
-    C3Vector m_origin = C3Vector(0.0f, 0.0f, 0.0f);
+    /// Its liquid has no cell: nothing to make again each frame.
+    bool m_isEmpty = false;
     float m_lowest = 0.0f;
     float m_highest = 0.0f;
+};
+
+/// The matrix that moves alone.
+C44Matrix MoveTo(const C3Vector& place) {
+    C44Matrix matrix;
+    matrix.Translate(place);
+    return matrix;
+}
+
+/** The liquids of a batch of chunks. Its vertices are counted from a corner of the grid of places. */
+class GroundWater final : public Sheet {
+    public:
+    GroundWater(const Look& look, std::span<CChunkLiquid* const> liquids) : GroundWater(look, liquids, CornerOf(liquids.front()->topLeftCoords)) {}
+
+    protected:
+    void Fill(std::vector<Modern::WaterVertex>& vertices, std::vector<uint16_t>& indices) const override;
+
+    private:
+    GroundWater(const Look& look, std::span<CChunkLiquid* const> liquids, const C3Vector& origin) : Sheet(look, MoveTo(origin)), m_values(look.values), m_liquids(liquids.begin(), liquids.end()), m_origin(origin) {}
+    static C3Vector CornerOf(const C3Vector& place) { return C3Vector(PlaceOf(place.x), PlaceOf(place.y), 0.0f); }
+
+    const Modern::WaterValues m_values;
+    std::vector<CChunkLiquid*> m_liquids;
+    C3Vector m_origin;
+};
+
+/** The liquid of a group of a building. */
+class BuildingWater final : public Sheet {
+    public:
+    BuildingWater(const Look& look, const Liquid::CMeshGeomFactory& surface, const C44Matrix& place) : Sheet(look, place), m_surface(surface) {}
+
+    protected:
+    void Fill(std::vector<Modern::WaterVertex>& vertices, std::vector<uint16_t>& indices) const override;
+
+    private:
+    const Liquid::CMeshGeomFactory& m_surface;
 };
 
 void Sheet::Purge() {
@@ -217,88 +267,36 @@ void Sheet::Purge() {
     this->m_vertices = this->m_indices = nullptr;
     this->m_vertexPool = this->m_indexPool = nullptr;
     this->m_indexCount = 0;
+    this->m_isEmpty = false;
 }
 
 bool Sheet::Build() {
     const auto holds = [](const CGxBuf* buffer) { return buffer && buffer->m_hasData && buffer->m_valid; };
 
-    if (holds(this->m_vertices) && holds(this->m_indices)) {
+    if (this->m_isEmpty || (holds(this->m_vertices) && holds(this->m_indices))) {
         return this->m_indexCount != 0;
     }
 
-    const C3Vector& corner = this->m_liquids.front()->topLeftCoords;
-    this->m_origin = C3Vector(PlaceOf(corner.x), PlaceOf(corner.y), 0.0f);
     static std::vector<Modern::WaterVertex> s_vertices;
     static std::vector<uint16_t> s_indices;
     s_vertices.clear();
     s_indices.clear();
-    bool isFirst = true;
+    this->Fill(s_vertices, s_indices);
+    this->m_lowest = std::numeric_limits<float>::max();
+    this->m_highest = std::numeric_limits<float>::lowest();
 
-    for (const CChunkLiquid* const liquid : this->m_liquids) {
-        std::array<float, Modern::GROUND_SHEET_VERTICES> heights;
-        std::array<uint8_t, Modern::GROUND_SHEET_VERTICES> depths;
-        std::array<uint8_t, Modern::GROUND_SHEET_SIDE * Modern::GROUND_SHEET_SIDE / 8> cells = {};
-        Modern::GroundSheet sheet;
-        sheet.corner = { liquid->topLeftCoords.x, liquid->topLeftCoords.y };
-        sheet.column = static_cast<uint8_t>(liquid->tileBegin.y);
-        sheet.row = static_cast<uint8_t>(liquid->tileBegin.x);
-        sheet.columns = static_cast<uint8_t>(liquid->tileEnd.y - liquid->tileBegin.y);
-        sheet.rows = static_cast<uint8_t>(liquid->tileEnd.x - liquid->tileBegin.x);
-        sheet.level = liquid->m_height.l;
-        sheet.origin = { this->m_origin.x, this->m_origin.y, this->m_origin.z };
-        Modern::WaterMesh mesh;
-        uint32_t vertexCount = 0;
-        uint32_t indexCount = 0;
-
-        if (!Modern::GroundSheetSize(sheet, vertexCount, indexCount) || s_vertices.size() + vertexCount > UINT16_MAX) {
-            continue;
-        }
-
-        for (uint32_t i = 0; i < vertexCount; i++) {
-            heights[i] = liquid->FileHeight(i);
-            depths[i] = liquid->FileDepth(i);
-        }
-
-        for (uint32_t cell = 0; cell < static_cast<uint32_t>(sheet.columns) * sheet.rows; cell++) {
-            if (liquid->TileExists(sheet.column + cell % sheet.columns, sheet.row + cell / sheet.columns)) {
-                cells[cell / 8] |= static_cast<uint8_t>(1 << cell % 8);
-            }
-        }
-
-        sheet.heights = std::span(heights).first(vertexCount);
-        sheet.depths = std::span(depths).first(vertexCount);
-        sheet.cells = cells;
-        const size_t firstVertex = s_vertices.size();
-        const size_t firstIndex = s_indices.size();
-        s_vertices.resize(firstVertex + vertexCount);
-        s_indices.resize(firstIndex + indexCount);
-
-        if (!Modern::BuildGroundSheet(sheet, this->m_look.values, std::span(s_vertices).subspan(firstVertex), std::span(s_indices).subspan(firstIndex), mesh)) {
-            mesh = {};
-        }
-
-        s_vertices.resize(firstVertex + mesh.vertices);
-        s_indices.resize(firstIndex + mesh.indices);
-
-        for (Modern::WaterVertex& vertex : std::span(s_vertices).subspan(firstVertex)) {
-            vertex.place[0] = static_cast<float>(OnGrid(static_cast<double>(vertex.place[0]) + this->m_origin.x) - this->m_origin.x);
-            vertex.place[1] = static_cast<float>(OnGrid(static_cast<double>(vertex.place[1]) + this->m_origin.y) - this->m_origin.y);
-        }
-
-        for (uint16_t& index : std::span(s_indices).subspan(firstIndex)) {
-            index = static_cast<uint16_t>(index + firstVertex);
-        }
-
-        if (mesh.indices) {
-            this->m_lowest = isFirst ? mesh.lowest : std::min(this->m_lowest, mesh.lowest);
-            this->m_highest = isFirst ? mesh.highest : std::max(this->m_highest, mesh.highest);
-            isFirst = false;
-        }
+    // The heights of the corners no cell touches are not those of the surface.
+    for (const uint16_t index : s_indices) {
+        const auto& [x, y, z] = s_vertices[index].place;
+        const float height = (C3Vector(x, y, z) * this->m_place).z;
+        this->m_lowest = std::min(this->m_lowest, height);
+        this->m_highest = std::max(this->m_highest, height);
     }
 
     this->Purge();
 
     if (s_indices.empty()) {
+        this->m_isEmpty = true;
         return false;
     }
 
@@ -328,6 +326,87 @@ bool Sheet::Build() {
 
     this->m_indexCount = static_cast<uint32_t>(s_indices.size());
     return true;
+}
+
+void GroundWater::Fill(std::vector<Modern::WaterVertex>& vertices, std::vector<uint16_t>& indices) const {
+    for (const CChunkLiquid* const liquid : this->m_liquids) {
+        std::array<float, Modern::GROUND_SHEET_VERTICES> heights;
+        std::array<uint8_t, Modern::GROUND_SHEET_VERTICES> depths;
+        std::array<uint8_t, Modern::GROUND_SHEET_SIDE * Modern::GROUND_SHEET_SIDE / 8> cells = {};
+        Modern::GroundSheet sheet;
+        sheet.corner = { liquid->topLeftCoords.x, liquid->topLeftCoords.y };
+        sheet.column = static_cast<uint8_t>(liquid->tileBegin.y);
+        sheet.row = static_cast<uint8_t>(liquid->tileBegin.x);
+        sheet.columns = static_cast<uint8_t>(liquid->tileEnd.y - liquid->tileBegin.y);
+        sheet.rows = static_cast<uint8_t>(liquid->tileEnd.x - liquid->tileBegin.x);
+        sheet.level = liquid->m_height.l;
+        sheet.origin = { this->m_origin.x, this->m_origin.y, this->m_origin.z };
+        Modern::WaterMesh mesh;
+        uint32_t vertexCount = 0;
+        uint32_t indexCount = 0;
+
+        if (!Modern::GroundSheetSize(sheet, vertexCount, indexCount) || vertices.size() + vertexCount > UINT16_MAX) {
+            continue;
+        }
+
+        for (uint32_t i = 0; i < vertexCount; i++) {
+            heights[i] = liquid->FileHeight(i);
+            depths[i] = liquid->FileDepth(i);
+        }
+
+        for (uint32_t cell = 0; cell < static_cast<uint32_t>(sheet.columns) * sheet.rows; cell++) {
+            if (liquid->TileExists(sheet.column + cell % sheet.columns, sheet.row + cell / sheet.columns)) {
+                cells[cell / 8] |= static_cast<uint8_t>(1 << cell % 8);
+            }
+        }
+
+        sheet.heights = std::span(heights).first(vertexCount);
+        sheet.depths = std::span(depths).first(vertexCount);
+        sheet.cells = cells;
+        const size_t firstVertex = vertices.size();
+        const size_t firstIndex = indices.size();
+        vertices.resize(firstVertex + vertexCount);
+        indices.resize(firstIndex + indexCount);
+
+        if (!Modern::BuildGroundSheet(sheet, this->m_values, std::span(vertices).subspan(firstVertex), std::span(indices).subspan(firstIndex), mesh)) {
+            mesh = {};
+        }
+
+        vertices.resize(firstVertex + mesh.vertices);
+        indices.resize(firstIndex + mesh.indices);
+
+        for (Modern::WaterVertex& vertex : std::span(vertices).subspan(firstVertex)) {
+            vertex.place[0] = static_cast<float>(OnGrid(static_cast<double>(vertex.place[0]) + this->m_origin.x) - this->m_origin.x);
+            vertex.place[1] = static_cast<float>(OnGrid(static_cast<double>(vertex.place[1]) + this->m_origin.y) - this->m_origin.y);
+        }
+
+        for (uint16_t& index : std::span(indices).subspan(firstIndex)) {
+            index = static_cast<uint16_t>(index + firstVertex);
+        }
+    }
+}
+
+void BuildingWater::Fill(std::vector<Modern::WaterVertex>& vertices, std::vector<uint16_t>& indices) const {
+    /// Repeats of the pictures a yard, as on the ground.
+    constexpr float COORDINATES_A_YARD = 0.06f;
+    static std::vector<Liquid::MeshCorner> s_corners;
+    static std::vector<uint16_t> s_strip;
+    this->m_surface.GetSurface(s_corners, s_strip);
+
+    for (const auto& [place, depth] : s_corners) {
+        vertices.push_back({ { place.x, place.y, place.z }, { 1.0f, 1.0f, 1.0f, 1.0f }, { place.x * COORDINATES_A_YARD, place.y * COORDINATES_A_YARD }, { 0.0f, std::clamp(depth.y, 0.0f, 1.0f) } });
+    }
+
+    for (size_t i = 2; i < s_strip.size(); i++) {
+        const uint16_t a = s_strip[i - 2];
+        const uint16_t b = s_strip[i - 1];
+        const uint16_t c = s_strip[i];
+
+        // Two corners alike join two pieces of the strip.
+        if (a != b && b != c && a != c) {
+            indices.insert(indices.end(), { a, b, c });
+        }
+    }
 }
 
 Modern::Vector3 Values(const CImVector& colour) {
@@ -386,7 +465,12 @@ Liquid::ISheet* WaterDraw::MakeSheet(std::span<CChunkLiquid* const> liquids) {
     }
 
     const Look& look = FindLook(liquids.front()->fileType, liquids.front()->fileObject);
-    return look.isWater ? new Sheet(look, liquids) : nullptr;
+    return look.isWater ? new GroundWater(look, liquids) : nullptr;
+}
+
+Liquid::ISheet* WaterDraw::MakeSheet(uint32_t type, const Liquid::CMeshGeomFactory& surface, const C44Matrix& place) {
+    const Look& look = FindLook(type, 0);
+    return look.isWater ? new BuildingWater(look, surface, place) : nullptr;
 }
 
 void WaterDraw::Draw(Liquid::CRenderer& renderer) {
@@ -399,13 +483,13 @@ void WaterDraw::Draw(Liquid::CRenderer& renderer) {
     static std::vector<Seen> s_seen;
     static std::vector<const Look*> s_looksSeen;
     static std::vector<WaterLook> s_looksDrawn;
-    static std::vector<C3Vector> s_origins;
+    static std::vector<C44Matrix> s_worldPlaces;
     static std::vector<Modern::WaterPlace> s_places;
     static std::vector<WaterPart> s_parts;
     s_seen.clear();
     s_looksSeen.clear();
     s_looksDrawn.clear();
-    s_origins.clear();
+    s_worldPlaces.clear();
     s_places.clear();
     s_parts.clear();
     const C3Vector& eye = CWorldScene::s_activeWorldView;
@@ -437,26 +521,25 @@ void WaterDraw::Draw(Liquid::CRenderer& renderer) {
 
     for (const Seen& seen : s_seen) {
         const Look& look = seen.sheet->Kind();
-        const C3Vector& origin = seen.sheet->Origin();
+        const C44Matrix& world = seen.sheet->Place();
         WaterPart& part = s_parts.emplace_back();
         part.vertices = seen.sheet->Vertices();
         part.indices = seen.sheet->Indices();
         part.indexCount = seen.sheet->IndexCount();
         part.under = eye.z < seen.sheet->Lowest() || (isInLiquid && eye.z < seen.sheet->Highest());
         part.look = static_cast<uint32_t>(std::ranges::find(s_looksSeen, &look) - s_looksSeen.begin());
-        part.place = static_cast<uint32_t>(std::ranges::find_if(s_origins, [&](const C3Vector& one) { return one.x == origin.x && one.y == origin.y; }) - s_origins.begin());
+        part.place = static_cast<uint32_t>(std::ranges::find(s_worldPlaces, world) - s_worldPlaces.begin());
 
         if (part.look == s_looksSeen.size()) {
             s_looksSeen.push_back(&look);
-            s_looksDrawn.push_back({ look.liquid, look.values, TextureGetGxTex(look.waves, 0, nullptr), look.foam ? TextureGetGxTex(look.foam, 0, nullptr) : nullptr });
+            s_looksDrawn.push_back({ look.liquid, look.values, look.hasOneColour, TextureGetGxTex(look.waves, 0, nullptr), look.foam ? TextureGetGxTex(look.foam, 0, nullptr) : nullptr });
         }
 
-        if (part.place == s_origins.size()) {
-            s_origins.push_back(origin);
+        if (part.place == s_worldPlaces.size()) {
+            s_worldPlaces.push_back(world);
+            const Modern::Vector3& origin = picture.frame.frame.origin;
             Modern::WaterPlace& place = s_places.emplace_back();
-            place.toGround.m[12] = origin.x - picture.frame.frame.origin.x;
-            place.toGround.m[13] = origin.y - picture.frame.frame.origin.y;
-            place.toGround.m[14] = origin.z - picture.frame.frame.origin.z;
+            place.toGround.m = { world.a0, world.a1, world.a2, 0.0f, world.b0, world.b1, world.b2, 0.0f, world.c0, world.c1, world.c2, 0.0f, world.d0 - origin.x, world.d1 - origin.y, world.d2 - origin.z, 1.0f };
         }
     }
 

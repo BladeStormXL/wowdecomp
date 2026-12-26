@@ -3,16 +3,18 @@
 #include <cstdint>
 #include <span>
 
+class C44Matrix;
 class CChunkLiquid;
 
 namespace Liquid {
+class CMeshGeomFactory;
 class CRenderer;
 class ISheet;
 }
 
 /**
  * Has the water of the maps of CMap::DrawsNewer drawn with the programs of the player's files (WaterRenderer.h): the rivers, the lakes
- * and the seas whose row of the newer LiquidType says it is that water. All other liquids stay with their materials (Liquid.h), and so
+ * and the seas, on the ground and in the open groups of buildings, whose row of the newer LiquidType says it is that water. All other liquids stay with their materials (Liquid.h), and so
  * does a sheet that is not ready: nothing waits, and nothing is missing.
  *
  * It takes the colours of the light tables from the day and night code, and the light and the fogs of the view from ViewFrame.
@@ -35,6 +37,15 @@ bool IsWater(uint32_t type);
  * @return null where the tables have no such water: its material draws it always
  */
 Liquid::ISheet* MakeSheet(std::span<CChunkLiquid* const> liquids);
+
+/**
+ * The same for the liquid of a group of a building. The programs light it with the sun: it is for a group that the sun lights.
+ *
+ * @param type     its row of LiquidType
+ * @param surface  stays as long as what is returned
+ * @param place    from the space of the building to the world
+ */
+Liquid::ISheet* MakeSheet(uint32_t type, const Liquid::CMeshGeomFactory& surface, const C44Matrix& place);
 
 /// Draws what it can of the blended liquids that are queued, and takes them out of the queue. Before CRenderer::Flush.
 void Draw(Liquid::CRenderer& renderer);

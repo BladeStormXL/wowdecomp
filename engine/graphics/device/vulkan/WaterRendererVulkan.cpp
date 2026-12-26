@@ -491,7 +491,14 @@ bool WaterRendererVulkan::Fill(const WaterPicture& picture, const std::array<Mod
     for (size_t i = 0; i < pixelBlocks.size(); i++) {
         if (pixelBlocks[i] != NONE) {
             const WaterLook& look = picture.looks[i / 2];
-            isFilled &= Modern::FillWaterPixel(this->m_frame, view, choices[i % 2], look.liquid, look.values, picture.light, to.subspan(pixelsAt + pixelBlocks[i] * Modern::WATER_PIXEL_BLOCK_BYTES, Modern::WATER_PIXEL_BLOCK_BYTES));
+            Modern::WaterLight light = picture.light;
+
+            if (look.hasOneColour) {
+                light.riverClose = light.riverFar;
+                light.oceanClose = light.oceanFar;
+            }
+
+            isFilled &= Modern::FillWaterPixel(this->m_frame, view, choices[i % 2], look.liquid, look.values, light, to.subspan(pixelsAt + pixelBlocks[i] * Modern::WATER_PIXEL_BLOCK_BYTES, Modern::WATER_PIXEL_BLOCK_BYTES));
         }
     }
 

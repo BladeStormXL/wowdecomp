@@ -166,6 +166,29 @@ void Liquid::CMeshGeomFactory::GetBuffers(EGxVertexBufferFormat vtxFormat, CGxBu
     *batch = *this->m_batch;
 }
 
+void Liquid::CMeshGeomFactory::GetSurface(std::vector<MeshCorner>& corners, std::vector<uint16_t>& strip) const {
+    const uint32_t most = (this->m_sharedVerts[1].m_count + this->m_mapObjGroup->liquidVerts.y) * (this->m_sharedVerts[0].m_count + this->m_mapObjGroup->liquidVerts.x) + 6 * this->m_mapObjGroup->GetNumSharedTiles();
+    corners.assign(most, {});
+    strip.assign(3 * static_cast<size_t>(most), 0);
+
+    if (!most) {
+        return;
+    }
+
+    constexpr uint32_t STRIDE = sizeof(MeshCorner);
+    C3Vector* position = &corners[0].place;
+    C3Vector* normal = nullptr;
+    CImVector* color = nullptr;
+    C2Vector* texCoord0 = nullptr;
+    C2Vector* texCoord1 = &corners[0].depth;
+    uint16_t* index = strip.data();
+    uint32_t count = this->m_mapObj->BuildLiquidVerts(this->m_mapObjGroup, C44Matrix(), &this->m_diffuseColor, this->m_magma, this->m_texCoord1ValueX, this->m_sharedVerts, STRIDE, &position, &normal, &color, &texCoord0, &texCoord1);
+    this->m_mapObj->BuildLiquidIndices(this->m_mapObjGroup, this->m_sharedVerts, &index, 0);
+    count += this->m_mapObj->ClipGroupGeometry(this->m_mapObjGroup, C44Matrix(), &this->m_diffuseColor, this->m_magma, this->m_texCoord1ValueX, STRIDE, &position, &normal, &color, &texCoord0, &texCoord1, &index, static_cast<uint16_t>(count));
+    corners.resize(count);
+    strip.resize(static_cast<size_t>(index - strip.data()));
+}
+
 Liquid::CMeshGeomFactory::~CMeshGeomFactory() {
     this->Liquid::CMeshGeomFactory::Purge();
 }

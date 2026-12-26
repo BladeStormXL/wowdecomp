@@ -1586,6 +1586,10 @@ void CWorldScene::PrepareLiquidInstances() {
                 mapObjDefGroup->liquidInstance->m_geomFactory = geomFactory;
                 mapObjDefGroup->liquidInstance->m_transform = mapObjDef->mat;
                 mapObjDefGroup->liquidInstance->m_bounds = mapObjDefGroup->sphere;
+
+                if (exterior) {
+                    mapObjDefGroup->liquidInstance->m_sheet = WaterDraw::MakeSheet(liquidType, *geomFactory, mapObjDef->mat);
+                }
             }
 
             CWorldScene::s_liquidRenderer->Draw(mapObjDefGroup->liquidInstance);
