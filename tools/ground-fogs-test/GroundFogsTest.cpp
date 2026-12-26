@@ -1056,6 +1056,11 @@ void CheckPlants() {
     }
 
     Expect(plants.size() == 1972 && hash == 0x974C6DEC09AB1D32, "the plants of a chunk are where they were");
+
+    std::vector<ModernPrograms::GrassPlant> first;
+    SetGroundPlants(chunk, cover, 256, first, 64);
+    const auto isSame = [](const ModernPrograms::GrassPlant& a, const ModernPrograms::GrassPlant& b) { return a.density == b.density && a.down == b.down && a.across == b.across && a.turn == b.turn && a.size == b.size; };
+    Expect(!first.empty() && first.size() < plants.size() && plants[first.size()].density >= 64 && std::equal(first.begin(), first.end(), plants.begin(), isSame), "the first of them alone are the same ones");
 }
 
 } // namespace

@@ -3264,6 +3264,7 @@ void CWorldScene::Render(const C3Vector& cameraPos, float time
     CWorldScene::s_chunksRendered = 0;
     TerrainChunkNumbers::StartView();
     GroundDraw::StartView();
+    GrassDraw::StartView();
     CWorldScene::nDoodadsRendered = 0;
     CWorldScene::s_unused_CD8624 = 0;
     CWorldScene::frustumStack[CWorldScene::frustumIndex].CalcPlanesFromCorners(CWorldScene::s_frustumCorners);

@@ -1,6 +1,7 @@
 #pragma once
 
-class CDetailDoodadInst;
+#include <cstdint>
+
 class CMapChunk;
 
 /**
@@ -10,8 +11,11 @@ class CMapChunk;
  * On a map of the older files the plants stay those of CMapChunk::CreateDetailDoodads: the same models at the same places, turned and as
  * large as they are there. On a map of the newer files they are those its rows name (GroundPlants.h), when the player has these rows.
  *
- * What a chunk has is kept by its CDetailDoodadInst, which the culling, the ageing and the unloading of the world handle as they always did:
- * the plants on the card go with it.
+ * A layer whose effect only the older rows have keeps the plants the game sets on it, and without the newer rows the whole map does.
+ *
+ * What a chunk has is kept by its place on the map, longer than its CDetailDoodadInst, which the game frees soon after it went out of view:
+ * who turns around finds the plants there. Without memory for them the game draws the view of an older map as before, and is asked again
+ * only much later.
  *
  * They are choices of the player, read each frame: modernGrass (0 for the grass of the game), groundEffectDensity and groundEffectDist as the
  * grass of the game has them, groundEffectFade, modernGrassFarDensity, modernGrassShadows, modernGrassLamps, modernGrassLampSize and
@@ -23,16 +27,35 @@ namespace GrassDraw {
 void Register();
 /// Lets go of the models of the newer rows, before the scene of the models goes.
 void Destroy();
+/// Once the chunks of the map are gone.
+void Unload();
+/// The density, the distance or the rows changed: all plants are to be made again.
+void Clear();
+/// A new culling starts.
+void StartView();
 
 /**
  * For a chunk in view, near enough for grass: gives the view the plants the newer rows name for it.
  *
- * @return false where these rows are not used: the plants are then to be those of the game
+ * @return false when the game is to set plants on it first: where these rows are not used, or for a layer they do not know
  */
 bool Keep(CMapChunk& chunk);
-/// The plants of a chunk are going.
-void Forget(const CDetailDoodadInst& plants);
 /// Draws the grass of the view, CSortTable::visDetailDoodadList. @return false when the game is to draw it
 bool Draw();
+
+/** What became of the last view. */
+struct Counts {
+    /// The chunks near enough for grass.
+    uint32_t chunks = 0;
+    /// Those whose plants are not there yet though they would be seen, and those far enough to have faded nearly out.
+    uint32_t waiting = 0;
+    uint32_t fadedWaiting = 0;
+    /// The plants set in this frame.
+    uint32_t set = 0;
+    /// The game drew it.
+    bool isFormer = false;
+};
+
+const Counts& LastView();
 
 } // namespace GrassDraw

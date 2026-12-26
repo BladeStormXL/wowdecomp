@@ -5,10 +5,12 @@
 #include <bit>
 #include <cmath>
 #include <cstdint>
+#include <functional>
 #include <iterator>
 #include <optional>
 #include <span>
 #include <unordered_map>
+#include <utility>
 #include <vector>
 #include "engine/base/Handle.h"
 #include "engine/console/ConsoleVar.h"
@@ -22,8 +24,10 @@
 #include "engine/models/ModelFilePrograms.h"
 #include "engine/models/ModelGeometry.h"
 #include "engine/models/data/ModelData.h"
-#include "game/data/records/GroundEffectDoodadRec.h"
 #include "game/data/db2/ClientTables.h"
+#include "game/data/dbc/DBClient.h"
+#include "game/data/records/GroundEffectDoodadRec.h"
+#include "game/data/records/GroundEffectTextureRec.h"
 #include "game/world/World.h"
 #include "game/world/doodads/CDetailDoodadData.h"
 #include "game/world/doodads/DetailDoodad.h"
@@ -50,8 +54,17 @@ CVar* s_wind;
 /// The distance the picture of the lamps has the texels of modernGrassLampSize for: nearer grass has as many for each yard.
 constexpr float LAMP_SIZE_DISTANCE = 320.0f;
 constexpr uint32_t LAMP_SIZE_STEP = 64;
-/// The most plants that are set in a frame: the chunks past them come in the next ones.
-constexpr uint32_t MOST_SET = 8192;
+/// Once this many plants were set in a frame, the chunks where grass has started to fade wait for the next one. The nearer ones never do.
+constexpr uint32_t MOST_SET = 4096;
+/// The plants and the chunks that are kept, before those out of view for the longest time go: more than all around the eye has at the highest
+/// settings, 7 MB on the card.
+constexpr uint32_t MOST_KEPT = 1u << 18;
+constexpr uint32_t MOST_KEPT_CHUNKS = 2048;
+/// Without room for the plants nothing is asked for again for this long, in milliseconds: twice as long each time, up to the last.
+constexpr uint32_t FIRST_HOLD = 30000;
+constexpr uint32_t LONGEST_HOLD = 600000;
+/// The same once chunks out of view went for it: the card is soon done with them.
+constexpr uint32_t SHORT_HOLD = 500;
 /// How far from its middle the size of a plant goes.
 constexpr float SIZE_SPREAD = 0.33f;
 /// The places of the baked shadow of a chunk on a side, a bit each.
@@ -69,26 +82,59 @@ struct NewerPlant {
     bool IsDone() const { return !this->model || this->texture || this->model->m_shared->GetLoadState() == ModelLoadState::Refused; }
 };
 
-/** A model the renderer has, by the number it gave. */
-struct Drawn {
-    /// A row of GroundEffectDoodad, of the newer or of the older table.
+/** A row of GroundEffectDoodad, of the newer or of the older table. */
+struct Doodad {
     uint32_t row = 0;
     bool isNewer = false;
+    /// Of a number of a chunk: it names a row.
+    bool isUsed = false;
+
+    bool Is(uint32_t other, bool isOtherNewer) const { return this->row == other && this->isNewer == isOtherNewer; }
+};
+
+using Doodads = std::array<Doodad, GRASS_MAX_RUNS>;
+
+/** What the card has of a chunk. */
+struct Kept {
+    /// The number the renderer gave, GrassRenderer::NONE where nothing grows.
+    uint32_t chunk = GrassRenderer::NONE;
+    uint32_t plants = 0;
+    /// The last view it was in.
+    uint32_t seen = 0;
+};
+
+enum class Planting : uint8_t {
+    Done,
+    /// A model or its picture is on its way, or nothing can be recorded now.
+    Later,
+    NoRoom
 };
 
 std::unordered_map<uint32_t, NewerPlant> s_newerPlants;
-std::vector<Drawn> s_models;
-/// The number the renderer gave the plants of each chunk, GrassRenderer::NONE where nothing grows.
-std::unordered_map<const CDetailDoodadInst*, uint32_t> s_kept;
-/// GrassRenderer::Memory the two above are for.
+/// The models the renderer has, by the number it gave.
+std::vector<Doodad> s_models;
+/// By KeyOf.
+std::unordered_map<uint32_t, Kept> s_kept;
+uint32_t s_keptPlants = 0;
+uint32_t s_view = 0;
+GrassDraw::Counts s_counts;
+/// GrassRenderer::Memory the ones above are for.
 uint64_t s_memory = 0;
 /// Whether the rows of the newer tables say what grows, and the frame that was found in.
 bool s_takesRows = false;
 int32_t s_takesRowsFrame = -1;
+/// Nothing is asked for before this time, in milliseconds, and for how long the last lack of room held that; 0 for none.
+uint32_t s_heldUntil = 0;
+uint32_t s_heldFor = 0;
+bool s_isHeld = false;
+/// There was none for the view itself: nothing is drawn either.
+bool s_isViewHeld = false;
 
 // Kept from call to call for their memory.
 std::vector<GrassPlant> s_list;
 std::vector<GrassInstance> s_plants;
+std::vector<CDetailDoodadInst*> s_missing;
+std::vector<std::pair<uint32_t, uint32_t>> s_unseen;
 std::vector<GrassChunkDrawn> s_shown;
 std::vector<CGxTex*> s_pictures;
 std::vector<GrassVertex> s_vertices;
@@ -118,9 +164,74 @@ GrassSettings ReadSettings() {
     return settings;
 }
 
+uint32_t KeyOf(const CMapChunk& chunk) {
+    return static_cast<uint32_t>(chunk.cOffset.x) | static_cast<uint32_t>(chunk.cOffset.y) << 16;
+}
+
+/// What the renderer was given is gone.
 void ForgetAll() {
     s_models.clear();
     s_kept.clear();
+    s_keptPlants = 0;
+}
+
+void ReleaseNewerPlants() {
+    for (auto& [row, plant] : s_newerPlants) {
+        if (plant.texture) {
+            HandleClose(static_cast<HOBJECT>(static_cast<void*>(plant.texture)));
+        }
+
+        if (plant.model) {
+            plant.model->Release();
+        }
+    }
+
+    s_newerPlants.clear();
+}
+
+/// Whether a lack of room still counts.
+bool IsHeld() {
+    s_isHeld = s_isHeld && static_cast<int32_t>(FrameTime::s_curTimeMs - s_heldUntil) < 0;
+    s_isViewHeld = s_isViewHeld && s_isHeld;
+    return s_isHeld;
+}
+
+void Hold() {
+    s_heldFor = std::clamp(s_heldFor * 2, FIRST_HOLD, LONGEST_HOLD);
+    s_heldUntil = FrameTime::s_curTimeMs + s_heldFor;
+    s_isHeld = true;
+}
+
+/// Lets go of chunks out of view, those seen last at the end, until no more plants and chunks than these are kept. @return whether one went
+bool DropUnseen(GrassRenderer& renderer, uint32_t plants, size_t chunks) {
+    s_unseen.clear();
+
+    for (const auto& [key, kept] : s_kept) {
+        if (kept.seen != s_view) {
+            s_unseen.push_back({ s_view - kept.seen, key });
+        }
+    }
+
+    std::ranges::sort(s_unseen, std::greater());
+    bool isAnyGone = false;
+
+    for (const auto& [age, key] : s_unseen) {
+        if (s_keptPlants <= plants && s_kept.size() <= chunks) {
+            break;
+        }
+
+        const auto kept = s_kept.find(key);
+
+        if (kept->second.chunk != GrassRenderer::NONE) {
+            renderer.RemoveChunk(kept->second.chunk);
+            isAnyGone = true;
+        }
+
+        s_keptPlants -= kept->second.plants;
+        s_kept.erase(kept);
+    }
+
+    return isAnyGone;
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -182,7 +293,18 @@ const GroundEffectTextureRow* FindEffect(const TerrainLayer& layer) {
     return layer.effect ? g_groundEffectTextureTable.FindOf(Formats::SourceKind::Modern, layer.effect) : nullptr;
 }
 
-/// Asks for all models a chunk may need. @return whether all are there, or will never be
+/// Whether only the older rows know what grows on a layer.
+bool HasOlderPlants(const CMapChunk& chunk) {
+    return std::ranges::any_of(chunk.tile->Layers(*chunk.data), [](const TerrainLayer& layer) { return layer.effect && !FindEffect(layer) && g_groundEffectTextureDB.GetRecord(static_cast<int32_t>(layer.effect)); });
+}
+
+/// Whether both newer tables are there: without one of them the older rows say all.
+bool HasNewerRows() {
+    const auto has = [](const auto& table) { return std::ranges::any_of(table.Sources(), [](const Formats::SourceCount& source) { return source.kind == Formats::SourceKind::Modern && source.read; }); };
+    return has(g_groundEffectTextureTable) && has(g_groundEffectDoodadTable);
+}
+
+/// Asks for all models of the newer rows a chunk may need. @return whether all are there, or will never be
 bool HasNewerPlants(const CMapChunk& chunk) {
     bool isReady = true;
 
@@ -199,14 +321,19 @@ bool HasNewerPlants(const CMapChunk& chunk) {
 
 /**
  * Found once a frame. When the answer changes, the plants of all chunks are to be made again, those of the game or these: the world does it
- * before it culls the next frame, and until then all stays as it was.
+ * before it culls the next frame. The rows wait for the programs, but keep the map while another choice of these is on its way.
  */
 bool TakesRows() {
     const int32_t now = g_theGxDevicePtr->m_frameCount;
 
     if (s_takesRowsFrame != now) {
         s_takesRowsFrame = now;
-        const bool takes = CMap::s_map.filesByNumber && IsWanted() && Renderer()->HasPrograms(ReadSettings());
+        bool takes = CMap::s_map.filesByNumber && IsWanted() && HasNewerRows();
+
+        if (takes) {
+            const bool isReady = Renderer()->HasPrograms(ReadSettings());
+            takes = isReady || (s_takesRows && !Renderer()->IsRefused());
+        }
 
         if (takes != s_takesRows) {
             s_takesRows = takes;
@@ -223,7 +350,7 @@ bool TakesRows() {
 
 /// The number the renderer has for the model of a row, given now if it has none. Nothing: without room for it now.
 std::optional<uint32_t> FindModel(GrassRenderer& renderer, uint32_t row, bool isNewer) {
-    const auto found = std::ranges::find_if(s_models, [&](const Drawn& model) { return model.row == row && model.isNewer == isNewer; });
+    const auto found = std::ranges::find_if(s_models, [&](const Doodad& model) { return model.Is(row, isNewer); });
 
     if (found != s_models.end()) {
         return static_cast<uint32_t>(found - s_models.begin());
@@ -259,7 +386,10 @@ std::optional<uint32_t> FindModel(GrassRenderer& renderer, uint32_t row, bool is
         to.second = { vertex.texCoords[1].x, vertex.texCoords[1].y };
     }
 
-    if (s_vertices.empty() || geometry.Indices().size() < 3) {
+    const size_t vertices = s_vertices.size();
+
+    // Of a file that is not right its plants alone are missing.
+    if (!vertices || geometry.Indices().size() < 3 || std::ranges::any_of(geometry.Indices(), [vertices](uint16_t index) { return index >= vertices; })) {
         return GRASS_NO_MODEL;
     }
 
@@ -275,17 +405,19 @@ std::optional<uint32_t> FindModel(GrassRenderer& renderer, uint32_t row, bool is
     }
 
     s_models.resize(std::max(s_models.size(), static_cast<size_t>(number) + 1));
-    s_models[number] = { row, isNewer };
+    s_models[number] = { row, isNewer, true };
     return number;
 }
 
-/**
- * The plants the game set in a chunk, a list for each texture. How far each comes in its own list is when it goes as grass gets thinner, so
- * the lists are gone through side by side.
- */
-void ListGamePlants(const CDetailDoodadInst& inst, std::vector<uint32_t>& rows, std::vector<GrassPlant>& list) {
-    list.clear();
+const TerrainLayer* LayerAt(const CMapChunk& chunk, uint32_t row, uint32_t column) {
+    return chunk.tile->PredominantLayer(*chunk.data, column, row);
+}
 
+/**
+ * Adds the plants the game set in a chunk, a list for each texture. How far each comes in its own list is when it goes as grass gets thinner,
+ * so the lists are gone through side by side.
+ */
+void ListGamePlants(const CDetailDoodadInst& inst, Doodads& doodads, std::vector<GrassPlant>& list) {
     for (const CDetailDoodadInstBatch& batch : inst.batches) {
         const uint32_t count = batch.m_adds.Count();
         const std::span<const CDetailDoodadInstAdd> adds(batch.m_adds.m_data, count);
@@ -295,21 +427,29 @@ void ListGamePlants(const CDetailDoodadInst& inst, std::vector<uint32_t>& rows, 
 
         for (uint32_t i = 0; i < count; i++) {
             const CDetailDoodadInstAdd& add = adds[i];
-            auto row = std::ranges::find(rows, add.m_doodadId);
+            const uint32_t place = add.m_triIndex / 4u;
 
-            if (row == rows.end()) {
-                if (rows.size() == GRASS_MAX_RUNS) {
+            // The newer rows say what grows there.
+            if (const TerrainLayer* const layer = s_takesRows ? LayerAt(*inst.chunk, place / GRASS_CELLS, place % GRASS_CELLS) : nullptr; layer && FindEffect(*layer)) {
+                continue;
+            }
+
+            auto doodad = std::ranges::find_if(doodads, [&](const Doodad& one) { return one.isUsed && one.Is(add.m_doodadId, false); });
+
+            if (doodad == doodads.end()) {
+                doodad = std::ranges::find(doodads, false, &Doodad::isUsed);
+
+                if (doodad == doodads.end()) {
                     continue;
                 }
 
-                row = rows.insert(rows.end(), add.m_doodadId);
+                *doodad = { add.m_doodadId, false, true };
             }
 
             GrassPlant plant;
-            const uint32_t number = add.m_triIndex / 4u;
-            plant.row = static_cast<uint8_t>(number / GRASS_CELLS);
-            plant.column = static_cast<uint8_t>(number % GRASS_CELLS);
-            plant.doodad = static_cast<uint8_t>(row - rows.begin());
+            plant.row = static_cast<uint8_t>(place / GRASS_CELLS);
+            plant.column = static_cast<uint8_t>(place % GRASS_CELLS);
+            plant.doodad = static_cast<uint8_t>(doodad - doodads.begin());
             plant.density = static_cast<uint8_t>(i * GRASS_FULL_DENSITY / count);
             plant.down = std::clamp(-add.m_position.x - static_cast<float>(plant.row) * GRASS_CELL_SIDE, 0.0f, GRASS_CELL_SIDE);
             plant.across = std::clamp(-add.m_position.y - static_cast<float>(plant.column) * GRASS_CELL_SIDE, 0.0f, GRASS_CELL_SIDE);
@@ -317,8 +457,8 @@ void ListGamePlants(const CDetailDoodadInst& inst, std::vector<uint32_t>& rows, 
             plant.size = add.m_scale;
 
             if (CDetailDoodad::s_doodadList[add.m_doodadId]->groundEffectDoodad->m_flags & GROUND_EFFECT_DOODAD_ALIGN_TO_TERRAIN) {
-                if (number != cell) {
-                    cell = number;
+                if (place != cell) {
+                    cell = place;
                     turns = {};
                 }
 
@@ -330,16 +470,13 @@ void ListGamePlants(const CDetailDoodadInst& inst, std::vector<uint32_t>& rows, 
             list.push_back(plant);
         }
     }
-
-    std::ranges::stable_sort(list, {}, &GrassPlant::density);
 }
 
 /// The plants the newer rows name for a chunk. Row i of layer n is number n * GroundCover::DOODADS + i.
-void ListNewerPlants(const CMapChunk& chunk, const GrassChunk& ground, std::vector<uint32_t>& rows, std::vector<GrassPlant>& list) {
+void ListNewerPlants(const CMapChunk& chunk, const GrassChunk& ground, Doodads& doodads, std::vector<GrassPlant>& list) {
     GroundCover cover;
     std::array<GroundCover::Effect, GroundCover::LAYERS> effects;
     const std::span<const TerrainLayer> layers = chunk.tile->Layers(*chunk.data);
-    rows.assign(GRASS_MAX_RUNS, 0);
 
     for (uint32_t i = 0; i < std::min<size_t>(layers.size(), effects.size()); i++) {
         const GroundEffectTextureRow* const values = FindEffect(layers[i]);
@@ -353,7 +490,7 @@ void ListNewerPlants(const CMapChunk& chunk, const GrassChunk& ground, std::vect
 
         for (uint32_t doodad = 0; doodad < GroundCover::DOODADS; doodad++) {
             const uint32_t row = values->doodadId[doodad];
-            rows[i * GroundCover::DOODADS + doodad] = row;
+            doodads[i * GroundCover::DOODADS + doodad] = { row, true, true };
             effect.doodads[doodad] = { s_newerPlants.contains(row), 1.0f - SIZE_SPREAD, 1.0f + SIZE_SPREAD };
             effect.weights[doodad] = static_cast<float>(values->doodadWeight[doodad]);
         }
@@ -363,7 +500,7 @@ void ListNewerPlants(const CMapChunk& chunk, const GrassChunk& ground, std::vect
 
     for (uint32_t row = 0; row < GRASS_CELLS; row++) {
         for (uint32_t column = 0; column < GRASS_CELLS; column++) {
-            const TerrainLayer* const layer = chunk.tile->PredominantLayer(*chunk.data, column, row);
+            const TerrainLayer* const layer = LayerAt(chunk, row, column);
             const uint32_t bit = 1u << column;
             cover.layers[row][column] = layer ? static_cast<uint8_t>(layer - layers.data()) : static_cast<uint8_t>(GroundCover::LAYERS);
             cover.holes[row] = static_cast<uint8_t>(cover.holes[row] | (chunk.IsHole(static_cast<int32_t>(column), static_cast<int32_t>(row)) ? bit : 0));
@@ -373,9 +510,7 @@ void ListNewerPlants(const CMapChunk& chunk, const GrassChunk& ground, std::vect
 
     // A lower density is the start of the list of the full one.
     const uint32_t density = static_cast<uint32_t>(std::clamp(World::s_detailDoodadDensity, 1, static_cast<int32_t>(GRASS_FULL_DENSITY)));
-    SetGroundPlants(ground, cover, GRASS_FULL_DENSITY, list);
-    const auto end = std::ranges::find_if(list, [density](const GrassPlant& plant) { return plant.density >= density; });
-    list.erase(end, list.end());
+    SetGroundPlants(ground, cover, GRASS_FULL_DENSITY, list, density);
 
     for (GrassPlant& plant : list) {
         plant.density = static_cast<uint8_t>(plant.density * GRASS_FULL_DENSITY / density);
@@ -389,14 +524,14 @@ bool IsInBakedShadow(const CMapChunk& chunk, float down, float across) {
     return chunk.shadowMap && (chunk.shadowMap[place(down) * (SHADOW_PLACES / 8) + column / 8] >> (column % 8) & 1) != 0;
 }
 
-/**
- * Gives the card the plants of a chunk.
- *
- * @param set  the plants set in this frame, those of the chunk added
- * @return false without room for them now
- */
-bool Plant(GrassRenderer& renderer, const CDetailDoodadInst& inst, uint32_t& set) {
+/// Gives the card the plants of a chunk, which it does not have.
+Planting Plant(GrassRenderer& renderer, const CDetailDoodadInst& inst) {
     const CMapChunk& chunk = *inst.chunk;
+
+    if (s_takesRows && !HasNewerPlants(chunk)) {
+        return Planting::Later;
+    }
+
     GrassChunk ground;
     ground.column = static_cast<uint32_t>(chunk.cOffset.x);
     ground.row = static_cast<uint32_t>(chunk.cOffset.y);
@@ -413,17 +548,22 @@ bool Plant(GrassRenderer& renderer, const CDetailDoodadInst& inst, uint32_t& set
         ground.colours = colours;
     }
 
-    std::vector<uint32_t> rows;
+    Doodads rows;
+    Kept kept;
+    kept.seen = s_view;
+    s_list.clear();
 
     if (s_takesRows) {
         ListNewerPlants(chunk, ground, rows, s_list);
-    } else {
-        ListGamePlants(inst, rows, s_list);
     }
 
+    ListGamePlants(inst, rows, s_list);
+    std::ranges::stable_sort(s_list, {}, &GrassPlant::density);
+    s_counts.set += static_cast<uint32_t>(s_list.size());
+
     if (s_list.empty()) {
-        s_kept[&inst] = GrassRenderer::NONE;
-        return true;
+        s_kept[KeyOf(chunk)] = kept;
+        return Planting::Done;
     }
 
     std::array<GrassDoodad, GRASS_MAX_RUNS> doodads;
@@ -435,27 +575,26 @@ bool Plant(GrassRenderer& renderer, const CDetailDoodadInst& inst, uint32_t& set
             continue;
         }
 
-        const uint32_t row = rows[plant.doodad];
-        const std::optional<uint32_t> model = FindModel(renderer, row, s_takesRows);
+        const Doodad& named = rows[plant.doodad];
+        const std::optional<uint32_t> model = FindModel(renderer, named.row, named.isNewer);
 
         if (!model) {
-            return false;
+            return renderer.IsFull() ? Planting::NoRoom : Planting::Later;
         }
 
         doodad.model = *model;
-        doodad.flags = s_takesRows ? s_newerPlants[row].flags : static_cast<uint32_t>(CDetailDoodad::s_doodadList[row]->groundEffectDoodad->m_flags);
-        doodad.push = s_takesRows ? s_newerPlants[row].push : 0.0f;
+        doodad.flags = named.isNewer ? s_newerPlants[named.row].flags : static_cast<uint32_t>(CDetailDoodad::s_doodadList[named.row]->groundEffectDoodad->m_flags);
+        doodad.push = named.isNewer ? s_newerPlants[named.row].push : 0.0f;
     }
 
     ground.doodads = doodads;
     s_plants.resize(s_list.size());
     std::array<GrassRun, GRASS_MAX_RUNS> runs;
     GrassPlanted planted;
-    set += static_cast<uint32_t>(s_list.size());
 
     if (!PlantGrass(ground, s_list, {}, s_plants, runs, planted) || !planted.plants) {
-        s_kept[&inst] = GrassRenderer::NONE;
-        return true;
+        s_kept[KeyOf(chunk)] = kept;
+        return Planting::Done;
     }
 
     const std::span<GrassInstance> plants = std::span(s_plants).first(planted.plants);
@@ -466,18 +605,55 @@ bool Plant(GrassRenderer& renderer, const CDetailDoodadInst& inst, uint32_t& set
     }
 
     const std::span<const int8_t> normals(chunk.normals, chunk.normals ? 3 * GRASS_CHUNK_VERTICES : 0);
-    const uint32_t number = renderer.AddChunk({ ground.corner, plants, std::span(runs).first(planted.runs), GRASS_FULL_DENSITY, ground.heights, normals });
+    kept.chunk = renderer.AddChunk({ ground.corner, plants, std::span(runs).first(planted.runs), GRASS_FULL_DENSITY, ground.heights, normals });
 
-    if (number == GrassRenderer::NONE) {
-        return false;
+    if (kept.chunk == GrassRenderer::NONE) {
+        return renderer.IsFull() ? Planting::NoRoom : Planting::Later;
     }
 
-    s_kept[&inst] = number;
-
-    return true;
+    kept.plants = planted.plants;
+    s_kept[KeyOf(chunk)] = kept;
+    s_keptPlants += kept.plants;
+    return Planting::Done;
 }
 
-CGxTex* FindPicture(const Drawn& model) {
+/**
+ * Gives the card the plants of the chunks of a view it does not have, the nearest first.
+ *
+ * @return false without room for all of them
+ */
+bool PlantMissing(GrassRenderer& renderer, const GrassSettings& settings) {
+    std::ranges::stable_sort(s_missing, {}, [](const CDetailDoodadInst* inst) { return inst->chunk->distToCamera; });
+    const bool isHeld = IsHeld();
+    bool hasRoom = !isHeld;
+
+    for (const CDetailDoodadInst* const inst : s_missing) {
+        const bool isFaded = inst->chunk->distToCamera > settings.groundEffectFade;
+        Planting planting = Planting::Later;
+
+        if (hasRoom && !(isFaded && s_counts.set >= MOST_SET)) {
+            planting = Plant(renderer, *inst);
+            hasRoom = planting != Planting::NoRoom;
+        }
+
+        if (planting != Planting::Done) {
+            (isFaded ? s_counts.fadedWaiting : s_counts.waiting)++;
+        }
+    }
+
+    if (!hasRoom && !isHeld) {
+        if (DropUnseen(renderer, 0, 0)) {
+            s_heldUntil = FrameTime::s_curTimeMs + SHORT_HOLD;
+            s_isHeld = true;
+        } else {
+            Hold();
+        }
+    }
+
+    return hasRoom;
+}
+
+CGxTex* FindPicture(const Doodad& model) {
     HTEXTURE texture = nullptr;
 
     if (!model.isNewer) {
@@ -525,19 +701,40 @@ void GrassDraw::Register() {
 }
 
 void GrassDraw::Destroy() {
-    for (auto& [row, plant] : s_newerPlants) {
-        if (plant.texture) {
-            HandleClose(static_cast<HOBJECT>(static_cast<void*>(plant.texture)));
-        }
+    ReleaseNewerPlants();
+    ForgetAll();
+    s_memory = 0;
+}
 
-        if (plant.model) {
-            plant.model->Release();
+void GrassDraw::Unload() {
+    if (GrassRenderer* const renderer = Renderer()) {
+        renderer->Clear();
+    }
+
+    GrassDraw::Clear();
+    ForgetAll();
+    ReleaseNewerPlants();
+    s_takesRows = false;
+}
+
+void GrassDraw::Clear() {
+    GrassRenderer* const renderer = Renderer();
+
+    for (const auto& [key, kept] : s_kept) {
+        if (renderer && kept.chunk != GrassRenderer::NONE && renderer->Memory() == s_memory) {
+            renderer->RemoveChunk(kept.chunk);
         }
     }
 
-    s_newerPlants.clear();
-    ForgetAll();
-    s_memory = 0;
+    s_kept.clear();
+    s_keptPlants = 0;
+    s_isHeld = false;
+    s_heldFor = 0;
+}
+
+void GrassDraw::StartView() {
+    s_view++;
+    s_counts = {};
 }
 
 bool GrassDraw::Keep(CMapChunk& chunk) {
@@ -545,55 +742,45 @@ bool GrassDraw::Keep(CMapChunk& chunk) {
         return false;
     }
 
-    if (!chunk.detailDoodadInst && HasNewerPlants(chunk)) {
-        chunk.detailDoodadInst = CDetailDoodad::AllocInst();
-
-        if (chunk.detailDoodadInst) {
-            chunk.detailDoodadInst->chunk = &chunk;
+    if (!chunk.detailDoodadInst) {
+        if (HasOlderPlants(chunk)) {
+            return false;
         }
+
+        chunk.detailDoodadInst = CDetailDoodad::AllocInst();
+        chunk.detailDoodadInst->chunk = &chunk;
     }
 
-    if (chunk.detailDoodadInst) {
-        CWorldScene::AddChunkToSortList(chunk.detailDoodadInst);
-    }
-
+    CWorldScene::AddChunkToSortList(chunk.detailDoodadInst);
     return true;
-}
-
-void GrassDraw::Forget(const CDetailDoodadInst& plants) {
-    const auto kept = s_kept.find(&plants);
-
-    if (kept == s_kept.end()) {
-        return;
-    }
-
-    GrassRenderer* const renderer = Renderer();
-
-    if (renderer && kept->second != GrassRenderer::NONE && renderer->Memory() == s_memory) {
-        renderer->RemoveChunk(kept->second);
-    }
-
-    s_kept.erase(kept);
 }
 
 bool GrassDraw::Draw() {
     auto& list = CWorldScene::sortTable.visDetailDoodadList;
+    GrassRenderer* const renderer = Renderer();
 
-    if (!list.Head() || !IsWanted()) {
+    if (renderer && renderer->Memory() != s_memory) {
+        ForgetAll();
+        ReleaseNewerPlants();
+        s_memory = renderer->Memory();
+    }
+
+    for (CDetailDoodadInst* inst = list.Head(); inst; inst = list.Next(inst)) {
+        s_counts.chunks++;
+    }
+
+    s_counts.isFormer = s_counts.chunks != 0;
+
+    // Without room the view of an older map is the game's as a whole. What the newer rows name is not in the game: the card draws what it has.
+    if (!list.Head() || !IsWanted() || (IsHeld() && (!s_takesRows || s_isViewHeld))) {
         return false;
     }
 
-    GrassRenderer& renderer = *Renderer();
     GrassView view;
     view.settings = ReadSettings();
 
-    if (!renderer.HasPrograms(view.settings)) {
+    if (!renderer->HasPrograms(view.settings)) {
         return false;
-    }
-
-    if (renderer.Memory() != s_memory) {
-        ForgetAll();
-        s_memory = renderer.Memory();
     }
 
     const CGxMatrixStack& toView = g_theGxDevicePtr->m_xforms[GxXform_View];
@@ -603,29 +790,37 @@ bool GrassDraw::Draw() {
         return false;
     }
 
-    s_shown.clear();
-    uint32_t set = 0;
+    s_missing.clear();
 
     for (CDetailDoodadInst* inst = list.Head(); inst; inst = list.Next(inst)) {
-        // The buffers the game has drawn it with, if it did, are of no more use.
-        if (inst->HasBatches()) {
-            inst->FreeBuffers();
+        if (const auto kept = s_kept.find(KeyOf(*inst->chunk)); kept != s_kept.end()) {
+            kept->second.seen = s_view;
+        } else {
+            s_missing.push_back(inst);
         }
+    }
 
-        if (!s_kept.contains(inst) && (set >= MOST_SET || !Plant(renderer, *inst, set))) {
-            continue;
-        }
+    if (!s_missing.empty() && !PlantMissing(*renderer, view.settings) && !s_takesRows) {
+        return false;
+    }
 
+    if (s_keptPlants > MOST_KEPT || s_kept.size() > MOST_KEPT_CHUNKS) {
+        DropUnseen(*renderer, MOST_KEPT / 8 * 7, MOST_KEPT_CHUNKS / 8 * 7);
+    }
+
+    s_shown.clear();
+
+    for (CDetailDoodadInst* inst = list.Head(); inst; inst = list.Next(inst)) {
         const uint32_t density = GrassDensityAt(view.settings, inst->chunk->distToCamera);
 
-        if (const uint32_t chunk = s_kept[inst]; density && chunk != GrassRenderer::NONE) {
-            s_shown.push_back({ chunk, density });
+        if (const auto kept = s_kept.find(KeyOf(*inst->chunk)); density && kept != s_kept.end() && kept->second.chunk != GrassRenderer::NONE) {
+            s_shown.push_back({ kept->second.chunk, density });
         }
     }
 
     s_pictures.clear();
 
-    for (const Drawn& model : s_models) {
+    for (const Doodad& model : s_models) {
         s_pictures.push_back(FindPicture(model));
     }
 
@@ -640,10 +835,27 @@ bool GrassDraw::Draw() {
         view.hasLamps = view.lampStamp != 0;
     }
 
-    if (!renderer.Prepare(view)) {
+    if (!renderer->Prepare(view)) {
+        if (renderer->IsFull()) {
+            Hold();
+            s_isViewHeld = true;
+        }
+
         return false;
     }
 
-    renderer.Draw();
+    // The buffers the game has drawn it with, if it did, are of no more use.
+    for (CDetailDoodadInst* inst = list.Head(); inst; inst = list.Next(inst)) {
+        if (inst->HasBatches()) {
+            inst->FreeBuffers();
+        }
+    }
+
+    renderer->Draw();
+    s_counts.isFormer = false;
     return true;
+}
+
+const GrassDraw::Counts& GrassDraw::LastView() {
+    return s_counts;
 }

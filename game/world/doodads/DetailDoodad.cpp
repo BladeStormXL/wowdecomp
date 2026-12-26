@@ -513,6 +513,7 @@ void CDetailDoodad::UpdatePools() {
     }
 
     CMap::ClearChunkDetailDoodads();
+    GrassDraw::Clear();
     CDetailDoodad::FreeGxBufMat();
 
     uint32_t vertexItems = World::s_detailDoodadDensity << 6;
@@ -802,7 +803,6 @@ CDetailDoodadInst* CDetailDoodad::AllocInst() {
 
 void CDetailDoodad::FreeInst(CDetailDoodadInst* inst) {
     STORM_ASSERT(inst);
-    GrassDraw::Forget(*inst);
 
     uint32_t* heap = CDetailDoodad::s_instHeap;
     inst->~CDetailDoodadInst();
