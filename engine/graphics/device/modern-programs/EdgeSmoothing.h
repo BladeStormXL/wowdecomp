@@ -125,8 +125,9 @@ constexpr uint32_t SMOOTHING_OWN_PARTS = SMOOTHING_PARTS - 1;
  *
  * The three lists are shorter than the worst picture could fill: a quarter of the pixels may be candidates, a sixth of them
  * squares, and there is half a colour to mix for each pixel. Past that the programs lose edges, and they write behind the end
- * of the two lists they do not test: the device must drop such writes and bound such reads (robustBufferAccess, for the
- * pipelines of these programs at least). The same for the texels outside the pictures (robustImageAccess).
+ * of all three, whose length no program looks at before it writes. The device must keep such writes away from everything else:
+ * robustBufferAccess, with a buffer of its own for each part, since it only promises that nothing outside the buffer is
+ * written; or robustBufferAccess2, which drops the write. The same for the texels outside the pictures (robustImageAccess).
  *
  * @param to  room for SMOOTHING_OWN_PARTS of them
  * @return how many were written; 0 as well when there is not enough room

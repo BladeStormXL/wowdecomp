@@ -34,7 +34,7 @@ void CheckParts() {
     std::array<SmoothingPartDescription, SMOOTHING_OWN_PARTS> parts;
 
     Expect(DescribeSmoothingParts({}, 1920, 1080, parts) == 7, "the default smooths");
-    const uint64_t bytes[] = { 960 * 1080, 1920 * 1080 / 4 * 4, 345600 * 4, 1920 * 1080 / 2 * 8, 960 * 541 * 4, 64, 16 };
+    const uint64_t bytes[] = { 960 * 1080, 1920 * 1080 / 4 * 4, 345600 * 4, 1920 * 1080 / 2 * 8, (960 * 541 + 1) * 4, 64, 16 };
     uint64_t sum = 0;
 
     for (uint32_t i = 0; i < parts.size(); i++) {
@@ -61,6 +61,7 @@ void CheckParts() {
         Expect(DescribeSmoothingParts({}, width, height, parts) == 7, "a size is described", width);
         const uint64_t line = (width + 1) / 2;
         Expect(parts[4].bytes / 4 >= line * (height / 2) + line, "the heads of the line under the picture have a place", width);
+        Expect(parts[4].bytes / 4 > line * (height / 2) + width / 2, "the head beside the last pixel has a place", width);
         Expect(std::ranges::all_of(parts, [](const SmoothingPartDescription& part) { return part.bytes >= 1; }) && parts[3].bytes >= 8, "no part is empty", width);
         Expect((parts[1].bytes / 4 + 127) / 128 <= 65535 && (parts[2].bytes / 4 + 31) / 32 <= 65535, "a list never asks for too many groups", width);
         Expect(parts[3].bytes / 8 < 1u << 26 || width == 16384, "a colour to mix is numbered in 26 bits", width);

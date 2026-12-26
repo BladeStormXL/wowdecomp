@@ -49,8 +49,9 @@ uint32_t DescribeSmoothingParts(const SmoothingSettings& settings, uint32_t widt
     const uint64_t squares = std::clamp<uint64_t>((pixels + 3) / 6, 1, MOST_GROUPS * SQUARES_OF_A_GROUP);
     const uint64_t mixes = std::max<uint64_t>(pixels / 2, 1);
     // One line more than the picture has: with an even height its last line of pixels makes an edge with what is under it, and
-    // the head of the square there is written too.
-    const uint64_t heads = static_cast<uint64_t>(half) * (height / 2 + 1);
+    // the head of the square there is written too. One word more for the same beside the last pixel of the last line: with an
+    // even width that square is behind the line.
+    const uint64_t heads = static_cast<uint64_t>(half) * (height / 2 + 1) + 1;
 
     to[0] = { SmoothingPart::Edges, "smoothing edges", true, half, height, static_cast<uint64_t>(half) * height };
     to[1] = { SmoothingPart::Candidates, "smoothing candidates", false, 0, 0, candidates * WORD };
