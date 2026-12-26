@@ -10,7 +10,7 @@ namespace {
 
 constexpr Choice CHOICES[] = {
     { "graphicsEnvironmentDetail", "How much detail what stands on the newer maps keeps, and how small it may be (0-9). It sets doodadLodScale and the lodObject settings" },
-    { "graphicsViewDistance", "How far the newer creatures and buildings keep their detail (0-9). It sets entityLodDist, entityShadowFadeScale and wmoLodDist" },
+    { "graphicsViewDistance", "How far the newer creatures, buildings and grounds keep their detail (0-9). It sets entityLodDist, entityShadowFadeScale, wmoLodDist, terrainLodDist and TerrainLodDiv" },
 };
 
 constexpr Setting SETTINGS[] = {
@@ -25,6 +25,8 @@ constexpr Setting SETTINGS[] = {
     { "lodObjectSizeScale", "Scales the size of all objects when they are left out for their size", &Values::lodObjectSizeScale, 1.0f },
     { "wmoLodDist", "The yards within which a newer building is whole", &Values::wmoLodDist, 300.0f, VIEW_DISTANCE, { 250, 250, 300, 300, 350, 350, 400, 400, 400, 400 } },
     { "wmoLodDistScale", "Scales wmoLodDist", &Values::wmoLodDistScale, 1.0f },
+    { "terrainLodDist", "The yards within which the ground of a newer map is whole. Nothing draws the coarse ground yet", &Values::terrainLodDist, 400.0f, VIEW_DISTANCE, { 200, 225, 250, 350, 400, 500, 500, 600, 650, 650 } },
+    { "TerrainLodDiv", "How far the coarse ground of a newer map keeps its detail. Nothing draws the coarse ground yet", &Values::terrainLodDiv, 768.0f, VIEW_DISTANCE, { 384, 384, 384, 512, 512, 512, 512, 768, 768, 768 } },
 };
 
 /// The density of a model whose factor is 1, and how far a factor goes.
@@ -42,6 +44,10 @@ constexpr uint32_t MUTED_BONE = 0x10000;
 constexpr float COMES_BACK_AT = 0.9f;
 /// The second level of a building begins this many times as far as the first, the third again as far.
 constexpr float BUILDING_STEP = 1.0f;
+/// The second level of the coarse ground begins this many times TerrainLodDiv away, and each of the next twice as far as the one before: what a
+/// level is off from the full ground doubles too, so it stays the same on the screen.
+constexpr float GROUND_FIRST_STEP = 2.0f;
+constexpr float GROUND_NEXT_STEP = 2.0f;
 /// The part of lodObjectCullSize over which an object goes away, for a lodObjectFadeScale of 1.
 constexpr float FADE_PART = 0.001f;
 
@@ -55,18 +61,24 @@ uint32_t LevelAt(float distance, float first, float step, uint32_t count) {
     return level < static_cast<float>(count) ? static_cast<uint32_t>(level) : count - 1;
 }
 
-uint32_t KeptLevel(const View& view, float distance, float first, float step, uint32_t count, uint32_t shown) {
+/// @param levelAt  the level at a distance, below count
+template <class LevelAtDistance>
+uint32_t KeptLevel(const View& view, float distance, uint32_t count, uint32_t shown, LevelAtDistance&& levelAt) {
     if (count <= 1) {
         return 0;
     }
 
     const auto find = [&](float from) {
-        const uint32_t level = LevelAt(from, first, step, count);
+        const uint32_t level = levelAt(from);
         return level + std::min(view.coarser, count - 1 - level);
     };
 
     const uint32_t level = find(distance);
     return level < shown ? std::min(shown, find(distance / COMES_BACK_AT)) : level;
+}
+
+uint32_t KeptLevel(const View& view, float distance, float first, float step, uint32_t count, uint32_t shown) {
+    return KeptLevel(view, distance, count, shown, [&](float from) { return LevelAt(from, first, step, count); });
 }
 
 } // namespace
@@ -114,6 +126,22 @@ uint32_t ModelLevel(const Values& values, const View& view, Kind kind, float den
 uint32_t GroupLevel(const Values& values, const View& view, float distance, uint32_t count, uint32_t shown) {
     const float first = values.wmoLodDist * values.wmoLodDistScale;
     return KeptLevel(view, distance, first, first * BUILDING_STEP, count, shown);
+}
+
+uint32_t GroundLevel(const Values& values, const View& view, float distance, uint32_t shown) {
+    return KeptLevel(view, distance, GROUND_LEVELS, shown, [&](float from) {
+        if (!(from >= values.terrainLodDist)) {
+            return 0u;
+        }
+
+        uint32_t level = 1;
+
+        for (float next = values.terrainLodDiv * GROUND_FIRST_STEP; level + 1 < GROUND_LEVELS && from >= next; next *= GROUND_NEXT_STEP) {
+            level++;
+        }
+
+        return level;
+    });
 }
 
 uint32_t MutedBoneFlag(std::span<const uint8_t> particleBoneLevels, uint32_t level) {
