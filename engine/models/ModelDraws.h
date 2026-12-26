@@ -60,7 +60,7 @@ struct M2ModelOptGeo {
  * On the main thread: it makes the programs that no other file asked for before.
  *
  * @param model  must live as long as what is returned
- * @param name   of its file, for the line the log has of what is not drawn of it
+ * @param name   of its file, for the line the log has of what is not drawn of it; null for no line
  */
 std::unique_ptr<const ModelDraws> MakeModelDraws(const ModelData& model, const ModelSkin& skin, const char* name);
 

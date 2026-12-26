@@ -336,6 +336,7 @@ CMapDoodadDef* CMap::CreateDoodadDef(const char* fileName, const DoodadPlacement
     doodadDef->model = model;
 
     if (model) {
+        model->m_detailKind = DetailLevels::Kind::Doodad;
         model->SetWorldTransform(doodadDef->mat);
         doodadDef->model->SetEventCallback(CMapStaticEntity::ModelEventCallback, reinterpret_cast<uintptr_t>(doodadDef));
         doodadDef->model->m_lightingCallback = CMapStaticEntity::ModelLightingCallback;
@@ -401,6 +402,7 @@ CMapDoodadDef* CMap::CreateDoodadDef(uint32_t doodadRef, const BuildingDoodad* d
     doodadDef->model = model;
 
     if (model) {
+        model->m_detailKind = DetailLevels::Kind::Doodad;
         model->SetWorldTransform(doodadDef->mat);
         doodadDef->model->SetEventCallback(CMapStaticEntity::ModelEventCallback, reinterpret_cast<uintptr_t>(doodadDef));
         doodadDef->model->m_lightingCallback = CMapStaticEntity::ModelLightingCallback;

@@ -5,6 +5,7 @@
 #include <optional>
 #include <span>
 #include <vector>
+#include "engine/models/DetailLevels.h"
 #include "engine/models/M2PlaceFogs.h"
 #include "engine/models/Types.h"
 #include "engine/math/C3Vector.h"
@@ -180,6 +181,8 @@ class CM2Scene {
     CM2Model* DuplicateModel(CM2Model* model, uint32_t flags);
     void* EndHitTest(const C3Vector& start, const C3Vector& end, float& t, int32_t twoPass);
     void* EndHitTestCollisionWorld(const C3Vector& start, const C3Vector& end, float& t);
+    /// Which level of detail each model of the world shows in the main view. After m_animateRoots is made.
+    void ChooseLevels(const DetailLevels::View& view);
     template <class F>
     void ForModels(uint32_t count, uint32_t grain, F&& func);
     M2HitRec* HitTestCollision(const CM2Model* model, uint32_t pass, const C3Vector& dir, float d, const C3Vector& start, M2HitRec* rec, float& t, M2HitRec* best);

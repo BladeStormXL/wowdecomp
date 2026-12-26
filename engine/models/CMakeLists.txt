@@ -25,6 +25,7 @@ add_library(Model2 STATIC
     ModelGeometry.cpp
     ModelGroups.cpp
     ModelKeysLoad.cpp
+    ModelLevels.cpp
     ModelMaterials.cpp
     ModelSkeletonFile.cpp
     ModelStockShaders.cpp

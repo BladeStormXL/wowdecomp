@@ -17,6 +17,7 @@ class CM2Model;
 struct CM2SequencePlayBack;
 class CM2Shared;
 class ModelFileLoad;
+struct ModelLevelLoad;
 class ModelKeysLoad;
 struct ModelFileBytes;
 class ModelGeometryStore;
@@ -67,6 +68,25 @@ enum class ModelKeysState : uint8_t {
     Refused,
 };
 
+/** A lower level of detail of a file of models: CM2Shared::AskLevel. */
+struct ModelLevel {
+    enum class State : uint8_t {
+        /// Nothing has asked for it yet.
+        NotAsked,
+        Loading,
+        Ready,
+        /// Its file is missing or damaged, or its sections are not those of the whole model.
+        Refused,
+    };
+
+    State state = State::NotAsked;
+    /// While it is Loading.
+    CAsyncObject* object = nullptr;
+    std::unique_ptr<ModelLevelLoad> load;
+    /// Once it is Ready.
+    std::unique_ptr<CM2Shared> file;
+};
+
 class CM2Shared {
     public:
     enum SHARED_FLAGS : uint32_t {
@@ -114,6 +134,22 @@ class CM2Shared {
     /// Its bones move although nothing in the file says so: FollowOtherBones.
     bool m_followsOtherBones = false;
 
+    /**
+     * A lower level of detail is a CM2Shared too, for the models to point at while they show it: a skin, its vertices and what is made of
+     * them are its own. The model, the textures, and the keys with all that loads them are those of the file, whose lower levels
+     * belong to it: who has a reference to one has one to the file.
+     */
+    CM2Shared* m_whole = this;
+    /// 0 for the file itself.
+    uint32_t m_level = 0;
+    /// Of the file: from level 1 on. Empty for a stock one.
+    std::vector<ModelLevel> m_levels;
+    /// CM2Model::ShowLevel: the programs of the player's files were not ready for it so many times in a row, and are not asked again before
+    /// this frame of the device.
+    int32_t m_nextTry = 0;
+    uint32_t m_tries = 0;
+
+    static void LevelLoadedCallback(void* param);
     static void LoadFailedCallback(void* param);
     static void LoadSucceededCallback(void* param);
     static void LowPrioritySequenceFailedCallback(void* param);
@@ -123,6 +159,23 @@ class CM2Shared {
     CM2Shared(CM2Cache* cache);
     ~CM2Shared();
     uint32_t AddRef();
+    /// The file of a level, or itself.
+    CM2Shared& Whole() const {
+        return *this->m_whole;
+    }
+    /// How many levels of detail the file has, the whole model too. It never changes once it is Ready.
+    uint32_t LevelCount() const {
+        return 1 + static_cast<uint32_t>(this->m_whole->m_levels.size());
+    }
+    /**
+     * A level of detail of a file that is Ready, or the nearest finer one when it was refused. It is read when it is first asked for. On
+     * the main thread.
+     *
+     * @return    null while it is on its way: what is shown stays
+     */
+    CM2Shared* AskLevel(uint32_t level);
+    /// The name of the file of the skin of a level from 1 on; empty when there is none.
+    std::string LevelFileName(uint32_t level) const;
     int32_t CallbackWhenLoaded(CM2Model* model);
     /**
      * Says that the bones of a model of the file take their matrices from those of another model: then none of them stands still, and
@@ -236,7 +289,8 @@ class CM2Shared {
      * @param sequence    a number of SkeletonData::sequences; one past their end has no keys
      */
     const ModelSequenceKeys* GetSequenceKeys(uint32_t sequence) const {
-        return sequence < this->m_sequenceKeys.size() ? this->m_sequenceKeys[sequence].get() : nullptr;
+        const auto& keys = this->SequenceKeys();
+        return sequence < keys.size() ? keys[sequence].get() : nullptr;
     }
 
     /**
@@ -248,6 +302,11 @@ class CM2Shared {
     }
 
     ModelKeysState GetKeysState(uint32_t sequence) const;
+
+    /// Those of all levels of the file: for the tracks of the model.
+    const std::vector<std::unique_ptr<const ModelSequenceKeys>>& SequenceKeys() const {
+        return this->m_whole->m_sequenceKeys;
+    }
 
     // Read through the functions above. They are not private: the lists of files need the class to keep a standard layout.
     ModelLoadState m_loadState = ModelLoadState::Loading;
@@ -266,6 +325,10 @@ class CM2Shared {
     KeysList m_ownSkeletonKeys;
     KeysList* m_skeletonKeys = &m_ownSkeletonKeys;
     std::vector<ModelKeysState> m_keysStates;
+
+    void LoadLevel(uint32_t level);
+    void CancelLevels();
+    void FinishLoadingLevel(uint32_t level);
 };
 
 void M2HeapSort(int32_t (*compare)(uint32_t, uint32_t, const void*), uint32_t* array, uint32_t count, const void* param);

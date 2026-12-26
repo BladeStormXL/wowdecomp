@@ -884,7 +884,7 @@ CM2Model* CM2Scene::DuplicateModel(CM2Model* source, uint32_t flags) {
     STORM_ASSERT(g_modelPool);
     CM2Model* model = g_modelPool->New();
 
-    if (model && !model->Initialize(this, source->m_shared, source, flags)) {
+    if (model && !model->Initialize(this, &source->m_shared->Whole(), source, flags)) {
         CM2ModelHeap* heap = g_modelPool;
         model->~CM2Model();
         ObjectFree(heap->m_heapId, model->m_handle);
@@ -1221,6 +1221,10 @@ int32_t CM2Scene::Animate(const C3Vector& cameraPos) {
         if (!model->m_attachParent) {
             roots.New(model);
         }
+    }
+
+    if (this->m_isWorld) {
+        this->ChooseLevels({ .eye = cameraPos });
     }
 
     {
