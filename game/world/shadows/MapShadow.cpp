@@ -803,7 +803,7 @@ void CShadowQuery::QueryMapObjDefsBand(CShadowCacheQueryData& data, int32_t band
                 doodad->shadowStamps[band] = CShadowQuery::s_stamp;
                 CM2Model* model = doodad->model;
 
-                if (!model || !(doodad->flags & MAPOBJ_FLAG_PREPARED) || CWorldScene::IsBeyondFadeDistance(doodad->sphere.c, doodad->fadeLevel) || maxDoodadSize < doodad->sphere.r) {
+                if (!model || !(doodad->flags & MAPOBJ_FLAG_PREPARED) || CWorldScene::IsLeftOut(*doodad) || maxDoodadSize < doodad->sphere.r) {
                     continue;
                 }
 
@@ -882,7 +882,7 @@ void CShadowQuery::QueryMapObjDef(CMapObjDef* def, CShadowCacheQueryData& data, 
 
                 doodad->shadowStamps[band] = CShadowQuery::s_stamp;
 
-                if (!CWorldScene::IsBeyondFadeDistance(doodad->sphere.c, doodad->fadeLevel) && data.m_extents[band].Intersects(doodad->bbox) && data.m_bandFrustums[band].Cull(doodad->bbox) && (!data.m_useCullFrustum[band] || data.m_cullFrustums[band].CullInv(doodad->bbox) != WorldCull_notOutside)) {
+                if (!CWorldScene::IsLeftOut(*doodad) && data.m_extents[band].Intersects(doodad->bbox) && data.m_bandFrustums[band].Cull(doodad->bbox) && (!data.m_useCullFrustum[band] || data.m_cullFrustums[band].CullInv(doodad->bbox) != WorldCull_notOutside)) {
                     doodad->model->GatherModelBatchesShadowMap(CShadowQuery::s_bandBuffers[band].m_untextured, CShadowQuery::s_bandBuffers[band].m_textured);
                     CShadowMaps::OnMovingCaster(band, doodad->bbox);
                 }
@@ -935,7 +935,7 @@ void CShadowQuery::QueryTerrainBand(CShadowCacheQueryData& data, int32_t band) {
                 doodad->shadowStamps[band] = CShadowQuery::s_stamp;
                 CM2Model* model = doodad->model;
 
-                if (!model || !(doodad->flags & MAPOBJ_FLAG_PREPARED) || CWorldScene::IsBeyondFadeDistance(doodad->sphere.c, doodad->fadeLevel) || maxSize < doodad->sphere.r) {
+                if (!model || !(doodad->flags & MAPOBJ_FLAG_PREPARED) || CWorldScene::IsLeftOut(*doodad) || maxSize < doodad->sphere.r) {
                     continue;
                 }
 
@@ -998,7 +998,7 @@ void CShadowQuery::QueryTerrain(CShadowCacheQueryData& data, int32_t firstBand, 
 
                     doodad->shadowStamps[band] = CShadowQuery::s_stamp;
 
-                    if (CWorldScene::IsBeyondFadeDistance(doodad->sphere.c, doodad->fadeLevel)) {
+                    if (CWorldScene::IsLeftOut(*doodad)) {
                         continue;
                     }
 

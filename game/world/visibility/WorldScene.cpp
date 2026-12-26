@@ -648,6 +648,30 @@ void CWorldScene::CullHorizon(CRect* rect) {
 
 /// How high a yard is at one yard, in lines of DetailLevels::REFERENCE_LINES.
 static float s_linesPerYard = DetailLevels::REFERENCE_LINES;
+/// The settings of the levels of detail, read once a frame.
+static DetailLevels::Values s_details = DetailLevels::Defaults();
+/// What fades to less than this is not drawn.
+constexpr float LEAST_SEEN = 0.01f;
+
+float CWorldScene::ShareSeen(const CMapDoodadDef& doodad, float distance) {
+    if (!CMap::s_map.filesByNumber || !(CWorld::enables & Enables::Enable_ObjectFade) || doodad.flags & MAPOBJ_FLAG_BIODOME) {
+        return 1.0f;
+    }
+
+    return DetailLevels::ShareSeen(s_details, 2.0f * doodad.sphere.r, distance, s_linesPerYard);
+}
+
+bool CWorldScene::IsLeftOutForSize(const CMapDoodadDef& doodad, const C3Vector& view, float nearer) {
+    if (!CMap::s_map.filesByNumber) {
+        return false;
+    }
+
+    return CWorldScene::ShareSeen(doodad, CMath::sqrt_((doodad.sphere.c - view).SquaredMag()) - nearer) <= LEAST_SEEN;
+}
+
+bool CWorldScene::IsLeftOut(const CMapDoodadDef& doodad) {
+    return CWorldScene::IsBeyondFadeDistance(doodad.sphere.c, doodad.fadeLevel) || CWorldScene::IsLeftOutForSize(doodad, CWorldScene::s_activeWorldView, 0.0f);
+}
 
 void CWorldScene::AddDoodadDefModelToModelScene(CMapDoodadDef* doodadDef) {
     STORM_ASSERT(doodadDef->model);
@@ -687,9 +711,9 @@ void CWorldScene::AddDoodadDefModelToModelScene(CMapDoodadDef* doodadDef) {
 
         // The newer maps show farther than this rule was made for: there an object goes for its size on the screen too.
         if (CMap::s_map.filesByNumber) {
-            const float seen = DetailLevels::ShareSeen(DetailLevels::Read(), 2.0f * doodadDef->sphere.r, CMath::sqrt_(distSq), s_linesPerYard);
+            const float seen = CWorldScene::ShareSeen(*doodadDef, CMath::sqrt_(distSq));
 
-            if (seen <= 0.01f) {
+            if (seen <= LEAST_SEEN) {
                 return;
             }
 
@@ -3324,6 +3348,7 @@ void CWorldScene::Render(const C3Vector& cameraPos, float time
 
     C44Matrix projection;
     GxXformProjection(projection);
+    s_details = DetailLevels::Read();
     s_linesPerYard = projection.b1 * 0.5f * DetailLevels::REFERENCE_LINES;
 
     CGCamera* camera = CGWorldFrame::GetActiveCamera();
