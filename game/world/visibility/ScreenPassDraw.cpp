@@ -65,6 +65,11 @@ ModernPrograms::PassSettings ReadSettings() {
     return settings;
 }
 
+/// Whether any pass is drawn with some settings.
+bool HasPass(const ModernPrograms::PassSettings& settings) {
+    return settings.ssao || settings.shadowMaps || settings.localLights;
+}
+
 ScreenPassRenderer* Renderer() {
     return g_theGxDevicePtr ? g_theGxDevicePtr->ScreenPasses() : nullptr;
 }
@@ -72,22 +77,26 @@ ScreenPassRenderer* Renderer() {
 } // namespace
 
 void ScreenPassDraw::Register() {
-    s_ssao = Add("ssao", "The occlusion of the corners on the newer maps (0-4), 0 for none", "4");
+    s_ssao = Add("ssao", "The occlusion of the corners on the maps that the programs of the newer client draw (0-4), 0 for none", "4");
     s_ssaoBlur = Add("ssaoBlur", "How many times the occlusion of the corners is smoothed (0-2)", "2");
-    s_shadowMode = Add("shadowMode", "The shadow of the sun on the ground and the walls of the newer maps (0-1), 0 for none", "1");
+    s_shadowMode = Add("shadowMode", "The shadow of the sun on the ground and the walls of the maps that the programs of the newer client draw (0-1), 0 for none", "1");
     s_shadowBlendCascades = Add("shadowBlendCascades", "Mixes two shadow maps of the sun where they meet (0-1)", "1");
-    s_localLights = Add("localLights", "The lamps of the newer maps light the ground and the walls through a picture of the screen (0-1). At 0 each surface finds its lamps itself, unless ssao or shadowMode is on: what reads their pictures reads the one of the lamps too", "1");
+    s_localLights = Add("localLights", "On the maps that the programs of the newer client draw the lamps light the ground and the walls through a picture of the screen (0-1). At 0 each surface finds its lamps itself, unless ssao or shadowMode is on: what reads their pictures reads the one of the lamps too", "1");
     s_lightBufferPacked = Add("lightBufferPacked", "The picture of the lamps takes half the memory, for the same picture within 1 of 255 (0-1)", "0");
-    s_prepassModels = Add("prepassModels", "On the newer maps the models give the passes over the screen their depth, so that the occlusion of the corners sees furniture, fences and trees (0-1)", "1");
-    s_depthFade = Add("DepthBasedOpacity", "On the newer maps mist and other see-through models fade out where they come near the ground and the walls (0-1). It needs ssao, shadowMode or localLights: with all three at 0 there is no depth to fade against", "1");
-    s_depthEqual = Add("prepassDepthEqual", "After the prepass of the newer maps the colours are drawn where the depth is equal, without writing it (0-1)", "1");
+    s_prepassModels = Add("prepassModels", "On the maps that the programs of the newer client draw the models give the passes over the screen their depth, so that the occlusion of the corners sees furniture, fences and trees (0-1)", "1");
+    s_depthFade = Add("DepthBasedOpacity", "On the maps that the programs of the newer client draw mist and other see-through models fade out where they come near the ground and the walls (0-1). It needs ssao, shadowMode or localLights: with all three at 0 there is no depth to fade against", "1");
+    s_depthEqual = Add("prepassDepthEqual", "After the prepass of the passes over the screen the colours are drawn where the depth is equal, without writing it (0-1)", "1");
+}
+
+bool ScreenPassDraw::AsksForModels() {
+    return Renderer() && s_ssao && CMap::DrawsNewer() && HasModels() && HasPass(ReadSettings());
 }
 
 bool ScreenPassDraw::Open() {
     s_isOpen = false;
     ScreenPassRenderer* const renderer = Renderer();
 
-    if (!renderer || !s_ssao || !CMap::s_map.filesByNumber) {
+    if (!renderer || !s_ssao || !CMap::DrawsNewer()) {
         return false;
     }
 
@@ -105,7 +114,7 @@ bool ScreenPassDraw::Open() {
     s_settings = ReadSettings();
 
     // All off: nothing is asked, and nothing is kept.
-    if (!s_settings.ssao && !s_settings.shadowMaps && !s_settings.localLights) {
+    if (!HasPass(s_settings)) {
         return false;
     }
 

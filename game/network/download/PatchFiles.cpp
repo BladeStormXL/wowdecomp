@@ -21,9 +21,12 @@ int32_t PatchFiles::EnumPatchArchives(OS_FILE_DATA& data, void* param) {
 }
 
 PatchFiles::PatchFiles(const char* locale, bool flag) {
-    PATCHARCHIVESPEC specs[12] = {
+    PATCHARCHIVESPEC specs[13] = {
         { 0, 0, false, "Data\\", PATCH_ARCHIVE_PATTERN },
         { 0, 0, false, "Data\\%s\\", PATCH_LOCALE_ARCHIVE_PATTERN },
+        // The patches of this client alone: another client of the same data does not look there. The greatest path
+        // wins: these win over those of Data, and over those of a locale but for zhCN and zhTW.
+        { 0, 0, false, "Data\\x64\\", PATCH_ARCHIVE_PATTERN },
         { 1, 0, false, "Data\\", "patch.MPQ" },
         { 1, 0, false, "Data\\%s\\", "patch-%s.MPQ" },
         { 1, 1, false, "Data\\", "patch-4.MPQ" },

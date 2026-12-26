@@ -130,6 +130,10 @@ ModelRenderer* CGxDevice::Models() {
     return nullptr;
 }
 
+SkyRenderer* CGxDevice::Sky() {
+    return nullptr;
+}
+
 FileParticleRenderer* CGxDevice::FileParticles() {
     return nullptr;
 }

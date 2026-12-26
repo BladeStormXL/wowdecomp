@@ -68,6 +68,7 @@
 #include "game/world/terrain/GroundDraw.h"
 #include "game/world/liquid/MapChunkLiquid.h"
 #include "game/world/doodads/MapDoodadDef.h"
+#include "game/world/doodads/PlacedObjects.h"
 #include "game/world/map/MapEntity.h"
 #include "game/world/lighting/MapLight.h"
 #include "game/world/map/MapLoad.h"
@@ -873,6 +874,7 @@ void CMap::Load(const char* mapName, int32_t zoneID) {
     CMap::LoadWdt();
     GroundDraw::Load();
     CMap::LoadModelsByNumber();
+    PlacedObjects::LoadMap(zoneID);
     CMap::LoadTex();
     DayNight::LoadMap(zoneID);
     CMap::PrepareUpdate(false);

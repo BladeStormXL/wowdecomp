@@ -2,6 +2,7 @@
 
 #include <chrono>
 #include <cstdint>
+#include <optional>
 #include <vector>
 #include "engine/graphics/device/ModelRenderer.h"
 #include "engine/graphics/device/WorldRenderer.h"
@@ -23,6 +24,7 @@ class ModelRendererVulkan final : public ModelRenderer {
 
     bool HasPrograms() override;
     void SetQuality(const ModernPrograms::BuildingQuality& quality, const ModernPrograms::SceneWays& ways) override;
+    void SetSky(const ModernPrograms::SkyView* view) override;
     Kind FindKind(const ModernPrograms::ModelMaterial& material, ModernPrograms::ModelVertices vertices, bool namesBones, ModelCover cover) override;
     void AskFaded(const ModernPrograms::ModelMaterial& material, ModernPrograms::ModelVertices vertices, bool namesBones) override;
     Kind FindWorldKind(const ModernPrograms::ModelMaterial& material, ModernPrograms::ModelVertices vertices, bool namesBones) override;
@@ -40,6 +42,8 @@ class ModelRendererVulkan final : public ModelRenderer {
     CGxDeviceVulkan& m_device;
     GxVk::Models m_models;
     bool m_begins = true;
+    /// That of SetSky, turned for this device.
+    std::optional<ModernPrograms::SkyView> m_sky;
     ModelCounts m_counts;
     /// Those of the last Prepare.
     GxVk::TargetFormats m_targets;

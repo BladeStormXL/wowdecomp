@@ -5,6 +5,7 @@
 #include <span>
 #include "engine/graphics/device/modern-programs/Building.h"
 #include "engine/graphics/device/modern-programs/Model.h"
+#include "engine/graphics/device/modern-programs/Sky.h"
 
 class C44Matrix;
 struct CGxBuf;
@@ -57,6 +58,8 @@ struct ModelPart {
     ModelCover cover = ModelCover::Whole;
     /// How much of a faded part shows, 0 to 1.
     float shown = 1.0f;
+    /// The lamps with a Lamp::bearerReach do not light it.
+    bool bearsLamp = false;
 };
 
 /** The draws of the newer models of a pass. */
@@ -112,6 +115,13 @@ class ModelRenderer {
     virtual bool HasPrograms() = 0;
     /// What the buildings will ask of the next picture: FindKind judges with it. Without, with that of the last picture.
     virtual void SetQuality(const ModernPrograms::BuildingQuality& quality, const ModernPrograms::SceneWays& ways) = 0;
+    /**
+     * From now on what is asked and prepared is a model of the sky, with the quality and the frame of one (modern-programs/Sky.h): around the
+     * eye, without a fog, just before the cleared depth and without writing it.
+     *
+     * @param view  with the clip space of the game; null for the models of the world again
+     */
+    virtual void SetSky(const ModernPrograms::SkyView* view) = 0;
     /**
      * Whether a part of this kind would be drawn into the targets of now, with the quality that was last set or drawn with. It asks for
      * what is missing.

@@ -651,6 +651,9 @@ struct ModelBatch {
     static constexpr uint16_t EFFECT_STOCK_OPAQUE_MOD2X_NA_ALPHA = 0x8001;
     static constexpr uint16_t EFFECT_STOCK_OPAQUE_ADD_ALPHA = 0x8002;
     static constexpr uint16_t EFFECT_STOCK_OPAQUE_ADD_ALPHA_ALPHA = 0x8003;
+    /// Two of the newer clients: from the first texture to the second and to the third, by their weights.
+    static constexpr uint16_t EFFECT_CROSSFADE = 0x8012;
+    static constexpr uint16_t EFFECT_MASKED_CROSSFADE = 0x8016;
     /// In an effect without EFFECT_BY_NUMBER: the last texture reads the second set of coordinates. Of use for a
     /// newer batch alone, see ModelTextureStage::coordinates: a stock one may read that set without it. It does not
     /// apply to a newer batch with a texture laid by the environment, the first or the second: the other one then

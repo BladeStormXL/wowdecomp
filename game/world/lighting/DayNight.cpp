@@ -2,6 +2,7 @@
 #include "game/world/lighting/DayNight__DNInfo.h"
 #include "game/entities/units/Types.h"
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <new>
 #include <typeinfo>
@@ -19,6 +20,7 @@
 #include "engine/models/M2Cache.h"
 #include "engine/models/M2Model.h"
 #include "engine/models/M2Scene.h"
+#include "engine/models/ModelFilePrograms.h"
 #include "engine/platform/TimeManager.h"
 #include "engine/graphics/textures/Texture.h"
 #include "engine/storm/storm.h"
@@ -29,6 +31,7 @@
 #include "game/data/records/LiquidTypeRec.h"
 #include "game/world/lighting/LightFromData.h"
 #include "game/world/lighting/LightState.h"
+#include "game/world/lighting/SkyDraw.h"
 #include "game/world/time/GameTime.h"
 #include "game/world/buildings/CPortalView.h"
 #include "game/world/World.h"
@@ -215,7 +218,7 @@ static const uint32_t s_cloudLodShift[5] = { 7, 8, 9, 10, 11 };
 
 static const float s_cloudThetaTable[12] = { 0.0f, 0.025f, 0.05f, 0.075f, 0.1f, 0.125f, 0.15f, 0.175f, 0.205f, 0.23f, 0.245f, 0.25f };
 
-static const uint8_t s_cloudAlphaTable[12] = { 255, 255, 255, 255, 255, 255, 255, 255, 255, 128, 0, 0 };
+static const float s_cloudAlphaTable[12] = { 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 128 / 255.0f, 0.0f, 0.0f };
 
 static C2Vector s_cloudLightCurve[8] = { C2Vector(0.16666667f, 1.0f), C2Vector(0.19444445f, 1.0f), C2Vector(0.2013889f, 1.0f), C2Vector(0.22916667f, 1.0f), C2Vector(0.89583331f, 1.0f), C2Vector(0.9236111f, 1.0f), C2Vector(0.88888890f, 1.0f), C2Vector(0.91666669f, 1.0f) };
 
@@ -1728,6 +1731,10 @@ void DayNight::DNSky::SetColors() {
     *colors = fog;
 }
 
+bool DayNight::CanDrawSky(const DNOverrideSky* sky) {
+    return sky && sky->m_model && sky->m_model->IsDrawable(0, 0) && ModelFilePrograms::CanDraw(*sky->m_model->m_scene, *sky->m_model);
+}
+
 void DayNight::DrawSky(DNOverrideSky* sky, float weight) {
     if (!sky || !sky->m_model || !sky->m_model->IsDrawable(0, 0) || weight <= 0.0f) {
         return;
@@ -1782,6 +1789,108 @@ DayNight::SkyParts DayNight::ShownInSky() {
     return shown;
 }
 
+/// The dome was made with the approximations CMath::cos_ and CMath::sin_, up to 1.6 degrees from the true ones: the heights are those at
+/// which true ones put the rings in the same directions from the eye.
+static std::array<float, SKY_NUMBANDS> FindDomeHeights() {
+    const float eye = cosf(0.78539819f);
+    std::array<float, SKY_NUMBANDS> heights = {};
+    heights.back() = 1.0f;
+
+    for (uint32_t row = 1; row + 1 < heights.size(); row++) {
+        const float theta = s_skyThetaTable[row] * PI;
+        const float elevation = atan2f(CMath::cos_(theta) - eye, CMath::sin_(theta));
+        heights[row] = (acosf(eye * cosf(elevation)) - elevation) / PI;
+    }
+
+    return heights;
+}
+
+std::span<const float> DayNight::DomeHeights() {
+    static const std::array<float, SKY_NUMBANDS> s_heights = FindDomeHeights();
+    return s_heights;
+}
+
+std::span<const CImVector> DayNight::DomeColours() {
+    // The top is a vertex of its own.
+    return { DayNight::g_sky.m_clrVerts.m_data + 1, DOME_LIT_RINGS * DayNight::g_sky.m_sphThetaTess };
+}
+
+std::span<const float> DayNight::CloudHeights() {
+    return s_cloudThetaTable;
+}
+
+std::span<const float> DayNight::CloudAlphas() {
+    return s_cloudAlphaTable;
+}
+
+/** Moves the models of the sky on to the time of now. False when there is none. */
+static bool AdvanceSkyModels() {
+    if (!s_skyScene) {
+        return false;
+    }
+
+    const uint32_t elapsed = OsGetAsyncTimeMs() - s_skySceneTimeMs;
+    s_skyScene->AdvanceTime(elapsed);
+    s_skySceneTimeMs += elapsed;
+    const int32_t minutes = g_clientGameTime.GetHourAndMinutes();
+
+    for (DayNight::DNOverrideSky* const sky : DayNight::g_dnInfo.blendSkybox) {
+        DayNight::SyncSkyAnimWithTime(sky, minutes);
+    }
+
+    DayNight::SyncSkyAnimWithTime(DayNight::g_dnInfo.skybox, minutes);
+    return true;
+}
+
+/** The sky of the 3.3.5 client, with its own programs. */
+static void RenderGameSky() {
+    using namespace DayNight;
+    DNInfo& info = DayNight::g_dnInfo;
+    bool drawObjects = true;
+
+    if (info.skyboxWeight > 0.99f && CanDrawSky(info.skybox)) {
+        drawObjects = false;
+    }
+
+    for (int32_t i = 0; i < 3; i++) {
+        if (info.blendSkyboxWeight[i] > 0.99f && !info.blendSkyboxFlags[i] && CanDrawSky(info.blendSkybox[i])) {
+            drawObjects = false;
+        }
+    }
+
+    if (drawObjects) {
+        const SkyParts shown = DayNight::ShownInSky();
+
+        if (shown.stars) {
+            DayNight::g_stars.Render();
+        }
+
+        if (shown.sun) {
+            DayNight::g_planets.m_sun.Render();
+        }
+
+        if (shown.moons) {
+            DayNight::g_planets.m_moon.Render();
+            DayNight::g_planets.m_moon2.Render();
+        }
+
+        DayNight::g_sky.Render();
+        DayNight::g_clouds.Render();
+    }
+
+    if (AdvanceSkyModels()) {
+        if (!info.skybox || info.skyboxWeight < 1.0f) {
+            for (int32_t i = 0; i < 3; i++) {
+                DayNight::DrawSky(info.blendSkybox[i], info.blendSkyboxWeight[i]);
+            }
+        }
+
+        if (info.skybox && info.skyboxWeight > 0.0f) {
+            DayNight::DrawSky(info.skybox, info.skyboxWeight);
+        }
+    }
+}
+
 void DayNight::RenderSky(CPortalView* view) {
     DNInfo& info = DayNight::g_dnInfo;
 
@@ -1812,62 +1921,11 @@ void DayNight::RenderSky(CPortalView* view) {
     GxRsSet(GxRs_ScissorTest, 1);
     g_theGxDevicePtr->SetScissor(rect);
 
-    bool drawObjects = true;
-
-    if (info.skybox && info.skybox->m_model && info.skybox->m_model->IsDrawable(0, 0) && info.skyboxWeight > 0.99f) {
-        drawObjects = false;
-    }
-
-    for (int32_t i = 0; i < 3; i++) {
-        DNOverrideSky* sky = info.blendSkybox[i];
-
-        if (sky && sky->m_model && sky->m_model->IsDrawable(0, 0) && info.blendSkyboxWeight[i] > 0.99f && !info.blendSkyboxFlags[i]) {
-            drawObjects = false;
-        }
-    }
-
-    if (drawObjects) {
-        const SkyParts shown = DayNight::ShownInSky();
-
-        if (shown.stars) {
-            DayNight::g_stars.Render();
-        }
-
-        if (shown.sun) {
-            DayNight::g_planets.m_sun.Render();
-        }
-
-        if (shown.moons) {
-            DayNight::g_planets.m_moon.Render();
-            DayNight::g_planets.m_moon2.Render();
-        }
-
-        DayNight::g_sky.Render();
-        DayNight::g_clouds.Render();
-    }
-
-    if (s_skyScene) {
-        uint32_t elapsed = OsGetAsyncTimeMs() - s_skySceneTimeMs;
-        s_skyScene->AdvanceTime(elapsed);
-        s_skySceneTimeMs += elapsed;
-
-        int32_t minutes = g_clientGameTime.GetHourAndMinutes();
-
-        for (int32_t i = 0; i < 3; i++) {
-            DayNight::SyncSkyAnimWithTime(info.blendSkybox[i], minutes);
-        }
-
-        DayNight::SyncSkyAnimWithTime(info.skybox, minutes);
-
-        if (!info.skybox || info.skyboxWeight < 1.0f) {
-            for (int32_t i = 0; i < 3; i++) {
-                DayNight::DrawSky(info.blendSkybox[i], info.blendSkyboxWeight[i]);
-            }
-        }
-
-        if (info.skybox && info.skyboxWeight > 0.0f) {
-            DayNight::DrawSky(info.skybox, info.skyboxWeight);
-        }
+    if (SkyDraw::Open()) {
+        AdvanceSkyModels();
+        SkyDraw::Draw();
+    } else {
+        RenderGameSky();
     }
 
     GxRsSet(GxRs_ScissorTest, 0);
@@ -2402,7 +2460,7 @@ void DayNight::DNClouds::GenSphere(float radius) {
             verts->z = z;
             verts++;
 
-            color.a = s_cloudAlphaTable[row];
+            color.a = static_cast<uint8_t>(s_cloudAlphaTable[row] * 255.0f + 0.5f);
             *colors++ = color;
 
             texCoords->x = sinPhi * texRadius + 0.5f;
@@ -3034,8 +3092,8 @@ void DayNight::DNGlare::Update(float deltaSec) {
 
     float target = (1.0f - skyboxWeight) * this->m_fadeTarget;
 
-    // The glare of a sun or of a moon the set hides fades out as it does behind a cloud.
-    if (const SkyParts shown = DayNight::ShownInSky(); !(this->m_planet == &DayNight::g_planets.m_sun ? shown.sun : shown.moons)) {
+    // The glare of a sun or of a moon that is not drawn fades out as it does behind a cloud.
+    if (const SkyParts shown = DayNight::ShownInSky(); !SkyDraw::HasPlanets() || !(this->m_planet == &DayNight::g_planets.m_sun ? shown.sun : shown.moons)) {
         target = 0.0f;
     }
 

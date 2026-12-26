@@ -36,6 +36,17 @@ struct EntityCounts {
     uint32_t unseen;
 };
 
+enum class LampBearer : uint8_t {
+    None,
+    /// The first creature of a scene stands for the character of the player: the lamp before it does not light it.
+    First,
+    /// The lamp stands before it, and lights it like all else.
+    Beside,
+};
+
+/** Before EntitiesPlace. */
+void EntitiesBearLamp(LampBearer bearer);
+
 /** Creates the creatures; their models start to load. False for a display that does not exist or cannot be drawn. */
 bool EntitiesCreate(const std::vector<Creature>& creatures);
 

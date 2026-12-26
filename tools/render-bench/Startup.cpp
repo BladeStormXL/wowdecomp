@@ -235,12 +235,15 @@ static int32_t ComparePathsDescending(const void* a, const void* b, void* contex
 /** As the client's PatchFiles: the named patches sorted by path, then the others. */
 static void FindPatchArchives(const char* locale, TSGrowableArray<char*>& paths) {
     char data[260];
+    char own[260];
     char directory[260];
     char pattern[260];
 
     SStrPrintf(data, sizeof(data), "%sData\\", SFile::m_basePath);
     SStrPrintf(directory, sizeof(directory), "%s%s\\", data, locale);
     ListPatchArchives(data, PATCH_ARCHIVE_PATTERN, paths);
+    SStrPrintf(own, sizeof(own), "%sx64\\", data);
+    ListPatchArchives(own, PATCH_ARCHIVE_PATTERN, paths);
     SStrPrintf(pattern, sizeof(pattern), PATCH_LOCALE_ARCHIVE_PATTERN, locale);
     ListPatchArchives(directory, pattern, paths);
     quicksort(paths.Ptr(), paths.Count(), sizeof(char*), ComparePathsDescending, nullptr);

@@ -131,6 +131,9 @@ struct LiquidMaterialRow {
     static constexpr Formats::TableLayout LAYOUT = { "LiquidMaterial", 0x98E5D7AA };
     static constexpr Formats::StockLayout STOCK = { 3, 0 };
 
+    /// Of flags: the liquid is there for the eye alone, as a fog is. No row of the 3.3.5 file has it.
+    static constexpr uint32_t FLAG_SEEN_ONLY = 0x2;
+
     uint32_t id = 0;
     uint32_t flags = 0;
     int32_t vertexFormat = 0;

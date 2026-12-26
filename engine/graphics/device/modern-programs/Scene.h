@@ -114,6 +114,10 @@ struct Lamp {
     float outerAngle = 0.0f;
     /// The power of the fall between the two angles: 1 falls evenly with the cosine.
     float edgePower = 1.0f;
+    /// Who carries it is not lit by it: the ball around all of them, in ground space. With a reach of 0 it lights all there is. The
+    /// programs know no such lamp: the caller has what is not lit read lists and a picture without it.
+    Vector3 bearerPlace;
+    float bearerReach = 0.0f;
 };
 
 /// How many maps of the sun there may be.
