@@ -209,6 +209,21 @@ uint32_t RunFogChecks();
 uint32_t RunFogFolderChecks(const std::filesystem::path& folder, const Validator& validator);
 
 /**
+ * The checks of the smoothing of the edges: what it needs by size, its steps and their order, its entries by setting, and the record.
+ *
+ * @return the number of failed checks, each printed
+ */
+uint32_t RunSmoothingChecks();
+
+/**
+ * With a player's files: every program the smoothing names is in the folder, translates, is valid, and reads and writes what
+ * its step says and nothing else.
+ *
+ * @return the number of failed checks, each printed
+ */
+uint32_t RunSmoothingFolderChecks(const std::filesystem::path& folder, const Validator& validator);
+
+/**
  * The checks of the sky: what is planned for a frame, the meshes no file holds, the places of what the blocks hold, the
  * records, and what its models are given.
  *
