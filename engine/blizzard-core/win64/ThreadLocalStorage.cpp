@@ -35,6 +35,8 @@ void System_Thread::RunTLSDestructors() {
             void* value = TlsGetValue(~slot->m_key);
 
             if (value) {
+                // The slot is emptied first: whoever asks for it after this gets a value of its own and not a dead one.
+                TlsSetValue(~slot->m_key, nullptr);
                 destructor(value);
             }
         }

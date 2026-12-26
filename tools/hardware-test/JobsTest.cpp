@@ -11,6 +11,7 @@
 #include <vector>
 #include "engine/base/Jobs.h"
 #include "engine/base/Processor.h"
+#include "engine/blizzard-core/threads/ThreadLocalStorage.h"
 
 namespace {
     using Clock = std::chrono::steady_clock;
@@ -171,6 +172,69 @@ namespace {
         printf("long block: %u workers, processor time over the work %.2f, time over the work %.2f: %s\n", workers, used / work, wall / work, passed ? "passed" : "FAILED");
         return passed ? 0 : 1;
     }
+
+    /** What a thread keeps for itself: counts how many of its kind live. */
+    template <int N>
+    struct Kept {
+        static inline std::atomic<int32_t> s_alive = 0;
+        static inline std::atomic<int32_t> s_made = 0;
+        uint32_t m_uses = 0;
+
+        Kept() {
+            s_alive++;
+            s_made++;
+        }
+
+        ~Kept() { s_alive--; }
+    };
+
+    /**
+     * Threads the client did not start, many of them ending at the same moment: each has values of its own, and none is
+     * left once they are joined. Some still run when the process ends, which must not wait for them.
+     */
+    int ForeignThreads() {
+        constexpr int32_t ROUNDS = 40;
+        constexpr int32_t THREADS = 48;
+        static Blizzard::Thread::LocalObject<Kept<0>> s_first;
+        static Blizzard::Thread::LocalObject<Kept<1>> s_second;
+        std::atomic<int32_t> shared = 0;
+
+        const auto use = [&shared] {
+            for (uint32_t i = 0; i < 3; i++) {
+                shared += static_cast<Kept<0>&>(s_first).m_uses++ != i;
+                shared += static_cast<Kept<1>&>(s_second).m_uses++ != i;
+            }
+        };
+        // The slots are made by one thread, as the first use of each by several at once is not what is checked here.
+        use();
+
+        for (int32_t round = 0; round < ROUNDS; round++) {
+            std::vector<std::thread> threads;
+
+            for (int32_t i = 0; i < THREADS; i++) {
+                threads.emplace_back(use);
+            }
+
+            for (std::thread& thread : threads) {
+                thread.join();
+            }
+
+            s_loops++;
+        }
+
+        const int32_t left = Kept<0>::s_alive + Kept<1>::s_alive - 2;
+        const bool passed = left == 0 && shared == 0 && Kept<0>::s_made == ROUNDS * THREADS + 1 && Kept<1>::s_made == ROUNDS * THREADS + 1;
+        printf("foreign threads: %d values left, %d shared: %s\n", left, shared.load(), passed ? "passed" : "FAILED");
+
+        for (int32_t i = 0; i < THREADS; i++) {
+            std::thread([] {
+                static_cast<Kept<0>&>(s_first).m_uses++;
+                std::this_thread::sleep_for(std::chrono::hours(1));
+            }).detach();
+        }
+
+        return passed ? 0 : 1;
+    }
 }
 
 int main(int argc, char** argv) {
@@ -181,6 +245,7 @@ int main(int argc, char** argv) {
 
     int failed = LongBlock();
     failed += Stress(seconds);
+    failed += ForeignThreads();
 
     printf(failed ? "FAILED\n" : "all checks passed\n");
     fflush(stdout);

@@ -99,15 +99,6 @@ class UsingThreadLocalStorage : public Blizzard::Using::Use {
     UsingThreadLocalStorage();
 };
 
-struct ExternalTLSRecord {
-    HANDLE m_thread;
-    HANDLE m_event;
-    HANDLE m_watcher;
-    uint32_t m_threadId;
-    void* m_value;
-    Blizzard::Thread::TLSDestructor m_destructor;
-};
-
 extern bool s_initialized;
 extern Blizzard::Lock::Mutex s_mutex;
 extern Blizzard::Lock::Mutex s_registryMutex;
@@ -116,22 +107,18 @@ extern Blizzard::Thread::TLSSlot s_stackTraceEntryPointTLS;
 extern Blizzard::Thread::ThreadRecord* s_mainThread;
 extern std::set<Blizzard::Thread::ThreadRecord*, std::less<Blizzard::Thread::ThreadRecord*>, Blizzard::Memory::AllocSTL_raw<Blizzard::Thread::ThreadRecord*>>* s_ThreadRegistry;
 extern int32_t s_DefaultStackSize;
-extern ExternalTLSRecord s_externalTLS[32];
-extern int32_t s_externalTLSCount;
 extern Blizzard::Thread::ThreadPoolRecord* s_defaultPool;
 
 void AddToRegistry(Blizzard::Thread::ThreadRecord* thread);
 bool CreateDefaultPool();
-uint32_t ExternalTLSWatcher(void* param);
 bool GetPriorityLevel(Blizzard::Thread::ThreadRecord* thread, int32_t* level);
 Blizzard::Thread::ThreadRecord* GetThreadRecord();
 void InitMainThread();
 void InitStackTraceEntryPoint();
 void InitThreadSystem();
 Blizzard::Thread::ThreadRecord* NewThread(uint32_t (*function)(void*), void* param, const char* name);
-void RegisterExternalTLSDestructor(void* value, Blizzard::Thread::TLSDestructor destructor);
 void RemoveFromRegistry(Blizzard::Thread::ThreadRecord* thread);
-void RunExternalTLSDestructors(HANDLE thread);
+void RunForeignTLSDestructors();
 bool SetPriorityLevel(Blizzard::Thread::ThreadRecord* thread, int32_t level);
 void SetStackTraceEntryPoint(void* entryPoint);
 void ShutdownThreadLocalStorage();

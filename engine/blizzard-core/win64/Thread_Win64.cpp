@@ -24,9 +24,24 @@ std::set<Blizzard::Thread::ThreadRecord*, std::less<Blizzard::Thread::ThreadReco
 
 int32_t System_Thread::s_DefaultStackSize;
 
-System_Thread::ExternalTLSRecord System_Thread::s_externalTLS[32];
+/**
+ * A thread the client did not start through Blizzard::Thread. Nobody calls the destructors of its slots for it, so this
+ * object of the thread itself does when the thread ends.
+ */
+struct ForeignThread {
+    bool m_holdsValues = false;
 
-int32_t System_Thread::s_externalTLSCount;
+    ~ForeignThread() {
+        if (m_holdsValues) {
+            System_Thread::RunForeignTLSDestructors();
+        }
+    }
+};
+
+static thread_local ForeignThread t_foreignThread;
+
+// Set once, under s_mutex, before the memory the values live in is given back: a thread that ends later leaves its own.
+static bool s_foreignValuesLeft;
 
 bool Blizzard::Thread::Sleep(uint32_t milliseconds) {
     ::Sleep(milliseconds);
@@ -84,47 +99,15 @@ void System_Thread::ShutdownThreadLocalStorage() {
         return;
     }
 
-    Blizzard::Lock::MutexEnter(s_mutex);
-
-    while (s_externalTLSCount > 0) {
-        for (int32_t i = 0; i < s_externalTLSCount; i++) {
-            HANDLE watcher = s_externalTLS[i].m_watcher;
-            HANDLE event = s_externalTLS[i].m_event;
-
-            if (watcher) {
-                Blizzard::Lock::MutexLeave(s_mutex);
-                SignalObjectAndWait(event, watcher, INFINITE, TRUE);
-                Blizzard::Lock::MutexEnter(s_mutex);
-            }
-        }
-
-        if (s_externalTLSCount <= 0) {
-            break;
-        }
-
-        Blizzard::Lock::MutexLeave(s_mutex);
-        Sleep(10);
-        Blizzard::Lock::MutexEnter(s_mutex);
-    }
-
-    Blizzard::Lock::MutexLeave(s_mutex);
+    Blizzard::Lock::ScopedMutex lock(s_mutex);
+    s_foreignValuesLeft = true;
 }
 
-void System_Thread::RunExternalTLSDestructors(HANDLE thread) {
+void System_Thread::RunForeignTLSDestructors() {
     Blizzard::Lock::ScopedMutex lock(s_mutex);
 
-    for (int32_t i = s_externalTLSCount; i != 0;) {
-        i--;
-        ExternalTLSRecord& record = s_externalTLS[i];
-
-        if (record.m_thread == thread) {
-            if (record.m_destructor) {
-                record.m_destructor(record.m_value);
-            }
-
-            s_externalTLSCount--;
-            record = s_externalTLS[s_externalTLSCount];
-        }
+    if (!s_foreignValuesLeft) {
+        RunTLSDestructors();
     }
 }
 
@@ -212,30 +195,6 @@ void System_Thread::InitStackTraceEntryPoint() {
     }
 }
 
-uint32_t System_Thread::ExternalTLSWatcher(void* param) {
-    ExternalTLSRecord* record = static_cast<ExternalTLSRecord*>(param);
-
-    Blizzard::Lock::MutexEnter(s_mutex);
-    Blizzard::Thread::ThreadRecord* thread = GetThreadRecord();
-
-    if (thread && thread->m_worker) {
-        thread = thread->m_worker->m_task;
-    }
-
-    HANDLE handles[2];
-    handles[0] = record->m_thread;
-    handles[1] = record->m_event;
-    record->m_watcher = thread->m_handle;
-    Blizzard::Lock::MutexLeave(s_mutex);
-
-    MsgWaitForMultipleObjects(2, handles, FALSE, INFINITE, 0);
-    RunExternalTLSDestructors(handles[0]);
-    CloseHandle(handles[0]);
-    CloseHandle(handles[1]);
-
-    return 0;
-}
-
 uint32_t __stdcall System_Thread::ThreadStarter(void* param) {
     Blizzard::Thread::ThreadRecord* thread = static_cast<Blizzard::Thread::ThreadRecord*>(param);
 
@@ -276,63 +235,10 @@ bool Blizzard::Thread::Create(uint32_t (*function)(void*), void* param, ThreadRe
     return true;
 }
 
-void System_Thread::RegisterExternalTLSDestructor(void* value, Blizzard::Thread::TLSDestructor destructor) {
-    uint32_t threadId = GetCurrentThreadId();
-    Blizzard::Lock::ScopedMutex lock(s_mutex);
-
-    if (s_externalTLSCount >= 32) {
-        return;
-    }
-
-    int32_t i;
-
-    for (i = 0; i < s_externalTLSCount; i++) {
-        if (s_externalTLS[i].m_threadId == threadId) {
-            break;
-        }
-    }
-
-    if (i < s_externalTLSCount) {
-        ExternalTLSRecord& record = s_externalTLS[s_externalTLSCount++];
-        record.m_thread = s_externalTLS[i].m_thread;
-        record.m_watcher = s_externalTLS[i].m_watcher;
-        record.m_event = s_externalTLS[i].m_event;
-        record.m_threadId = threadId;
-        record.m_value = value;
-        record.m_destructor = destructor;
-    } else {
-        HANDLE thread = nullptr;
-
-        if (DuplicateHandle(GetCurrentProcess(), GetCurrentThread(), GetCurrentProcess(), &thread, 0, FALSE, DUPLICATE_SAME_ACCESS)) {
-            ExternalTLSRecord& record = s_externalTLS[s_externalTLSCount];
-            record.m_event = CreateEventA(nullptr, TRUE, FALSE, nullptr);
-            record.m_value = value;
-            record.m_thread = thread;
-            record.m_watcher = nullptr;
-            record.m_threadId = threadId;
-            record.m_destructor = destructor;
-            s_externalTLSCount++;
-
-            if (!Blizzard::Thread::CreateDetached(ExternalTLSWatcher, &record, "Blizzard TLS Destructor")) {
-                s_externalTLSCount--;
-                CloseHandle(thread);
-            }
-        }
-    }
-}
-
 void System_Thread::InternalSetLocalStorage(const Blizzard::Thread::TLSSlot* slot, const void* value) {
     TlsSetValue(~slot->m_key, const_cast<void*>(value));
 
-    if (slot->m_destructor && value) {
-        Blizzard::Thread::ThreadRecord* thread = GetThreadRecord();
-
-        if (thread && thread->m_worker) {
-            thread = thread->m_worker->m_task;
-        }
-
-        if (!thread) {
-            RegisterExternalTLSDestructor(const_cast<void*>(value), slot->m_destructor);
-        }
+    if (slot->m_destructor && value && !GetThreadRecord()) {
+        t_foreignThread.m_holdsValues = true;
     }
 }
