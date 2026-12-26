@@ -4,6 +4,7 @@
 #include <cstdint>
 #include <span>
 #include "engine/graphics/device/modern-programs/Building.h"
+#include "engine/graphics/device/modern-programs/Decal.h"
 #include "engine/graphics/device/modern-programs/Model.h"
 #include "engine/graphics/device/modern-programs/Sky.h"
 
@@ -38,6 +39,9 @@ enum class ModelCover : uint8_t {
 
 /** What is drawn at once: the triangles of a batch, for the copies of a run. */
 struct ModelPart {
+    /// Null for all but a flat sheet that is laid on what is behind it, in a view of decals: its run has one copy with one matrix, and its
+    /// vertices and indices are read by nobody.
+    const ModernPrograms::DecalShape* decal = nullptr;
     /// In the lists of ModelView.
     uint32_t run = 0;
     uint32_t surface = 0;
@@ -76,6 +80,9 @@ struct ModelView {
     /// The pass that writes depth and normals before the colours, into the targets of now: the parts that are opaque or cut out and
     /// drawn whole, and whose colours would be drawn as well. CanDraw says no to the others.
     bool prepass = false;
+    /// The sheets that are laid on what is behind them, and nothing else: after what is solid and takes them, and before what covers them.
+    /// They are drawn on the depth of the prepass, and without one CanDraw says no to all.
+    bool decals = false;
 };
 
 /** Parts of the last ModelView. */
@@ -137,6 +144,8 @@ class ModelRenderer {
      * asks for what is missing, and nothing else: no memory is kept in use by it.
      */
     virtual Kind FindWorldKind(const ModernPrograms::ModelMaterial& material, ModernPrograms::ModelVertices vertices, bool namesBones) = 0;
+    /// As FindKind, for a sheet that is laid on what is behind it. Never for one whose shader these programs cannot do.
+    virtual Kind FindDecalKind(const ModernPrograms::ModelMaterial& material) = 0;
     /**
      * Makes the parts of a pass ready, before any of them is drawn. What `view` points to is read during the call alone, but for the
      * memory of the buffers. The buildings have prepared their picture of the same view before, even without a part.

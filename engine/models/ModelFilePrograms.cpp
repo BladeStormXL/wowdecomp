@@ -2,6 +2,7 @@
 #include <algorithm>
 #include <array>
 #include <deque>
+#include <memory>
 #include <optional>
 #include <unordered_map>
 #include <vector>
@@ -26,6 +27,12 @@ namespace Modern = ModernPrograms;
 /** What a batch of a file asks of the programs, whatever model shows it. */
 struct ModelFileBatch {
     static constexpr uint16_t NONE = 0xFFFF;
+
+    /// The shape of a flat sheet that is laid on what is behind it and follows one bone: `bone`. Null for every other batch, and for a sheet
+    /// no box can stand for: it is drawn as it lies in the file.
+    std::unique_ptr<Modern::DecalShape> decal;
+    /// What Decide said of it for the last frame its file was asked for in. Kept without a shape.
+    ModelFilePrograms::DecalUse decalUse = ModelFilePrograms::DecalUse::Kept;
 
     /// Without its pictures.
     Modern::ModelMaterial material;
@@ -58,6 +65,8 @@ struct ModelFileSurfaces {
     bool hasLeftOut = false;
     /// Decide took the last model of the file it was asked for.
     bool wasTaken = false;
+    /// It has batches with a decalUse of Drawn.
+    bool drawsDecals = false;
     /// It has batches to draw, and the bones they follow.
     bool isDrawn = false;
     /// A file of the stock client: a batch has the number of an effect the client made for it.
@@ -84,6 +93,15 @@ struct ModelFileSurfaces {
 };
 
 namespace {
+
+/** What a list of elements is prepared for. */
+enum class PassOf : uint8_t {
+    Colours,
+    /// The depth and the normals before the colours.
+    Depths,
+    /// The sheets that are laid on what is behind them.
+    Decals,
+};
 
 /** How the vertices of a draw reach their place. */
 struct Skinning {
@@ -145,6 +163,15 @@ int32_t s_frameOfCounts = -1;
 uint32_t s_cursor;
 /// The place in the order after the last draw.
 uint32_t s_drawnUpTo;
+/// The models of the frame `s_decalFrame` that Decide took and whose files draw decals, all of one scene.
+std::vector<CM2Model*> s_decalModels;
+const CM2Scene* s_decalScene = nullptr;
+int32_t s_decalFrame = -1;
+/// How many draws DrawDecals made in that frame.
+uint32_t s_decalDraws = 0;
+/// The elements DrawDecals makes of them, and their order.
+std::vector<M2Element> s_decalElements;
+std::vector<uint32_t> s_decalOrder;
 
 bool Applies(const CM2Scene& scene) {
     return s_sky || s_source.applies(scene);
@@ -171,6 +198,19 @@ bool IsStill(const ModelBones& bones, uint32_t bone) {
     return true;
 }
 
+/// The sheet of a section of a file, or null when a box cannot stand for it.
+std::unique_ptr<Modern::DecalShape> MakeDecal(const ModelSection& section, std::span<const ModelVertex> vertices) {
+    const size_t first = std::min<size_t>(section.firstVertex, vertices.size());
+    std::vector<Modern::DecalVertex> sheet;
+
+    for (const ModelVertex& vertex : vertices.subspan(first, std::min<size_t>(section.vertexCount, vertices.size() - first))) {
+        sheet.push_back({ Values(vertex.position), Values(vertex.normal), { { { vertex.texCoords[0].x, vertex.texCoords[0].y }, { vertex.texCoords[1].x, vertex.texCoords[1].y } } } });
+    }
+
+    auto shape = std::make_unique<Modern::DecalShape>();
+    return Modern::MakeDecalShape(sheet, *shape) ? std::move(shape) : nullptr;
+}
+
 ModelFileBatch MakeBatch(const ModelData& data, const ModelSkin& skin, const ModelDrawnBatches& drawn, const ModelDrawnBatch& drawnBatch, std::span<const ModelVertex> vertices, bool followsOtherBones) {
     const ModelBatch& batch = drawnBatch.batch;
     const ModelSection& section = skin.sections[batch.section];
@@ -191,18 +231,21 @@ ModelFileBatch MakeBatch(const ModelData& data, const ModelSkin& skin, const Mod
     const ModelBones& bones = data.skeleton->bones;
     const uint32_t influences = std::min<uint32_t>(section.boneInfluences, 4);
     bool isStill = !followsOtherBones;
+    uint32_t followed = 1;
 
     if (!influences) {
         isStill &= IsStill(bones, section.bone);
         made.bone = section.bone;
     } else {
         std::array<bool, 256> seen = {};
+        followed = 0;
         const size_t first = std::min<size_t>(section.firstVertex, vertices.size());
 
         for (const ModelVertex& vertex : vertices.subspan(first, std::min<size_t>(section.vertexCount, vertices.size() - first))) {
             for (uint32_t i = 0; i < influences; i++) {
                 if (!seen[vertex.bones[i]] && (vertex.weights[i] || influences == 1)) {
                     seen[vertex.bones[i]] = true;
+                    followed++;
                     isStill &= IsStill(bones, vertex.bones[i]);
                     made.bone = vertex.bones[i];
                 }
@@ -218,6 +261,10 @@ ModelFileBatch MakeBatch(const ModelData& data, const ModelSkin& skin, const Mod
 
     if (made.bone >= std::max<uint32_t>(bones.Count(), 1)) {
         made.bone = 0;
+    }
+
+    if (batch.flags & ModelBatch::F_PROJECTED_DECAL && (isStill || followed == 1)) {
+        made.decal = MakeDecal(section, vertices);
     }
 
     const Modern::ModelKind kind = Modern::MakeModelKind(material, made.vertices, {}, {});
@@ -624,7 +671,15 @@ void NoteShort(uint32_t parts, const ModelCounts* counts) {
     }
 }
 
-void MakeParts(WorldRenderer& world, ModelRenderer& renderer, std::span<const M2Element> elements, std::span<const uint32_t> order, bool prepass) {
+/// The culling that leaves the faces of the box of a decal that are turned away from the eye: a model that is mirrored turns them over.
+uint32_t CullingOfDecal(const C44Matrix& toView) {
+    constexpr uint32_t OF_THE_FRONT = 2;
+    constexpr uint32_t OF_THE_BACK = 1;
+    const bool isMirrored = (toView.Determinant() < 0.0f) != (s_toView.Determinant() < 0.0f);
+    return isMirrored ? OF_THE_BACK : OF_THE_FRONT;
+}
+
+void MakeParts(WorldRenderer& world, ModelRenderer& renderer, std::span<const M2Element> elements, std::span<const uint32_t> order, PassOf pass) {
     const M2Element* before = nullptr;
     ModelFileSurfaces* fileBefore = nullptr;
     uint32_t most = 0;
@@ -657,9 +712,17 @@ void MakeParts(WorldRenderer& world, ModelRenderer& renderer, std::span<const M2
         const uint32_t number = model.GetDrawnPart(static_cast<uint32_t>(element.index));
         const ModelFileBatch& batch = file.batches[number];
         const bool isJoined = element.m_flags & M2Element::FLAGS::OPTIMIZED;
-        const Skinning skinning = SkinningOf(file, model, static_cast<uint32_t>(element.index));
+        const bool isDecal = pass == PassOf::Decals;
+        const Skinning skinning = isDecal ? Skinning{ .bone = batch.bone } : SkinningOf(file, model, static_cast<uint32_t>(element.index));
         Modern::ModelState state = s_sky ? MakeSkyState(element, batch) : MakeState(element, batch, element.m_alpha);
-        const ModelCover cover = s_sky ? ModelCover::Whole : CoverOf(renderer, element, batch, skinning, prepass, state);
+        ModelCover cover = ModelCover::Whole;
+
+        if (isDecal) {
+            cover = batch.material.blend > Modern::ModelBlend::CutOut || element.m_alpha >= CM2Model::WHOLE_ALPHA ? ModelCover::Whole : ModelCover::Faded;
+        } else if (!s_sky) {
+            cover = CoverOf(renderer, element, batch, skinning, pass == PassOf::Depths, state);
+        }
+
         const float shown = cover == ModelCover::Faded ? element.m_alpha : 1.0f;
         const uint32_t surface = FindSurface(world, element, file, number);
         const Modern::Light* const light = FindLight(*model.m_currentLighting);
@@ -668,7 +731,7 @@ void MakeParts(WorldRenderer& world, ModelRenderer& renderer, std::span<const M2
         bool isAlike = before && before->m_model->m_shared == &shared && before->index == element.index && !isJoined && !(before->m_flags & M2Element::FLAGS::OPTIMIZED) && s_runs.back().copyCount < most
             && s_parts.back().surface == surface && s_parts.back().cover == cover && s_parts.back().shown == shown && AreEqual(s_states[s_parts.back().state], state);
 
-        isAlike = isAlike && s_parts.back().bearsLamp == bearsLamp;
+        isAlike = isAlike && !isDecal && s_parts.back().bearsLamp == bearsLamp;
 
         // These programs light all copies of a draw as the first one.
         if (isAlike && batch.lightIsOfDraw) {
@@ -698,6 +761,13 @@ void MakeParts(WorldRenderer& world, ModelRenderer& renderer, std::span<const M2
             part.cover = cover;
             part.shown = shown;
             part.bearsLamp = bearsLamp;
+
+            if (isDecal) {
+                part.decal = batch.decal.get();
+                part.culling = CullingOfDecal(model.m_boneMatrices[batch.bone]);
+                part.depthTest = false;
+            }
+
             s_drawn.push_back({ place, 0, &shared, static_cast<uint32_t>(element.index), isJoined });
         }
 
@@ -832,6 +902,22 @@ void AskFaded(ModelRenderer& renderer, const CM2Model& model, const ModelFileSur
     }
 }
 
+/// What becomes of the decals of a file in this frame. One whose programs are not there, or never will be, is drawn as it lies in the file.
+void ChooseDecals(ModelRenderer& renderer, ModelFileSurfaces& file) {
+    using Use = ModelFilePrograms::DecalUse;
+    file.drawsDecals = false;
+
+    for (ModelFileBatch& batch : file.batches) {
+        batch.decalUse = batch.decal && s_source.decals ? s_source.decals() : Use::Kept;
+
+        if (batch.decalUse == Use::Drawn && renderer.FindDecalKind(batch.material) != ModelRenderer::Kind::Ready) {
+            batch.decalUse = Use::Kept;
+        }
+
+        file.drawsDecals |= batch.decalUse == Use::Drawn;
+    }
+}
+
 /**
  * Whether the programs draw a model of a file in this frame: all its batches one by one, and what the model joined. The answer for
  * the batches of the file is asked once a frame, with the quality the picture of the frame will have, and kept.
@@ -851,7 +937,16 @@ ModelRenderer::Kind KindOf(ModelRenderer& renderer, WorldRenderer& world, const 
         file.kind = ModelRenderer::Kind::Ready;
         file.hasWords = false;
 
+        if (!s_sky) {
+            ChooseDecals(renderer, file);
+        }
+
         for (const ModelFileBatch& batch : file.batches) {
+            // Its own triangles are not drawn.
+            if (!s_sky && batch.decalUse != ModelFilePrograms::DecalUse::Kept) {
+                continue;
+            }
+
             const bool isRefused = IsRefusedShader(batch.material.shader);
             const ModelRenderer::Kind kind = isRefused ? ModelRenderer::Kind::Never : s_sky ? FindSkyKind(renderer, batch) : renderer.FindKind(batch.material, batch.vertices, batch.namesBones, ModelCover::Whole);
 
@@ -885,6 +980,11 @@ ModelRenderer::Kind KindOf(ModelRenderer& renderer, WorldRenderer& world, const 
 
             const Skinning skinning = SkinningOf(file, range.m_first, range.m_last);
             const ModelFileBatch& first = file.batches[range.m_first];
+
+            if (!s_sky && first.decalUse != ModelFilePrograms::DecalUse::Kept) {
+                continue;
+            }
+
             const ModelRenderer::Kind joined = renderer.FindKind(s_sky ? SkyMaterial(first.material, 1.0f) : first.material, skinning.vertices, skinning.namesBones, ModelCover::Whole);
 
             if (joined == ModelRenderer::Kind::Never) {
@@ -988,6 +1088,7 @@ bool ModelFilePrograms::Decide(const CM2Scene& scene, CM2Model& model) {
     ModelRenderer* const renderer = s_enabled && s_source.applies ? g_theGxDevicePtr->Models() : nullptr;
     WorldRenderer* const world = g_theGxDevicePtr->World();
     const int32_t frame = g_theGxDevicePtr->m_frameCount;
+    const bool wasTaken = model.m_fileProgramsFrame == frame;
     model.m_fileProgramsFrame = -1;
     model.m_lastFilePrograms = CM2Model::FilePrograms::No;
 
@@ -1056,7 +1157,24 @@ bool ModelFilePrograms::Decide(const CM2Scene& scene, CM2Model& model) {
     file.wasTaken = true;
     model.m_fileProgramsFrame = frame;
     model.m_lastFilePrograms = CM2Model::FilePrograms::Yes;
+
+    if (file.drawsDecals && !s_sky && !wasTaken) {
+        if (s_decalFrame != frame || s_decalScene != &scene) {
+            s_decalFrame = frame;
+            s_decalScene = &scene;
+            s_decalModels.clear();
+            s_decalDraws = 0;
+        }
+
+        s_decalModels.push_back(&model);
+    }
+
     return true;
+}
+
+bool ModelFilePrograms::IsLaid(const CM2Model& model, uint32_t batch) {
+    const ModelFileSurfaces* const file = model.m_shared->m_fileSurfaces.get();
+    return file && batch < file->batches.size() && file->batches[batch].decalUse != DecalUse::Kept;
 }
 
 bool ModelFilePrograms::CanDraw(const CM2Scene& scene, CM2Model& model) {
@@ -1078,8 +1196,8 @@ bool ModelFilePrograms::WasTaken(const CM2Model& model) {
 
 namespace {
 
-/// Makes the marked elements of a list ready for their colours, or for the pass before them.
-void WriteParts(const CM2Scene& scene, const C44Matrix& toView, std::span<const M2Element> elements, std::span<const uint32_t> order, bool prepass) {
+/// Makes the marked elements of a list ready for one of the passes they are drawn in.
+void WriteParts(const CM2Scene& scene, const C44Matrix& toView, std::span<const M2Element> elements, std::span<const uint32_t> order, PassOf pass) {
     s_pass++;
     s_cursor = 0;
     s_drawnUpTo = UINT32_MAX;
@@ -1124,9 +1242,9 @@ void WriteParts(const CM2Scene& scene, const C44Matrix& toView, std::span<const 
         return;
     }
 
-    MakeParts(*world, *renderer, elements, order, prepass);
+    MakeParts(*world, *renderer, elements, order, pass);
 
-    for (uint32_t i = 0; i < s_parts.size(); i++) {
+    for (uint32_t i = 0; pass != PassOf::Decals && i < s_parts.size(); i++) {
         const Part& drawn = s_drawn[i];
         const M2Element& element = elements[order[drawn.place]];
         CM2Model& model = *element.m_model;
@@ -1147,11 +1265,12 @@ void WriteParts(const CM2Scene& scene, const C44Matrix& toView, std::span<const 
     view.bones = s_bones;
     view.runs = s_runs;
     view.parts = s_parts;
-    view.prepass = prepass;
+    view.prepass = pass == PassOf::Depths;
+    view.decals = pass == PassOf::Decals;
     const uint32_t ready = renderer->Prepare(view);
 
-    // The pass before the colours takes a part of them only.
-    if (!prepass && ready < s_parts.size()) {
+    // The pass before the colours takes a part of them only. A view may turn out to have no depth for the decals.
+    if (pass == PassOf::Colours && ready < s_parts.size()) {
         const ModelCounts counts = renderer->Counts();
         NoteShort(static_cast<uint32_t>(s_parts.size()), &counts);
     }
@@ -1162,23 +1281,18 @@ void WriteParts(const CM2Scene& scene, const C44Matrix& toView, std::span<const 
 uint32_t ModelFilePrograms::Write(const CM2Scene& scene, const C44Matrix& toView, std::span<const M2Element> elements, std::span<const uint32_t> order) {
     PROFILE_ZONE_N("M2 file programs");
     JOBS_ASSERT_SERIAL();
-    WriteParts(scene, toView, elements, order, false);
+    WriteParts(scene, toView, elements, order, PassOf::Colours);
     return s_pass;
 }
 
-uint32_t ModelFilePrograms::DrawDepths(const CM2Scene& scene, const C44Matrix& toView, std::span<const M2Element> elements, std::span<const uint32_t> order) {
-    JOBS_ASSERT_SERIAL();
+namespace {
 
-    if (order.empty() || s_fails || !s_source.prepass || !s_source.prepass()) {
-        return 0;
-    }
-
-    PROFILE_ZONE_N("M2 file depths");
-    // The counts are those of the colours.
-    const Counts counts = s_counts;
-    const Counts countsBefore = s_countsBefore;
+/// Draws a list at once, in its order. The counts stay those of the colours.
+uint32_t DrawAll(const CM2Scene& scene, const C44Matrix& toView, std::span<const M2Element> elements, std::span<const uint32_t> order, PassOf pass) {
+    const ModelFilePrograms::Counts counts = s_counts;
+    const ModelFilePrograms::Counts countsBefore = s_countsBefore;
     const int32_t frameOfCounts = s_frameOfCounts;
-    WriteParts(scene, toView, elements, order, true);
+    WriteParts(scene, toView, elements, order, pass);
     s_counts = counts;
     s_countsBefore = countsBefore;
     s_frameOfCounts = frameOfCounts;
@@ -1198,6 +1312,69 @@ uint32_t ModelFilePrograms::DrawDepths(const CM2Scene& scene, const C44Matrix& t
     }
 
     return draws;
+}
+
+} // namespace
+
+uint32_t ModelFilePrograms::DrawDepths(const CM2Scene& scene, const C44Matrix& toView, std::span<const M2Element> elements, std::span<const uint32_t> order) {
+    JOBS_ASSERT_SERIAL();
+
+    if (order.empty() || s_fails || !s_source.prepass || !s_source.prepass()) {
+        return 0;
+    }
+
+    PROFILE_ZONE_N("M2 file depths");
+    return DrawAll(scene, toView, elements, order, PassOf::Depths);
+}
+
+bool ModelFilePrograms::HasDecals(const CM2Scene& scene) {
+    return s_decalFrame == g_theGxDevicePtr->m_frameCount && s_decalScene == &scene && !s_decalModels.empty() && !s_fails;
+}
+
+bool ModelFilePrograms::TakesDecals(const CM2Model& model) {
+    return !s_source.takesDecals || s_source.takesDecals(model);
+}
+
+uint32_t ModelFilePrograms::DrawDecals(const CM2Scene& scene, const C44Matrix& toView) {
+    JOBS_ASSERT_SERIAL();
+
+    if (!HasDecals(scene)) {
+        return 0;
+    }
+
+    PROFILE_ZONE_N("M2 file decals");
+    s_decalElements.clear();
+    s_decalOrder.clear();
+
+    for (CM2Model* const model : s_decalModels) {
+        const ModelFileSurfaces& file = FindFile(*model->m_shared);
+        const std::span<const ModelDrawnBatch> batches = model->GetDrawnBatches();
+
+        for (uint32_t i = 0; i < batches.size(); i++) {
+            const ModelBatch& batch = batches[i].batch;
+            const float alpha = model->GetBatchAlpha(batch);
+
+            if (file.batches[model->GetDrawnPart(i)].decalUse != DecalUse::Drawn || !model->IsBatchShown(batch) || alpha < CM2Model::LEAST_ALPHA) {
+                continue;
+            }
+
+            M2Element element = {};
+            element.m_type = M2_ELEMENT_BATCH;
+            element.m_model = model;
+            element.m_flags = M2Element::FLAGS::FILE_PROGRAMS;
+            element.m_alpha = alpha;
+            element.index = static_cast<int32_t>(i);
+            element.m_batch = &batch;
+            element.m_skinSection = &model->GetDrawnSections()[batch.section];
+            s_decalOrder.push_back(static_cast<uint32_t>(s_decalElements.size()));
+            s_decalElements.push_back(element);
+        }
+    }
+
+    s_decalDraws += DrawAll(scene, toView, s_decalElements, s_decalOrder, PassOf::Decals);
+    // The models may go before the next frame begins.
+    s_decalModels.clear();
+    return s_decalDraws;
 }
 
 uint32_t ModelFilePrograms::Draw(uint32_t pass, uint32_t index) {
@@ -1243,6 +1420,7 @@ const ModelFilePrograms::Counts& ModelFilePrograms::LastCounts() {
 ModelFilePrograms::Counts ModelFilePrograms::FrameCounts() {
     Counts counts;
     counts.late = LateModels();
+    counts.decals = s_decalFrame == g_theGxDevicePtr->m_frameCount ? s_decalDraws : 0;
 
     if (s_frameOfCounts == g_theGxDevicePtr->m_frameCount) {
         counts.draws = s_countsBefore.draws + s_counts.draws;

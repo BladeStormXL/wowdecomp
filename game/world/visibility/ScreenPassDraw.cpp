@@ -92,6 +92,10 @@ bool ScreenPassDraw::AsksForModels() {
     return Renderer() && s_ssao && CMap::DrawsNewer() && HasModels() && HasPass(ReadSettings());
 }
 
+bool ScreenPassDraw::ExpectsDepth() {
+    return AsksForModels() && Renderer()->ExpectsDepth();
+}
+
 bool ScreenPassDraw::Open() {
     s_isOpen = false;
     ScreenPassRenderer* const renderer = Renderer();

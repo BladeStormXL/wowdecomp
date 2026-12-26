@@ -59,6 +59,17 @@ ModelRenderer::Kind ModelRendererVulkan::FindKind(const ModernPrograms::ModelMat
     return kind;
 }
 
+ModelRenderer::Kind ModelRendererVulkan::FindDecalKind(const ModernPrograms::ModelMaterial& material) {
+    JOBS_ASSERT_SERIAL();
+    const Kind kind = this->m_device.m_context ? this->m_models.FindDecalKind(material, this->m_device.m_world->CurrentFormats()) : Kind::Never;
+
+    if (kind == Kind::Ready) {
+        this->m_device.m_buildings->ShareScene();
+    }
+
+    return kind;
+}
+
 void ModelRendererVulkan::AskFaded(const ModernPrograms::ModelMaterial& material, ModernPrograms::ModelVertices vertices, bool namesBones) {
     JOBS_ASSERT_SERIAL();
 
@@ -104,6 +115,7 @@ uint32_t ModelRendererVulkan::Prepare(const ModelView& view) {
         const ModernPrograms::ModelMaterial& material = this->m_materials[part.surface];
         const CGxDeviceVulkan::BufferPlace vertices = part.vertexBuffer ? this->m_device.IBufPlace(part.vertexBuffer) : CGxDeviceVulkan::BufferPlace();
         const CGxDeviceVulkan::BufferPlace indices = part.indices ? this->m_device.IBufPlace(part.indices) : CGxDeviceVulkan::BufferPlace();
+        item.decal = part.decal;
         item.run = part.run;
         item.material = part.surface;
         item.state = part.state;
@@ -121,7 +133,7 @@ uint32_t ModelRendererVulkan::Prepare(const ModelView& view) {
         WorldPipeline& states = this->m_states.emplace_back();
         states.culling = part.culling;
         states.depthTest = part.depthTest;
-        states.depthWrite = !this->m_sky && material.writesDepth && material.blend <= ModernPrograms::ModelBlend::CutOut;
+        states.depthWrite = !this->m_sky && !part.decal && material.writesDepth && material.blend <= ModernPrograms::ModelBlend::CutOut;
     }
 
     ModelPass pass;
@@ -142,12 +154,16 @@ uint32_t ModelRendererVulkan::Prepare(const ModelView& view) {
         // Nothing of the prepass fades, and its colours are judged with what was announced.
         pass.softEdges = this->m_device.m_screenPasses->ExpectsViewDepth();
     } else {
-        const ScreenPassRendererVulkan::ViewDepth depth = this->m_device.m_screenPasses->FindViewDepth();
-        pass.softEdges = depth.picture != 0;
+        ScreenPassRendererVulkan& screen = *this->m_device.m_screenPasses;
+        const ScreenPassRendererVulkan::ViewDepth fade = screen.FindViewDepth();
+        const ScreenPassRendererVulkan::ViewDepth depth = view.decals ? screen.FindSceneDepth() : fade;
+        // The same for the decals, which read no edge by it: another value would have the programs of every kind looked for again.
+        pass.softEdges = fade.picture != 0;
         pass.viewDepth = depth.picture;
         pass.nearestSampler = depth.sampler;
         // Another view than that of the passes does not read their light image either.
-        const GxVk::ScreenPasses& passes = this->m_device.m_screenPasses->Passes();
+        const GxVk::ScreenPasses& passes = screen.Passes();
+        pass.normals = view.decals && depth.picture ? passes.NormalsSlot() : 0;
         pass.bearerLight = pass.scene && pass.scene->frame.frame.light0 == passes.LightSlot() ? passes.BearerLightSlot() : 0;
         this->m_worldTargets = this->m_targets;
         this->m_hasWorldTargets = true;

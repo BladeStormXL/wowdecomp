@@ -648,6 +648,11 @@ static void WriteResults(const Scene& scene) {
             static_cast<unsigned long long>(g_theGxDevicePtr->Models() ? g_theGxDevicePtr->Models()->Counts().bytes : 0));
     }
 
+    if (std::ranges::any_of(s_frames, [](const Frame& frame) { return frame.models.decals != 0; })) {
+        const auto [fewest, most] = std::ranges::minmax(s_frames, {}, [](const Frame& frame) { return frame.models.decals; });
+        printf("; %u to %u sheets a frame laid on what is behind them", fewest.models.decals, most.models.decals);
+    }
+
     if (s_particles.emitters || s_particles.withoutQuads) {
         printf("; particles: %u emitters of the newer models, %u drawn by the player's programs with %u particles, %u lit by a room, %u wait, %u without programs, %u without a texture, %u of another blend, %u with neither a head nor a tail, %u that bend with %u of these drawn in %.1f MB", s_particles.emitters, s_particles.drawn,
             s_particles.particles, s_particles.roomLit, s_particles.late, s_particles.refused, s_particles.noTexture, s_particles.otherBlend, s_particles.withoutQuads, s_particles.bends, s_particles.bent,
@@ -780,7 +785,7 @@ static void WriteTurn() {
     printf(", median after %.3f; longest wait for pipelines %.3f", median(milliseconds(settled, s_frames.size())), wait);
     // Whether a frame after the turn lacks models: those that wait are drawn by the programs of the game meanwhile.
     ModelFilePrograms::Counts before = {};
-    ModelFilePrograms::Counts worst = { UINT32_MAX, 0, 0, 0 };
+    ModelFilePrograms::Counts worst = { UINT32_MAX, 0, 0, 0, 0 };
 
     for (size_t i = 0; i < s_frames.size(); i++) {
         const ModelFilePrograms::Counts& models = s_frames[i].models;
@@ -788,7 +793,7 @@ static void WriteTurn() {
         if (i < turn) {
             before = models;
         } else {
-            worst = { std::min(worst.draws, models.draws), 0, std::max(worst.left, models.left), std::max(worst.late, models.late) };
+            worst = { std::min(worst.draws, models.draws), 0, std::max(worst.left, models.left), std::max(worst.late, models.late), 0 };
         }
     }
 

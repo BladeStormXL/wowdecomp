@@ -29,6 +29,8 @@ static_assert(sizeof(ModelVertexGpu) == 48);
 
 /** A draw of a batch of a model, for the copies of a run. What it points to is read by Prepare alone. */
 struct ModelItem {
+    /// As ModelPart::decal: of its run only the first matrix of the first copy is read.
+    const ModernPrograms::DecalShape* decal = nullptr;
     /// In the lists of ModelPass.
     uint32_t run = 0;
     uint32_t material = 0;
@@ -73,6 +75,8 @@ struct ModelPass {
     /// SceneFrame::viewDepth and nearestSampler for the pass: 0 for none.
     uint32_t viewDepth = 0;
     uint32_t nearestSampler = 0;
+    /// The slot of the normals of the prepass, for a pass of decals alone, which read viewDepth whatever softEdges says. 0: no decal is drawn.
+    uint32_t normals = 0;
     /// With prepass: what the colours of the items are drawn into. An item whose colours are not ready stays out. Null leaves all out.
     const TargetFormats* colours = nullptr;
     /// What the items that carry a lamp read as Frame::light0, 0 for the one of the scene.
@@ -133,6 +137,9 @@ class Models {
      */
     ModelRenderer::Kind FindKind(const ModernPrograms::ModelMaterial& material, ModernPrograms::ModelVertices vertices, bool namesBones, ModelCover cover, const TargetFormats& targets);
 
+    /// The same for a decal, whole and as it fades.
+    ModelRenderer::Kind FindDecalKind(const ModernPrograms::ModelMaterial& material, const TargetFormats& targets);
+
     /// Asks ahead for what an item of this kind needs to fade (ModelRenderer::AskFaded).
     void AskFaded(const ModernPrograms::ModelMaterial& material, ModernPrograms::ModelVertices vertices, bool namesBones, const TargetFormats& targets);
 
@@ -191,6 +198,7 @@ class Models {
         VkBuffer indices = VK_NULL_HANDLE;
         uint32_t firstIndex = 0;
         uint32_t indexCount = 0;
+        uint32_t stride = 0;
         /// Below 0 for one that is not faded.
         float shown = -1.0f;
     };
@@ -252,6 +260,12 @@ class Models {
      * @param prepass  with the programs of the pass that writes depth and normals before the colours
      */
     Choice FindChoice(const ModernPrograms::ModelMaterial& material, ModernPrograms::ModelVertices vertices, bool namesBones, ModelCover cover, const TargetFormats& targets, bool ahead = false, bool prepass = false);
+    /// The same for a decal.
+    Choice FindDecalChoice(const ModernPrograms::ModelMaterial& material, ModelCover cover, const TargetFormats& targets);
+    /// The place of targets among those seen, for the key of a choice.
+    uint64_t NumberOf(const TargetFormats& targets);
+    /// The programs of a pair, asked for when they are missing.
+    const FoundPrograms& FindPrograms(const ModernPrograms::ProgramPair& names, bool asksRefused);
     /// One line in the log, for the first kind that these programs do not draw.
     void Say(const ModernPrograms::ModelMaterial& material, const char* why);
     PipelineDesc Describe(const FoundPrograms& programs, const ModernPrograms::ModelKind& kind, bool namesBones, ModelCover cover, const TargetFormats& targets) const;
@@ -261,6 +275,7 @@ class Models {
     /// @return 0 without room
     VkDeviceAddress WritePlaces(const ModelPass& pass, const ModelItem& item);
     bool WriteItem(const ModelPass& pass, const ModelItem& item, const Choice& choice, std::span<std::byte> pixelRecord, std::span<std::byte> vertexRecord);
+    bool WriteDecal(const ModelPass& pass, const ModelItem& item, std::span<std::byte> pixelRecord, std::span<std::byte> vertexRecord);
     void WaitOnce();
     /// What the programs are asked for: that of the world, or what of it a sky has.
     ModernPrograms::ModelQuality Quality() const { return this->m_isSky ? ModernPrograms::SkyBoxQuality(this->m_quality) : this->m_quality; }
@@ -280,7 +295,7 @@ class Models {
 
     VkDescriptorPool m_pool = VK_NULL_HANDLE;
     std::vector<Set> m_sets;
-    /// What stands for what the vertices do not have.
+    /// What stands for what the vertices do not have, and the box of the decals.
     Buffer m_constants;
     Image m_white;
     Image m_greyTwice;

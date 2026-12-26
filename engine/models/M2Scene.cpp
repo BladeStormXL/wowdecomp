@@ -1480,6 +1480,12 @@ void CM2Scene::MakeModelElements(CM2Model* model, M2ElementWriter& writer) {
         int32_t transparent = CM2Model::IsBatchTransparent(data, batch, alpha);
         const uint32_t part = model->GetDrawnPart(i);
         CShaderEffect* effect = draws.effects[part];
+
+        // Draw lays it on the solid things, or it is hidden.
+        if (byFile && !ModelFilePrograms::IsSky() && ModelFilePrograms::IsLaid(*model, part)) {
+            continue;
+        }
+
         const ModelMaterial record = grouped && !projected && !transparent ? model->GetMaterial(i, section) : ModelMaterial();
         const bool filePrograms = byFile && !projected;
         // The programs of the player's files are given no plane to cut at: what crosses the water is drawn on the side of the camera alone.
@@ -2022,11 +2028,31 @@ void CM2Scene::Draw(M2PASS pass) {
     }
 
     CM2SceneRender render(this);
-    render.Draw(pass, this->m_elements.m_data, this->m_passElements[pass].m_data, this->m_passElements[pass].m_count);
+    const std::span<uint32_t> order(this->m_passElements[pass].m_data, this->m_passElements[pass].m_count);
+    std::span<uint32_t> covers;
+
+    // What stands on a sheet that is laid on the ground is drawn after it, and hides it.
+    if (pass == M2PASS_0 && ModelFilePrograms::HasDecals(*this)) {
+        const std::ranges::subrange others = std::ranges::stable_partition(order, [this](uint32_t element) { return ModelFilePrograms::TakesDecals(*this->m_elements.m_data[element].m_model); });
+        covers = std::span<uint32_t>(others);
+    }
+
+    render.Draw(pass, this->m_elements.m_data, order.data(), static_cast<uint32_t>(order.size() - covers.size()));
 
     if (pass == M2PASS_0) {
-        PROFILE_ZONE_N("M2 doodad draws");
-        render.Draw(M2PASS_0, this->m_elements.m_data, this->m_doodadElements.m_data, this->m_doodadElements.m_count);
+        {
+            PROFILE_ZONE_N("M2 doodad draws");
+            render.Draw(M2PASS_0, this->m_elements.m_data, this->m_doodadElements.m_data, this->m_doodadElements.m_count);
+        }
+
+        C44Matrix view;
+        GxXformView(view);
+        ModelFilePrograms::DrawDecals(*this, view);
+
+        if (!covers.empty()) {
+            CM2SceneRender after(this);
+            after.Draw(M2PASS_0, this->m_elements.m_data, covers.data(), static_cast<uint32_t>(covers.size()));
+        }
     }
 }
 
