@@ -1,5 +1,9 @@
 #include <algorithm>
 #include <cstdint>
+#include <map>
+#include <set>
+#include <span>
+#include <string>
 #include <utility>
 #include <vector>
 #include "engine/base/Handle.h"
@@ -10,12 +14,14 @@
 #include "engine/graphics/textures/Texture.h"
 #include "engine/models/M2Model.h"
 #include "engine/models/M2Shared.h"
+#include "engine/models/data/ModelData.h"
 #include "engine/models/ModelBoneSets.h"
 #include "game/data/db/DBClient.h"
 #include "game/data/records/HelmetGeosetVisDataRec.h"
 #include "game/data/records/ItemDisplayInfoRec.h"
 #include "game/data/tables/CharacterLooks.h"
 #include "game/data/tables/CreatureLooks.h"
+#include "game/data/tables/ItemLooks.h"
 #include "game/entities/appearance/CharacterChoices.h"
 #include "game/entities/appearance/CharacterComponent.h"
 #include "game/entities/appearance/NewerCharacter.h"
@@ -35,9 +41,30 @@ constexpr uint32_t ASKED_GROUPS[] = { 17, 35 };
 /// The feet: the first mesh has toes, the second fits in a boot.
 constexpr uint32_t FEET_GROUP = 20;
 constexpr uint32_t CAPE_GROUP = 15;
+/// The point of a newer body the buckle of a belt is laid at.
+constexpr MODEL_ATTACHMENT_ID BUCKLE_LINK = static_cast<MODEL_ATTACHMENT_ID>(53);
+/// Those of what is worn.
+constexpr uint32_t GLOVE_GROUP = 4;
+constexpr uint32_t BOOT_GROUP = 5;
+constexpr uint32_t SLEEVE_GROUP = 8;
+constexpr uint32_t KNEE_GROUP = 9;
+constexpr uint32_t CHEST_GROUP = 10;
+constexpr uint32_t THIGH_GROUP = 11;
+constexpr uint32_t SKIRT_GROUP = 13;
+constexpr uint32_t BELT_GROUP = 18;
+constexpr uint32_t SKULL_GROUP = 21;
+constexpr uint32_t TORSO_GROUP = 22;
+constexpr uint32_t HAND_GROUP = 23;
+constexpr uint32_t SHOULDER_GROUP = 26;
+constexpr uint32_t HELMET_GROUP = 27;
+constexpr uint32_t UPPER_ARM_GROUP = 28;
 
 /// The level of the setting of the textures of characters at which a newer skin has its own size.
 constexpr uint32_t WHOLE_LEVEL = 8;
+/// How often what is worn may be found damaged before a look is shown as it is. Each time a file is given up, and a body has fewer.
+constexpr uint32_t MOST_LOST = 64;
+/// The layer of the breast that only the colours of a guild have.
+constexpr int32_t GUILD_LAYER = 3;
 /// The texture of the eyes, and how many times it is halved from the size of the skin.
 constexpr uint32_t EYES = 19;
 constexpr uint32_t EYES_LEVEL = 3;
@@ -60,6 +87,20 @@ bool IsOnePicture(const CharacterTexture& texture) {
     return texture.type != M2TEX_SKIN && texture.layers.size() == 1 && texture.layers[0].sections == -1;
 }
 
+bool IsSameLook(const ItemLook* one, const ItemLook* other) {
+    return one == other || (one && other && *one == *other);
+}
+
+/// The group of meshes a model of an item shows: `mesh` alone, when it has it.
+void ShowVariant(CM2Model* model, uint32_t group, int32_t mesh) {
+    const uint32_t shown = MeshOf(group, static_cast<uint32_t>(mesh));
+
+    if (mesh > 0 && mesh <= CHARACTER_GEOSET_ID::LAST_VARIANT && std::ranges::any_of(model->m_shared->GetSkin()->sections, [shown](const ModelSection& section) { return section.id == shown; })) {
+        HideGroup(model, group);
+        Show(model, shown);
+    }
+}
+
 HTEXTURE OpenTexture(const char* path) {
     CStatus status;
     const CGxTexFlags flags(GxTex_LinearMipLinear, 1, 1, 0, 0, 0, 1);
@@ -75,18 +116,59 @@ bool StockHelmetHides(uint32_t helmetId, uint32_t raceId, uint32_t group) {
     return row && raceId < 32 && column != std::end(COLUMNS) && (row->m_hideGeoset[column - std::begin(COLUMNS)] & (1u << raceId));
 }
 
-void PublishParts(NewerCharacter& newer) {
-    if (!newer.partsVersion || newer.look.parts != newer.parts) {
+void PublishParts(NewerCharacter& newer, CharacterParts parts) {
+    if (!newer.partsVersion || parts != newer.parts) {
         static uint32_t s_version = 0;
         newer.partsVersion = ++s_version;
-        newer.parts = newer.look.parts;
+        newer.parts = std::move(parts);
     }
+}
+
+/// The groups of meshes a piece of each slot shows, in the order of the numbers of its look.
+std::span<const uint32_t> PieceGroups(ITEM_SLOT slot) {
+    static constexpr uint32_t HEAD[] = { HELMET_GROUP, SKULL_GROUP }, SHOULDERS[] = { SHOULDER_GROUP }, CHEST[] = { SLEEVE_GROUP, CHEST_GROUP, SKIRT_GROUP, TORSO_GROUP, UPPER_ARM_GROUP };
+    static constexpr uint32_t WAIST[] = { BELT_GROUP }, LEGS[] = { THIGH_GROUP, KNEE_GROUP, SKIRT_GROUP }, FEET[] = { BOOT_GROUP, FEET_GROUP }, WRISTS[] = { HAND_GROUP }, HANDS[] = { GLOVE_GROUP, HAND_GROUP }, BACK[] = { CAPE_GROUP };
+
+    switch (slot) {
+        case ITEMSLOT_HEAD:
+            return HEAD;
+        case ITEMSLOT_SHOULDER:
+            return SHOULDERS;
+        case ITEMSLOT_CHEST:
+            return CHEST;
+        case ITEMSLOT_BELT:
+            return WAIST;
+        case ITEMSLOT_PANTS:
+            return LEGS;
+        case ITEMSLOT_BOOTS:
+            return FEET;
+        case ITEMSLOT_BRACERS:
+            return WRISTS;
+        case ITEMSLOT_GLOVES:
+            return HANDS;
+        case ITEMSLOT_CAPE:
+            return BACK;
+        default:
+            return {};
+    }
+}
+
+/// Whether a model of a look moves with the bones of the body, for the slot it is worn in.
+bool IsPiece(ITEM_SLOT slot, const ItemModel& model) {
+    // The clothes of some creatures are made around the body, and their row does not say so.
+    const bool isAround = slot >= ITEMSLOT_CHEST && slot <= ITEMSLOT_GLOVES && model.standsOnGround && model.isOfRace;
+    return !PieceGroups(slot).empty() && (model.isPiece || isAround);
 }
 
 } // namespace
 
 NewerCharacter::~NewerCharacter() {
-    this->ForgetPictures();
+    Forget(this->pictures);
+    Forget(this->nextCape);
+    Forget(this->worn);
+    Forget(this->nextWorn);
+    Forget(this->pieces);
+    Forget(this->nextPieces);
     this->ForgetNextBody();
 
     if (this->baked) {
@@ -94,12 +176,30 @@ NewerCharacter::~NewerCharacter() {
     }
 }
 
-void NewerCharacter::ForgetPictures() {
-    for (const Picture& picture : this->pictures) {
+void NewerCharacter::Forget(std::vector<Picture>& pictures) {
+    for (const Picture& picture : pictures) {
         TextureClose(picture.texture);
     }
 
-    this->pictures.clear();
+    pictures.clear();
+}
+
+void NewerCharacter::Forget(std::vector<Worn>& worn) {
+    for (Worn& one : worn) {
+        Forget(one.pictures);
+        one.model->Release();
+    }
+
+    worn.clear();
+}
+
+void NewerCharacter::Forget(std::vector<Piece>& pieces) {
+    for (Piece& one : pieces) {
+        Forget(one.pictures);
+        one.file->Release();
+    }
+
+    pieces.clear();
 }
 
 void NewerCharacter::ForgetNextBody() {
@@ -265,14 +365,14 @@ void CCharacterComponent::ChooseNewer() {
 
     // Who reads the parts may start with them before the first look is whole. After that they change with what is shown.
     if (!newer.partsVersion) {
-        PublishParts(newer);
+        PublishParts(newer, newer.look.parts);
     }
 
-    newer.ForgetPictures();
+    NewerCharacter::Forget(newer.pictures);
 
     for (const CharacterTexture& texture : newer.look.textures) {
         if (HTEXTURE picture = IsOnePicture(texture) ? OpenTexture(texture.layers[0].file.c_str()) : nullptr) {
-            newer.pictures.push_back({ texture.type, picture });
+            newer.pictures.push_back({ texture.type, picture, {} });
         }
     }
 
@@ -286,12 +386,45 @@ void CCharacterComponent::ChooseNewer() {
 bool CCharacterComponent::FilesLoaded(bool wait) {
     bool loaded = true;
 
-    for (const NewerCharacter::Picture& picture : this->m_newer->pictures) {
-        if (wait) {
-            TextureGetGxTex(picture.texture, 1, nullptr);
-        }
+    const auto read = [&](const std::vector<NewerCharacter::Picture>& pictures) {
+        for (const NewerCharacter::Picture& picture : pictures) {
+            if (wait) {
+                TextureGetGxTex(picture.texture, 1, nullptr);
+            }
 
-        loaded &= TextureIsLoaded(picture.texture) != 0;
+            const bool isRead = TextureIsLoaded(picture.texture) != 0;
+            loaded &= isRead;
+
+            // A choice has no other look to show.
+            if (isRead && !picture.path.empty() && TextureIsUnreadable(picture.texture)) {
+                ItemLooks::GiveUp(picture.path);
+                this->m_newer->wornLost = true;
+            }
+        }
+    };
+
+    read(this->m_newer->pictures);
+    read(this->m_newer->nextCape);
+
+    const auto readModel = [&](CM2Model& model, const std::string& path) {
+        const bool isRead = model.IsLoaded(wait, 0) != 0;
+
+        if (model.m_shared->GetLoadState() == ModelLoadState::Refused) {
+            ItemLooks::GiveUp(path);
+            this->m_newer->wornLost = true;
+        } else {
+            loaded &= isRead;
+        }
+    };
+
+    for (const NewerCharacter::Worn& one : this->m_newer->nextWorn) {
+        read(one.pictures);
+        readModel(*one.model, one.source.path);
+    }
+
+    for (const NewerCharacter::Piece& one : this->m_newer->nextPieces) {
+        read(one.pictures);
+        readModel(*one.file, one.path);
     }
 
     for (const std::shared_ptr<ModelBoneSetFile>& file : this->m_newer->boneSets) {
@@ -438,11 +571,21 @@ void CCharacterComponent::ShowNewerGeosets() {
 
     ItemDisplayInfoRec item;
 
-    if (this->m_itemDisplayID[ITEMSLOT_HEAD] && g_itemDisplayInfoDB.GetRecord(this->m_itemDisplayID[ITEMSLOT_HEAD], &item)) {
-        const uint32_t helmetId = item.m_helmetGeosetVisID[this->m_data.preferences.m_sexID];
+    uint32_t helmetId = 0;
+
+    // The server's number of a sex may be any.
+    const uint32_t sex = this->m_data.preferences.m_sexID ? 1 : 0;
+
+    if (const ItemLook* helmet = this->NewerLook(ITEMSLOT_HEAD)) {
+        helmetId = helmet->row->helmetHides[sex];
+    } else if (this->m_itemDisplayID[ITEMSLOT_HEAD] && g_itemDisplayInfoDB.GetRecord(this->m_itemDisplayID[ITEMSLOT_HEAD], &item)) {
+        helmetId = item.m_helmetGeosetVisID[sex];
+    }
+
+    if (helmetId) {
         const uint32_t raceId = this->m_data.preferences.m_raceID;
 
-        for (uint32_t group = 0; helmetId && group < GROUPS; group++) {
+        for (uint32_t group = 0; group < GROUPS; group++) {
             bool known;
             const bool hides = CharacterLooks::HelmetHides(helmetId, raceId, group, known);
 
@@ -459,9 +602,11 @@ void CCharacterComponent::ShowNewerGeosets() {
         this->WearGeoset(MeshOf(FEET_GROUP, 2));
     }
 
+    this->DressNewerGeosets();
+
     // A choice of the character may ask for another cut of its cape.
-    if (!look.itemGeosets.empty() && this->m_itemDisplayID[ITEMSLOT_CAPE] && g_itemDisplayInfoDB.GetRecord(this->m_itemDisplayID[ITEMSLOT_CAPE], &item)) {
-        const uint32_t worn = item.m_geosetGroup[ItemDisplayInfoRec::GEOSET_GROUP::PRIMARY] + 1;
+    if (!look.itemGeosets.empty() && this->m_itemDisplayID[ITEMSLOT_CAPE]) {
+        const uint32_t worn = static_cast<uint32_t>(this->WornGroup(ITEMSLOT_CAPE, ItemDisplayInfoRec::GEOSET_GROUP::PRIMARY) + 1);
 
         for (const CharacterItemGeosetRow* change : look.itemGeosets) {
             if (change->group == CAPE_GROUP && change->mesh == worn) {
@@ -472,6 +617,441 @@ void CCharacterComponent::ShowNewerGeosets() {
     }
 
     model->OptimizeVisibleGeometry();
+}
+
+const ItemLook* CCharacterComponent::NewerLook(ITEM_SLOT slot) const {
+    return this->m_newer && slot != ITEMSLOT_11 && this->m_itemDisplayID[slot] ? this->m_newer->wornLooks[slot].get() : nullptr;
+}
+
+std::shared_ptr<const ItemLook> CCharacterComponent::LookOf(uint32_t displayId) const {
+    const CharacterPreferences& who = this->m_data.preferences;
+    return ItemLooks::Share(displayId, who.m_raceID, who.m_sexID, who.m_classId);
+}
+
+void CCharacterComponent::FreeLayersOf(uint32_t displayId) {
+    for (int32_t section = 0; section < NUM_COMPONENT_SECTIONS; section++) {
+        for (int32_t layer = 0; layer < NUM_SECTION_LAYERS; layer++) {
+            if (displayId && this->m_section[section].m_layerItemDisplayId[layer] == displayId) {
+                this->FreeSectionTexture(static_cast<COMPONENT_SECTIONS>(section), layer);
+            }
+        }
+    }
+}
+
+void CCharacterComponent::ChangeWorn() {
+    this->m_newer->wornChosen = false;
+    this->m_flags |= FLAGS::GEOSETS_DIRTY;
+    this->SetDirtySections(0xFFFFFFFF);
+}
+
+bool CCharacterComponent::WearNewer(ITEM_SLOT slot, uint32_t displayId, int32_t itemVisual) {
+    if (!this->m_newer || slot == ITEMSLOT_11) {
+        return false;
+    }
+
+    NewerCharacter& newer = *this->m_newer;
+    std::shared_ptr<const ItemLook> look = this->LookOf(displayId);
+    ItemDisplayInfoRec stock;
+
+    if (!look && !g_itemDisplayInfoDB.GetRecord(static_cast<int32_t>(displayId), &stock)) {
+        // Neither file knows it: what the slot has stays.
+        return false;
+    }
+
+    if (this->m_itemDisplayID[slot] != displayId) {
+        newer.wornLooks[slot] = std::move(look);
+    } else if (!IsSameLook(look.get(), newer.wornLooks[slot].get())) {
+        // The same item has lost its look since it was put on.
+        this->FreeLayersOf(displayId);
+        newer.wornLooks[slot] = std::move(look);
+    }
+
+    newer.visuals[slot] = itemVisual;
+    this->ChangeWorn();
+
+    if (!newer.wornLooks[slot]) {
+        // A 3.3.5 item is put on right after this, and must not find the model of a newer one in its place.
+        for (NewerCharacter::Worn& one : newer.worn) {
+            if (one.slot == slot && one.model->m_attachParent) {
+                one.model->DetachFromParent();
+            }
+        }
+
+        newer.hasStock[slot] = true;
+        return false;
+    }
+
+    this->m_itemDisplayID[slot] = displayId;
+    WornItem item;
+
+    if (slot != ITEMSLOT_HEAD && slot != ITEMSLOT_SHOULDER && slot != ITEMSLOT_CAPE && this->FindWorn(displayId, item)) {
+        this->PaintItem(slot, item);
+    }
+
+    return true;
+}
+
+void CCharacterComponent::FindLostTexture(uint32_t displayId, COMPONENT_SECTIONS section, HTEXTURECACHE texture) {
+    WornItem item;
+
+    // What the 3.3.5 files lack is not painted. Of a newer look, nothing is worn without the rest.
+    if (this->m_newer && this->FindWorn(displayId, item) && item.look && !SStrCmpI(TextureCacheGetFileName(texture), item.textures[section], STORM_MAX_STR)) {
+        ItemLooks::GiveUp(item.look->sections[section]);
+        this->m_newer->wornLost = true;
+    }
+}
+
+bool CCharacterComponent::WearAgain() {
+    NewerCharacter& newer = *this->m_newer;
+    newer.wornLost = false;
+    newer.looksRevision = ItemLooks::Revision();
+    std::vector<ITEM_SLOT> changed;
+
+    for (int32_t i = 0; i < ITEMSLOT_11; i++) {
+        const ITEM_SLOT slot = static_cast<ITEM_SLOT>(i);
+
+        if (this->m_itemDisplayID[slot] && !IsSameLook(this->LookOf(this->m_itemDisplayID[slot]).get(), newer.wornLooks[slot].get())) {
+            changed.push_back(slot);
+        }
+    }
+
+    // All of them first: the next look may paint other parts, and in another order.
+    for (const ITEM_SLOT slot : changed) {
+        this->FreeLayersOf(this->m_itemDisplayID[slot]);
+    }
+
+    for (const ITEM_SLOT slot : changed) {
+        const uint32_t displayId = this->m_itemDisplayID[slot];
+        const int32_t visual = newer.visuals[slot];
+
+        if (slot == ITEMSLOT_TABARD && this->m_section[SECTION_TORSO_UPPER].m_layerTex[GUILD_LAYER]) {
+            // The colours of a guild are painted in its place, and the item does not know them.
+            newer.wornLooks[slot] = this->LookOf(displayId);
+            this->ChangeWorn();
+            continue;
+        }
+
+        this->RemoveItem(slot);
+        this->AddItem(slot, static_cast<int32_t>(displayId), visual);
+    }
+
+    return !changed.empty();
+}
+
+void CCharacterComponent::ChooseWorn() {
+    NewerCharacter& newer = *this->m_newer;
+    const auto lose = [&newer](const std::string& path) {
+        ItemLooks::GiveUp(path);
+        newer.wornLost = true;
+    };
+    const auto open = [&lose](const std::vector<CharacterExtraTexture>& textures, std::vector<NewerCharacter::Picture>& pictures) {
+        for (const CharacterExtraTexture& texture : textures) {
+            if (HTEXTURE picture = OpenTexture(texture.file.c_str())) {
+                pictures.push_back({ texture.type, picture, texture.file });
+            } else {
+                lose(texture.file);
+            }
+        }
+    };
+    const auto add = [&](ITEM_SLOT slot, uint32_t link, const ItemModel& source) {
+        NewerCharacter::Worn next;
+        next.slot = slot;
+        next.link = link;
+        next.source = source;
+        const auto present = std::ranges::find_if(newer.worn, [&](const NewerCharacter::Worn& one) { return one.slot == slot && one.link == link && one.source.path == source.path && one.source.textures == source.textures && one.model->m_attachParent == this->m_data.model2; });
+
+        if (present != newer.worn.end()) {
+            // The one it has goes on, with its particles.
+            next.model = present->model;
+            next.model->m_refCount++;
+        } else {
+            next.model = this->m_data.model2->m_scene->CreateModel(source.path.c_str(), 0);
+
+            if (!next.model) {
+                lose(source.path);
+                return;
+            }
+
+            // Not to be seen before the body has it.
+            next.model->m_runtimeFlags &= ~(M2_FLAGS::M2_DRAW_ENABLED | M2_FLAGS::M2_PARTICLES_ENABLED);
+            open(source.textures, next.pictures);
+
+            for (const NewerCharacter::Picture& picture : next.pictures) {
+                next.model->ReplaceTexture(picture.type, picture.texture);
+            }
+        }
+
+        newer.nextWorn.push_back(std::move(next));
+    };
+
+    // The skirt of what the chest wears hides what is under it, and some of it takes the place of trousers and of a belt.
+    const bool noPants = this->m_flags & FLAGS::HIDE_PANTS_AND_BELT;
+    const bool hasRobe = this->WornGroup(ITEMSLOT_CHEST, ItemDisplayInfoRec::GEOSET_GROUP::ROBE) != 0;
+    const bool hasSkirt = hasRobe || (!noPants && this->WornGroup(ITEMSLOT_PANTS, ItemDisplayInfoRec::GEOSET_GROUP::ROBE));
+    const auto isHidden = [&](ITEM_SLOT slot, uint32_t group) { return (slot == ITEMSLOT_BOOTS && group == BOOT_GROUP && hasSkirt) || (slot == ITEMSLOT_PANTS && (hasRobe || noPants)) || (slot == ITEMSLOT_BELT && noPants); };
+    const auto addPiece = [&](ITEM_SLOT slot, const ItemLook& look, const ItemModel& source) {
+        CharacterExtraModel part = { source.file, {}, source.textures };
+        const std::span<const uint32_t> groups = PieceGroups(slot);
+
+        for (size_t i = 0; i < groups.size(); i++) {
+            const int32_t mesh = look.row->attachmentGroups[i] + 1;
+
+            if (mesh > 0 && mesh <= CHARACTER_GEOSET_ID::LAST_VARIANT && !isHidden(slot, groups[i])) {
+                part.geosets.push_back(MeshOf(groups[i], static_cast<uint32_t>(mesh)));
+            }
+        }
+
+        // The pieces of a set are meshes of one file.
+        const auto same = std::ranges::find_if(newer.nextPieces, [&part](const NewerCharacter::Piece& one) { return one.part.file == part.file && one.part.textures == part.textures; });
+
+        if (same != newer.nextPieces.end()) {
+            same->part.geosets.insert(same->part.geosets.end(), part.geosets.begin(), part.geosets.end());
+            return;
+        }
+
+        NewerCharacter::Piece piece;
+        piece.path = source.path;
+        piece.file = part.geosets.empty() ? nullptr : this->m_data.model2->m_scene->CreateModel(source.path.c_str(), CM2Model::INSTANCE_INITIALIZE_ON_DEMAND);
+
+        if (piece.file) {
+            piece.file->m_runtimeFlags &= ~(M2_FLAGS::M2_DRAW_ENABLED | M2_FLAGS::M2_PARTICLES_ENABLED);
+            open(source.textures, piece.pictures);
+            piece.part = std::move(part);
+            newer.nextPieces.push_back(std::move(piece));
+        }
+    };
+
+    NewerCharacter::Forget(newer.nextWorn);
+    NewerCharacter::Forget(newer.nextPieces);
+    NewerCharacter::Forget(newer.nextCape);
+
+    for (int32_t i = 0; i < NUM_ITEM_SLOT; i++) {
+        const ITEM_SLOT slot = static_cast<ITEM_SLOT>(i);
+
+        if (const ItemLook* look = this->NewerLook(slot)) {
+            for (const ItemModel& model : look->models) {
+                if (IsPiece(slot, model)) {
+                    addPiece(slot, *look, model);
+                }
+            }
+        }
+    }
+
+    if (const ItemLook* belt = noPants ? nullptr : this->NewerLook(ITEMSLOT_BELT)) {
+        for (const ItemModel& model : belt->models) {
+            if (!IsPiece(ITEMSLOT_BELT, model)) {
+                add(ITEMSLOT_BELT, BUCKLE_LINK, model);
+                break;
+            }
+        }
+    }
+
+    if (const ItemLook* helmet = this->NewerLook(ITEMSLOT_HEAD)) {
+        for (const ItemModel& model : helmet->models) {
+            if (!model.isPiece) {
+                add(ITEMSLOT_HEAD, ATTACH_HELM, model);
+                break;
+            }
+        }
+    }
+
+    if (const ItemLook* shoulders = this->NewerLook(ITEMSLOT_SHOULDER)) {
+        for (const ItemModel& model : shoulders->models) {
+            if (!model.isPiece) {
+                add(ITEMSLOT_SHOULDER, model.place ? MODEL_ATTACHMENT_ID::ATTACH_SHOULDERR : MODEL_ATTACHMENT_ID::ATTACH_SHOULDERL, model);
+            }
+        }
+    }
+
+    if (const ItemLook* cape = this->NewerLook(ITEMSLOT_CAPE)) {
+        open(cape->textures, newer.nextCape);
+    }
+
+    newer.wornChosen = true;
+}
+
+namespace {
+
+/// The variant of a shoulder that a look shows, of a file that has several: the one its row names, else the one that has
+/// a kind of texture of its own the look gives.
+int32_t ShoulderVariant(const CM2Model& model, const ItemLook& look, const ItemModel& source) {
+    if (look.row->attachmentGroups[0]) {
+        return look.row->attachmentGroups[0] + 1;
+    }
+
+    const ModelSkin& skin = *model.m_shared->GetSkin();
+    const std::span<const ModelTexture> textures = model.m_shared->Model().textures;
+    // The kinds of texture of each variant of the group.
+    std::map<uint32_t, std::set<uint32_t>> kinds;
+
+    for (const ModelBatch& batch : skin.batches) {
+        const uint32_t mesh = skin.sections[batch.section].id;
+
+        if (mesh / CHARACTER_GEOSET_ID::GROUP_SIZE != SHOULDER_GROUP) {
+            continue;
+        }
+
+        std::set<uint32_t>& own = kinds[mesh % CHARACTER_GEOSET_ID::GROUP_SIZE];
+
+        for (uint32_t stage = 0; stage < batch.stageCount; stage++) {
+            const uint32_t texture = skin.stages[batch.firstStage + stage].texture;
+
+            if (texture < textures.size() && textures[texture].kind) {
+                own.insert(textures[texture].kind);
+            }
+        }
+    }
+
+    for (auto variant = kinds.rbegin(); kinds.size() > 1 && variant != kinds.rend(); ++variant) {
+        std::set<uint32_t> own = variant->second;
+
+        for (const auto& [mesh, others] : kinds) {
+            if (mesh != variant->first) {
+                std::erase_if(own, [&others](uint32_t kind) { return others.contains(kind); });
+            }
+        }
+
+        if (!own.empty() && std::ranges::all_of(own, [&source](uint32_t kind) { return std::ranges::any_of(source.textures, [kind](const CharacterExtraTexture& texture) { return texture.type == kind; }); })) {
+            return static_cast<int32_t>(variant->first);
+        }
+    }
+
+    return 1;
+}
+
+} // namespace
+
+void CCharacterComponent::DressNewer() {
+    NewerCharacter& newer = *this->m_newer;
+    CM2Model* body = this->m_data.model2;
+
+    // What it no longer has goes first: the next one may be laid at the same point.
+    for (const NewerCharacter::Worn& one : newer.worn) {
+        if (one.model->m_attachParent == body && std::ranges::none_of(newer.nextWorn, [&one](const NewerCharacter::Worn& next) { return next.model == one.model; })) {
+            one.model->DetachFromParent();
+        }
+    }
+
+    // So does a 3.3.5 one, when a newer look or nothing takes its place. Nothing else is touched: a spell may have a model there.
+    for (const auto& [slot, link] : { std::pair(ITEMSLOT_HEAD, ATTACH_HELM), std::pair(ITEMSLOT_SHOULDER, MODEL_ATTACHMENT_ID::ATTACH_SHOULDERL), std::pair(ITEMSLOT_SHOULDER, MODEL_ATTACHMENT_ID::ATTACH_SHOULDERR), std::pair(ITEMSLOT_BELT, BUCKLE_LINK) }) {
+        if (newer.hasStock[slot] && (!this->m_itemDisplayID[slot] || this->NewerLook(slot))) {
+            body->DetachAllChildrenById(link);
+        }
+    }
+
+    for (int32_t slot = 0; slot < ITEMSLOT_11; slot++) {
+        newer.hasStock[slot] &= this->m_itemDisplayID[slot] && !newer.wornLooks[slot];
+    }
+
+    for (const NewerCharacter::Worn& next : newer.nextWorn) {
+        const ItemLook* look = this->NewerLook(next.slot);
+
+        if (next.model->m_shared->GetLoadState() == ModelLoadState::Refused) {
+            continue;
+        }
+
+        if (next.model->m_attachParent != body) {
+            next.model->AttachToParent(body, next.link, nullptr, 0);
+
+            if (newer.visuals[next.slot] > 0) {
+                CCharacterComponent::ComponentUtilAddItemVisual(next.model, newer.visuals[next.slot]);
+            }
+        }
+
+        if (!look) {
+            continue;
+        }
+
+        const int32_t* groups = look->row->attachmentGroups;
+
+        if (next.slot == ITEMSLOT_HEAD) {
+            ShowVariant(next.model, HELMET_GROUP, groups[0] + 1);
+            ShowVariant(next.model, SKULL_GROUP, groups[1] + 1);
+        } else if (next.slot == ITEMSLOT_SHOULDER) {
+            ShowVariant(next.model, SHOULDER_GROUP, ShoulderVariant(*next.model, *look, next.source));
+        } else if (next.slot == ITEMSLOT_BELT) {
+            ShowVariant(next.model, BELT_GROUP, (look->row->geosetOverride ? look->row->geosetOverride : groups[0]) + 1);
+        }
+
+        next.model->OptimizeVisibleGeometry();
+    }
+
+    std::swap(newer.worn, newer.nextWorn);
+    NewerCharacter::Forget(newer.nextWorn);
+    newer.wornChosen = false;
+
+    for (const NewerCharacter::Picture& picture : newer.nextCape) {
+        body->ReplaceTexture(picture.type, picture.texture);
+    }
+
+    NewerCharacter::Forget(newer.nextCape);
+}
+
+void CCharacterComponent::JoinParts() {
+    NewerCharacter& newer = *this->m_newer;
+    CharacterParts parts = newer.look.parts;
+
+    for (const NewerCharacter::Piece& piece : newer.nextPieces) {
+        if (piece.file->m_shared->GetLoadState() == ModelLoadState::Refused) {
+            continue;
+        }
+
+        CharacterExtraModel part = piece.part;
+        const std::span<const ModelSection> sections = piece.file->m_shared->GetSkin()->sections;
+        std::ranges::sort(part.geosets);
+        part.geosets.erase(std::ranges::unique(part.geosets).begin(), part.geosets.end());
+        std::erase_if(part.geosets, [sections](uint32_t mesh) { return std::ranges::none_of(sections, [mesh](const ModelSection& section) { return section.id == mesh; }); });
+
+        if (!part.geosets.empty()) {
+            parts.models.push_back(std::move(part));
+        }
+    }
+
+    PublishParts(newer, std::move(parts));
+    std::swap(newer.pieces, newer.nextPieces);
+    NewerCharacter::Forget(newer.nextPieces);
+}
+
+void CCharacterComponent::DressNewerGeosets() {
+    // The groups a 3.3.5 body does not have, and which number of the look of each slot names a mesh of them.
+    static constexpr struct {
+        ITEM_SLOT slot;
+        uint32_t group;
+        uint32_t number;
+    } GROUPS_OF_SLOTS[] = {
+        { ITEMSLOT_HEAD, HELMET_GROUP, 0 },
+        { ITEMSLOT_HEAD, SKULL_GROUP, 1 },
+        { ITEMSLOT_SHOULDER, SHOULDER_GROUP, 0 },
+        { ITEMSLOT_CHEST, CHEST_GROUP, 1 },
+        { ITEMSLOT_CHEST, TORSO_GROUP, 3 },
+        { ITEMSLOT_CHEST, UPPER_ARM_GROUP, 4 },
+        { ITEMSLOT_GLOVES, HAND_GROUP, 1 },
+    };
+
+    for (const auto& one : GROUPS_OF_SLOTS) {
+        const ItemLook* look = this->NewerLook(one.slot);
+
+        // The first mesh of a group is shown without that.
+        if (look && look->row->groups[one.number] > 0) {
+            this->WearGeoset(static_cast<int32_t>(MeshOf(one.group, 1)) + look->row->groups[one.number]);
+        }
+    }
+
+    const ItemLook* boots = this->NewerLook(ITEMSLOT_BOOTS);
+
+    if (!boots || (this->m_flags & FLAGS::BARE_FEET)) {
+        return;
+    }
+
+    const int32_t feet = boots->row->groups[1];
+    const bool hasSkirt = this->WornGroup(ITEMSLOT_CHEST, ItemDisplayInfoRec::GEOSET_GROUP::ROBE) || this->WornGroup(ITEMSLOT_PANTS, ItemDisplayInfoRec::GEOSET_GROUP::ROBE);
+
+    if (feet > 0) {
+        this->WearGeoset(static_cast<int32_t>(MeshOf(FEET_GROUP, 0)) + feet);
+    } else if (feet < 0 && !hasSkirt) {
+        // The mesh of the boot goes down to the ground. A skirt is worn in its place, and leaves the feet to be seen.
+        HideGroup(this->m_data.model2, FEET_GROUP);
+    }
 }
 
 bool CCharacterComponent::GoOnNewer(int64_t* room) {
@@ -488,21 +1068,46 @@ bool CCharacterComponent::GoOnNewer(int64_t* room) {
         this->ChooseNewer();
     }
 
-    if (!newer.asked) {
-        // A sheet is made whole: the armour of all of it is needed.
-        this->m_dirtySections = 0xFFFFFFFF;
+    bool ready = false;
 
-        if (!newer.baked && !this->ItemsLoaded(wait) && !wait) {
-            return false;
+    // Once more for each file of what it wears that turns out to be damaged.
+    for (uint32_t lost = 0;; lost++) {
+        // It may have been found with another who wears the same.
+        if (newer.looksRevision != ItemLooks::Revision()) {
+            this->WearAgain();
         }
 
-        this->AskNewerSheets();
-        this->DestroyRenderTextures();
-        newer.asked = true;
+        if (!newer.wornChosen) {
+            this->ChooseWorn();
+        }
+
+        if (!newer.asked) {
+            // A sheet is made whole: the armour of all of it is needed.
+            this->m_dirtySections = 0xFFFFFFFF;
+
+            if (!newer.baked && !this->ItemsLoaded(wait) && !wait) {
+                return false;
+            }
+        }
+
+        if (newer.wornLost && lost < MOST_LOST && this->WearAgain()) {
+            continue;
+        }
+
+        if (!newer.asked) {
+            this->AskNewerSheets();
+            this->DestroyRenderTextures();
+            newer.asked = true;
+        }
+
+        // First, all the look is made of. What the character showed before stays, whole, until the last of it is there.
+        ready = this->FilesLoaded(wait);
+
+        if (!newer.wornLost || lost >= MOST_LOST || !this->WearAgain()) {
+            break;
+        }
     }
 
-    // First, all the look is made of. What the character showed before stays, whole, until the last of it is there.
-    bool ready = this->FilesLoaded(wait);
     int64_t bytes = 0;
 
     for (const NewerCharacter::Sheet& one : newer.sheets) {
@@ -548,9 +1153,10 @@ bool CCharacterComponent::GoOnNewer(int64_t* room) {
     // A texture of the look before that this one has as a file, or not at all. Kept, the next look with it would find it
     // given already, and once lost by the card nothing would ask for it again.
     std::erase_if(newer.sheets, [](const NewerCharacter::Sheet& one) { return !one.asked; });
-    newer.ForgetPictures();
+    NewerCharacter::Forget(newer.pictures);
     model->SetBoneSets(newer.look.parts.boneSets);
-    PublishParts(newer);
+    this->DressNewer();
+    this->JoinParts();
     this->m_flags &= ~FLAGS::TEXTURES_DIRTY;
     this->m_dirtySections = 0;
 

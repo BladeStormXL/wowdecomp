@@ -309,15 +309,18 @@ static void Dress(Corpse corpse) {
 
     for (uint32_t slot = 0; slot <= EQUIPPED_LAST; slot++) {
         const INVENTORY_SLOTS place = static_cast<INVENTORY_SLOTS>(slot);
-        ItemDisplayInfoRec rec;
-
         // The display of the item, the kind of its place in the high byte.
-        if (!g_itemDisplayInfoDB.GetRecord(fields.m_corpseFieldItem[slot] & 0xFFFFFF, &rec) || place == INVSLOT_RANGED) {
+        const uint32_t displayId = fields.m_corpseFieldItem[slot] & 0xFFFFFF;
+        ItemDisplayInfoRec rec;
+        // A newer body wears what only the newer files have too.
+        const bool isKnown = g_itemDisplayInfoDB.GetRecord(displayId, &rec);
+
+        if (!displayId || place == INVSLOT_RANGED) {
             continue;
         }
 
         if (place == INVSLOT_MAINHAND || place == INVSLOT_OFFHAND) {
-            if (Item item = Item::Find(WOWGUID{ fields.m_corpseFieldItem[slot] })) {
+            if (Item item = isKnown ? Item::Find(WOWGUID{ fields.m_corpseFieldItem[slot] }) : Item()) {
                 bool shield = Items::GetInventoryType(item) == INVTYPE_SHIELD;
                 CCharacterComponent::AddHandItem(corpse.Object()->m_worldModel, &rec, place, Items::GetSheatheType(item), false, shield, false, 0);
             }
@@ -329,9 +332,9 @@ static void Dress(Corpse corpse) {
             continue;
         }
 
-        component->AddItemBySlot(place, rec.m_ID, 0);
+        component->AddItemBySlot(place, displayId, 0);
 
-        if (place == INVSLOT_TABARD && (rec.m_flags & ItemDisplayInfoRec::DISPLAY_FLAGS::GUILD_TABARD)) {
+        if (isKnown && place == INVSLOT_TABARD && (rec.m_flags & ItemDisplayInfoRec::DISPLAY_FLAGS::GUILD_TABARD)) {
             ApplyGuildColor(corpse, true);
         }
     }
