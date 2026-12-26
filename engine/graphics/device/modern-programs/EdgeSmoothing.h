@@ -5,6 +5,10 @@
 // Which programs, in which order, what they need beside the picture, and what each step reads and writes. Nothing here knows
 // a graphics device: the caller owns the picture, the memory, the order and the waits.
 //
+// The programs are those of CMAA2, Intel's conservative morphological anti-aliasing (Apache License 2.0, the notice is in
+// EdgeSmoothing.cpp): the sizes of the parts and of the groups, the order of the steps and the numbers told of the settings
+// are those of its published code.
+//
 // It reads one picture of one sample a pixel and changes it in place. Only the pixels of an edge are written: nothing else
 // of the picture is touched, so textures and flat areas stay as they are, to the bit.
 //
