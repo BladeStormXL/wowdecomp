@@ -388,7 +388,8 @@ constexpr size_t MORE_NOISE_DRIFT = 20;
 constexpr size_t MORE_NOISE_SECOND_DRIFT = 32;
 constexpr size_t MORE_NUMBER = 68;
 /// The second part is floats alone, but the number that joins it: by their place among them. Measured or deduced: the
-/// colour in the shadow, the power of the edge, the fades near and far. A guess: the others.
+/// colour in the shadow, the fades near and far. A guess: the others. Number 18, behind the share of the edge, is not read: its
+/// meaning is not known (FOG_BALL_EDGE_POWER).
 constexpr size_t SECOND_SUN_COLOUR = 0;
 constexpr size_t SECOND_SUN_LOBE = 3;
 constexpr size_t SECOND_SUN_STRENGTH = 4;
@@ -534,7 +535,8 @@ bool ReadFogBody(std::span<const std::byte> first, std::span<const std::byte> mo
         body.topTo = number(SECOND_TOP + 1);
         body.topPower = number(SECOND_TOP + 2);
         body.edgeShare = number(SECOND_EDGE);
-        body.edgePower = number(SECOND_EDGE + 1);
+        // The number behind the share is not the power, and nothing is known to read it.
+        body.edgePower = body.flags & FOG_BODY_CUT_BY_SHADOW ? FOG_BALL_EDGE_POWER : FOG_BOX_EDGE_POWER;
         body.nearDistance = number(SECOND_NEAR);
         body.nearLength = number(SECOND_NEAR + 1);
         body.nearFloor = number(SECOND_NEAR + 2);
@@ -807,7 +809,7 @@ bool FillFogBody(const SceneFrame& frame, const FogPlannedBody& planned, const F
         block.noise[1] = { gone(body.noiseSecondDrift.x), gone(body.noiseSecondDrift.y), gone(body.noiseSecondDrift.z), scale };
     }
 
-    block.edge = { noise ? body.noiseContrast : 0.0f, noise ? NOISE_MIDDLE : 0.0f, body.edgeShare, std::clamp(1 / std::max(body.edgePower, LEAST_POWER), LEAST_POWER, MOST_POWER) };
+    block.edge = { noise ? body.noiseContrast : 0.0f, noise ? NOISE_MIDDLE : 0.0f, body.edgeShare, std::clamp(body.edgePower, LEAST_POWER, MOST_POWER) };
     block.top = { body.topFrom, body.topTo, std::clamp(body.topPower, LEAST_POWER, MOST_POWER), 0.0f };
     block.nearFade = { body.nearDistance, body.nearLength, body.nearFloor, 0.0f };
     block.farChange = { body.farDistance, body.farLength, body.farFactor, 0.0f };

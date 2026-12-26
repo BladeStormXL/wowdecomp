@@ -194,8 +194,9 @@ struct FogBody {
     Vector3 sunColour = { 1.0f, 1.0f, 1.0f };
     float sunLobe = 0.0f;
     float sunStrength = 0.0f;
-    /// The soft edge: over which share of half the longest side the fog comes in from the edge (a guess), and the number
-    /// whose inverse is the power of that curve.
+    /// The soft edge: over which share of half the longest side the fog comes in from the edge (a guess), and the power of
+    /// that curve: over 1 the fog is thin for a long way in, under 1 the edge is a wall. ReadFogBody takes the power from the
+    /// shape of the body, FOG_BALL_EDGE_POWER or FOG_BOX_EDGE_POWER, and not from the file.
     float edgeShare = 1.0e-6f;
     float edgePower = 1.0f;
     /// The fade toward the top: between these two heights, 0 at the bottom and 1 at the top, and its power. A guess.
@@ -220,6 +221,16 @@ struct FogBody {
 };
 
 constexpr uint32_t FOG_BODY_CUT_BY_SHADOW = 0x10;
+
+/// FogBody::edgePower of a ball and of a box, told apart by FOG_BODY_CUT_BY_SHADOW. Both are measured on pictures of one map,
+/// together with FogValues::densityScale, and are not read from the file: one changed without the others is wrong. They held on
+/// two views that were left out of the measure: six balls gave 0.95 to 1.55, three boxes 2.25 to 2.5.
+///
+/// The file has a number right behind the share of the edge, 0.3 to 12, which looks like this power and is not: neither that
+/// number, nor one over it, nor a curve that grows with it fits those pictures, and balls of 0.3 and of 12 ask for the same.
+/// What it means is not known. All the boxes measured had 5 there, so whether a box of another number has another power is not known.
+constexpr float FOG_BALL_EDGE_POWER = 1.1f;
+constexpr float FOG_BOX_EDGE_POWER = 2.5f;
 
 constexpr size_t FOG_FILE_BODY_BYTES = 104;
 constexpr size_t FOG_FILE_MORE_BYTES = 96;
@@ -263,8 +274,9 @@ struct GlobalFog {
 struct FogValues {
     /// The distance of the last slice. Chosen. It is also SceneFrame::fogGridFar.
     float farEnd = 1000.0f;
-    /// What brings FogBody::density to a unit of length. Measured on pictures of one map, within a quarter.
-    float densityScale = 0.1f;
+    /// What brings FogBody::density to a unit of length. Measured on pictures of one map, 0.07 to 0.08, for the powers
+    /// FOG_BALL_EDGE_POWER and FOG_BOX_EDGE_POWER alone.
+    float densityScale = 0.07f;
     /// How the lamps light the fog: 0 the same on all sides, toward 1 only toward the eye; and how strongly. Chosen.
     float lampLobe = 0.0f;
     float lampStrength = 1.0f;
