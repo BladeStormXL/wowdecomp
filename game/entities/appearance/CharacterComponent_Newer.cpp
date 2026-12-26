@@ -313,7 +313,7 @@ bool ComponentData::SetCreature(const CreatureExtraRow& extra) {
     }
 
     if (!extra.bakeName || !*extra.bakeName) {
-        return false;
+        return CharacterLooks::OfBody(this->body) != nullptr;
     }
 
     this->flags |= DATA_FLAGS::NPC_SKIN;

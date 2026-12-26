@@ -62,9 +62,10 @@ class ComponentData {
     ComponentData();
     void SetPreferences(const CharacterPreferences* preferences);
     /**
-     * Takes the race, the sex, the look and the skin of a creature made like the character of a player.
+     * Takes the race, the sex, the look and the skin of a creature made like the character of a player. `body` is set before.
      *
-     * @return    false for a row of the 3.3.5 file that names no skin: such a creature is not dressed
+     * @return    false for a row of the 3.3.5 file that names no skin: such a creature is not dressed, but on a newer body, whose choices
+     *            make a skin
      */
     bool SetCreature(const CreatureExtraRow& extra);
 };

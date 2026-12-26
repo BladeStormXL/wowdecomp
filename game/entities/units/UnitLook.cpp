@@ -744,6 +744,7 @@ CharacterSubject Units::SubjectOf(Unit player) {
 
 int32_t Units::InitializeExtendedDisplay(Unit unit, Player player, BOOL hasDisplayInfo) {
     ComponentData data;
+    data.body = unit.State().m_appearance->m_modelData;
 
     if (hasDisplayInfo) {
         data.preferences.m_raceID = unit.State().m_appearance->m_displayInfoExtra->raceId;
@@ -776,7 +777,6 @@ int32_t Units::InitializeExtendedDisplay(Unit unit, Player player, BOOL hasDispl
     }
 
     data.model2 = unit->m_worldModel;
-    data.body = unit.State().m_appearance->m_modelData;
     data.flags ^= (data.flags ^ (static_cast<uint32_t>(Units::IsActivePlayer(unit)) << ComponentData::DATA_BITS::HIGH_RESOLUTION_BIT_INDEX)) & ComponentData::DATA_FLAGS::HIGH_RESOLUTION;
     STORM_ASSERT(data.model2);
     data.model2->m_refCount++;
@@ -1210,6 +1210,8 @@ void Units::OnReceiveMirrorImageDataFromServer(Unit unit, CDataStore* msg) {
             }
         }
     } else if (unit.State().m_appearance->m_displayInfoExtra) {
+        data.body = unit.State().m_appearance->m_modelData;
+
         if (!data.SetCreature(*unit.State().m_appearance->m_displayInfoExtra)) {
             return;
         }
@@ -1217,7 +1219,6 @@ void Units::OnReceiveMirrorImageDataFromServer(Unit unit, CDataStore* msg) {
         unit.State().m_appearance->m_characterComponent = CCharacterComponent::AllocComponent();
         data.preferences.m_classId = 0;
         data.model2 = unit->m_worldModel;
-        data.body = unit.State().m_appearance->m_modelData;
         STORM_ASSERT(data.model2);
         data.model2->m_refCount++;
         unit.State().m_appearance->m_characterComponent->Init(&data, nullptr);

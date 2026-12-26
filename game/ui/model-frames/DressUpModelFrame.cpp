@@ -615,14 +615,9 @@ void CGDressUpModelFrame::SetModel(CM2Model* model) {
     }
 
     ComponentData data;
-
-    if (!data.SetCreature(*extra)) {
-        return;
-    }
-
     data.body = RowOfModel(CreatureLooks::ModelOf(*display), *model);
 
-    if (!CharacterLooks::CanDress(*extra, data.body)) {
+    if (!CharacterLooks::CanDress(*extra, data.body) || !data.SetCreature(*extra)) {
         return;
     }
 
