@@ -4,6 +4,7 @@
 #include "game/world/liquid/KnownLiquidType.h"
 #include "game/world/doodads/DetailDoodad.h"
 #include "game/world/doodads/CDetailDoodadData.h"
+#include "game/world/doodads/PlacedObjects.h"
 #include "engine/math/crandom.h"
 #include "engine/math/geometry/C3Ray.h"
 #include "engine/math/NTempest.h"
@@ -778,6 +779,8 @@ void CMapChunk::CreateRefs() {
             CMapDoodadDef::ExtendBounds(doodadDef, this);
         }
     }
+
+    PlacedObjects::Place(*this);
 }
 
 void CMapChunk::UpdateLights() {
