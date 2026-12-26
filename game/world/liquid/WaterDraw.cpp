@@ -498,7 +498,7 @@ void WaterDraw::Draw(Liquid::CRenderer& renderer) {
     s_parts.clear();
     const C3Vector& eye = CWorldScene::s_activeWorldView;
     const bool isInLiquid = World::SceneCamLiquidStatus(nullptr) != 0;
-    const bool isDrawnBelow = s_modernWaterBelow->GetInt() != 0;
+    const bool isDrawnBelow = s_modernWaterBelow->m_intValue != 0;
 
     for (uint32_t i = 0; i < queued.Count(); i++) {
         Liquid::CInstance* const instance = queued[i];
