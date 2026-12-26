@@ -109,19 +109,19 @@ HTEXTURE OpenPicture(const char* name) {
     return TextureCreate(name, CGxTexFlags(GxTex_LinearMipLinear, 1, 1, 0, 0, 0, 1, 0, 0, 0), &status, 0);
 }
 
+/// @param row  null for a liquid the newer tables do not have
+Modern::LiquidKind KindOf(const LiquidTypeRow* row) {
+    const LiquidMaterialRow* const material = row ? g_liquidMaterialTable.Find(row->materialId) : nullptr;
+    return material ? Modern::KindOfLiquid({ row->materialId, material->flags, static_cast<uint32_t>(material->vertexFormat), row->texture[DEPTH_NAME] }) : Modern::LiquidKind::Other;
+}
+
 /// Reads a liquid from the rows of the newer files: those of the 3.3.5 files say nothing of its waves.
 Look ReadLook(uint32_t type, uint32_t object) {
     Look look;
     look.type = type;
     look.object = object;
     const LiquidTypeRow* const row = g_liquidTypeTable.FindOf(Formats::SourceKind::Modern, type);
-    const LiquidMaterialRow* const material = row ? g_liquidMaterialTable.Find(row->materialId) : nullptr;
-
-    if (!material) {
-        return look;
-    }
-
-    look.liquid.kind = Modern::KindOfLiquid({ row->materialId, material->flags, static_cast<uint32_t>(material->vertexFormat), row->texture[DEPTH_NAME] });
+    look.liquid.kind = KindOf(row);
 
     if (look.liquid.kind == Modern::LiquidKind::Other) {
         return look;
@@ -374,6 +374,10 @@ void WaterDraw::Register() {
     s_reflectionMode = Add("reflectionMode", "With modernWater: lowers what the water mirrors, on the scale of waterDetail (0-3). 0 mirrors nothing", "3");
     s_rippleDetail = Add("rippleDetail", "With modernWater: the ripples on the water (0-2). Those of the game are drawn at every level", "2");
     s_refraction = Add("refraction", "With modernWater: what lies under the water is seen bent through it (0-2). 0 for a water nothing is seen through, 1 from a smaller picture", "2");
+}
+
+bool WaterDraw::IsWater(uint32_t type) {
+    return KindOf(g_liquidTypeTable.FindOf(Formats::SourceKind::Modern, type)) != Modern::LiquidKind::Other;
 }
 
 Liquid::ISheet* WaterDraw::MakeSheet(std::span<CChunkLiquid* const> liquids) {

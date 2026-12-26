@@ -169,8 +169,8 @@ struct TerrainLiquid {
 
     /// The row of LiquidType; for one of the four old kinds its number, from 1 to 4.
     uint16_t type = 0;
-    /// The row of LiquidObject, 0 for a liquid that names none. The tables then say what the liquid is; until they
-    /// are read, a liquid with a row here is held and not shown.
+    /// The row of LiquidObject, 0 for a liquid that names none. The tables then say what the liquid is: one they do not
+    /// know is held and not shown.
     uint16_t object = 0;
     /// One of the four old kinds: its row of LiquidType and the kind of its vertices then depend on the map and on
     /// the tables, and all three lists of its vertices are filled.

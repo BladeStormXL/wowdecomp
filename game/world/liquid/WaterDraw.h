@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstdint>
 #include <span>
 
 class CChunkLiquid;
@@ -23,6 +24,9 @@ namespace WaterDraw {
 
 /** Once, with the other settings of the world. */
 void Register();
+
+/// Whether the newer tables say a liquid of the files is water of these programs, whether or not they can draw it now.
+bool IsWater(uint32_t type);
 
 /**
  * What draws the liquids of a batch in the place of their material, whatever the settings say now.
