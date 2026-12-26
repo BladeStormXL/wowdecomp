@@ -89,6 +89,7 @@ void FarGround::Create(Context& context, Frames& frames, Bindless& bindless, Pip
     this->m_pipelines.Create(pipelines);
     this->m_programs = FarGroundRenderer::Programs::Later;
     this->m_colours = this->m_prepass = {};
+    this->m_lacks = 0;
     this->m_generation++;
 }
 
@@ -102,6 +103,7 @@ void FarGround::Destroy() {
 
     this->Clear();
     this->m_views.clear();
+    this->m_calls.clear();
     this->m_context->DestroyBuffer(this->m_blocks);
     this->m_context->DestroyBuffer(this->m_pixelRecords);
     this->m_context->DestroyBuffer(this->m_vertexRecords);
@@ -119,6 +121,8 @@ void FarGround::Update() {
     }
 
     this->m_views.clear();
+    this->m_calls.clear();
+    this->m_lacks -= this->m_lacks > 0;
 }
 
 FarGroundRenderer::Programs FarGround::FindPrograms() {
@@ -144,10 +148,12 @@ FarGroundRenderer::Programs FarGround::FindPrograms() {
 }
 
 bool FarGround::MakeMemory() {
-    if (this->m_set) {
-        return true;
+    if (this->m_set || this->m_lacks) {
+        return this->m_set != VK_NULL_HANDLE;
     }
 
+    // Until all of it is there.
+    this->m_lacks = LACK_FRAMES;
     constexpr VkBufferUsageFlags USAGE = VK_BUFFER_USAGE_TRANSFER_DST_BIT | VK_BUFFER_USAGE_STORAGE_BUFFER_BIT | VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT;
     constexpr VkDeviceSize RECORDS = static_cast<VkDeviceSize>(PLACES) * VIEW_RECORDS * Modern::RECORD_BYTES;
 
@@ -209,6 +215,7 @@ bool FarGround::MakeMemory() {
 
     vkUpdateDescriptorSets(this->m_context->m_device, 2, writes, 0, nullptr);
     this->m_set = set;
+    this->m_lacks = 0;
     return true;
 }
 
@@ -265,8 +272,16 @@ void FarGround::TileGone(uint32_t number) {
     }
 
     for (View& view : this->m_views) {
-        view.tiles -= static_cast<uint32_t>(std::ranges::any_of(view.calls, [number](const Call& call) { return call.tile == number; }));
-        std::erase_if(view.calls, [number](const Call& call) { return call.tile == number; });
+        bool isShown = false;
+
+        for (Call& call : this->CallsOf(view)) {
+            if (call.tile == number && call.indexCount) {
+                call.indexCount = 0;
+                isShown = true;
+            }
+        }
+
+        view.tiles -= isShown;
     }
 
     this->Leave(found->second);
@@ -275,7 +290,7 @@ void FarGround::TileGone(uint32_t number) {
 
 void FarGround::Clear() {
     for (View& view : this->m_views) {
-        view.calls.clear();
+        view.callCount = 0;
         view.tiles = 0;
     }
 
@@ -329,7 +344,14 @@ VkPipeline FarGround::FindPipeline(const FoundPrograms& programs, const TargetFo
     desc.attributeCount = 1;
     desc.attributes[0] = { 0, 0, 0, VK_FORMAT_R32G32B32_SFLOAT };
     desc.SetTargets(targets);
-    return this->m_pipelines.Get(desc);
+    bool isRefused = false;
+    const VkPipeline pipeline = this->m_pipelines.Get(desc, &isRefused);
+
+    if (isRefused) {
+        this->m_programs = FarGroundRenderer::Programs::Never;
+    }
+
+    return pipeline;
 }
 
 bool FarGround::Write(const Modern::Frame& frame, uint32_t place, std::span<const Tile* const> tiles) {
@@ -412,8 +434,11 @@ uint32_t FarGround::Prepare(const GroundView& view, const FarGroundTables& table
         return 0;
     }
 
-    std::vector<const Tile*> tiles;
-    tiles.reserve(FAR_GROUND_MOST_TILES);
+    std::vector<const Tile*>& tiles = this->m_shown;
+    tiles.clear();
+    // What a view that was not made ready left behind goes.
+    made.firstCall = this->m_views.empty() ? 0 : this->m_views.back().firstCall + this->m_views.back().callCount;
+    this->m_calls.resize(made.firstCall);
 
     for (const FarGroundPiece& piece : pieces) {
         const auto found = this->m_tiles.find(piece.tile);
@@ -438,14 +463,14 @@ uint32_t FarGround::Prepare(const GroundView& view, const FarGroundTables& table
             return 0;
         }
 
-        Call* const last = made.calls.empty() ? nullptr : &made.calls.back();
+        Call* const last = this->m_calls.size() == made.firstCall ? nullptr : &this->m_calls.back();
 
         if (last && last->tile == piece.tile && last->firstIndex + last->indexCount == piece.firstIndex) {
             last->indexCount += piece.indexCount;
             continue;
         }
 
-        made.calls.push_back({ piece.tile, static_cast<uint32_t>(tiles.size() - 1) * PASSES, tile.buffer.handle, tile.indexOffset, piece.firstIndex, piece.indexCount });
+        this->m_calls.push_back({ piece.tile, static_cast<uint32_t>(tiles.size() - 1) * PASSES, tile.buffer.handle, tile.indexOffset, piece.firstIndex, piece.indexCount });
     }
 
     made.place = this->m_places.Take(1, *this->m_frames);
@@ -454,7 +479,9 @@ uint32_t FarGround::Prepare(const GroundView& view, const FarGroundTables& table
         return 0;
     }
 
-    for (Call& call : made.calls) {
+    made.callCount = static_cast<uint32_t>(this->m_calls.size()) - made.firstCall;
+
+    for (Call& call : this->CallsOf(made)) {
         call.record += (made.place - 1) * VIEW_RECORDS;
     }
 
@@ -465,7 +492,7 @@ uint32_t FarGround::Prepare(const GroundView& view, const FarGroundTables& table
         return 0;
     }
 
-    this->m_views.push_back(std::move(made));
+    this->m_views.push_back(made);
     return static_cast<uint32_t>(this->m_views.size());
 }
 
@@ -473,8 +500,8 @@ FarGround::View* FarGround::Find(uint32_t view) {
     return view && view <= this->m_views.size() ? &this->m_views[view - 1] : nullptr;
 }
 
-uint32_t FarGround::Record(VkCommandBuffer commands, const View& view, VkPipeline pipeline, uint32_t pass) const {
-    if (view.calls.empty()) {
+uint32_t FarGround::Record(VkCommandBuffer commands, const View& view, VkPipeline pipeline, uint32_t pass) {
+    if (!view.tiles) {
         return 0;
     }
 
@@ -483,7 +510,11 @@ uint32_t FarGround::Record(VkCommandBuffer commands, const View& view, VkPipelin
     vkCmdBindDescriptorSets(commands, VK_PIPELINE_BIND_POINT_GRAPHICS, layout, GXVK_RECORDS_SET, 1, &this->m_set, 0, nullptr);
     uint32_t bound = UINT32_MAX;
 
-    for (const Call& call : view.calls) {
+    for (const Call& call : this->CallsOf(view)) {
+        if (!call.indexCount) {
+            continue;
+        }
+
         if (call.record != bound) {
             bound = call.record;
             const VkDeviceSize offset = 0;

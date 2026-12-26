@@ -99,17 +99,24 @@ class FarGround {
         TargetFormats targets;
         VkPipeline colours = VK_NULL_HANDLE;
         VkPipeline prepass = VK_NULL_HANDLE;
-        std::vector<Call> calls;
+        /// In m_calls. Those of a tile that is gone since draw nothing.
+        uint32_t firstCall = 0;
+        uint32_t callCount = 0;
         uint32_t tiles = 0;
         bool isInPrepass = false;
     };
 
+    /// After a refusal of the card the next try is about a second later: one that fails is not free.
+    static constexpr uint32_t LACK_FRAMES = 60;
+
     bool MakeMemory();
+    std::span<Call> CallsOf(const View& view) { return std::span(this->m_calls).subspan(view.firstCall, view.callCount); }
     bool LookAt(Picture& picture, bool shown);
     void Leave(Tile& tile);
+    /// The far ground has no other programs to draw with: one that the driver refuses is the end of it.
     VkPipeline FindPipeline(const FoundPrograms& programs, const TargetFormats& targets);
     bool Write(const ModernPrograms::Frame& frame, uint32_t place, std::span<const Tile* const> tiles);
-    uint32_t Record(VkCommandBuffer commands, const View& view, VkPipeline pipeline, uint32_t pass) const;
+    uint32_t Record(VkCommandBuffer commands, const View& view, VkPipeline pipeline, uint32_t pass);
     View* Find(uint32_t view);
 
     Context* m_context = nullptr;
@@ -135,6 +142,12 @@ class FarGround {
     VkDescriptorSet m_set = VK_NULL_HANDLE;
     /// Of this frame, by their number less one.
     std::vector<View> m_views;
+    /// Of all of them, one view after the other.
+    std::vector<Call> m_calls;
+    /// Of the view that is being made ready.
+    std::vector<const Tile*> m_shown;
+    /// The frames left until the memory is asked for again.
+    uint32_t m_lacks = 0;
 };
 
 } // namespace GxVk

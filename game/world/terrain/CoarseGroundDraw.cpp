@@ -35,7 +35,11 @@ constexpr size_t MOST_BYTES = 2 * 1024 * 1024;
 constexpr float REACH_MARGIN = 32.0f;
 /// Until a view has said how wide it is: that of a wide picture.
 constexpr float FIRST_SPREAD = 1.6f;
-constexpr uint32_t CHUNKS_PER_SQUARE_SIDE = 16 / CoarseGround::FINEST_PER_SIDE;
+/// Without memory a tile is given again after about a second: a try that fails is not free.
+constexpr uint32_t LACK_UPDATES = 60;
+constexpr uint32_t CHUNKS_PER_TILE_SIDE = 16;
+constexpr uint32_t CHUNKS_PER_SQUARE_SIDE = CHUNKS_PER_TILE_SIDE / CoarseGround::FINEST_PER_SIDE;
+constexpr uint32_t CELLS_PER_SQUARE_SIDE = CoarseGround::CELLS_PER_SIDE / CoarseGround::FINEST_PER_SIDE;
 
 static_assert(FAR_GROUND_MOST_TILES < UINT8_MAX);
 
@@ -87,9 +91,21 @@ uint32_t s_generation;
 /// How much farther than the middle of the far end of the projection its corners are.
 float s_spread = FIRST_SPREAD;
 bool s_listens;
+/// The updates left until a tile the card had no memory for is given again.
+uint32_t s_lacks;
 
 FarGroundRenderer* Renderer() {
     return g_theGxDevicePtr ? g_theGxDevicePtr->FarGround() : nullptr;
+}
+
+uint32_t TileOf(const CMapChunk& chunk) {
+    return static_cast<uint32_t>(chunk.cOffset.y) / CHUNKS_PER_TILE_SIDE * TERRAIN_TILES_PER_SIDE + static_cast<uint32_t>(chunk.cOffset.x) / CHUNKS_PER_TILE_SIDE;
+}
+
+/// The place of a chunk on its tile, counted in squares of the finest level: a row after the other.
+uint32_t PlaceOf(const CMapChunk& chunk) {
+    const uint32_t row = static_cast<uint32_t>(chunk.cOffset.y) % CHUNKS_PER_TILE_SIDE / CHUNKS_PER_SQUARE_SIDE;
+    return row * CoarseGround::FINEST_PER_SIDE + static_cast<uint32_t>(chunk.cOffset.x) % CHUNKS_PER_TILE_SIDE / CHUNKS_PER_SQUARE_SIDE;
 }
 
 /// Whether the player and the map want the far ground, whatever the programs.
@@ -269,12 +285,13 @@ size_t Give(FarGroundRenderer& renderer, Tile& tile) {
 
     const size_t bytes = mesh.places.size() * sizeof(C3Vector) + tile.ground->indices.size() * sizeof(uint16_t);
 
-    // Without the memory for it, it is given again in a later frame.
     if (renderer.TileMade(tile.number, CoarseGroundChoice::CornerOf(tile.number), tile.colours, tile.normals, mesh.places, tile.ground->indices)) {
         tile.isOnCard = true;
         tile.mesh.reset();
         // Its pictures are asked for at once.
         static_cast<void>(renderer.IsReady(tile.number));
+    } else {
+        s_lacks = LACK_UPDATES;
     }
 
     return bytes;
@@ -318,6 +335,12 @@ void CoarseGroundDraw::Update(const C3Vector& eye) {
         }
     }
 
+    s_lacks -= s_lacks > 0;
+
+    if (std::ranges::all_of(s_tiles, [](const Tile& tile) { return tile.isOnCard || tile.isRefused; })) {
+        return;
+    }
+
     // The nearest first: they are the largest on the screen.
     std::ranges::sort(s_tiles, {}, [&eye](const Tile& tile) { return CoarseGroundChoice::DistanceToTile(tile.number, eye); });
     const uint32_t most = std::max(JobThreads::Count(), 1u);
@@ -329,7 +352,7 @@ void CoarseGroundDraw::Update(const C3Vector& eye) {
             continue;
         }
 
-        if (tile.mesh && tile.mesh->isDone.load(std::memory_order_acquire) && given < MOST_BYTES) {
+        if (tile.mesh && tile.mesh->isDone.load(std::memory_order_acquire) && !s_lacks && given < MOST_BYTES) {
             given += Give(*renderer, tile);
         }
 
@@ -405,6 +428,15 @@ void CoarseGroundDraw::View::Choose(const C3Vector& eye, uint32_t coarser, bool 
         const auto farther = [](float place, float low, float high) { return std::max(std::fabs(place - low), std::fabs(high - place)); };
         const C3Vector most(farther(eye.x, corner.x - CoarseGround::TILE, corner.x), farther(eye.y, corner.y - CoarseGround::TILE, corner.y), farther(eye.z, whole.lowest, whole.highest));
         tile.farthest = std::sqrt(most.SquaredMag());
+        tile.over.fill(NO_SQUARE);
+
+        for (const uint8_t number : tile.choice.Squares()) {
+            const CoarseSquarePlace& place = COARSE_SQUARE_PLACES[number];
+
+            for (uint32_t row = place.row / CELLS_PER_SQUARE_SIDE; row < static_cast<uint32_t>(place.row + place.side) / CELLS_PER_SQUARE_SIDE; row++) {
+                std::fill_n(tile.over.begin() + row * CoarseGround::FINEST_PER_SIDE + place.column / CELLS_PER_SQUARE_SIDE, place.side / CELLS_PER_SQUARE_SIDE, number);
+            }
+        }
     }
 }
 
@@ -438,19 +470,51 @@ void CoarseGroundDraw::View::Cull() {
     }
 }
 
-bool CoarseGroundDraw::View::Replaces(const CMapChunk& chunk) const {
-    const uint32_t row = static_cast<uint32_t>(chunk.cOffset.y);
-    const uint32_t column = static_cast<uint32_t>(chunk.cOffset.x);
-    constexpr uint32_t CHUNKS = 16;
-    const Tile* const tile = this->m_tiles.empty() ? nullptr : this->Find(row / CHUNKS * TERRAIN_TILES_PER_SIDE + column / CHUNKS);
+bool CoarseGroundDraw::View::Replaces(const CMapChunk& chunk) {
+    const uint8_t found = this->m_tiles.empty() ? uint8_t(0) : this->m_numbers[TileOf(chunk)];
 
-    if (!tile) {
+    if (!found) {
         return false;
     }
 
-    const uint32_t square = row % CHUNKS / CHUNKS_PER_SQUARE_SIDE * CoarseGround::FINEST_PER_SIDE + column % CHUNKS / CHUNKS_PER_SQUARE_SIDE;
-    return !(tile->choice.full >> square & 1);
+    Tile& tile = this->m_tiles[found - 1];
+    const uint8_t number = tile.over[PlaceOf(chunk)];
+
+    // One that is all holes is not among the choice: the full ground draws what there is of its place.
+    if (number == NO_SQUARE) {
+        return false;
+    }
+
+    tile.seen.set(number);
+    return true;
 }
+
+#ifdef WOWDECOMP_DEBUG_FEATURES
+uint32_t CoarseGroundDraw::View::TimesCovered(const CMapChunk& chunk) const {
+    const uint32_t number = TileOf(chunk);
+    const Tile* const tile = this->Find(number);
+    uint32_t times = 0;
+
+    if (!tile || !this->m_prepared) {
+        return 0;
+    }
+
+    const uint32_t row = PlaceOf(chunk) / CoarseGround::FINEST_PER_SIDE * CELLS_PER_SQUARE_SIDE;
+    const uint32_t column = PlaceOf(chunk) % CoarseGround::FINEST_PER_SIDE * CELLS_PER_SQUARE_SIDE;
+
+    // From what is drawn back to where it is, and not from the choice.
+    for (const FarGroundPiece& piece : this->m_pieces) {
+        for (uint32_t square = 0; piece.tile == number && square < CoarseGround::SQUARES; square++) {
+            const CoarseSquarePlace& place = COARSE_SQUARE_PLACES[square];
+            const bool covers = row >= place.row && row < static_cast<uint32_t>(place.row + place.side) && column >= place.column && column < static_cast<uint32_t>(place.column + place.side);
+            const CoarseGround::Square& mesh = tile->ground->squares[square];
+            times += covers && mesh.indexCount && mesh.firstIndex == piece.firstIndex;
+        }
+    }
+
+    return times;
+}
+#endif
 
 bool CoarseGroundDraw::View::Covers(const CMapAreaLow& area) const {
     const Tile* const tile = this->m_prepared ? this->Find(static_cast<uint32_t>(area.index.y) * TERRAIN_TILES_PER_SIDE + static_cast<uint32_t>(area.index.x)) : nullptr;

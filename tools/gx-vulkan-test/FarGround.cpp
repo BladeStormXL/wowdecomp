@@ -27,6 +27,8 @@ using Files = std::map<std::string, Bytes>;
 
 constexpr uint32_t SIDE = 96;
 constexpr uint32_t TILE = 1234;
+/// In the same place, with pictures of its own.
+constexpr uint32_t OTHER_TILE = 1235;
 constexpr float NEAR_CLIP = 0.1f;
 constexpr float HEIGHT = 40.0f;
 const C3Vector CORNER(3200.0f, -5333.3335f, 0.0f);
@@ -115,6 +117,8 @@ class Sight {
         this->m_test.frames.Retire(this->m_rest);
         this->m_test.frames.Retire(this->m_colours.image);
         this->m_test.frames.Retire(this->m_normals.image);
+        this->m_test.frames.Retire(this->m_otherColours.image);
+        this->m_test.frames.Retire(this->m_otherNormals.image);
     }
 
     Sight(const Sight&) = delete;
@@ -123,6 +127,14 @@ class Sight {
     bool Tell() {
         constexpr uint16_t INDICES[] = { 0, 2, 1, 1, 2, 3 };
         return this->m_ground.TileMade(TILE, CORNER, &this->m_colours, &this->m_normals, this->m_places, INDICES);
+    }
+
+    /// Another tile, with all it needs: once it is drawn the pipelines are there, and what is not drawn after it lacks something else.
+    bool TellOther() {
+        constexpr uint16_t INDICES[] = { 0, 2, 1, 1, 2, 3 };
+        this->Fill(this->m_otherColours, QUARTERS);
+        this->Fill(this->m_otherNormals, { UP, UP, UP, UP });
+        return this->m_ground.TileMade(OTHER_TILE, CORNER, &this->m_otherColours, &this->m_otherNormals, this->m_places, INDICES);
     }
 
     void Fill(Picture& picture, const std::array<Colour, 4>& texels) {
@@ -153,7 +165,7 @@ class Sight {
      *
      * @param patient  asks again until the programs are there, for 20 seconds at most
      */
-    uint32_t Look(float along, bool patient) {
+    uint32_t Look(float along, bool patient, uint32_t tile = TILE) {
         GroundView view;
         const float half = Modern::FAR_GROUND_TILE_SIDE * 0.5f;
         view.camera.place = { CORNER.x - half - along, CORNER.y - half, HEIGHT + Modern::FAR_GROUND_TILE_SIDE };
@@ -164,13 +176,13 @@ class Sight {
         view.placeLight.skyAmbient = view.placeLight.horizonAmbient = view.placeLight.groundAmbient = { 1.0f, 1.0f, 1.0f };
         view.width = view.height = SIDE;
         view.screenPasses = true;
-        constexpr FarGroundPiece PIECES[] = { { TILE, 0, 3 }, { TILE, 3, 3 } };
-        uint32_t made = this->m_ground.Prepare(view, this->m_tables, this->m_targets, PIECES);
+        const FarGroundPiece pieces[] = { { tile, 0, 3 }, { tile, 3, 3 } };
+        uint32_t made = this->m_ground.Prepare(view, this->m_tables, this->m_targets, pieces);
 
-        for (uint32_t i = 0; patient && !made && i < 20000; i++) {
+        for (uint32_t i = 0; patient && !made && this->m_ground.FindPrograms() != FarGroundRenderer::Programs::Never && i < 20000; i++) {
             this->m_test.frames.Submit();
             std::this_thread::sleep_for(std::chrono::milliseconds(1));
-            made = this->m_ground.Prepare(view, this->m_tables, this->m_targets, PIECES);
+            made = this->m_ground.Prepare(view, this->m_tables, this->m_targets, pieces);
         }
 
         return made;
@@ -228,6 +240,8 @@ class Sight {
     FarGround m_ground;
     Picture m_colours;
     Picture m_normals;
+    Picture m_otherColours;
+    Picture m_otherNormals;
     uint32_t m_inPrepass = 0;
     uint32_t m_drawn = 0;
 
@@ -299,16 +313,15 @@ void CheckFarGround(Test& test, const char* folder) {
 
     {
         Sight sight(test, files);
+        Expect(sight.TellOther() && sight.Look(0.0f, true, OTHER_TILE), "a first tile has the pipelines made");
+        sight.m_ground.Update();
         Expect(!sight.m_ground.IsReady(TILE) && !sight.Look(0.0f, false), "a tile of the far ground nobody told is not drawn");
         Expect(sight.Tell() && !sight.m_ground.IsReady(TILE), "one whose pictures are on their way is not ready");
         sight.Fill(sight.m_colours, QUARTERS);
         Expect(!sight.m_ground.IsReady(TILE), "nor with one of the two");
 
-        for (uint32_t i = 0; sight.m_ground.FindPrograms() == FarGroundRenderer::Programs::Later && i < 20000; i++) {
-            std::this_thread::sleep_for(std::chrono::milliseconds(1));
-        }
-
-        Expect(sight.m_ground.FindPrograms() == FarGroundRenderer::Programs::Ready && !sight.Look(0.0f, false), "and a view of it says so before anything is drawn");
+        Expect(!sight.Look(0.0f, false) && sight.Look(0.0f, false, OTHER_TILE), "and a view of it says so before anything is drawn, where one of the other tile does not");
+        sight.m_ground.Update();
         sight.Fill(sight.m_normals, { UP, UP, UP, UP });
         Expect(sight.m_ground.IsReady(TILE), "with both it is");
         const uint32_t view = sight.Look(0.0f, true);
@@ -327,6 +340,50 @@ void CheckFarGround(Test& test, const char* folder) {
         sight.m_ground.Update();
         Expect(!sight.m_ground.TargetsOf(view), "and a view ends with its frame");
     }
+
+#ifdef WOWDECOMP_DEBUG_FEATURES
+    {
+        Sight sight(test, files);
+        sight.TellOther();
+        uint32_t tries = 0;
+        test.context.m_refuses = [&tries](const char* name) {
+            const bool isIt = name && !strcmp(name, "Far ground vertex records");
+            tries += isIt;
+            return isIt;
+        };
+
+        for (uint32_t i = 0; !tries && i < 20000; i++) {
+            sight.Look(0.0f, false, OTHER_TILE);
+            test.frames.Submit();
+            std::this_thread::sleep_for(std::chrono::milliseconds(1));
+        }
+
+        bool isNone = tries == 1;
+
+        for (uint32_t i = 0; i < 30; i++) {
+            sight.m_ground.Update();
+            isNone &= !sight.Look(0.0f, false, OTHER_TILE);
+        }
+
+        isNone &= tries == 1;
+        test.context.m_refuses = {};
+
+        for (uint32_t i = 0; i < 40; i++) {
+            sight.m_ground.Update();
+        }
+
+        Expect(isNone && sight.Look(0.0f, false, OTHER_TILE), "without memory for its records a view is not made ready, nothing is asked for again at once, and later it is");
+    }
+
+    {
+        _putenv_s("WOW_VK_REFUSE_GROUND", "all");
+        Sight sight(test, files);
+        sight.TellOther();
+        const uint32_t view = sight.Look(0.0f, true, OTHER_TILE);
+        _putenv_s("WOW_VK_REFUSE_GROUND", "");
+        Expect(!view && sight.m_ground.FindPrograms() == FarGroundRenderer::Programs::Never, "programs the driver refuses are none, for good");
+    }
+#endif
 
     if (folder) {
         for (auto& [name, bytes] : files) {

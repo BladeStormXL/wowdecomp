@@ -37,8 +37,13 @@ class View {
     void Cull();
     void Clear();
 
-    /// A full chunk is not to be drawn: a square stands in its place.
-    bool Replaces(const CMapChunk& chunk) const;
+    /**
+     * A chunk of the culling is in view.
+     *
+     * @return true when it is not to be drawn: a square stands in its place, and is drawn whatever the frustum says of its own box, whose
+     *         heights are not quite those of the chunk
+     */
+    bool Replaces(const CMapChunk& chunk);
     /// The low detail of a tile is not to be drawn: the view was made ready, and shows all of the tile before its far end.
     bool Covers(const CMapAreaLow& area) const;
 
@@ -53,6 +58,11 @@ class View {
     /// In the same frame. @return false when it drew nothing
     [[nodiscard]] bool Draw(bool afterPrepass) const;
 
+#ifdef WOWDECOMP_DEBUG_FEATURES
+    /// By the squares that Prepare made ready, whatever Replaces said.
+    uint32_t TimesCovered(const CMapChunk& chunk) const;
+#endif
+
     uint32_t Tiles() const { return static_cast<uint32_t>(this->m_tiles.size()); }
     uint32_t Pieces() const { return static_cast<uint32_t>(this->m_pieces.size()); }
 
@@ -62,9 +72,13 @@ class View {
         const CoarseGround* ground = nullptr;
         CoarseGroundChoice::Choice choice;
         std::bitset<CoarseGround::SQUARES> seen;
+        /// The chosen square over each place as wide as one of the finest, a row after the other; NO_SQUARE for the full ground.
+        std::array<uint8_t, CoarseGround::FINEST_PER_SIDE * CoarseGround::FINEST_PER_SIDE> over = {};
         /// From the eye to the farthest place of the tile.
         float farthest = 0.0f;
     };
+
+    static constexpr uint8_t NO_SQUARE = UINT8_MAX;
 
     const Tile* Find(uint32_t tile) const { return this->m_numbers[tile] ? &this->m_tiles[this->m_numbers[tile] - 1] : nullptr; }
 

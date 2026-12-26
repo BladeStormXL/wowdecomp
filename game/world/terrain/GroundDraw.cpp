@@ -74,8 +74,8 @@ bool s_bakedShadows;
 std::vector<uint32_t> s_kept;
 std::vector<CMapChunk*> s_byNumber;
 std::vector<CMapChunk*> s_left;
-/// Those the far ground stands in for.
-std::vector<CMapChunk*> s_aside;
+/// The numbers of those the far ground stands in for: they stay in s_byNumber until they are gone.
+std::vector<uint32_t> s_aside;
 GroundDraw::Counts s_counts;
 
 /// The colours of the last view wait for DrawWaiting.
@@ -235,9 +235,11 @@ void ExpectAside(GroundRenderer& renderer) {
     s_numbers.clear();
     const float reach = DetailLevels::Read().terrainLodDist + EXPECTED_WITHIN;
 
-    for (const CMapChunk* const chunk : s_aside) {
-        if (chunk->distToCamera < reach && GroundDraw::MayDraw(*chunk)) {
-            s_numbers.push_back(chunk->number);
+    for (const uint32_t number : s_aside) {
+        const CMapChunk* const chunk = s_byNumber[number];
+
+        if (chunk && chunk->distToCamera < reach && GroundDraw::MayDraw(*chunk)) {
+            s_numbers.push_back(number);
         }
     }
 
@@ -334,6 +336,14 @@ void SayUndrawn() {
     }
 }
 
+void SetByNumber(CMapChunk& chunk) {
+    if (chunk.number >= s_byNumber.size()) {
+        s_byNumber.resize(chunk.number + 1);
+    }
+
+    s_byNumber[chunk.number] = &chunk;
+}
+
 /** Gives a chunk of the view back, once. */
 void Leave(uint32_t number) {
     if (number < s_byNumber.size() && s_byNumber[number]) {
@@ -344,16 +354,29 @@ void Leave(uint32_t number) {
 
 /** Without the far ground, for this frame: what it was to stand in for is drawn as ever. */
 void TakeAsideBack() {
-    for (CMapChunk* const chunk : s_aside) {
-        if (GroundDraw::MayDraw(*chunk)) {
+    for (const uint32_t number : s_aside) {
+        CMapChunk* const chunk = s_byNumber[number];
+
+        if (chunk && GroundDraw::MayDraw(*chunk)) {
             GroundDraw::KeepChunk(*chunk);
         } else {
-            s_left.push_back(chunk);
+            Leave(number);
         }
     }
 
     s_aside.clear();
 }
+
+#ifdef WOWDECOMP_DEBUG_FEATURES
+/** The far ground of the view is drawn: each chunk it stands in for, as many times as the squares that were drawn cover it. */
+void CountAside() {
+    for (const uint32_t number : s_aside) {
+        if (const CMapChunk* const chunk = s_byNumber[number]) {
+            s_timesDrawn[number] += static_cast<uint8_t>(CoarseGroundDraw::Main().TimesCovered(*chunk));
+        }
+    }
+}
+#endif
 
 } // namespace
 
@@ -386,7 +409,7 @@ void GroundDraw::Unload() {
     std::vector<uint32_t>().swap(s_kept);
     std::vector<CMapChunk*>().swap(s_byNumber);
     std::vector<CMapChunk*>().swap(s_left);
-    std::vector<CMapChunk*>().swap(s_aside);
+    std::vector<uint32_t>().swap(s_aside);
 
     if (GroundRenderer* const renderer = Renderer()) {
         renderer->Clear();
@@ -409,16 +432,13 @@ bool GroundDraw::KeepAside(CMapChunk& chunk) {
         return false;
     }
 
-    s_aside.push_back(&chunk);
+    SetByNumber(chunk);
+    s_aside.push_back(chunk.number);
     return true;
 }
 
 void GroundDraw::KeepChunk(CMapChunk& chunk) {
-    if (chunk.number >= s_byNumber.size()) {
-        s_byNumber.resize(chunk.number + 1);
-    }
-
-    s_byNumber[chunk.number] = &chunk;
+    SetByNumber(chunk);
     s_kept.push_back(chunk.number);
 }
 
@@ -472,13 +492,14 @@ std::span<CMapChunk* const> GroundDraw::Draw() {
     // It says no before anything of the view is drawn, or not at all.
     const bool drawsFar = hasView && farView.Prepare(view);
     bool drawn = false;
+    bool isFarDrawn = false;
     s_waits = false;
     s_farWaits = drawsFar && passes;
 
     if (drawsFar) {
         s_counts.farTiles = farView.Tiles();
         s_counts.farSquares = farView.Pieces();
-    } else if (farView.HasPieces()) {
+    } else {
         TakeAsideBack();
     }
 
@@ -494,7 +515,9 @@ std::span<CMapChunk* const> GroundDraw::Draw() {
         } else {
             drawn = renderer->Draw();
 
-            if (drawsFar && !farView.Draw(false)) {
+            isFarDrawn = drawsFar && farView.Draw(false);
+
+            if (drawsFar && !isFarDrawn) {
                 SayUndrawn();
             }
         }
@@ -514,8 +537,9 @@ std::span<CMapChunk* const> GroundDraw::Draw() {
 #ifdef WOWDECOMP_DEBUG_FEATURES
     s_timesDrawn.assign(TerrainChunkNotices::NumberEnd(), 0);
 
-    for (const CMapChunk* const chunk : s_aside) {
-        s_timesDrawn[chunk->number]++;
+    // The colours that wait are counted once they are drawn.
+    if (isFarDrawn) {
+        CountAside();
     }
 #endif
     s_counts.replaced = static_cast<uint32_t>(s_aside.size());
@@ -550,11 +574,22 @@ void GroundDraw::DrawWaiting(bool afterPrepass) {
     // After it: it is behind.
     const bool isFarDrawn = !s_farWaits || CoarseGroundDraw::Main().Draw(afterPrepass);
     s_waits = false;
-    s_farWaits = false;
-
     if (!isNearDrawn || !isFarDrawn) {
         SayUndrawn();
     }
+
+#ifdef WOWDECOMP_DEBUG_FEATURES
+    if (s_farWaits) {
+        s_farWaits = false;
+
+        if (isFarDrawn) {
+            CountAside();
+        }
+
+        CheckView();
+    }
+#endif
+    s_farWaits = false;
 }
 
 const GroundDraw::Counts& GroundDraw::LastView() {
@@ -571,7 +606,8 @@ void GroundDraw::CheckDrawnAsBefore(const CMapRenderChunk& renderChunk) {
 }
 
 void GroundDraw::CheckView() {
-    if (!g_on || !(CWorld::enables & Enables::Enable_Chunks)) {
+    // DrawWaiting checks a view whose far ground waits.
+    if (!g_on || s_farWaits || !(CWorld::enables & Enables::Enable_Chunks)) {
         return;
     }
 

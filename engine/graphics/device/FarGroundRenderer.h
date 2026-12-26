@@ -28,7 +28,7 @@ class FarGroundRenderer {
         /// Ask again: they are on their way.
         Later,
         Ready,
-        /// The player has none, or the card refuses them: for good.
+        /// The player has none, or the card refuses them, which it may only say once a view is made ready: for good.
         Never,
     };
 
