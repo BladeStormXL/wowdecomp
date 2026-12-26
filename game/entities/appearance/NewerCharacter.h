@@ -89,6 +89,8 @@ struct NewerCharacter {
     /// The same for its pieces.
     std::vector<Piece> pieces;
     std::vector<Piece> nextPieces;
+    /// The horns and other models of the choices of `look`.
+    std::vector<Piece> choicePieces;
     /// What its cape gives the body, until the body has it.
     std::vector<Picture> nextCape;
     /// The newer look each item was put on with, which stays when ItemLooks has another one since; null for a 3.3.5 look.
