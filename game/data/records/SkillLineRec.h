@@ -1,11 +1,8 @@
 #pragma once
 
-#include <cstddef>
 #include <cstdint>
-#include "engine/storm/storm.h"
+#include "engine/formats/tables/StockRows.h"
 #include <windows.h>
-
-class SFileImpl;
 
 // SkillLineCategory.dbc rows the client tests directly.
 enum SKILL_LINE_CATEGORY_ID : int32_t {
@@ -29,28 +26,17 @@ class SkillLineRec {
     const char* m_alternateVerb;
     BOOL m_canLink;
 
-    SkillLineRec();
-    ~SkillLineRec();
-    static const char* GetFilename();
-    bool Read(SFileImpl* file, const char* stringBuffer);
+    static constexpr const char* STOCK_FILE = "DBFilesClient\\SkillLine.dbc";
 
-    static int32_t GetNumColumns() {
-        return 56;
-    }
-
-    static int32_t GetRowSize() {
-        return 224;
-    }
-
-    static bool NeedIDAssigned() {
-        return false;
-    }
-
-    int32_t GetID() const {
-        return this->m_ID;
-    }
-
-    void SetID(int32_t id) {
-        STORM_ASSERT(0);
+    static consteval auto StockColumns() {
+        return Formats::StockList(
+            Formats::Id(&SkillLineRec::m_ID),
+            &SkillLineRec::m_categoryID,
+            &SkillLineRec::m_skillCostsID,
+            Formats::Localised(&SkillLineRec::m_displayName_lang),
+            Formats::Localised(&SkillLineRec::m_description),
+            &SkillLineRec::m_spellIconID,
+            Formats::Localised(&SkillLineRec::m_alternateVerb),
+            &SkillLineRec::m_canLink);
     }
 };

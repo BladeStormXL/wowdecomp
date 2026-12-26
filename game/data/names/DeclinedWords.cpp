@@ -19,10 +19,10 @@ void DeclinedWordsDestroy() {
 }
 
 void DeclinedWordsInitialize() {
-    g_declinedWordDB.Load(__FILE__, __LINE__);
-    g_declinedWordCasesDB.Load(__FILE__, __LINE__);
+    g_declinedWordDB.Load();
+    g_declinedWordCasesDB.Load();
     int32_t caseIndex = 0;
-    DeclinedWordCasesRec* cases = g_declinedWordCasesDB.GetNumRecords() <= 0 ? nullptr : g_declinedWordCasesDB.m_records;
+    DeclinedWordCasesRec* cases = g_declinedWordCasesDB.GetRecordByIndex(0);
 
     for (int32_t i = 0; i < g_declinedWordDB.GetNumRecords(); i++) {
         DeclinedWordRec* word = g_declinedWordDB.GetRecordByIndex(i);

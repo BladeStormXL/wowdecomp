@@ -1,11 +1,8 @@
 #pragma once
 
-#include <cstddef>
 #include <cstdint>
-#include "engine/storm/storm.h"
+#include "engine/formats/tables/StockRows.h"
 #include <windows.h>
-
-class SFileImpl;
 
 // Descriptive names from the 3.3.5 client tests of SpellVisualRec::m_flags.
 // UNKNOWN records an unresolved meaning; it does not imply an unused data bit.
@@ -79,28 +76,37 @@ class SpellVisualRec {
     float m_missileCastOffset [3];
     float m_missileImpactOffset [3];
 
-    SpellVisualRec();
-    ~SpellVisualRec();
-    static const char* GetFilename();
-    bool Read(SFileImpl* file, const char* stringBuffer);
+    static constexpr const char* STOCK_FILE = "DBFilesClient\\SpellVisual.dbc";
 
-    static int32_t GetNumColumns() {
-        return 32;
-    }
-
-    static int32_t GetRowSize() {
-        return 128;
-    }
-
-    static bool NeedIDAssigned() {
-        return false;
-    }
-
-    int32_t GetID() const {
-        return this->m_ID;
-    }
-
-    void SetID(int32_t id) {
-        STORM_ASSERT(0);
+    static consteval auto StockColumns() {
+        return Formats::StockList(
+            Formats::Id(&SpellVisualRec::m_ID),
+            &SpellVisualRec::m_precastKit,
+            &SpellVisualRec::m_castKit,
+            &SpellVisualRec::m_impactKit,
+            &SpellVisualRec::m_stateKit,
+            &SpellVisualRec::m_stateDoneKit,
+            &SpellVisualRec::m_channelKit,
+            &SpellVisualRec::m_hasMissile,
+            &SpellVisualRec::m_missileModel,
+            &SpellVisualRec::m_missilePathType,
+            &SpellVisualRec::m_missileDestinationAttachment,
+            &SpellVisualRec::m_missileSound,
+            &SpellVisualRec::m_animEventSoundID,
+            &SpellVisualRec::m_flags,
+            &SpellVisualRec::m_casterImpactKit,
+            &SpellVisualRec::m_targetImpactKit,
+            &SpellVisualRec::m_missileAttachment,
+            &SpellVisualRec::m_missileFollowGroundHeight,
+            &SpellVisualRec::m_missileFollowGroundDropSpeed,
+            &SpellVisualRec::m_missileFollowGroundApproach,
+            &SpellVisualRec::m_missileFollowGroundFlags,
+            &SpellVisualRec::m_missileMotion,
+            &SpellVisualRec::m_missileTargetingKit,
+            &SpellVisualRec::m_instantAreaKit,
+            &SpellVisualRec::m_impactAreaKit,
+            &SpellVisualRec::m_persistentAreaKit,
+            &SpellVisualRec::m_missileCastOffset,
+            &SpellVisualRec::m_missileImpactOffset);
     }
 };

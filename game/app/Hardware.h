@@ -2,7 +2,7 @@
 
 #include <cstddef>
 #include <cstdint>
-#include "game/data/db/WowClientDB.h"
+#include "game/data/db/RecordTable.h"
 #include "game/data/records/VideoHardwareRec.h"
 
 struct CpuHardware {
@@ -20,4 +20,4 @@ struct SoundHardware {
     uint8_t unused_0005[3];
 };
 
-extern WowClientDB<VideoHardwareRec> g_videoHardwareDB;
+extern RecordTable<VideoHardwareRec> g_videoHardwareDB;

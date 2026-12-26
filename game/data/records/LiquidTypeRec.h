@@ -1,10 +1,7 @@
 #pragma once
 
-#include <cstddef>
 #include <cstdint>
-#include "engine/storm/storm.h"
-
-class SFileImpl;
+#include "engine/formats/tables/StockRows.h"
 
 // LiquidType.dbc flags; names follow the EnumeratedString LiquidType flags.
 enum LIQUID_TYPE_FLAGS : int32_t {
@@ -53,7 +50,7 @@ enum LIQUID_TYPE_ID : int32_t {
     NUM_BASIC_LIQUID_TYPES         = 21,
 };
 
-// LiquidTypeRec::m_particleMovement. Names inferred from Particulate::ComputeMovement:
+// LiquidTypeRec::m_particleMovement. As the particles of a liquid move:
 // 0 drifts on the particle's own wave, 1 moves by s_sinkSpeed, 2 by s_riseSpeed and any
 // other value holds still. The 3.3.5 DBC only uses 0 (water/slime) and 1 (magma).
 enum LIQUID_PARTICLE_MOVEMENT : int32_t {
@@ -84,28 +81,28 @@ class LiquidTypeRec {
     float m_float [18];
     int32_t m_int [4];
 
-    LiquidTypeRec();
-    ~LiquidTypeRec();
-    static const char* GetFilename();
-    bool Read(SFileImpl* file, const char* stringBuffer);
+    static constexpr const char* STOCK_FILE = "DBFilesClient\\LiquidType.dbc";
 
-    static int32_t GetNumColumns() {
-        return 45;
-    }
-
-    static int32_t GetRowSize() {
-        return 180;
-    }
-
-    static bool NeedIDAssigned() {
-        return false;
-    }
-
-    int32_t GetID() const {
-        return this->m_id;
-    }
-
-    void SetID(int32_t id) {
-        STORM_ASSERT(0);
+    static consteval auto StockColumns() {
+        return Formats::StockList(
+            Formats::Id(&LiquidTypeRec::m_id),
+            &LiquidTypeRec::m_name,
+            &LiquidTypeRec::m_flags,
+            &LiquidTypeRec::m_basicType,
+            &LiquidTypeRec::m_soundID,
+            &LiquidTypeRec::m_spellID,
+            &LiquidTypeRec::m_maxDarkenDepth,
+            &LiquidTypeRec::m_fogDarkenIntensity,
+            &LiquidTypeRec::m_ambDarkenIntensity,
+            &LiquidTypeRec::m_dirDarkenIntensity,
+            &LiquidTypeRec::m_lightID,
+            &LiquidTypeRec::m_particleScale,
+            &LiquidTypeRec::m_particleMovement,
+            &LiquidTypeRec::m_particleTexSlots,
+            &LiquidTypeRec::m_materialID,
+            &LiquidTypeRec::m_texture,
+            &LiquidTypeRec::m_color,
+            &LiquidTypeRec::m_float,
+            &LiquidTypeRec::m_int);
     }
 };

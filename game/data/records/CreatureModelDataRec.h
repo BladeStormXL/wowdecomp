@@ -1,10 +1,7 @@
 #pragma once
 
-#include <cstddef>
 #include <cstdint>
-#include "engine/storm/storm.h"
-
-class SFileImpl;
+#include "engine/formats/tables/StockRows.h"
 
 class CreatureModelDataRec {
     public:
@@ -52,28 +49,37 @@ class CreatureModelDataRec {
     float m_missileCollisionPush;
     float m_missileCollisionRaise;
 
-    CreatureModelDataRec();
-    ~CreatureModelDataRec();
-    static const char* GetFilename();
-    bool Read(SFileImpl* file, const char* stringBuffer);
+    static constexpr const char* STOCK_FILE = "DBFilesClient\\CreatureModelData.dbc";
 
-    static int32_t GetNumColumns() {
-        return 28;
-    }
-
-    static int32_t GetRowSize() {
-        return 112;
-    }
-
-    static bool NeedIDAssigned() {
-        return false;
-    }
-
-    int32_t GetID() const {
-        return this->m_ID;
-    }
-
-    void SetID(int32_t id) {
-        STORM_ASSERT(0);
+    static consteval auto StockColumns() {
+        return Formats::StockList(
+            Formats::Id(&CreatureModelDataRec::m_ID),
+            &CreatureModelDataRec::m_flags,
+            &CreatureModelDataRec::m_ModelName,
+            &CreatureModelDataRec::m_sizeClass,
+            &CreatureModelDataRec::m_modelScale,
+            &CreatureModelDataRec::m_bloodID,
+            &CreatureModelDataRec::m_footprintTextureID,
+            &CreatureModelDataRec::m_footprintTextureLength,
+            &CreatureModelDataRec::m_footprintTextureWidth,
+            &CreatureModelDataRec::m_footprintParticleScale,
+            &CreatureModelDataRec::m_foleyMaterialID,
+            &CreatureModelDataRec::m_footstepShakeSize,
+            &CreatureModelDataRec::m_deathThudShakeSize,
+            &CreatureModelDataRec::m_soundID,
+            &CreatureModelDataRec::m_collisionWidth,
+            &CreatureModelDataRec::m_collisionHeight,
+            &CreatureModelDataRec::m_mountHeight,
+            &CreatureModelDataRec::m_geoBoxMinX,
+            &CreatureModelDataRec::m_geoBoxMinY,
+            &CreatureModelDataRec::m_geoBoxMinZ,
+            &CreatureModelDataRec::m_geoBoxMaxX,
+            &CreatureModelDataRec::m_geoBoxMaxY,
+            &CreatureModelDataRec::m_geoBoxMaxZ,
+            &CreatureModelDataRec::m_worldEffectScale,
+            &CreatureModelDataRec::m_attachedEffectScale,
+            &CreatureModelDataRec::m_missileCollisionRadius,
+            &CreatureModelDataRec::m_missileCollisionPush,
+            &CreatureModelDataRec::m_missileCollisionRaise);
     }
 };

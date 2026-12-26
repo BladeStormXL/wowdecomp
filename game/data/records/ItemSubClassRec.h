@@ -1,10 +1,8 @@
 #pragma once
 
-#include <cstddef>
 #include <cstdint>
-#include "engine/storm/storm.h"
+#include "engine/formats/tables/StockRows.h"
 
-class SFileImpl;
 enum WEAPONSWING_SOUNDTYPES : int32_t;
 enum ITEM_CLASS : int32_t;
 
@@ -38,28 +36,22 @@ class ItemSubClassRec {
     const char* m_verboseName_lang;
     int32_t m_generatedID;
 
-    ItemSubClassRec();
-    ~ItemSubClassRec();
-    static const char* GetFilename();
-    bool Read(SFileImpl* file, const char* stringBuffer);
+    static constexpr const char* STOCK_FILE = "DBFilesClient\\ItemSubClass.dbc";
 
-    static int32_t GetNumColumns() {
-        return 44;
-    }
-
-    static int32_t GetRowSize() {
-        return 176;
-    }
-
-    static bool NeedIDAssigned() {
-        return true;
-    }
-
-    int32_t GetID() const {
-        return this->m_generatedID;
-    }
-
-    void SetID(int32_t id) {
-        this->m_generatedID = id;
+    static consteval auto StockColumns() {
+        return Formats::StockList(
+            Formats::RowNumber(&ItemSubClassRec::m_generatedID),
+            &ItemSubClassRec::m_classID,
+            &ItemSubClassRec::m_subClassID,
+            &ItemSubClassRec::m_prerequisiteProficiency,
+            &ItemSubClassRec::m_postrequisiteProficiency,
+            &ItemSubClassRec::m_flags,
+            &ItemSubClassRec::m_displayFlags,
+            &ItemSubClassRec::m_weaponParrySeq,
+            &ItemSubClassRec::m_weaponReadySeq,
+            &ItemSubClassRec::m_weaponAttackSeq,
+            &ItemSubClassRec::m_WeaponSwingSize,
+            Formats::Localised(&ItemSubClassRec::m_displayName_lang),
+            Formats::Localised(&ItemSubClassRec::m_verboseName_lang));
     }
 };

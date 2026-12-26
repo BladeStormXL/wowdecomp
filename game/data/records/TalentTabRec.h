@@ -1,10 +1,7 @@
 #pragma once
 
-#include <cstddef>
 #include <cstdint>
-#include "engine/storm/storm.h"
-
-class SFileImpl;
+#include "engine/formats/tables/StockRows.h"
 
 class TalentTabRec {
     public:
@@ -17,28 +14,17 @@ class TalentTabRec {
     int32_t m_orderIndex;
     const char* m_backgroundFile;
 
-    TalentTabRec();
-    ~TalentTabRec();
-    static const char* GetFilename();
-    bool Read(SFileImpl* file, const char* stringBuffer);
+    static constexpr const char* STOCK_FILE = "DBFilesClient\\TalentTab.dbc";
 
-    static int32_t GetNumColumns() {
-        return 24;
-    }
-
-    static int32_t GetRowSize() {
-        return 96;
-    }
-
-    static bool NeedIDAssigned() {
-        return false;
-    }
-
-    int32_t GetID() const {
-        return this->m_id;
-    }
-
-    void SetID(int32_t id) {
-        STORM_ASSERT(0);
+    static consteval auto StockColumns() {
+        return Formats::StockList(
+            Formats::Id(&TalentTabRec::m_id),
+            Formats::Localised(&TalentTabRec::m_name),
+            &TalentTabRec::m_spellIconID,
+            &TalentTabRec::m_raceMask,
+            &TalentTabRec::m_classMask,
+            &TalentTabRec::m_categoryEnumID,
+            &TalentTabRec::m_orderIndex,
+            &TalentTabRec::m_backgroundFile);
     }
 };

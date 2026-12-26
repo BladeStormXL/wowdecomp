@@ -1,15 +1,12 @@
 #pragma once
 
-#include <cstddef>
 #include <cstdint>
-#include "engine/storm/storm.h"
-
-class SFileImpl;
+#include "engine/formats/tables/StockRows.h"
 
 // Four independent procedural-effect slots in SpellVisualKit.dbc.
 constexpr int32_t NUM_SPELL_VISUAL_CHAR_PROCS = 4;
 
-// Inferred name: length of SpellVisualKitRec::m_specialEffect.
+// Length of SpellVisualKitRec::m_specialEffect.
 constexpr int32_t NUM_SPELL_VISUAL_SPECIAL_EFFECTS = 3;
 
 // SpellVisualKit.dbc record IDs the client selects directly, named from their
@@ -19,7 +16,7 @@ enum SPELL_VISUAL_KIT_ID : int32_t {
 };
 
 // Descriptive client behavior. Unresolved meanings remain UNKNOWN, not UNUSED.
-// IDs 0 and 12 share the native chain-lightning branch (0x007265C0).
+// IDs 0 and 12 share the native chain-lightning branch.
 enum SPELL_VISUAL_CHAR_PROC : int32_t {
     SPELL_VISUAL_CHAR_PROC_NONE = -1,
     SPELL_VISUAL_CHAR_PROC_CHAIN_LIGHTNING = 0,
@@ -82,28 +79,30 @@ class SpellVisualKitRec {
     float m_charParamThree [NUM_SPELL_VISUAL_CHAR_PROCS];
     KIT_FLAGS m_flags;
 
-    SpellVisualKitRec();
-    ~SpellVisualKitRec();
-    static const char* GetFilename();
-    bool Read(SFileImpl* file, const char* stringBuffer);
+    static constexpr const char* STOCK_FILE = "DBFilesClient\\SpellVisualKit.dbc";
 
-    static int32_t GetNumColumns() {
-        return 38;
-    }
-
-    static int32_t GetRowSize() {
-        return 152;
-    }
-
-    static bool NeedIDAssigned() {
-        return false;
-    }
-
-    int32_t GetID() const {
-        return this->m_ID;
-    }
-
-    void SetID(int32_t id) {
-        STORM_ASSERT(0);
+    static consteval auto StockColumns() {
+        return Formats::StockList(
+            Formats::Id(&SpellVisualKitRec::m_ID),
+            &SpellVisualKitRec::m_startAnimID,
+            &SpellVisualKitRec::m_animID,
+            &SpellVisualKitRec::m_headEffect,
+            &SpellVisualKitRec::m_chestEffect,
+            &SpellVisualKitRec::m_baseEffect,
+            &SpellVisualKitRec::m_leftHandEffect,
+            &SpellVisualKitRec::m_rightHandEffect,
+            &SpellVisualKitRec::m_breathEffect,
+            &SpellVisualKitRec::m_leftWeaponEffect,
+            &SpellVisualKitRec::m_rightWeaponEffect,
+            &SpellVisualKitRec::m_specialEffect,
+            &SpellVisualKitRec::m_worldEffect,
+            &SpellVisualKitRec::m_soundID,
+            &SpellVisualKitRec::m_shakeID,
+            &SpellVisualKitRec::m_charProc,
+            &SpellVisualKitRec::m_charParamZero,
+            &SpellVisualKitRec::m_charParamOne,
+            &SpellVisualKitRec::m_charParamTwo,
+            &SpellVisualKitRec::m_charParamThree,
+            &SpellVisualKitRec::m_flags);
     }
 };

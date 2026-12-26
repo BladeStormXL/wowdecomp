@@ -1,10 +1,7 @@
 #pragma once
 
-#include <cstddef>
 #include <cstdint>
-#include "engine/storm/storm.h"
-
-class SFileImpl;
+#include "engine/formats/tables/StockRows.h"
 
 class LoadingScreenTaxiSplinesRec {
     public:
@@ -14,28 +11,14 @@ class LoadingScreenTaxiSplinesRec {
     float m_locy [8];
     int32_t m_legIndex;
 
-    LoadingScreenTaxiSplinesRec();
-    ~LoadingScreenTaxiSplinesRec();
-    static const char* GetFilename();
-    bool Read(SFileImpl* file, const char* stringBuffer);
+    static constexpr const char* STOCK_FILE = "DBFilesClient\\LoadingScreenTaxiSplines.dbc";
 
-    static int32_t GetNumColumns() {
-        return 19;
-    }
-
-    static int32_t GetRowSize() {
-        return 76;
-    }
-
-    static bool NeedIDAssigned() {
-        return false;
-    }
-
-    int32_t GetID() const {
-        return this->m_id;
-    }
-
-    void SetID(int32_t id) {
-        STORM_ASSERT(0);
+    static consteval auto StockColumns() {
+        return Formats::StockList(
+            Formats::Id(&LoadingScreenTaxiSplinesRec::m_id),
+            &LoadingScreenTaxiSplinesRec::m_pathID,
+            &LoadingScreenTaxiSplinesRec::m_locx,
+            &LoadingScreenTaxiSplinesRec::m_locy,
+            &LoadingScreenTaxiSplinesRec::m_legIndex);
     }
 };

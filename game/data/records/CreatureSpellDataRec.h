@@ -1,12 +1,9 @@
 #pragma once
 
-#include <cstddef>
 #include <cstdint>
-#include "engine/storm/storm.h"
+#include "engine/formats/tables/StockRows.h"
 
-class SFileImpl;
-
-// Inferred name: spells of a CreatureSpellData.dbc record.
+// Spells of a CreatureSpellData.dbc record.
 constexpr int32_t NUM_CREATURE_SPELL_DATA_SPELLS = 4;
 
 class CreatureSpellDataRec {
@@ -15,28 +12,12 @@ class CreatureSpellDataRec {
     int32_t m_spells [NUM_CREATURE_SPELL_DATA_SPELLS];
     int32_t m_availability [NUM_CREATURE_SPELL_DATA_SPELLS];
 
-    CreatureSpellDataRec();
-    ~CreatureSpellDataRec();
-    static const char* GetFilename();
-    bool Read(SFileImpl* file, const char* stringBuffer);
+    static constexpr const char* STOCK_FILE = "DBFilesClient\\CreatureSpellData.dbc";
 
-    static int32_t GetNumColumns() {
-        return 9;
-    }
-
-    static int32_t GetRowSize() {
-        return 36;
-    }
-
-    static bool NeedIDAssigned() {
-        return false;
-    }
-
-    int32_t GetID() const {
-        return this->m_id;
-    }
-
-    void SetID(int32_t id) {
-        STORM_ASSERT(0);
+    static consteval auto StockColumns() {
+        return Formats::StockList(
+            Formats::Id(&CreatureSpellDataRec::m_id),
+            &CreatureSpellDataRec::m_spells,
+            &CreatureSpellDataRec::m_availability);
     }
 };

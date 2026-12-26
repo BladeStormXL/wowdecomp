@@ -1,12 +1,9 @@
 #pragma once
 
-#include <cstddef>
 #include <cstdint>
-#include "engine/storm/storm.h"
+#include "engine/formats/tables/StockRows.h"
 
-class SFileImpl;
-
-// Inferred name: power displays of a Vehicle.dbc record.
+// Power displays of a Vehicle.dbc record.
 constexpr int32_t NUM_VEHICLE_POWER_DISPLAYS = 3;
 
 // Seat columns per Vehicle.dbc record.
@@ -45,7 +42,7 @@ class VehicleRec {
         TRAJECTORY_FREE_LOOK = 0x4000000,
         TRAJECTORY_CAST_MISSILE = 0x8000000,
         BATTLEFIELD_VEHICLE = 0x10000000,
-        PREVENT_ATTACKS_WITH_PASSENGERS = 0x20000000, // Inferred: blocks attacks both ways with passengers, including nested passengers, when either unit has UNIT_FLAG2_RESTRICT_VEHICLE_ATTACKS.
+        PREVENT_ATTACKS_WITH_PASSENGERS = 0x20000000, // Blocks attacks both ways with passengers, including nested passengers, when either unit has UNIT_FLAG2_RESTRICT_VEHICLE_ATTACKS.
         UNKNOWN_40000000 = 0x40000000,
         TRAJECTORY_MASK = 0xF800000,
         MOUSE_AIM_CAMERA_PITCH_MASK = 0x40040000,
@@ -81,28 +78,38 @@ class VehicleRec {
     int32_t m_vehicleUiindicatorID;
     int32_t m_powerDisplayID [NUM_VEHICLE_POWER_DISPLAYS];
 
-    VehicleRec();
-    ~VehicleRec();
-    static const char* GetFilename();
-    bool Read(SFileImpl* file, const char* stringBuffer);
+    static constexpr const char* STOCK_FILE = "DBFilesClient\\Vehicle.dbc";
 
-    static int32_t GetNumColumns() {
-        return 40;
-    }
-
-    static int32_t GetRowSize() {
-        return 160;
-    }
-
-    static bool NeedIDAssigned() {
-        return false;
-    }
-
-    int32_t GetID() const {
-        return this->m_id;
-    }
-
-    void SetID(int32_t id) {
-        STORM_ASSERT(0);
+    static consteval auto StockColumns() {
+        return Formats::StockList(
+            Formats::Id(&VehicleRec::m_id),
+            &VehicleRec::m_flags,
+            &VehicleRec::m_turnSpeed,
+            &VehicleRec::m_pitchSpeed,
+            &VehicleRec::m_pitchMin,
+            &VehicleRec::m_pitchMax,
+            &VehicleRec::m_seatID,
+            &VehicleRec::m_mouseLookOffsetPitch,
+            &VehicleRec::m_cameraFadeDistScalarMin,
+            &VehicleRec::m_cameraFadeDistScalarMax,
+            &VehicleRec::m_cameraPitchOffset,
+            &VehicleRec::m_facingLimitRight,
+            &VehicleRec::m_facingLimitLeft,
+            &VehicleRec::m_msslTrgtTurnLingering,
+            &VehicleRec::m_msslTrgtPitchLingering,
+            &VehicleRec::m_msslTrgtMouseLingering,
+            &VehicleRec::m_msslTrgtEndOpacity,
+            &VehicleRec::m_msslTrgtArcSpeed,
+            &VehicleRec::m_msslTrgtArcRepeat,
+            &VehicleRec::m_msslTrgtArcWidth,
+            &VehicleRec::m_msslTrgtImpactRadius,
+            &VehicleRec::m_msslTrgtArcTexture,
+            &VehicleRec::m_msslTrgtImpactTexture,
+            &VehicleRec::m_msslTrgtImpactModel,
+            &VehicleRec::m_cameraYawOffset,
+            &VehicleRec::m_uiLocomotionType,
+            &VehicleRec::m_msslTrgtImpactTexRadius,
+            &VehicleRec::m_vehicleUiindicatorID,
+            &VehicleRec::m_powerDisplayID);
     }
 };

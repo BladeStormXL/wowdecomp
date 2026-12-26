@@ -1,10 +1,7 @@
 #pragma once
 
-#include <cstddef>
 #include <cstdint>
-#include "engine/storm/storm.h"
-
-class SFileImpl;
+#include "engine/formats/tables/StockRows.h"
 
 class SpellChainEffectsRec {
     public:
@@ -71,28 +68,57 @@ class SpellChainEffectsRec {
     float m_textureLength;
     float m_wavePhase;
 
-    SpellChainEffectsRec();
-    ~SpellChainEffectsRec();
-    static const char* GetFilename();
-    bool Read(SFileImpl* file, const char* stringBuffer);
+    static constexpr const char* STOCK_FILE = "DBFilesClient\\SpellChainEffects.dbc";
 
-    static int32_t GetNumColumns() {
-        return 48;
-    }
-
-    static int32_t GetRowSize() {
-        return 177;
-    }
-
-    static bool NeedIDAssigned() {
-        return false;
-    }
-
-    int32_t GetID() const {
-        return this->m_ID;
-    }
-
-    void SetID(int32_t id) {
-        STORM_ASSERT(0);
+    static consteval auto StockColumns() {
+        return Formats::StockList(
+            Formats::Id(&SpellChainEffectsRec::m_ID),
+            &SpellChainEffectsRec::m_AvgSegLen,
+            &SpellChainEffectsRec::m_Width,
+            &SpellChainEffectsRec::m_NoiseScale,
+            &SpellChainEffectsRec::m_TexCoordScale,
+            &SpellChainEffectsRec::m_SegDuration,
+            &SpellChainEffectsRec::m_SegDelay,
+            &SpellChainEffectsRec::m_texture,
+            &SpellChainEffectsRec::m_flags,
+            &SpellChainEffectsRec::m_jointCount,
+            &SpellChainEffectsRec::m_jointOffsetRadius,
+            &SpellChainEffectsRec::m_jointsPerMinorJoint,
+            &SpellChainEffectsRec::m_minorJointsPerMajorJoint,
+            &SpellChainEffectsRec::m_minorJointScale,
+            &SpellChainEffectsRec::m_majorJointScale,
+            &SpellChainEffectsRec::m_jointMoveSpeed,
+            &SpellChainEffectsRec::m_jointSmoothness,
+            &SpellChainEffectsRec::m_minDurationBetweenJointJumps,
+            &SpellChainEffectsRec::m_maxDurationBetweenJointJumps,
+            &SpellChainEffectsRec::m_waveHeight,
+            &SpellChainEffectsRec::m_waveFreq,
+            &SpellChainEffectsRec::m_waveSpeed,
+            &SpellChainEffectsRec::m_minWaveAngle,
+            &SpellChainEffectsRec::m_maxWaveAngle,
+            &SpellChainEffectsRec::m_minWaveSpin,
+            &SpellChainEffectsRec::m_maxWaveSpin,
+            &SpellChainEffectsRec::m_arcHeight,
+            &SpellChainEffectsRec::m_minArcAngle,
+            &SpellChainEffectsRec::m_maxArcAngle,
+            &SpellChainEffectsRec::m_minArcSpin,
+            &SpellChainEffectsRec::m_maxArcSpin,
+            &SpellChainEffectsRec::m_delayBetweenEffects,
+            &SpellChainEffectsRec::m_minFlickerOnDuration,
+            &SpellChainEffectsRec::m_maxFlickerOnDuration,
+            &SpellChainEffectsRec::m_minFlickerOffDuration,
+            &SpellChainEffectsRec::m_maxFlickerOffDuration,
+            &SpellChainEffectsRec::m_pulseSpeed,
+            &SpellChainEffectsRec::m_pulseOnLength,
+            &SpellChainEffectsRec::m_pulseFadeLength,
+            &SpellChainEffectsRec::m_alpha,
+            &SpellChainEffectsRec::m_red,
+            &SpellChainEffectsRec::m_green,
+            &SpellChainEffectsRec::m_blue,
+            &SpellChainEffectsRec::m_blendMode,
+            &SpellChainEffectsRec::m_combo,
+            &SpellChainEffectsRec::m_renderLayer,
+            &SpellChainEffectsRec::m_textureLength,
+            &SpellChainEffectsRec::m_wavePhase);
     }
 };

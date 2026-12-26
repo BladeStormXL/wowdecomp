@@ -1,10 +1,7 @@
 #pragma once
 
-#include <cstddef>
 #include <cstdint>
-#include "engine/storm/storm.h"
-
-class SFileImpl;
+#include "engine/formats/tables/StockRows.h"
 
 class UISoundLookupsRec {
     public:
@@ -12,28 +9,12 @@ class UISoundLookupsRec {
     int32_t m_SoundID;
     const char* m_SoundName;
 
-    UISoundLookupsRec();
-    ~UISoundLookupsRec();
-    static const char* GetFilename();
-    bool Read(SFileImpl* file, const char* stringBuffer);
+    static constexpr const char* STOCK_FILE = "DBFilesClient\\UISoundLookups.dbc";
 
-    static int32_t GetNumColumns() {
-        return 3;
-    }
-
-    static int32_t GetRowSize() {
-        return 12;
-    }
-
-    static bool NeedIDAssigned() {
-        return false;
-    }
-
-    int32_t GetID() const {
-        return this->m_ID;
-    }
-
-    void SetID(int32_t id) {
-        STORM_ASSERT(0);
+    static consteval auto StockColumns() {
+        return Formats::StockList(
+            Formats::Id(&UISoundLookupsRec::m_ID),
+            &UISoundLookupsRec::m_SoundID,
+            &UISoundLookupsRec::m_SoundName);
     }
 };

@@ -1,38 +1,18 @@
 #pragma once
 
-#include <cstddef>
 #include <cstdint>
-#include "engine/storm/storm.h"
-
-class SFileImpl;
+#include "engine/formats/tables/StockRows.h"
 
 class gtChanceToMeleeCritBaseRec {
     public:
     float m_data;
     int32_t m_generatedID;
 
-    gtChanceToMeleeCritBaseRec();
-    ~gtChanceToMeleeCritBaseRec();
-    static const char* GetFilename();
-    bool Read(SFileImpl* file, const char* stringBuffer);
+    static constexpr const char* STOCK_FILE = "DBFilesClient\\gtChanceToMeleeCritBase.dbc";
 
-    static int32_t GetNumColumns() {
-        return 1;
-    }
-
-    static int32_t GetRowSize() {
-        return 4;
-    }
-
-    static bool NeedIDAssigned() {
-        return true;
-    }
-
-    int32_t GetID() const {
-        return this->m_generatedID;
-    }
-
-    void SetID(int32_t id) {
-        this->m_generatedID = id;
+    static consteval auto StockColumns() {
+        return Formats::StockList(
+            Formats::RowNumber(&gtChanceToMeleeCritBaseRec::m_generatedID),
+            &gtChanceToMeleeCritBaseRec::m_data);
     }
 };

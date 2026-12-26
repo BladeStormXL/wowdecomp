@@ -1,10 +1,7 @@
 #pragma once
 
-#include <cstddef>
 #include <cstdint>
-#include "engine/storm/storm.h"
-
-class SFileImpl;
+#include "engine/formats/tables/StockRows.h"
 
 class SoundSamplePreferencesRec {
     public:
@@ -26,28 +23,26 @@ class SoundSamplePreferencesRec {
     float m_field0603592015;
     int32_t m_field0603592016;
 
-    SoundSamplePreferencesRec();
-    ~SoundSamplePreferencesRec();
-    static const char* GetFilename();
-    bool Read(SFileImpl* file, const char* stringBuffer);
+    static constexpr const char* STOCK_FILE = "DBFilesClient\\SoundSamplePreferences.dbc";
 
-    static int32_t GetNumColumns() {
-        return 17;
-    }
-
-    static int32_t GetRowSize() {
-        return 68;
-    }
-
-    static bool NeedIDAssigned() {
-        return false;
-    }
-
-    int32_t GetID() const {
-        return this->m_ID;
-    }
-
-    void SetID(int32_t id) {
-        STORM_ASSERT(0);
+    static consteval auto StockColumns() {
+        return Formats::StockList(
+            Formats::Id(&SoundSamplePreferencesRec::m_ID),
+            &SoundSamplePreferencesRec::m_field0603592001,
+            &SoundSamplePreferencesRec::m_field0603592002,
+            &SoundSamplePreferencesRec::m_EAX2SampleRoom,
+            &SoundSamplePreferencesRec::m_field0603592004,
+            &SoundSamplePreferencesRec::m_field0603592005,
+            &SoundSamplePreferencesRec::m_field0603592006,
+            &SoundSamplePreferencesRec::m_field0603592007,
+            &SoundSamplePreferencesRec::m_EAX2SampleOcclusionLFRatio,
+            &SoundSamplePreferencesRec::m_EAX2SampleOcclusionRoomRatio,
+            &SoundSamplePreferencesRec::m_field0603592010,
+            &SoundSamplePreferencesRec::m_EAX1EffectLevel,
+            &SoundSamplePreferencesRec::m_field0603592012,
+            &SoundSamplePreferencesRec::m_field0603592013,
+            &SoundSamplePreferencesRec::m_EAX3SampleExclusion,
+            &SoundSamplePreferencesRec::m_field0603592015,
+            &SoundSamplePreferencesRec::m_field0603592016);
     }
 };

@@ -1,12 +1,9 @@
 #pragma once
 
-#include <cstddef>
 #include <cstdint>
-#include "engine/storm/storm.h"
+#include "engine/formats/tables/StockRows.h"
 
-class SFileImpl;
-
-// Inferred name: tiers of a SkillTiers.dbc record.
+// Tiers of a SkillTiers.dbc record.
 constexpr int32_t NUM_SKILL_TIERS = 16;
 
 class SkillTiersRec {
@@ -15,28 +12,12 @@ class SkillTiersRec {
     int32_t m_cost [NUM_SKILL_TIERS];
     int32_t m_value [NUM_SKILL_TIERS];
 
-    SkillTiersRec();
-    ~SkillTiersRec();
-    static const char* GetFilename();
-    bool Read(SFileImpl* file, const char* stringBuffer);
+    static constexpr const char* STOCK_FILE = "DBFilesClient\\SkillTiers.dbc";
 
-    static int32_t GetNumColumns() {
-        return 33;
-    }
-
-    static int32_t GetRowSize() {
-        return 132;
-    }
-
-    static bool NeedIDAssigned() {
-        return false;
-    }
-
-    int32_t GetID() const {
-        return this->m_id;
-    }
-
-    void SetID(int32_t id) {
-        STORM_ASSERT(0);
+    static consteval auto StockColumns() {
+        return Formats::StockList(
+            Formats::Id(&SkillTiersRec::m_id),
+            &SkillTiersRec::m_cost,
+            &SkillTiersRec::m_value);
     }
 };

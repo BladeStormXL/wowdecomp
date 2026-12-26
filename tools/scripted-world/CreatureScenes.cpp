@@ -190,10 +190,10 @@ static const CreatureModelRow* ExpectedModel(const CreatureDisplayRow& display, 
 
 static void CheckRows() {
     // The two 3.3.5 files, read again and alone.
-    static WowClientDB<CreatureModelDataRec> stockModels;
-    static WowClientDB<CreatureDisplayInfoRec> stockDisplays;
-    stockModels.Load(__FILE__, __LINE__);
-    stockDisplays.Load(__FILE__, __LINE__);
+    static RecordTable<CreatureModelDataRec> stockModels;
+    static RecordTable<CreatureDisplayInfoRec> stockDisplays;
+    stockModels.Load();
+    stockDisplays.Load();
 
     // Each set whole, as its file has it: the rows of the 3.3.5 files.
     std::vector<int32_t> otherModels, otherDisplays, writtenModels, writtenDisplays;

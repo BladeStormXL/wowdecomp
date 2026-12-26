@@ -1,10 +1,7 @@
 #pragma once
 
-#include <cstddef>
 #include <cstdint>
-#include "engine/storm/storm.h"
-
-class SFileImpl;
+#include "engine/formats/tables/StockRows.h"
 
 // LiquidMaterial.dbc flags tested by the client.
 enum LIQUID_MATERIAL_FLAGS : int32_t {
@@ -26,28 +23,12 @@ class LiquidMaterialRec {
     int32_t m_lvf;
     int32_t m_flags; // LIQUID_MATERIAL_FLAGS
 
-    LiquidMaterialRec();
-    ~LiquidMaterialRec();
-    static const char* GetFilename();
-    bool Read(SFileImpl* file, const char* stringBuffer);
+    static constexpr const char* STOCK_FILE = "DBFilesClient\\LiquidMaterial.dbc";
 
-    static int32_t GetNumColumns() {
-        return 3;
-    }
-
-    static int32_t GetRowSize() {
-        return 12;
-    }
-
-    static bool NeedIDAssigned() {
-        return false;
-    }
-
-    int32_t GetID() const {
-        return this->m_id;
-    }
-
-    void SetID(int32_t id) {
-        STORM_ASSERT(0);
+    static consteval auto StockColumns() {
+        return Formats::StockList(
+            Formats::Id(&LiquidMaterialRec::m_id),
+            &LiquidMaterialRec::m_lvf,
+            &LiquidMaterialRec::m_flags);
     }
 };

@@ -518,7 +518,7 @@ int32_t AnimationData::FindIdByBehaviorAndTier(uint32_t behavior, int32_t tier, 
         return 0;
     }
 
-    AnimationDataRec* records = g_animationDataDB.m_records;
+    AnimationDataRec* records = g_animationDataDB.GetRecordByIndex(0);
 
     if (!tier && static_cast<int32_t>(behavior) >= 0) {
         AnimationDataRec* rec = &records[behavior];

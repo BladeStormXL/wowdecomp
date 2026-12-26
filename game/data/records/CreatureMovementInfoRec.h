@@ -1,38 +1,18 @@
 #pragma once
 
-#include <cstddef>
 #include <cstdint>
-#include "engine/storm/storm.h"
-
-class SFileImpl;
+#include "engine/formats/tables/StockRows.h"
 
 class CreatureMovementInfoRec {
     public:
     int32_t m_id;
     float m_smoothFacingChaseRate;
 
-    CreatureMovementInfoRec();
-    ~CreatureMovementInfoRec();
-    static const char* GetFilename();
-    bool Read(SFileImpl* file, const char* stringBuffer);
+    static constexpr const char* STOCK_FILE = "DBFilesClient\\CreatureMovementInfo.dbc";
 
-    static int32_t GetNumColumns() {
-        return 2;
-    }
-
-    static int32_t GetRowSize() {
-        return 8;
-    }
-
-    static bool NeedIDAssigned() {
-        return false;
-    }
-
-    int32_t GetID() const {
-        return this->m_id;
-    }
-
-    void SetID(int32_t id) {
-        STORM_ASSERT(0);
+    static consteval auto StockColumns() {
+        return Formats::StockList(
+            Formats::Id(&CreatureMovementInfoRec::m_id),
+            &CreatureMovementInfoRec::m_smoothFacingChaseRate);
     }
 };

@@ -1374,7 +1374,7 @@ WMOAreaTableRec* GetWMOAreaRec(int32_t wmoId, int32_t nameSet, int32_t groupId) 
     key.m_NameSetID = nameSet;
     key.m_WMOID = wmoId;
     key.m_WMOGroupID = groupId;
-    return static_cast<WMOAreaTableRec*>(bsearch(&key, g_wmoAreaTableDB.GetNumRecords() <= 0 ? nullptr : g_wmoAreaTableDB.m_records, g_wmoAreaTableDB.GetNumRecords(), sizeof(WMOAreaTableRec), CompareWMOAreaRec));
+    return static_cast<WMOAreaTableRec*>(bsearch(&key, g_wmoAreaTableDB.Rows().data(), g_wmoAreaTableDB.Rows().size(), sizeof(WMOAreaTableRec), CompareWMOAreaRec));
 }
 
 int32_t CMap::QueryFlightBounds(const C3Vector& pos, float* height) {

@@ -1,10 +1,7 @@
 #pragma once
 
-#include <cstddef>
 #include <cstdint>
-#include "engine/storm/storm.h"
-
-class SFileImpl;
+#include "engine/formats/tables/StockRows.h"
 
 class PvpDifficultyRec {
     public:
@@ -15,28 +12,15 @@ class PvpDifficultyRec {
     int32_t m_maxLevel;
     int32_t m_difficulty;
 
-    PvpDifficultyRec();
-    ~PvpDifficultyRec();
-    static const char* GetFilename();
-    bool Read(SFileImpl* file, const char* stringBuffer);
+    static constexpr const char* STOCK_FILE = "DBFilesClient\\PvpDifficulty.dbc";
 
-    static int32_t GetNumColumns() {
-        return 6;
-    }
-
-    static int32_t GetRowSize() {
-        return 24;
-    }
-
-    static bool NeedIDAssigned() {
-        return false;
-    }
-
-    int32_t GetID() const {
-        return this->m_id;
-    }
-
-    void SetID(int32_t id) {
-        STORM_ASSERT(0);
+    static consteval auto StockColumns() {
+        return Formats::StockList(
+            Formats::Id(&PvpDifficultyRec::m_id),
+            &PvpDifficultyRec::m_mapID,
+            &PvpDifficultyRec::m_rangeIndex,
+            &PvpDifficultyRec::m_minLevel,
+            &PvpDifficultyRec::m_maxLevel,
+            &PvpDifficultyRec::m_difficulty);
     }
 };

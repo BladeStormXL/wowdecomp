@@ -1,16 +1,13 @@
 #pragma once
 
-#include <cstddef>
 #include <cstdint>
-#include "engine/storm/storm.h"
+#include "engine/formats/tables/StockRows.h"
 #include "engine/math/CRange.h"
 
-class SFileImpl;
-
-// Inferred name: custom attack sounds of a CreatureSoundData.dbc record.
+// Custom attack sounds of a CreatureSoundData.dbc record.
 constexpr int32_t NUM_CREATURE_SOUND_CUSTOM_ATTACKS = 4;
 
-// Inferred name: fidget sounds of a CreatureSoundData.dbc record.
+// Fidget sounds of a CreatureSoundData.dbc record.
 constexpr int32_t NUM_CREATURE_SOUND_FIDGETS = 5;
 
 class CreatureSoundDataRec {
@@ -46,28 +43,39 @@ class CreatureSoundDataRec {
     int32_t m_submergedSoundID;
     int32_t m_creatureSoundDataIdpet;
 
-    CreatureSoundDataRec();
-    ~CreatureSoundDataRec();
-    static const char* GetFilename();
-    bool Read(SFileImpl* file, const char* stringBuffer);
+    static constexpr const char* STOCK_FILE = "DBFilesClient\\CreatureSoundData.dbc";
 
-    static int32_t GetNumColumns() {
-        return 38;
-    }
-
-    static int32_t GetRowSize() {
-        return 152;
-    }
-
-    static bool NeedIDAssigned() {
-        return false;
-    }
-
-    int32_t GetID() const {
-        return this->m_ID;
-    }
-
-    void SetID(int32_t id) {
-        STORM_ASSERT(0);
+    static consteval auto StockColumns() {
+        return Formats::StockList(
+            Formats::Id(&CreatureSoundDataRec::m_ID),
+            &CreatureSoundDataRec::m_soundExertionID,
+            &CreatureSoundDataRec::m_soundExertionCriticalID,
+            &CreatureSoundDataRec::m_soundInjuryID,
+            &CreatureSoundDataRec::m_soundInjuryCriticalID,
+            &CreatureSoundDataRec::m_soundInjuryCrushingBlowID,
+            &CreatureSoundDataRec::m_soundDeathID,
+            &CreatureSoundDataRec::m_soundStunID,
+            &CreatureSoundDataRec::m_soundStandID,
+            &CreatureSoundDataRec::m_soundFootstepID,
+            &CreatureSoundDataRec::m_soundAggroID,
+            &CreatureSoundDataRec::m_soundWingFlapID,
+            &CreatureSoundDataRec::m_soundWingGlideID,
+            &CreatureSoundDataRec::m_soundAlertID,
+            &CreatureSoundDataRec::m_soundFidget,
+            &CreatureSoundDataRec::m_customAttack,
+            &CreatureSoundDataRec::m_NPCSoundID,
+            &CreatureSoundDataRec::m_loopSoundID,
+            &CreatureSoundDataRec::m_creatureImpactType,
+            &CreatureSoundDataRec::m_soundJumpStartID,
+            &CreatureSoundDataRec::m_soundJumpEndID,
+            &CreatureSoundDataRec::m_soundPetAttackID,
+            &CreatureSoundDataRec::m_soundPetOrderID,
+            &CreatureSoundDataRec::m_soundPetDismissID,
+            &CreatureSoundDataRec::m_fidgetDelaySeconds,
+            &CreatureSoundDataRec::m_birthSoundID,
+            &CreatureSoundDataRec::m_spellCastDirectedSoundID,
+            &CreatureSoundDataRec::m_submergeSoundID,
+            &CreatureSoundDataRec::m_submergedSoundID,
+            &CreatureSoundDataRec::m_creatureSoundDataIdpet);
     }
 };

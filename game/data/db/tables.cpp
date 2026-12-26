@@ -1,60 +1,56 @@
-#include <cstdint>
+#include "game/data/db/tables.h"
 #include "engine/storm/storm.h"
 #include "game/data/db/DBClient.h"
-#include "game/data/db/tables.h"
 
-static ClientGameTable<gtBarberShopCostBaseRec> s_gtBarberShopCostBase("BarberShopCostBase", &g_gtBarberShopCostBaseDB);
+/** One of the tables: the name GameTables.dbc knows its size by, and its values, a column of rows after another. */
+struct GameTable {
+    const char* name;
+    float (*value)(int32_t number);
+    const GameTablesRec* size = nullptr;
+};
 
-static ClientGameTable<gtCombatRatingsRec> s_gtCombatRatings("CombatRatings", &g_gtCombatRatingsDB);
-
-static ClientGameTable<gtChanceToMeleeCritRec> s_gtChanceToMeleeCrit("ChanceToMeleeCrit", &g_gtChanceToMeleeCritDB);
-
-static ClientGameTable<gtChanceToMeleeCritBaseRec> s_gtChanceToMeleeCritBase("ChanceToMeleeCritBase", &g_gtChanceToMeleeCritBaseDB);
-
-static ClientGameTable<gtChanceToSpellCritRec> s_gtChanceToSpellCrit("ChanceToSpellCrit", &g_gtChanceToSpellCritDB);
-
-static ClientGameTable<gtChanceToSpellCritBaseRec> s_gtChanceToSpellCritBase("ChanceToSpellCritBase", &g_gtChanceToSpellCritBaseDB);
-
-static ClientGameTable<gtNPCManaCostScalerRec> s_gtNPCManaCostScaler("NPCManaCostScaler", &g_gtNPCManaCostScalerDB);
-
-static ClientGameTable<gtOCTRegenHPRec> s_gtOCTRegenHP("OCTRegenHP", &g_gtOCTRegenHPDB);
-
-static ClientGameTable<gtOCTRegenMPRec> s_gtOCTRegenMP("OCTRegenMP", &g_gtOCTRegenMPDB);
-
-static ClientGameTable<gtRegenHPPerSptRec> s_gtRegenHPPerSpt("RegenHPPerSpt", &g_gtRegenHPPerSptDB);
-
-static ClientGameTable<gtRegenMPPerSptRec> s_gtRegenMPPerSpt("RegenMPPerSpt", &g_gtRegenMPPerSptDB);
-
-static ClientGameTable<gtOCTClassCombatRatingScalarRec> s_gtOCTClassCombatRatingScalar("OCTClassCombatRatingScalar", &g_gtOCTClassCombatRatingScalarDB);
-
-static ClientGameTableBase* s_gameTables[NUM_GAMETABLES] = { &s_gtBarberShopCostBase, &s_gtCombatRatings, &s_gtChanceToMeleeCrit, &s_gtChanceToMeleeCritBase, &s_gtChanceToSpellCrit, &s_gtChanceToSpellCritBase, &s_gtNPCManaCostScaler, &s_gtOCTRegenHP, &s_gtOCTRegenMP, &s_gtRegenHPPerSpt, &s_gtRegenMPPerSpt, &s_gtOCTClassCombatRatingScalar };
-
-ClientGameTableBase::ClientGameTableBase(const char* name) {
-    this->m_name = name;
-    this->m_info = nullptr;
+template <auto& TABLE>
+static float ValueOf(int32_t number) {
+    const auto* rec = TABLE.GetRecord(number);
+    STORM_ASSERT(rec);
+    return rec->m_data;
 }
 
-void ClientGameTableBase::Initialize() {
-    for (int32_t i = 0; i <= g_gameTablesDB.GetNumRecords(); i++) {
-        GameTablesRec* rec = g_gameTablesDB.GetRecordByIndex(i);
-
-        if (!SStrCmpI(this->m_name, rec->m_name, STORM_MAX_STR)) {
-            this->m_info = rec;
-
-            break;
-        }
-    }
-
-    STORM_ASSERT(m_info);
-}
+// In the order of GAME_TABLE.
+static GameTable s_gameTables[NUM_GAMETABLES] = {
+    { "BarberShopCostBase", &ValueOf<g_gtBarberShopCostBaseDB> },
+    { "CombatRatings", &ValueOf<g_gtCombatRatingsDB> },
+    { "ChanceToMeleeCrit", &ValueOf<g_gtChanceToMeleeCritDB> },
+    { "ChanceToMeleeCritBase", &ValueOf<g_gtChanceToMeleeCritBaseDB> },
+    { "ChanceToSpellCrit", &ValueOf<g_gtChanceToSpellCritDB> },
+    { "ChanceToSpellCritBase", &ValueOf<g_gtChanceToSpellCritBaseDB> },
+    { "NPCManaCostScaler", &ValueOf<g_gtNPCManaCostScalerDB> },
+    { "OCTRegenHP", &ValueOf<g_gtOCTRegenHPDB> },
+    { "OCTRegenMP", &ValueOf<g_gtOCTRegenMPDB> },
+    { "RegenHPPerSpt", &ValueOf<g_gtRegenHPPerSptDB> },
+    { "RegenMPPerSpt", &ValueOf<g_gtRegenMPPerSptDB> },
+    { "OCTClassCombatRatingScalar", &ValueOf<g_gtOCTClassCombatRatingScalarDB> },
+};
 
 void GameTablesInitialize() {
-    for (uint32_t i = 0; i < sizeof(s_gameTables) / sizeof(s_gameTables[0]); i++) {
-        s_gameTables[i]->Initialize();
+    for (GameTable& table : s_gameTables) {
+        table.size = nullptr;
+
+        for (const GameTablesRec& rec : g_gameTablesDB.Rows()) {
+            if (!SStrCmpI(table.name, rec.m_name, STORM_MAX_STR)) {
+                table.size = &rec;
+                break;
+            }
+        }
+
+        STORM_ASSERT(table.size);
     }
 }
 
 float GetGameTableValue(GAME_TABLE tableEnum, int32_t rowIndex, int32_t columnIndex) {
     STORM_ASSERT(tableEnum < NUM_GAMETABLES);
-    return s_gameTables[tableEnum]->EvaluateTable(rowIndex, columnIndex);
+    const GameTable& table = s_gameTables[tableEnum];
+    STORM_ASSERT(static_cast<uint32_t>(rowIndex) < static_cast<uint32_t>(table.size->m_numRows));
+    STORM_ASSERT(static_cast<uint32_t>(columnIndex) < static_cast<uint32_t>(table.size->m_numColumns));
+    return table.value(rowIndex + columnIndex * table.size->m_numRows);
 }

@@ -1,12 +1,9 @@
 #pragma once
 
-#include <cstddef>
 #include <cstdint>
-#include "engine/storm/storm.h"
+#include "engine/formats/tables/StockRows.h"
 
-class SFileImpl;
-
-// Inferred name: NPC item displays of a CreatureDisplayInfoExtra.dbc record.
+// NPC item displays of a CreatureDisplayInfoExtra.dbc record.
 constexpr int32_t NUM_CREATURE_DISPLAY_EXTRA_ITEMS = 11;
 
 class CreatureDisplayInfoExtraRec {
@@ -27,28 +24,20 @@ class CreatureDisplayInfoExtraRec {
     int32_t m_flags;
     const char* m_BakeName;
 
-    CreatureDisplayInfoExtraRec();
-    ~CreatureDisplayInfoExtraRec();
-    static const char* GetFilename();
-    bool Read(SFileImpl* file, const char* stringBuffer);
+    static constexpr const char* STOCK_FILE = "DBFilesClient\\CreatureDisplayInfoExtra.dbc";
 
-    static int32_t GetNumColumns() {
-        return 21;
-    }
-
-    static int32_t GetRowSize() {
-        return 84;
-    }
-
-    static bool NeedIDAssigned() {
-        return false;
-    }
-
-    int32_t GetID() const {
-        return this->m_ID;
-    }
-
-    void SetID(int32_t id) {
-        STORM_ASSERT(0);
+    static consteval auto StockColumns() {
+        return Formats::StockList(
+            Formats::Id(&CreatureDisplayInfoExtraRec::m_ID),
+            &CreatureDisplayInfoExtraRec::m_DisplayRaceID,
+            &CreatureDisplayInfoExtraRec::m_DisplaySexID,
+            &CreatureDisplayInfoExtraRec::m_SkinID,
+            &CreatureDisplayInfoExtraRec::m_FaceID,
+            &CreatureDisplayInfoExtraRec::m_HairStyleID,
+            &CreatureDisplayInfoExtraRec::m_HairColorID,
+            &CreatureDisplayInfoExtraRec::m_FacialHairID,
+            &CreatureDisplayInfoExtraRec::m_NPCItemDisplay,
+            &CreatureDisplayInfoExtraRec::m_flags,
+            &CreatureDisplayInfoExtraRec::m_BakeName);
     }
 };

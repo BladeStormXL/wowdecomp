@@ -1,51 +1,37 @@
+#include <array>
 #include <cstdint>
-#include <cstring>
-#include "engine/storm/stpl.h"
+#include <vector>
 #include "game/data/db/DBClient.h"
 
-static TSFixedArray<const ItemSubClassRec*> s_itemSubClassList[ITEM_CLASS::NUM_ITEM_CLASSES];
+// For each class of item, its subclasses by their number.
+static std::array<std::vector<const ItemSubClassRec*>, ITEM_CLASS::NUM_ITEM_CLASSES> s_itemSubClasses;
 
 const ItemSubClassRec* SDBItemSubclassGetSubClassRec(ITEM_CLASS classID, uint32_t subClassID) {
-    uint32_t classIndex = static_cast<uint32_t>(classID);
-    if (classIndex >= sizeof(s_itemSubClassList) / sizeof(s_itemSubClassList[0]) || subClassID >= s_itemSubClassList[classIndex].Count()) {
+    const uint32_t classIndex = static_cast<uint32_t>(classID);
+
+    if (classIndex >= s_itemSubClasses.size() || subClassID >= s_itemSubClasses[classIndex].size()) {
         return nullptr;
     }
 
-    return s_itemSubClassList[classIndex][subClassID];
+    return s_itemSubClasses[classIndex][subClassID];
 }
 
 void SDBItemSubclassInitialize() {
-    int32_t counts[sizeof(s_itemSubClassList) / sizeof(s_itemSubClassList[0])];
-    memset(counts, 0, sizeof(counts));
+    s_itemSubClasses = {};
 
-    for (int32_t i = 0; i < g_itemSubClassDB.GetNumRecords(); i++) {
-        const ItemSubClassRec* rec = g_itemSubClassDB.GetRecordByIndex(i);
+    for (const ItemSubClassRec& rec : g_itemSubClassDB.Rows()) {
+        const uint32_t classIndex = static_cast<uint32_t>(rec.m_classID);
 
-        if (static_cast<uint32_t>(rec->m_classID) >= sizeof(s_itemSubClassList) / sizeof(s_itemSubClassList[0]) || rec->m_subClassID < 0 || rec->m_subClassID == INT32_MAX) {
+        if (classIndex >= s_itemSubClasses.size() || rec.m_subClassID < 0 || rec.m_subClassID == INT32_MAX) {
             continue;
         }
 
-        STORM_ASSERT(rec->m_classID < ITEM_CLASS::NUM_ITEM_CLASSES);
+        std::vector<const ItemSubClassRec*>& subClasses = s_itemSubClasses[classIndex];
 
-        if (rec->m_classID >= 0 && counts[rec->m_classID] <= rec->m_subClassID) {
-            counts[rec->m_classID] = rec->m_subClassID + 1;
-        }
-    }
-
-    for (uint32_t i = 0; i < sizeof(s_itemSubClassList) / sizeof(s_itemSubClassList[0]); i++) {
-        s_itemSubClassList[i].SetCount(counts[i]);
-    }
-
-    for (int32_t i = 0; i < g_itemSubClassDB.GetNumRecords(); i++) {
-        const ItemSubClassRec* rec = g_itemSubClassDB.GetRecordByIndex(i);
-
-        if (static_cast<uint32_t>(rec->m_classID) >= sizeof(s_itemSubClassList) / sizeof(s_itemSubClassList[0]) || static_cast<uint32_t>(rec->m_subClassID) >= s_itemSubClassList[rec->m_classID].Count()) {
-            continue;
+        if (subClasses.size() <= static_cast<size_t>(rec.m_subClassID)) {
+            subClasses.resize(static_cast<size_t>(rec.m_subClassID) + 1);
         }
 
-        if (rec->m_classID >= 0) {
-            STORM_ASSERT(s_itemSubClassList[rec->m_classID].Count() > static_cast<uint32_t>(rec->m_subClassID));
-            s_itemSubClassList[rec->m_classID][rec->m_subClassID] = rec;
-        }
+        subClasses[static_cast<size_t>(rec.m_subClassID)] = &rec;
     }
 }

@@ -1,12 +1,9 @@
 #pragma once
 
-#include <cstddef>
 #include <cstdint>
-#include "engine/storm/storm.h"
+#include "engine/formats/tables/StockRows.h"
 
-class SFileImpl;
-
-// Inferred name: length of QuestFactionRewardRec::m_difficulty, indexed by the quest's reputation reward value.
+// Length of QuestFactionRewardRec::m_difficulty, indexed by the quest's reputation reward value.
 constexpr int32_t NUM_QUEST_FACTION_REWARD_DIFFICULTIES = 10;
 
 class QuestFactionRewardRec {
@@ -14,28 +11,11 @@ class QuestFactionRewardRec {
     int32_t m_id;
     int32_t m_difficulty [NUM_QUEST_FACTION_REWARD_DIFFICULTIES];
 
-    QuestFactionRewardRec();
-    ~QuestFactionRewardRec();
-    static const char* GetFilename();
-    bool Read(SFileImpl* file, const char* stringBuffer);
+    static constexpr const char* STOCK_FILE = "DBFilesClient\\QuestFactionReward.dbc";
 
-    static int32_t GetNumColumns() {
-        return 11;
-    }
-
-    static int32_t GetRowSize() {
-        return 44;
-    }
-
-    static bool NeedIDAssigned() {
-        return false;
-    }
-
-    int32_t GetID() const {
-        return this->m_id;
-    }
-
-    void SetID(int32_t id) {
-        STORM_ASSERT(0);
+    static consteval auto StockColumns() {
+        return Formats::StockList(
+            Formats::Id(&QuestFactionRewardRec::m_id),
+            &QuestFactionRewardRec::m_difficulty);
     }
 };

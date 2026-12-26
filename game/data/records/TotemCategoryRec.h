@@ -1,12 +1,9 @@
 #pragma once
 
-#include <cstddef>
 #include <cstdint>
-#include "engine/storm/storm.h"
+#include "engine/formats/tables/StockRows.h"
 
-class SFileImpl;
-
-// TotemCategory.dbc row IDs the client hardcodes; names inferred from the 3.3.5 row names.
+// TotemCategory.dbc row IDs the client names.
 enum TOTEM_CATEGORY_ID : int32_t {
     TOTEM_CATEGORY_EARTH_TOTEM = 2,
     TOTEM_CATEGORY_AIR_TOTEM = 3,
@@ -22,28 +19,13 @@ class TotemCategoryRec {
     int32_t m_totemCategoryType;
     int32_t m_totemCategoryMask;
 
-    TotemCategoryRec();
-    ~TotemCategoryRec();
-    static const char* GetFilename();
-    bool Read(SFileImpl* file, const char* stringBuffer);
+    static constexpr const char* STOCK_FILE = "DBFilesClient\\TotemCategory.dbc";
 
-    static int32_t GetNumColumns() {
-        return 20;
-    }
-
-    static int32_t GetRowSize() {
-        return 80;
-    }
-
-    static bool NeedIDAssigned() {
-        return false;
-    }
-
-    int32_t GetID() const {
-        return this->m_id;
-    }
-
-    void SetID(int32_t id) {
-        STORM_ASSERT(0);
+    static consteval auto StockColumns() {
+        return Formats::StockList(
+            Formats::Id(&TotemCategoryRec::m_id),
+            Formats::Localised(&TotemCategoryRec::m_name),
+            &TotemCategoryRec::m_totemCategoryType,
+            &TotemCategoryRec::m_totemCategoryMask);
     }
 };

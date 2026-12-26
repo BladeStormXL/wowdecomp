@@ -1700,7 +1700,7 @@ static int RunEngine() {
     BaseInitializeGlobal();
     EventInitialize(1, 0);
     OsTimeStartup(static_cast<OsTimeManager::TimingMethod>(0));
-    g_startup_StringsDB.Load(__FILE__, __LINE__);
+    g_startup_StringsDB.Load();
     ConsoleDeviceInitialize("RenderBench", 1, 1);
 
     if (!g_theGxDevicePtr) {
