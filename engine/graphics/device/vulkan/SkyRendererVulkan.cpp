@@ -16,6 +16,11 @@ uint32_t SkyRendererVulkan::FindSlot(CGxTex* texture) {
     return data ? data->slot : 0;
 }
 
+bool SkyRendererVulkan::HasPrograms() {
+    JOBS_ASSERT_SERIAL();
+    return this->m_sky.HasPrograms();
+}
+
 bool SkyRendererVulkan::Prepare(const SkyPicture& picture) {
     JOBS_ASSERT_SERIAL();
     WorldRendererVulkan& world = *this->m_device.m_world;

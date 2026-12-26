@@ -63,8 +63,9 @@ SkyRenderer* Renderer() {
     return g_theGxDevicePtr ? g_theGxDevicePtr->Sky() : nullptr;
 }
 
+/// For a player without the programs the settings of this sky mean nothing.
 bool IsWanted() {
-    return s_modernSky && s_modernSky->m_intValue && CMap::DrawsNewer() && Renderer();
+    return s_modernSky && s_modernSky->m_intValue && CMap::DrawsNewer() && Renderer() && Renderer()->HasPrograms();
 }
 
 ModernPrograms::SkySettings ReadSettings() {
@@ -268,6 +269,7 @@ void FillInputs(ViewSky& view) {
     PlaceGlow(light);
     light.dither = DITHER;
 
+
     const DayNight::SkyParts shown = DayNight::ShownInSky();
     light.stars = shown.stars ? DayNight::g_stars.Shown() : 0.0f;
     inputs.starModel = DayNight::g_stars.m_model != nullptr;
@@ -327,6 +329,10 @@ std::optional<CImVector> SkyDraw::PlainColour() {
     return colour;
 }
 
+bool SkyDraw::HasPlanets() {
+    return !IsWanted() || (s_planets->m_intValue && s_sky->m_intValue && !s_domeOnly->m_intValue);
+}
+
 bool SkyDraw::Open() {
     if (!IsWanted()) {
         return false;
@@ -335,12 +341,6 @@ bool SkyDraw::Open() {
     s_view = {};
     SkyPicture& picture = s_view.picture;
     picture.settings = ReadSettings();
-
-    // The picture was cleared to PlainColour.
-    if (!picture.settings.sky) {
-        return true;
-    }
-
     const CGxMatrixStack& toView = g_theGxDevicePtr->m_xforms[GxXform_View];
     picture.view.groundToView = Values(toView.m_mtx[toView.m_level]);
     picture.view.viewToClip = Values(g_theGxDevicePtr->m_projNative);

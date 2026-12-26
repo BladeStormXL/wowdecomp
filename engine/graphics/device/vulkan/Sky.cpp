@@ -55,6 +55,7 @@ void Sky::Destroy() {
     this->m_set = VK_NULL_HANDLE;
     this->m_patternSlot = this->m_repeatSampler = this->m_clampSampler = 0;
     this->m_made.clear();
+    this->m_domePrograms = { FoundPrograms::State::Later };
     this->m_cloudHeights.clear();
     this->m_drawn = {};
     this->m_submission = 0;
@@ -291,6 +292,14 @@ bool Sky::MakePattern() {
     Transition(uploads, this->m_pattern, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL, VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT, VK_ACCESS_2_SHADER_SAMPLED_READ_BIT);
     this->m_patternSlot = this->m_bindless->AddImage(this->m_pattern.view);
     return this->m_patternSlot != 0;
+}
+
+bool Sky::HasPrograms() {
+    if (this->m_context && this->m_programs && this->m_domePrograms.state == FoundPrograms::State::Later) {
+        this->m_domePrograms = FindPlayerPrograms(*this->m_programs, this->m_maker, Modern::SkyPrograms(Modern::SkyPart::Dome, false));
+    }
+
+    return this->m_domePrograms.state == FoundPrograms::State::Ready;
 }
 
 bool Sky::Prepare(const SkyPass& pass, const TargetFormats& targets) {

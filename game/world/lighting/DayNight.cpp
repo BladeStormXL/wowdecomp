@@ -3092,8 +3092,8 @@ void DayNight::DNGlare::Update(float deltaSec) {
 
     float target = (1.0f - skyboxWeight) * this->m_fadeTarget;
 
-    // The glare of a sun or of a moon the set hides fades out as it does behind a cloud.
-    if (const SkyParts shown = DayNight::ShownInSky(); !(this->m_planet == &DayNight::g_planets.m_sun ? shown.sun : shown.moons)) {
+    // The glare of a sun or of a moon that is not drawn fades out as it does behind a cloud.
+    if (const SkyParts shown = DayNight::ShownInSky(); !SkyDraw::HasPlanets() || !(this->m_planet == &DayNight::g_planets.m_sun ? shown.sun : shown.moons)) {
         target = 0.0f;
     }
 

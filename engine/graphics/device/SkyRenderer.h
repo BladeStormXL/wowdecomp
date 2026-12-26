@@ -44,6 +44,8 @@ struct SkyPicture {
  */
 class SkyRenderer {
     public:
+    /// Whether the player's files have the programs of a sky: those of the dome, which no sky does without. False until they are ready.
+    virtual bool HasPrograms() = 0;
     /**
      * Makes the steps of a view ready, before any of them is drawn. It asks for what is missing.
      *
