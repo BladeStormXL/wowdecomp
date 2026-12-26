@@ -58,7 +58,8 @@ struct ScreenFogUse {
 class ScreenFogRenderer {
     public:
     /**
-     * Asks for the programs and makes the pictures, with fewer slices than asked for where the video memory has no room.
+     * Asks for the programs and makes the pictures. Where the video memory has no room for those of graphicsComputeEffects the fog has all
+     * that goes with a lower level (ScreenFogLevel.h), until there is room.
      *
      * @return whether the grid is there for the readers of this view. It is all zeros where no body is in view
      */
@@ -73,7 +74,7 @@ class ScreenFogRenderer {
     virtual void Draw() = 0;
     /// That of the last Fill of this view.
     virtual ScreenFogGrid Grid() const = 0;
-    /// Gives the pictures back now.
+    /// Gives the pictures back now, and forgets what there was no room for.
     virtual void Leave() = 0;
     virtual ScreenFogUse Use() const = 0;
 

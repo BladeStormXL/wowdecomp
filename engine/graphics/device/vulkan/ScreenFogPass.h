@@ -6,6 +6,7 @@
 #include <memory>
 #include <optional>
 #include <vector>
+#include "engine/graphics/device/ScreenFogLevel.h"
 #include "engine/graphics/device/ScreenFogRenderer.h"
 #include "engine/graphics/device/vulkan/DitherPicture.h"
 #include "engine/graphics/device/vulkan/GroundPipelines.h"
@@ -41,7 +42,7 @@ class ScreenFogPass {
     void Destroy();
     /// Once a frame, after its draws.
     void Update(std::chrono::steady_clock::time_point now);
-    /// Gives the pictures back, once the submissions that read them have run.
+    /// Gives the pictures back, once the submissions that read them have run, and forgets what there was no room for.
     void Leave();
 
     /**
@@ -77,8 +78,6 @@ class ScreenFogPass {
     ScreenFogUse Use() const;
 
     private:
-    /// The steps of a frame that have a program, and the two records of the draw over the screen.
-    static constexpr uint32_t STEP_RECORDS = ModernPrograms::MAX_FOG_STEPS;
 
     struct Grid {
         Image image;
@@ -102,12 +101,19 @@ class ScreenFogPass {
     VkPipeline FindScreenPipeline(const TargetFormats& targets);
     /// @return false when one is missing. m_isRefused says whether it will stay so
     bool FindPipelines(const TargetFormats& targets);
+    /// Takes a lower level when there is no room for the pictures that are to be made, and a higher one when there is again and its programs
+    /// are there. Until they are the fog stays as it is.
+    void ChooseLevel(const TargetFormats& targets);
+    ScreenFogMemory Memory() const;
+    /// The pictures of these settings are there.
+    bool Holds(const ModernPrograms::FogSettings& settings) const;
+    /// The plan of the view of m_view with these settings.
+    void Plan(const ModernPrograms::FogSettings& settings, uint32_t sunMaps);
+    void GiveBack();
     bool MakePictures();
     bool MakePicture(Grid& grid, const ModernPrograms::PictureDescription& description);
-    /// There was no room for the pictures: the next Prepare asks for fewer slices.
-    void Lessen(const char* why);
-    /// Says once in the log how the search of Lessen ended.
-    void TellSlices();
+    /// Says in the log that there is less than what is asked for, and when that changes.
+    void TellLevel();
     void Clear(VkCommandBuffer commands);
     bool FillBlocks(const SceneOfPicture& scene, uint32_t viewDepth, uint32_t nearest);
     void Run(VkCommandBuffer commands, const ModernPrograms::FogGridStep& step, uint32_t record);
@@ -163,13 +169,9 @@ class ScreenFogPass {
     uint64_t m_filledIn = 0;
     uint32_t m_stepsRun = 0;
 
-    /// The most slices there was room for, and what was asked for then: another wish starts at the top again.
-    uint32_t m_mostSlices = UINT32_MAX;
-    /// Why there are fewer slices than asked for, null once the log says it.
-    const char* m_whyLess = nullptr;
-    ModernPrograms::FogSettings m_asked;
-    uint32_t m_askedWidth = 0;
-    uint32_t m_askedHeight = 0;
+    ScreenFogLevel m_level;
+    /// The level the log speaks of, none while it is the one that is asked for.
+    std::optional<uint32_t> m_toldLevel;
     bool m_isUsed = false;
     std::optional<std::chrono::steady_clock::time_point> m_lastUsed;
 };

@@ -52,6 +52,10 @@ bool HasGridFormat(VkPhysicalDevice device) {
         && vkGetPhysicalDeviceImageFormatProperties(device, GRID_FORMAT, VK_IMAGE_TYPE_3D, VK_IMAGE_TILING_OPTIMAL, GRID_USAGE, 0, &limits) == VK_SUCCESS;
 }
 
+ScreenFogLevel::Time Now() {
+    return std::chrono::steady_clock::now();
+}
+
 bool IsSame(const Modern::PictureDescription& a, const Modern::PictureDescription& b) {
     return a.picture == b.picture && a.width == b.width && a.height == b.height && a.depth == b.depth;
 }
@@ -112,8 +116,8 @@ void ScreenFogPass::Destroy() {
     this->m_keptState = {};
     this->m_isReady = false;
     this->m_preparedIn = this->m_filledIn = 0;
-    this->m_mostSlices = UINT32_MAX;
-    this->m_whyLess = nullptr;
+    this->m_level = {};
+    this->m_toldLevel.reset();
     this->m_isUsed = false;
     this->m_lastUsed.reset();
     this->m_programs.reset();
@@ -121,10 +125,16 @@ void ScreenFogPass::Destroy() {
 }
 
 void ScreenFogPass::Leave() {
-    if (!this->m_context) {
-        return;
+    if (this->m_context) {
+        this->GiveBack();
+        this->m_level.Forget();
+        this->m_toldLevel.reset();
+        this->m_isUsed = false;
+        this->m_lastUsed.reset();
     }
+}
 
+void ScreenFogPass::GiveBack() {
     for (Grid* const grid : { &this->m_grid, &this->m_kept[0], &this->m_kept[1] }) {
         if (grid->slot) {
             this->m_bindless->RemoveImage(grid->slot);
@@ -142,8 +152,6 @@ void ScreenFogPass::Leave() {
     this->m_isReady = false;
     this->m_keptState = {};
     this->m_isPending = false;
-    this->m_isUsed = false;
-    this->m_lastUsed.reset();
 }
 
 void ScreenFogPass::Update(std::chrono::steady_clock::time_point now) {
@@ -325,24 +333,86 @@ bool ScreenFogPass::FindPipelines(const TargetFormats& targets) {
     return isReady;
 }
 
-void ScreenFogPass::Lessen(const char* why) {
-    this->m_mostSlices = this->m_view.settings.graphicsComputeEffects - 1;
-    this->m_view.settings.graphicsComputeEffects = this->m_mostSlices;
-    this->m_whyLess = why;
+void ScreenFogPass::TellLevel() {
+    const std::optional<uint32_t> level = this->m_level.IsLess() ? std::optional(this->m_level.Level()) : std::nullopt;
 
-    if (!Modern::HasFog(this->m_view.settings)) {
-        this->TellSlices();
+    if (level == this->m_toldLevel) {
+        return;
+    }
+
+    this->m_toldLevel = level;
+    const uint32_t slices = Modern::FogSlices(this->m_level.Settings());
+
+    if (!level) {
+        CGxDevice::Log("Vulkan: the lit fog takes all of its %u slices again", slices);
+    } else if (slices) {
+        CGxDevice::Log("Vulkan: the lit fog takes %u slices, memory is short", slices);
+    } else {
+        CGxDevice::Log("Vulkan: no lit fog, memory is short");
     }
 }
 
-void ScreenFogPass::TellSlices() {
-    const char* const why = std::exchange(this->m_whyLess, nullptr);
+ScreenFogMemory ScreenFogPass::Memory() const {
+    const VideoMemoryUse use = this->m_context->VideoMemoryInUse();
+    ScreenFogMemory memory = { use.used, use.budget };
 
-    if (why && Modern::HasFog(this->m_view.settings)) {
-        CGxDevice::Log("Vulkan: the lit fog takes %u slices, %s", Modern::FogSlices(this->m_view.settings), why);
-    } else if (why) {
-        CGxDevice::Log("Vulkan: no lit fog, %s", why);
+    for (uint32_t i = 0; i < this->m_pictures; i++) {
+        memory.held += this->m_descriptions[i].bytes;
     }
+
+    return memory;
+}
+
+bool ScreenFogPass::Holds(const Modern::FogSettings& settings) const {
+    std::array<Modern::PictureDescription, Modern::FOG_PICTURES> wanted;
+    const Modern::Frame& frame = this->m_view.frame.frame;
+    const uint32_t count = Modern::DescribeFogPictures(settings, frame.width, frame.height, wanted);
+    return count && count == this->m_pictures && std::ranges::equal(std::span(wanted).first(count), std::span(this->m_descriptions).first(count), IsSame);
+}
+
+void ScreenFogPass::ChooseLevel(const TargetFormats& targets) {
+    const uint32_t level = this->m_level.Level();
+
+    if (Modern::HasFog(this->m_level.Settings()) && !this->Holds(this->m_level.Settings())) {
+        const uint32_t fitting = this->m_level.Fitting(this->Memory());
+
+        if (fitting < level) {
+            this->m_level.Take(fitting, Now());
+
+            if (!fitting) {
+                this->GiveBack();
+                this->TellLevel();
+            }
+        }
+
+        return;
+    }
+
+    if (!this->m_level.IsTime(Now())) {
+        return;
+    }
+
+    const uint32_t fitting = this->m_level.Fitting(this->Memory());
+
+    if (fitting > level) {
+        this->Plan(this->m_level.SettingsAt(fitting), this->m_view.sunMaps);
+
+        if (this->m_plan.drawn && !this->FindPipelines(targets) && this->m_isPending) {
+            return;
+        }
+    }
+
+    this->m_level.Take(fitting > level && this->m_plan.drawn && !this->m_isRefused ? fitting : level, Now());
+}
+
+void ScreenFogPass::Plan(const Modern::FogSettings& settings, uint32_t sunMaps) {
+    this->m_view.settings = settings;
+    Modern::FogInputs inputs;
+    inputs.bodies = this->m_bodies;
+    inputs.sunMaps = sunMaps;
+    inputs.lamps = this->m_view.lamps;
+    inputs.startAgain = this->m_view.startAgain;
+    this->m_plan = Modern::PlanFog(settings, this->m_view.frame, Modern::ViewOf(this->m_view.frame.frame.viewToClip), this->m_view.values, inputs, this->m_keptState);
 }
 
 bool ScreenFogPass::MakePicture(Grid& grid, const Modern::PictureDescription& description) {
@@ -360,36 +430,23 @@ bool ScreenFogPass::MakePicture(Grid& grid, const Modern::PictureDescription& de
 }
 
 bool ScreenFogPass::MakePictures() {
+    if (this->Holds(this->m_view.settings)) {
+        return true;
+    }
+
     std::array<Modern::PictureDescription, Modern::FOG_PICTURES> wanted;
     const Modern::Frame& frame = this->m_view.frame.frame;
     const uint32_t count = Modern::DescribeFogPictures(this->m_view.settings, frame.width, frame.height, wanted);
-
-    if (count && count == this->m_pictures && std::ranges::equal(std::span(wanted).first(count), std::span(this->m_descriptions).first(count), IsSame)) {
-        return true;
-    }
 
     // The sets are written again: not after a use of them in the submission being recorded.
     if (!count || this->m_filledIn == this->m_frames->Current()) {
         return false;
     }
 
-    this->Leave();
+    // The sides are under the 256 every card has.
+    static_assert(Modern::FogSettings().gridWidth <= 256 && Modern::FogSettings().gridHeight <= 256);
+    this->GiveBack();
     this->m_frames->Wait(this->m_frames->Current() - 1);
-    const VkPhysicalDeviceLimits& limits = this->m_context->m_properties.limits;
-    const uint64_t bytes = Modern::FogPictureBytes(this->m_view.settings, frame.width, frame.height);
-    // As much is left as the client wants free before it calls the memory short. A card that does not say what it has is asked.
-    const VideoMemoryUse use = this->m_context->VideoMemoryInUse();
-
-    if (wanted[0].width > limits.maxImageDimension3D || wanted[0].height > limits.maxImageDimension3D || wanted[0].depth > limits.maxImageDimension3D) {
-        this->Lessen("the card has no picture that large");
-        return false;
-    }
-
-    if (use.budget && use.used + bytes > use.budget / 10 * 9) {
-        this->Lessen("memory is short");
-        return false;
-    }
-
     bool isMade = true;
 
     for (uint32_t i = 0; i < count && isMade; i++) {
@@ -410,14 +467,15 @@ bool ScreenFogPass::MakePictures() {
     }
 
     if (!isMade) {
-        this->Leave();
-        this->Lessen("memory is short");
+        this->GiveBack();
+        this->m_level.Refuse(Now());
+        this->TellLevel();
         return false;
     }
 
     std::ranges::copy(wanted, this->m_descriptions.begin());
     this->m_pictures = count;
-    this->TellSlices();
+    this->TellLevel();
     this->Clear(this->m_frames->Uploads());
     return true;
 }
@@ -456,27 +514,15 @@ bool ScreenFogPass::Prepare(const ScreenFogView& view, const TargetFormats& targ
 
     const Modern::Frame& frame = view.frame.frame;
 
-    if (view.settings != this->m_asked || frame.width != this->m_askedWidth || frame.height != this->m_askedHeight) {
-        this->m_asked = view.settings;
-        this->m_askedWidth = frame.width;
-        this->m_askedHeight = frame.height;
-        this->m_mostSlices = UINT32_MAX;
-        this->m_whyLess = nullptr;
-    }
-
     this->m_view = view;
-    this->m_view.settings.graphicsComputeEffects = std::min(view.settings.graphicsComputeEffects, this->m_mostSlices);
     this->m_bodies.assign(view.bodies.begin(), view.bodies.end());
     // They are the caller's.
     this->m_view.bodies = {};
     this->m_view.frame.frame.fogs = {};
     this->m_view.frame.groupFogs = {};
-    Modern::FogInputs inputs;
-    inputs.bodies = this->m_bodies;
-    inputs.sunMaps = view.sunMaps;
-    inputs.lamps = view.lamps;
-    inputs.startAgain = view.startAgain;
-    this->m_plan = Modern::PlanFog(this->m_view.settings, this->m_view.frame, Modern::ViewOf(frame.viewToClip), view.values, inputs, this->m_keptState);
+    this->m_level.Ask(view.settings, frame.width, frame.height);
+    this->ChooseLevel(targets);
+    this->Plan(this->m_level.Settings(), view.sunMaps);
 
     if (!this->m_plan.drawn) {
         return false;
@@ -490,8 +536,8 @@ bool ScreenFogPass::Prepare(const ScreenFogView& view, const TargetFormats& targ
 
     // New pictures hold nothing that the plan could mix with.
     if (this->m_plan.blends && !this->m_keptState.holds) {
-        inputs.startAgain = true;
-        this->m_plan = Modern::PlanFog(this->m_view.settings, this->m_view.frame, Modern::ViewOf(frame.viewToClip), view.values, inputs, {});
+        this->m_view.startAgain = true;
+        this->Plan(this->m_view.settings, view.sunMaps);
     }
 
     if (!this->m_records.handle) {
@@ -630,9 +676,15 @@ bool ScreenFogPass::Fill(VkCommandBuffer commands, const SceneOfPicture* scene, 
         return false;
     }
 
-    // Those that ask for the maps of the sun read its block, which has none when there was no room for them.
-    const bool wantsSun = std::ranges::any_of(std::span(this->m_plan.steps).first(this->m_plan.stepCount), [](const Modern::FogGridStep& step) { return (step.reads & Modern::FOG_READS_SUN_MAPS) != 0; });
-    const bool canFill = this->m_plan.bodyCount && scene && scene->lamps && scene->lampCells && (!wantsSun || scene->quality.shadows) && this->FillBlocks(*scene, viewDepth, nearest);
+    bool hasPrograms = true;
+
+    // The maps of the sun are made after Prepare. Where there was no room for them the bodies are lit all through, by other programs.
+    if (scene && !scene->ways.shadowMaps && std::ranges::any_of(std::span(this->m_plan.steps).first(this->m_plan.stepCount), [](const Modern::FogGridStep& step) { return (step.reads & Modern::FOG_READS_SUN_MAPS) != 0; })) {
+        this->Plan(this->m_view.settings, 0);
+        hasPrograms = this->FindPipelines(this->m_screenTargets);
+    }
+
+    const bool canFill = hasPrograms && this->m_plan.bodyCount && scene && scene->lamps && scene->lampCells && this->FillBlocks(*scene, viewDepth, nearest);
 
     if (!canFill) {
         this->m_keptState = {};
