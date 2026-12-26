@@ -3,6 +3,7 @@
 #include <bitset>
 #include <cmath>
 #include <cstring>
+#include <span>
 #include <type_traits>
 #include "game/world/buildings/BuildingChunks.h"
 
@@ -53,7 +54,7 @@ template <class T>
 T Load(Bytes bytes, size_t offset) {
     static_assert(std::is_trivially_copyable_v<T>);
     T value;
-    memcpy(static_cast<void*>(&value), bytes.data() + offset, sizeof(T));
+    memcpy(std::as_writable_bytes(std::span(&value, 1)).data(), bytes.data() + offset, sizeof(T));
     return value;
 }
 
@@ -64,7 +65,7 @@ void Append(std::vector<T>& list, Bytes bytes) {
     list.resize(before + count);
 
     if (count) {
-        memcpy(static_cast<void*>(list.data() + before), bytes.data(), count * sizeof(T));
+        memcpy(std::as_writable_bytes(std::span(list).subspan(before)).data(), bytes.data(), count * sizeof(T));
     }
 }
 
