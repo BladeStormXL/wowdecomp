@@ -1,5 +1,7 @@
 #include <algorithm>
+#include <iterator>
 #include <unordered_map>
+#include <unordered_set>
 #include <vector>
 #include "engine/models/data/ModelReadParts.h"
 
@@ -30,6 +32,10 @@ class Joiner {
     void JoinAttachments();
     void JoinLateKeys();
     void JoinKeysFiles();
+    /// What tells a sequence from the others: its animation and its variation.
+    static uint32_t NameOf(uint16_t id, uint16_t variation) {
+        return static_cast<uint32_t>(id) << 16 | variation;
+    }
     template <class T>
     bool JoinTrack(const ModelTrack<T>& own, const ModelTrack<T>& parent, ModelTrack<T>& out);
 
@@ -58,7 +64,7 @@ class Joiner {
 
 void Joiner::Choose() {
     std::unordered_map<uint32_t, uint16_t> own;
-    const auto nameOf = [](const ModelSequence& sequence) { return static_cast<uint32_t>(sequence.id) << 16 | sequence.variation; };
+    const auto nameOf = [](const ModelSequence& sequence) { return NameOf(sequence.id, sequence.variation); };
 
     for (size_t i = 0; i < this->OwnCount(); i++) {
         own.emplace(nameOf(m_own.sequences[i]), static_cast<uint16_t>(i));
@@ -204,6 +210,9 @@ void Joiner::JoinLookup() {
  * Gives a track the lists of the sequences of the parent after its own. A track that follows a loop has one list for every
  * sequence: when either of the two does, the one of the skeleton stays as it is.
  *
+ * A track has one interpolation: the keys of the parent are played with that of the skeleton when it has keys itself. The keys that
+ * come later go to one bone alone: of several with one name, the last. The files of the game have no such pair, and no such bones.
+ *
  * @return    whether the track has lists of the parent
  */
 template <class T>
@@ -284,18 +293,24 @@ void Joiner::JoinBones() {
 
 void Joiner::JoinAttachments() {
     const std::span<ModelAttachment> attachments = m_arena.Make<ModelAttachment>(m_own.attachments.size());
-    std::vector<bool> taken(m_parent.attachments.size());
+    const size_t count = m_parent.attachments.size();
+    // Several may have one id: the first goes with the first. By id the first that is left, and after each the next with its id.
+    std::unordered_map<uint32_t, size_t> firsts;
+    std::vector<size_t> nexts(count, count);
+
+    for (size_t i = count; i-- > 0;) {
+        size_t& first = firsts.try_emplace(m_parent.attachments[i].id, count).first->second;
+        nexts[i] = first;
+        first = i;
+    }
 
     for (size_t i = 0; i < attachments.size(); i++) {
         attachments[i] = m_own.attachments[i];
 
-        // Several may have one id: the first goes with the first.
-        for (size_t from = 0; from < taken.size(); from++) {
-            if (!taken[from] && m_parent.attachments[from].id == attachments[i].id) {
-                taken[from] = true;
-                this->JoinTrack(m_own.attachments[i].visible, m_parent.attachments[from].visible, attachments[i].visible);
-                break;
-            }
+        if (const auto found = firsts.find(attachments[i].id); found != firsts.end() && found->second < count) {
+            const size_t from = found->second;
+            found->second = nexts[from];
+            this->JoinTrack(m_own.attachments[i].visible, m_parent.attachments[from].visible, attachments[i].visible);
         }
     }
 
@@ -339,16 +354,16 @@ void Joiner::JoinKeysFiles() {
         return;
     }
 
-    std::vector<SkeletonData::KeysFile> files(m_own.keysFiles.begin(), m_own.keysFiles.end());
+    std::unordered_set<uint32_t> added;
 
-    for (const uint16_t added : m_added) {
-        const ModelSequence& sequence = m_parent.sequences[added];
-        const auto file = std::ranges::find_if(m_parent.keysFiles, [&](const SkeletonData::KeysFile& one) { return one.id == sequence.id && one.variation == sequence.variation; });
-
-        if (file != m_parent.keysFiles.end()) {
-            files.push_back(*file);
-        }
+    for (const uint16_t one : m_added) {
+        added.insert(NameOf(m_parent.sequences[one].id, m_parent.sequences[one].variation));
     }
+
+    // The keys of a sequence the parent alone has are in its file: one the skeleton names for it is for no sequence of its own.
+    std::vector<SkeletonData::KeysFile> files;
+    std::ranges::copy_if(m_own.keysFiles, std::back_inserter(files), [&](const SkeletonData::KeysFile& one) { return !added.contains(NameOf(one.id, one.variation)); });
+    std::ranges::copy_if(m_parent.keysFiles, std::back_inserter(files), [&](const SkeletonData::KeysFile& one) { return added.contains(NameOf(one.id, one.variation)); });
 
     m_out.keysFiles = m_arena.Copy<SkeletonData::KeysFile>(std::as_bytes(std::span(files)), files.size());
 }
