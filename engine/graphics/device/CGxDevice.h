@@ -41,6 +41,7 @@ class ModelRenderer;
 class FileParticleRenderer;
 class GroundRenderer;
 class ScreenPassRenderer;
+class ScreenFogRenderer;
 class SkyRenderer;
 class WorldRenderer;
 
@@ -284,6 +285,8 @@ class CGxDevice {
     virtual BuildingRenderer* Buildings();
     /// What draws the passes over the screen that these programs read (ScreenPassRenderer.h), as World.
     virtual ScreenPassRenderer* ScreenPasses();
+    /// What draws the lit fog with the programs of the player's files (ScreenFogRenderer.h), as World.
+    virtual ScreenFogRenderer* ScreenFog();
     /// What draws the newer models with the programs of the player's files (ModelRenderer.h), as World.
     virtual ModelRenderer* Models();
     /// What draws the particles of the newer models with the programs of the player's files (FileParticleRenderer.h), as World.

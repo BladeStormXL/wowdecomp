@@ -18,6 +18,7 @@
 #include "engine/event/Event.h"
 #include "engine/ui/script/FrameScript.h"
 #include "engine/graphics/device/BuildingRenderer.h"
+#include "engine/graphics/device/ScreenFogRenderer.h"
 #include "engine/graphics/device/ScreenPassRenderer.h"
 #include "engine/graphics/device/ModelRenderer.h"
 #include "engine/models/M2Model.h"
@@ -456,6 +457,8 @@ static UnreadyDraws s_unready;
 static BuildingCounts s_buildings;
 /** What the passes over the screen took and drew, in the last frame. */
 static ScreenPassUse s_passes;
+/** What the lit fog took and drew, in the last frame. */
+static ScreenFogUse s_fog;
 
 /// The newer models of the last frame: the draws of its three passes, and when the count of those that wait last changed.
 static ModelFilePrograms::Counts s_models;
@@ -654,6 +657,10 @@ static void WriteResults(const Scene& scene) {
 
     if (s_passes.bytes) {
         printf("; passes over the screen: %u draws of the occlusion, %u of the mask, %u lamps, %.1f MB", s_passes.occlusionDraws, s_passes.maskDraws, s_passes.lamps, static_cast<double>(s_passes.bytes) / (1024.0 * 1024.0));
+    }
+
+    if (s_fog.bytes) {
+        printf("; lit fog: %u slices, %u bodies, %u steps, %.1f MB", s_fog.slices, s_fog.bodies, s_fog.steps, static_cast<double>(s_fog.bytes) / (1024.0 * 1024.0));
     }
 
     putchar('\n');
@@ -958,7 +965,7 @@ static bool WaitsForDraws() {
     // The models whose programs are on their way are drawn as before meanwhile: the picture waits for them, but not for ever.
     constexpr double MODELS_SEC = 30.0;
     const bool models = s_modelsLate && ClockRealSeconds() - s_modelsSince < MODELS_SEC;
-    return models || (!s_options.unready && (s_unready.plainer || s_unready.leftOut || ground || s_passes.waiting || s_buildings.loading));
+    return models || (!s_options.unready && (s_unready.plainer || s_unready.leftOut || ground || s_passes.waiting || s_fog.waiting || s_buildings.loading));
 }
 
 /** Puts the camera where the path of -move has it on this frame. */
@@ -1358,6 +1365,7 @@ void __wrap__Z14GxScenePresentv() {
     s_unready = g_theGxDevicePtr->World() ? g_theGxDevicePtr->World()->Unready() : UnreadyDraws();
     s_buildings = s_options.playersBuildings && g_theGxDevicePtr->Buildings() ? g_theGxDevicePtr->Buildings()->Counts() : BuildingCounts();
     s_passes = g_theGxDevicePtr->ScreenPasses() ? g_theGxDevicePtr->ScreenPasses()->Use() : ScreenPassUse();
+    s_fog = g_theGxDevicePtr->ScreenFog() ? g_theGxDevicePtr->ScreenFog()->Use() : ScreenFogUse();
     s_models = ModelFilePrograms::FrameCounts();
     s_particles = ModelFileParticles::FrameCounts();
 

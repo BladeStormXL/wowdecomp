@@ -7,6 +7,7 @@
 #include <optional>
 #include <vector>
 #include "engine/graphics/device/SkyRenderer.h"
+#include "engine/graphics/device/vulkan/DitherPicture.h"
 #include "engine/graphics/device/vulkan/GroundPipelines.h"
 #include "engine/graphics/device/vulkan/PlayerPrograms.h"
 
@@ -85,7 +86,6 @@ class Sky {
     VkPipeline FindPipeline(const ModernPrograms::SkyStep& step, const TargetFormats& targets);
     bool MakeMeshes(const SkyMeshes& meshes);
     bool MakeRecords();
-    bool MakePattern();
     bool FillStep(const SkyPass& pass, const ModernPrograms::SkyStep& step, const ModernPrograms::SkySlots& slots, const ModernPrograms::SkyBlocks& blocks, std::span<std::byte> pixelRecord, std::span<std::byte> vertexRecord, Drawn& drawn);
     void WaitOnce();
 
@@ -113,8 +113,7 @@ class Sky {
     Buffer m_records;
     VkDescriptorPool m_pool = VK_NULL_HANDLE;
     VkDescriptorSet m_set = VK_NULL_HANDLE;
-    Image m_pattern;
-    uint32_t m_patternSlot = 0;
+    DitherPicture m_pattern;
     uint32_t m_repeatSampler = 0;
     uint32_t m_clampSampler = 0;
 

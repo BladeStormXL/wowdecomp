@@ -80,6 +80,7 @@
 #include "game/world/terrain/CMapChunk.h"
 #include "game/world/liquid/MapChunkLiquid.h"
 #include "game/world/map/MapEntity.h"
+#include "game/world/lighting/MapFogs.h"
 #include "game/world/lighting/MapLight.h"
 #include "game/world/map/MapLoad.h"
 #include "game/world/terrain/MapLowDetail.h"
@@ -673,6 +674,7 @@ void CMap::LoadWdt() {
 
     CMap::s_map = *map;
     CMap::s_drawsNewer = CMap::s_map.filesByNumber || CWorldParam::cvar_modernStockMaps->m_intValue != 0;
+    MapFogs::Load(CMap::mapPath, CMap::mapName);
 
     if (CMap::s_map.flags & TerrainMap::F_GLOBAL_BUILDING) {
         PlaceGlobalBuilding(CMap::s_map);

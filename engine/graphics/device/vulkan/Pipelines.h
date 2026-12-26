@@ -105,6 +105,14 @@ constexpr bool LacksMemory(VkResult result) {
     return result == VK_ERROR_OUT_OF_HOST_MEMORY || result == VK_ERROR_OUT_OF_DEVICE_MEMORY;
 }
 
+/** What a compute pipeline is made with beside its program. */
+struct ComputeOptions {
+    /// Null: that of all the pipelines (Bindless::Layout).
+    VkPipelineLayout layout = VK_NULL_HANDLE;
+
+    bool operator==(const ComputeOptions&) const = default;
+};
+
 /// What a pipeline can be linked from, each made alone (Features::pipelineParts).
 enum class PipelinePart {
     /// The vertex layout and the class of the topology.
@@ -198,9 +206,10 @@ class Pipelines {
     /// Get has no pipeline to make for this description.
     bool Has(const PipelineDesc& desc) const;
 
-    VkPipeline GetCompute(const Program* program);
+    /// @param options  always the same for a program
+    VkPipeline GetCompute(const Program* program, const ComputeOptions& options = {});
     /// As Make and Add, for a compute program.
-    Made MakeCompute(const Program* program) const;
+    Made MakeCompute(const Program* program, const ComputeOptions& options = {}) const;
     void AddCompute(const Program* program, const Made& made);
 
     /// Whether a description may take VK_BLEND_FACTOR_SRC1_COLOR and those like it.

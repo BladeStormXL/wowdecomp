@@ -5,6 +5,7 @@
 #include <functional>
 #include <iterator>
 #include "engine/graphics/device/BuildingFormulas.h"
+#include "engine/graphics/device/modern-programs/ScreenFog.h"
 #include "engine/graphics/device/world-programs/GroundRecords.h"
 
 namespace GxVk {
@@ -835,7 +836,9 @@ bool Buildings::WriteLamps() {
     }
 
     for (size_t i = 0; i < this->m_lamps.size(); i++) {
-        Modern::FillBuildingLamp(this->m_frame, this->m_lamps[i], Bytes(toLamps, static_cast<uint32_t>(i * Modern::BUILDING_LAMP_BYTES), Modern::BUILDING_LAMP_BYTES));
+        const std::span<std::byte> to = Bytes(toLamps, static_cast<uint32_t>(i * Modern::BUILDING_LAMP_BYTES), Modern::BUILDING_LAMP_BYTES);
+        // The grid of the fog takes its lamps from the same list.
+        this->m_quality.fogGrid ? Modern::FillFogLamp(this->m_frame, this->m_lamps[i], to) : Modern::FillBuildingLamp(this->m_frame, this->m_lamps[i], to);
     }
 
     std::ranges::copy(std::as_bytes(std::span(this->m_cells).subspan(static_cast<size_t>(first) * SLICE_WORDS, static_cast<size_t>(last - first) * SLICE_WORDS)), std::as_writable_bytes(toCells).begin());

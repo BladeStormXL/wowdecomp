@@ -43,6 +43,9 @@ struct Features {
     bool sharedScreen = false;
     /// A program may index the images by a number that is the same for a whole draw, without saying that it is not.
     bool dynamicImageIndexing = false;
+    /// A program may read and write a storage image without naming its format: shaderStorageImageReadWithoutFormat and
+    /// shaderStorageImageWriteWithoutFormat.
+    bool storageWithoutFormat = false;
 };
 
 /**

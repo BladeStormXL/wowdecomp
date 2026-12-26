@@ -18,6 +18,7 @@ class ModelRendererVulkan;
 class FileParticleRendererVulkan;
 class GroundRendererVulkan;
 class ScreenPassRendererVulkan;
+class ScreenFogRendererVulkan;
 class SkyRendererVulkan;
 class WorldRendererVulkan;
 
@@ -469,6 +470,7 @@ class CGxDeviceVulkan : public CGxDevice {
     GroundRenderer* Ground() override;
     BuildingRenderer* Buildings() override;
     ScreenPassRenderer* ScreenPasses() override;
+    ScreenFogRenderer* ScreenFog() override;
     ModelRenderer* Models() override;
     FileParticleRenderer* FileParticles() override;
     SkyRenderer* Sky() override;
@@ -515,6 +517,7 @@ class CGxDeviceVulkan : public CGxDevice {
     std::unique_ptr<GroundRendererVulkan> m_ground;
     std::unique_ptr<BuildingRendererVulkan> m_buildings;
     std::unique_ptr<ScreenPassRendererVulkan> m_screenPasses;
+    std::unique_ptr<ScreenFogRendererVulkan> m_screenFog;
     std::unique_ptr<ModelRendererVulkan> m_models;
     std::unique_ptr<FileParticleRendererVulkan> m_fileParticles;
     std::unique_ptr<SkyRendererVulkan> m_sky;

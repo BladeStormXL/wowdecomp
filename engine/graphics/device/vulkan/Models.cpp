@@ -289,8 +289,12 @@ void Models::SetQuality(const Modern::BuildingQuality& ofBuildings, const Modern
         quality.occlusion = false;
     }
 
+    // The grid of the fog chooses no program: its switch is in the blocks.
+    Modern::ModelQuality before = this->m_quality;
+    before.fogGrid = quality.fogGrid;
+
     // The programs of a kind are others.
-    if (quality != this->m_quality || ways != this->m_ways) {
+    if (quality != before || ways != this->m_ways) {
         this->m_choices.clear();
     }
 
@@ -632,8 +636,11 @@ bool Models::WriteItem(const ModelPass& pass, const ModelItem& item, const Choic
     }
 
     const std::span<std::byte> surface = this->Allocate(Modern::ModelSurfaceBytes(copies.size()), pixel.surface);
+    // What fades is drawn once the fog lies over the screen, and has to read the grid by itself as what writes no depth does.
+    Modern::ModelMaterial ofSurface = material;
+    ofSurface.writesDepth &= item.cover != ModelCover::Faded && state.drawnShare >= 1.0f;
 
-    if (surface.empty() || !Modern::FillModelSurface(this->m_frame, material, state, this->Quality(), copies, surface)) {
+    if (surface.empty() || !Modern::FillModelSurface(this->m_frame, ofSurface, state, this->Quality(), copies, surface)) {
         return false;
     }
 

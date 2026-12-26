@@ -126,6 +126,10 @@ ScreenPassRenderer* CGxDevice::ScreenPasses() {
     return nullptr;
 }
 
+ScreenFogRenderer* CGxDevice::ScreenFog() {
+    return nullptr;
+}
+
 ModelRenderer* CGxDevice::Models() {
     return nullptr;
 }

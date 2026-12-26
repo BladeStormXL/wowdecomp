@@ -31,7 +31,8 @@ class GroundPipelines {
      *         always when the driver refused it
      */
     VkPipeline Get(const PipelineDesc& desc, bool* refused = nullptr, bool ahead = false);
-    VkPipeline GetCompute(const Program* program);
+    /// @param refused  set when there will be none, as for Get; the log says so all the same
+    VkPipeline GetCompute(const Program* program, const ComputeOptions& options = {}, bool* refused = nullptr);
     /**
      * The program of a SPIR-V module of others, entry point "main", made by the same thread: these are large, and the driver takes
      * milliseconds to read one. On the main thread. It never waits.
@@ -49,6 +50,7 @@ class GroundPipelines {
         /// Without programs for a compute pipeline.
         PipelineDesc desc;
         const Program* compute = nullptr;
+        ComputeOptions options;
         /// Not empty for a program alone, which is `program` once it is made.
         std::span<const uint32_t> spirv;
         const Program* program = nullptr;
