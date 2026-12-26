@@ -573,7 +573,8 @@ class CM2Model {
     /// Whether the game shows the part a batch of GetDrawnBatches draws.
     bool IsBatchShown(const ModelBatch& batch) const;
     /**
-     * The opacity of a batch: that of the model, of its colour and of its first texture, unless that one fades into the others.
+     * The opacity of a batch: that of the model, of its colour and of its first texture, unless that one fades into the others. The last is
+     * so in the file, for the models of the world as for those of a sky and whoever's programs draw them: no setting changes it.
      *
      * @param batch  one of GetDrawnBatches
      */

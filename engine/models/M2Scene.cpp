@@ -1609,8 +1609,8 @@ void CM2Scene::MakeModelElements(CM2Model* model, M2ElementWriter& writer) {
         const bool depthCopy = (filePrograms ? fadesByFile : depthSort) && !projected && transparent >= 1 && !(material.flags & ModelFileMaterial::F_NO_DEPTH_WRITE);
 
         // A model that fades stays in one piece among what is blended: its glows come after its body, wherever their centres are and
-        // whatever their priorities, as when the model is whole.
-        if ((depthCopy && fadesByFile) || (filePrograms && transparent >= 1 && model->m_effectiveAlpha < CM2Model::WHOLE_ALPHA)) {
+        // whatever their priorities, as when the model is whole. In a sky the batches keep the order they have when it is whole.
+        if ((depthCopy && fadesByFile) || (filePrograms && !ofSky && transparent >= 1 && model->m_effectiveAlpha < CM2Model::WHOLE_ALPHA)) {
             element->m_sortDepth = model->m_scaleSq;
         }
 
