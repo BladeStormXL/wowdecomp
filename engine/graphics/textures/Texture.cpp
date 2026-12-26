@@ -470,10 +470,19 @@ const char* TextureGetFilename(HTEXTURE texture) {
     return textureptr->filename;
 }
 
-int32_t TextureIsLoaded(HTEXTURE texture) {
-    CTexture* textureptr = reinterpret_cast<CTexture*>(texture);
+/** The texture a handle stands for: the handle is its address. */
+static const CTexture* TextureOf(HTEXTURE texture) {
+    return reinterpret_cast<const CTexture*>(texture);
+}
 
-    return textureptr && !textureptr->asyncObject;
+int32_t TextureIsLoaded(HTEXTURE texture) {
+    const CTexture* object = TextureOf(texture);
+    return object && !object->asyncObject;
+}
+
+bool TextureIsUnreadable(HTEXTURE texture) {
+    const CTexture* object = TextureOf(texture);
+    return object && (object->flags & CTexture::FLAGS::IS_UNREADABLE);
 }
 
 void TextureSetTextureSubstitutions(const char* from, const char* to) {
@@ -1902,13 +1911,19 @@ int32_t PumpBlpTextureAsync(CTexture* texture, void* textureBuffer, uint32_t byt
     return 1;
 }
 
+/** Makes a texture whose file cannot be read one of the default colour. */
+static void FillInUnreadable(CTexture* texture) {
+    FillInSolidTexture(s_defaultColor, texture);
+    texture->flags |= CTexture::FLAGS::IS_UNREADABLE;
+}
+
 void AsyncTextureSuccessCallback(CTexture* texture) {
     if (!PumpBlpTextureAsync(texture, texture->asyncObject->buffer, texture->asyncObject->size)) {
         if (!texture->status.IsEmpty()) {
             SysMsgAdd(&texture->status);
         }
 
-        FillInSolidTexture(s_defaultColor, texture);
+        FillInUnreadable(texture);
     }
 
     SFileCloseFile(texture->asyncObject->file);
@@ -2284,7 +2299,7 @@ CTexture* CreateBlpSync(const char* fileName, char* extension, uint32_t flags, C
     uint32_t size = SFileGetFileSize(file, nullptr);
 
     if (!TextureFileSizeIsValid(fileName, size)) {
-        FillInSolidTexture(s_defaultColor, texture);
+        FillInUnreadable(texture);
         SFileCloseFile(file);
         return texture;
     }
@@ -2297,7 +2312,7 @@ CTexture* CreateBlpSync(const char* fileName, char* extension, uint32_t flags, C
     }
 
     if (!PumpBlpTextureAsync(texture, data, bytesRead)) {
-        FillInSolidTexture(s_defaultColor, texture);
+        FillInUnreadable(texture);
     }
 
     SFileCloseFile(file);
@@ -2331,7 +2346,7 @@ CTexture* CreateBlpAsync(char* extension, const char* fileName, uint32_t flags, 
     if (!TextureFileSizeIsValid(fileName, size)) {
         // As a file found bad once it is read.
         CTexture* texture = new ("HTEXTURE", SLOG_OBJECT) CTexture;
-        FillInSolidTexture(s_defaultColor, texture);
+        FillInUnreadable(texture);
         SFileCloseFile(file);
         return texture;
     }

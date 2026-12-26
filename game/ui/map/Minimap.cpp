@@ -4,7 +4,10 @@
 #include "game/ui/map/MinimapFrame.h"
 #include "engine/graphics/device/CGxDevice.h"
 #include "engine/graphics/textures/Texture.h"
-#include "game/entities/players/Player_C.h"
+#include "game/entities/objects/WGUID.h"
+#include "game/entities/players/Player.h"
+#include "game/entities/players/PlayerState.h"
+#include "game/entities/players/PlayerTravel.h"
 #include <new>
 #include <typeinfo>
 #include "engine/base/Coordinate.h"
@@ -299,7 +302,7 @@ static void SetupMapObjMatrices(CMapEntity* entity) {
     s_mapObjMatrix.RotateAroundZ(s_mapObjRotation * DEG_TO_RAD);
 }
 
-static void SetMemberData(WOWGUID guid, MEMBERINFO* member, CGPlayer_C* player, uint32_t index, bool raid) {
+static void SetMemberData(WOWGUID guid, MEMBERINFO* member, Player player, uint32_t index, bool raid) {
     float dx = s_playerPosition.x;
     float dy = s_playerPosition.y;
     C3Vector position(0.0f, 0.0f, 0.0f);
@@ -357,7 +360,7 @@ static void SetMemberData(WOWGUID guid, MEMBERINFO* member, CGPlayer_C* player, 
             continentId = area->m_ContinentID;
         }
 
-        if (continentId != CGPlayer_C::GetNewContinentID() || !(state->m_flags & CGPartyMemberState::MEMBER_FLAG_CONNECTED) || (state->m_flags & CGPartyMemberState::MEMBER_FLAG_UNKNOWN_5)) {
+        if (continentId != Players::GetNewContinentID() || !(state->m_flags & CGPartyMemberState::MEMBER_FLAG_CONNECTED) || (state->m_flags & CGPartyMemberState::MEMBER_FLAG_UNKNOWN_5)) {
             member->m_offMap = 0;
             member->m_onMap = 0;
             return;
@@ -419,7 +422,7 @@ static void SetMemberData(WOWGUID guid, MEMBERINFO* member, CGPlayer_C* player, 
 }
 
 void MinimapGetPartyMembers(MEMBERINFO* members) {
-    CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
+    Player player = ClntObjMgrGetActivePlayerObj();
 
     if (!player) {
         return;
@@ -438,7 +441,7 @@ void MinimapGetPartyMembers(MEMBERINFO* members) {
 }
 
 void MinimapGetRaidMembers(MEMBERINFO* members) {
-    CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
+    Player player = ClntObjMgrGetActivePlayerObj();
 
     if (!player) {
         return;

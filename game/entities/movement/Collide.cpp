@@ -25,7 +25,8 @@
 #include "game/entities/movement/SplineMove.h"
 #include "game/entities/game-objects/GameObjects.h"
 #include "game/entities/movement/Movement_C.h"
-#include "game/entities/players/Player_C.h"
+#include "game/entities/objects/WGUID.h"
+#include "game/entities/players/Player.h"
 #include <cstdint>
 #include <windows.h>
 #include "engine/math/C3Vector.h"
@@ -1139,7 +1140,7 @@ uint32_t CMovement_C::GetFacetQueryFlags() const {
 
     Unit unit = this->m_unit;
 
-    if ((unit->m_obj->m_type & TYPE_PLAYER) && (static_cast<CGPlayer_C*>(unit.Object())->m_player->playerFlags & PLAYER_FLAGS::PLAYER_FLAG_GHOST)) {
+    if ((unit->m_obj->m_type & TYPE_PLAYER) && (Player::From(unit).PlayerData().playerFlags & PLAYER_FLAGS::PLAYER_FLAG_GHOST)) {
         flags |= WORLD_QUERY_IGNORE_DOORS;
     }
 
@@ -1751,7 +1752,7 @@ void CMovement_C::PassengerMove(uint32_t time, uint32_t elapsed, float distance,
     uint32_t flags = Units::IsClientControlled(this->m_unit) ? (WORLD_QUERY_M2_COLLISION | WORLD_QUERY_WMO_COLLISION | WORLD_QUERY_TERRAIN) : (WORLD_QUERY_M2_COLLISION | WORLD_QUERY_WMO_COLLISION | WORLD_QUERY_TERRAIN | WORLD_QUERY_UNKNOWN_0x2000);
     Unit unit = this->m_unit;
 
-    if ((unit->m_obj->m_type & TYPE_PLAYER) && (static_cast<CGPlayer_C*>(unit.Object())->m_player->playerFlags & PLAYER_FLAGS::PLAYER_FLAG_GHOST)) {
+    if ((unit->m_obj->m_type & TYPE_PLAYER) && (Player::From(unit).PlayerData().playerFlags & PLAYER_FLAGS::PLAYER_FLAG_GHOST)) {
         flags |= WORLD_QUERY_IGNORE_DOORS;
     }
 

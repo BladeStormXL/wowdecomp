@@ -6,7 +6,7 @@
 #include "game/network/Types.h"
 
 class CDataStore;
-class CGPlayer_C;
+class Player;
 class GameObject;
 
 // Skinning result kind (SPELL_EFFECT_SKINNING misc value); names follow the UNIT_SKINNABLE_* tooltip tokens.
@@ -43,7 +43,7 @@ namespace Units {
     BOOL IsLowPrioritySelection(Unit unit, uint32_t time);
     int32_t GetCursorOverride(Unit unit, int32_t unable);
     bool CanAutoUnshift(Unit unit);
-    bool CanBeSpellClickedByLocalPlayer(Unit unit, const CGPlayer_C* player);
+    bool CanBeSpellClickedByLocalPlayer(Unit unit, Player player);
     bool CanInteractNow(Unit unit, Unit other);
     bool CanAutoStand(Unit unit);
     void CancelOpenStable(Unit unit);

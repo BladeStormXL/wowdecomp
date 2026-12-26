@@ -86,6 +86,7 @@ add_library(DB STATIC
     data/tables/CharacterLooks.cpp
     data/tables/ClientTables.cpp
     data/tables/CreatureLooks.cpp
+    data/tables/ItemLooks.cpp
 )
 
 target_include_directories(DB
@@ -449,6 +450,7 @@ add_library(WorldClient STATIC
     world/lighting/DayNight_Debug.cpp
     world/lighting/MapLight.cpp
     world/lighting/PlayerLamp.cpp
+    world/lighting/SkyDraw.cpp
     world/lighting/ViewFrame.cpp
     world/liquid/LiquidEnvironment.cpp
     world/liquid/LiquidGeomFactories.cpp

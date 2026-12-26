@@ -123,6 +123,9 @@ class Check {
     uint32_t m_stockModelsRefused = 0;
     uint32_t m_stockModelsWithoutBatches = 0;
     bool m_modelHasBatches = false;
+    /// Of the drawn stock batches: those that are see-through, and those whose material asks to fade near what is behind them.
+    uint64_t m_stockSeeThrough = 0;
+    uint64_t m_stockSoft = 0;
     std::unique_ptr<FILE, CloseFile> m_refusedModels;
     uint32_t m_newerModels = 0;
     uint32_t m_newerSkins = 0;
@@ -377,6 +380,8 @@ void Check::CountStockRefusals(const ModelData& model, const ModelDrawnBatches& 
         const ModelBatch& batch = one.batch;
         ModernPrograms::ProgramPair programs;
         const ModernPrograms::ModelMaterial newer = ModelFilePrograms::MaterialOf(model, drawn, one);
+        m_stockSeeThrough += newer.blend >= ModernPrograms::ModelBlend::Blended;
+        m_stockSoft += newer.softEdge;
         const ModernPrograms::ModelChoice choice = ModernPrograms::ChooseModelPrograms(ModernPrograms::MakeModelKind(newer, ModernPrograms::ModelVertices::OneBone, {}, {}), programs);
 
         if (choice == ModernPrograms::ModelChoice::Chosen) {
@@ -540,6 +545,8 @@ bool Check::Run(uint32_t kinds) {
         for (const auto& [text, entry] : m_stockRefusals) {
             printf("  %u x %s; first: %s\n", entry.first, text.c_str(), entry.second.c_str());
         }
+
+        printf("stock: %llu drawn batches are see-through; %llu drawn batches ask to fade near what is behind them\n", static_cast<unsigned long long>(m_stockSeeThrough), static_cast<unsigned long long>(m_stockSoft));
     }
 
     if (kinds & 2) {

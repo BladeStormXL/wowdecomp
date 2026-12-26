@@ -10,7 +10,8 @@
 #include "engine/math/crandom.h"
 #include "game/data/cache/CreatureStats_C.h"
 #include "game/data/db/DBClient.h"
-#include "game/entities/players/Player_C.h"
+#include "game/entities/players/Player.h"
+#include "game/entities/players/PlayerState.h"
 #include "game/entities/units/UnitCombat_C.h"
 #include <cstdint>
 #include <windows.h>
@@ -283,7 +284,7 @@ void Units::HandleFootfallAnimEvent(Unit unit, const C3Vector& position) {
         return;
     }
 
-    if ((unit->m_obj->m_type & TYPE_PLAYER) && (static_cast<CGPlayer_C*>(unit.Object())->m_player->playerFlags & PLAYER_FLAGS::PLAYER_FLAG_GHOST)) {
+    if ((unit->m_obj->m_type & TYPE_PLAYER) && (Player::From(unit).PlayerData().playerFlags & PLAYER_FLAGS::PLAYER_FLAG_GHOST)) {
         return;
     }
 
@@ -683,7 +684,7 @@ void Units::PlayEmoteSound(Unit unit, int32_t soundKitId, bool checkCVars, int32
         atCharacter = listenerAtCharacter ? 1 : 0;
     }
 
-    if ((unit->m_obj->m_type & TYPE_PLAYER) && static_cast<CGPlayer_C*>(unit.Object())->m_dance) {
+    if ((unit->m_obj->m_type & TYPE_PLAYER) && Player::From(unit).State().m_dancing.m_dance) {
         return;
     }
 

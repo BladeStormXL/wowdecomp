@@ -4,7 +4,8 @@
 #include <cstring>
 #include "engine/console/ConsoleVar.h"
 #include "game/data/db/DBClient.h"
-#include "game/entities/players/Player_C.h"
+#include "game/entities/players/Player.h"
+#include "game/entities/units/Types.h"
 #include "game/entities/manager/ObjectMgrClient.h"
 #include "game/sound/SoundInterface2.h"
 
@@ -44,9 +45,9 @@ void SI2::PlayVocalErrorSound(VOCALUISOUNDS error) {
     properties.ResetToDefaults();
     properties.m_group = SI2_SOUND_GROUP_VOCAL_ERROR;
 
-    CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
+    Player player = ClntObjMgrGetActivePlayerObj();
 
-    if (player && player->Fields().classId == CLASS_DEATH_KNIGHT) {
+    if (player && player.Fields().classId == CLASS_DEATH_KNIGHT) {
         properties.m_useDspChain = 1;
         SI2::DK_GetPlayerFilterName(player, properties.m_dspChainName, sizeof(properties.m_dspChainName));
     }

@@ -22,7 +22,9 @@
 #include "game/data/records/ChrClassesRec.h"
 #include "game/data/records/ChrRacesRec.h"
 #include "game/data/records/MapRec.h"
-#include "game/entities/players/Player_C.h"
+#include "game/entities/objects/WGUID.h"
+#include "game/entities/players/Player.h"
+#include "game/entities/players/PlayerGuild.h"
 #include "game/ui/framework/GameUI.h"
 #include "game/ui/framework/ScriptEvents.h"
 #include "game/ui/group/RaidInfo.h"
@@ -751,7 +753,7 @@ void FriendList::SendWho(const char* filter) {
     ClientServices::Send2(&msg);
 }
 
-bool __stdcall FriendList::MatchesFilter(CGPlayer_C* player, const char* filter) {
+bool __stdcall FriendList::MatchesFilter(Player player, const char* filter) {
     NameCache* name = g_nameDBCache.GetRecord(player->m_obj->m_guid.m_guid, WOWGUID(), nullptr, nullptr, false);
 
     if (!name) {
@@ -762,13 +764,13 @@ bool __stdcall FriendList::MatchesFilter(CGPlayer_C* player, const char* filter)
         return true;
     }
 
-    ChrRacesRec* race = g_chrRacesDB.GetRecord(player->Fields().raceID);
+    ChrRacesRec* race = g_chrRacesDB.GetRecord(player.Fields().raceID);
 
     if (race && SStrStrUTF8I(race->m_name_lang, filter)) {
         return true;
     }
 
-    ChrClassesRec* chrClass = g_chrClassesDB.GetRecord(player->Fields().classId);
+    ChrClassesRec* chrClass = g_chrClassesDB.GetRecord(player.Fields().classId);
 
     if (chrClass && SStrStrUTF8I(chrClass->m_name_lang, filter)) {
         return true;
@@ -780,11 +782,11 @@ bool __stdcall FriendList::MatchesFilter(CGPlayer_C* player, const char* filter)
         return true;
     }
 
-    const char* guildName = player->GetPlayerGuildNameText();
+    const char* guildName = Players::GetPlayerGuildNameText(player);
     return guildName && SStrStrUTF8I(guildName, filter);
 }
 
-bool FriendList::AllMatchFilter(CGPlayer_C* player) {
+bool FriendList::AllMatchFilter(Player player) {
     for (int32_t i = 0; i < this->m_whoStringCount; i++) {
         if (!FriendList::MatchesFilter(player, this->m_whoStrings[i])) {
             return false;
@@ -797,7 +799,7 @@ bool FriendList::AllMatchFilter(CGPlayer_C* player) {
 int32_t FriendList::DoLocalWho() {
     int32_t added = 0;
     CHARACTER_INFO* info = ClientServices::GetCharacterInfo();
-    CGPlayer_C* self = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(info->guid, TYPE_PLAYER, __FILE__, __LINE__));
+    Player self = Player::Find(info->guid);
 
     if (!self) {
         return 0;
@@ -825,14 +827,14 @@ int32_t FriendList::DoLocalWho() {
             continue;
         }
 
-        CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(guid, TYPE_PLAYER, __FILE__, __LINE__));
+        Player player = Player::Find(guid);
 
         if (!player) {
             continue;
         }
 
-        uint8_t race = player->Fields().raceID;
-        uint8_t classId = player->Fields().classId;
+        uint8_t race = player.Fields().raceID;
+        uint8_t classId = player.Fields().classId;
 
         if (!((1 << race) & this->m_whoRaceMask) || !((1 << classId) & this->m_whoClassMask)) {
             continue;
@@ -863,7 +865,7 @@ int32_t FriendList::DoLocalWho() {
             continue;
         }
 
-        if (SStrLen(this->m_whoGuild) && (!player->m_player->playerGuildid || !SStrStrUTF8I(player->GetPlayerGuildNameText(), this->m_whoGuild))) {
+        if (SStrLen(this->m_whoGuild) && (!player.PlayerData().playerGuildid || !SStrStrUTF8I(Players::GetPlayerGuildNameText(player), this->m_whoGuild))) {
             continue;
         }
 
@@ -871,7 +873,7 @@ int32_t FriendList::DoLocalWho() {
             continue;
         }
 
-        int32_t level = player->Fields().unitFieldLevel;
+        int32_t level = player.Fields().unitFieldLevel;
 
         if (level < this->m_whoMinLevel || level > this->m_whoMaxLevel) {
             continue;
@@ -903,16 +905,16 @@ int32_t FriendList::DoLocalWho() {
             WhoResult& result = FriendList::s_whoResults[FriendList::s_numWhoResults];
             strncpy(result.m_name, buffer, sizeof(result.m_name));
 
-            if (player->GetPlayerGuildNameText()) {
-                strncpy(FriendList::s_whoResults[FriendList::s_numWhoResults].m_guild, player->GetPlayerGuildNameText(), sizeof(result.m_guild));
+            if (Players::GetPlayerGuildNameText(player)) {
+                strncpy(FriendList::s_whoResults[FriendList::s_numWhoResults].m_guild, Players::GetPlayerGuildNameText(player), sizeof(result.m_guild));
             } else {
                 FriendList::s_whoResults[FriendList::s_numWhoResults].m_guild[0] = '\0';
             }
 
             WhoResult& entry = FriendList::s_whoResults[FriendList::s_numWhoResults];
-            entry.m_level = player->Fields().unitFieldLevel;
-            entry.m_class = player->Fields().classId;
-            entry.m_race = player->Fields().raceID;
+            entry.m_level = player.Fields().unitFieldLevel;
+            entry.m_class = player.Fields().classId;
+            entry.m_race = player.Fields().raceID;
             entry.m_gender = Units::GetDisplaySex(player);
             entry.m_zone = CGGameUI::m_areaID;
             FriendList::s_totalWhoResults++;
@@ -921,7 +923,7 @@ int32_t FriendList::DoLocalWho() {
         }
 
         if (print) {
-            PrintWho(buffer, player->Fields().raceID, player->Fields().classId, player->GetPlayerGuildNameText(), player->Fields().unitFieldLevel, CGGameUI::m_areaID, Units::GetDisplaySex(player));
+            PrintWho(buffer, player.Fields().raceID, player.Fields().classId, Players::GetPlayerGuildNameText(player), player.Fields().unitFieldLevel, CGGameUI::m_areaID, Units::GetDisplaySex(player));
         }
     }
 

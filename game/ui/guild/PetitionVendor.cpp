@@ -12,7 +12,9 @@
 #include "game/entities/players/Player.h"
 #include "game/entities/units/Unit.h"
 #include "game/entities/items/Items.h"
-#include "game/entities/players/Player_C.h"
+#include "game/entities/objects/WGUID.h"
+#include "game/entities/players/PlayerPetitions.h"
+#include "game/entities/players/Players.h"
 #include "game/entities/manager/ObjectMgrClient.h"
 #include "game/ui/pvp/ArenaTeamInfo.h"
 #include "game/ui/framework/ScriptEvents.h"
@@ -105,13 +107,13 @@ void CGPetitionVendorInfo::BuyPetition(uint32_t index, const char* name) {
         return;
     }
 
-    CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
+    Player player = ClntObjMgrGetActivePlayerObj();
 
     if (!player) {
         return;
     }
 
-    if (CGPetitionVendorInfo::m_petitionItems[index].m_charterType == CGPetition::STATIC_TYPE_GUILD && player->m_player->playerGuildid) {
+    if (CGPetitionVendorInfo::m_petitionItems[index].m_charterType == CGPetition::STATIC_TYPE_GUILD && player.PlayerData().playerGuildid) {
         CGGameUI::DisplayError(ERR_ALREADY_IN_GUILD);
         return;
     }
@@ -135,7 +137,7 @@ void CGPetitionVendorInfo::BuyPetition(uint32_t index, const char* name) {
     }
 
     if (CGPetitionVendorInfo::m_petitionItems[index].m_charterType == CGPetition::STATIC_TYPE_ARENA) {
-        int32_t level = player->Fields().unitFieldLevel;
+        int32_t level = player.Fields().unitFieldLevel;
 
         if (level != 60 && level != 70 && level != 80) {
             int32_t required = 70;
@@ -148,7 +150,7 @@ void CGPetitionVendorInfo::BuyPetition(uint32_t index, const char* name) {
         }
     }
 
-    if (player->GetCoinage() < CGPetitionVendorInfo::m_petitionItems[index].m_cost) {
+    if (Players::GetCoinage(player) < CGPetitionVendorInfo::m_petitionItems[index].m_cost) {
         CGGameUI::DisplayError(ERR_NOT_ENOUGH_MONEY);
         return;
     }
@@ -158,7 +160,7 @@ void CGPetitionVendorInfo::BuyPetition(uint32_t index, const char* name) {
     CGPetition* petition = reinterpret_cast<CGPetition*>(buffer);
     SStrCopy(petition->m_title, name, sizeof(petition->m_title));
     petition->m_muid = CGPetitionVendorInfo::m_petitionItems[index].m_index;
-    CGPlayer_C::BuyPetition(CGPetitionVendorInfo::m_vendor, petition);
+    Players::BuyPetition(CGPetitionVendorInfo::m_vendor, petition);
 }
 
 void PetitionVendorClose() {
@@ -333,19 +335,19 @@ static int32_t Script_TurnInArenaPetition(lua_State* L) {
     CGPetitionVendorInfo::m_arenaEmblemColor = emblemColor;
     CGPetitionVendorInfo::m_arenaBorderStyle = borderStyle;
     CGPetitionVendorInfo::m_arenaBorderColor = borderColor;
-    CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
+    Player player = ClntObjMgrGetActivePlayerObj();
 
     if (player) {
-        player->TurnInArenaCharter(1);
+        Players::TurnInArenaCharter(player, 1);
     }
 
     return 0;
 }
 
 static int32_t Script_HasFilledPetition(lua_State* L) {
-    CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
+    Player player = ClntObjMgrGetActivePlayerObj();
 
-    if (player && player->TurnInArenaCharter(0)) {
+    if (player && Players::TurnInArenaCharter(player, 0)) {
         lua_pushnumber(L, 1.0);
         return 1;
     }

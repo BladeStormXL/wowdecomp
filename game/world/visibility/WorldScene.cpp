@@ -73,7 +73,6 @@
 #include "game/data/records/WMOAreaTableRec.h"
 #include "game/app/LoadingScreen.h"
 #include "game/entities/movement/Movement_C.h"
-#include "game/entities/players/Player_C.h"
 #include <cstdint>
 #include <windows.h>
 #include "engine/base/Types.h"
@@ -100,6 +99,7 @@
 #include "game/world/doodads/MapDoodadDef.h"
 #include "game/world/map/MapEntity.h"
 #include "game/world/lighting/MapLight.h"
+#include "game/world/lighting/SkyDraw.h"
 #include "game/world/map/MapLoad.h"
 #include "game/world/terrain/MapLowDetail.h"
 #include "game/world/buildings/MapObjGroup.h"
@@ -109,6 +109,7 @@
 #include "game/world/weather/MapWeather.h"
 #include "game/world/liquid/Particulate.h"
 #include "game/world/shadows/ShadowQuery.h"
+#include "game/world/visibility/ScreenPassDraw.h"
 #include "game/world/visibility/SortTable.h"
 #include "game/world/map/Types.h"
 #include "game/world/WorldParam.h"
@@ -407,8 +408,9 @@ void CWorldScene::BuildHorizonProjection(C44Matrix* projection) {
 }
 
 void CWorldScene::CullModelRecursive(CM2Model* model) {
-    CAaBox box = model->GetCurrentBoundingBox();
-    model->m_runtimeFlags = (model->m_runtimeFlags & ~M2_FLAGS::M2_CULLED) | ((CWorldScene::frustumStack[CWorldScene::frustumIndex].Cull(box) == WorldCull_outside) << M2_BITS::M2_BIT_CULLED);
+    // An extra model is where its body is, which has been looked at before it.
+    const bool isOutside = model->IsExtraModel() ? model->m_attachParent->m_runtimeFlags & M2_FLAGS::M2_CULLED : CWorldScene::frustumStack[CWorldScene::frustumIndex].Cull(model->GetCurrentBoundingBox()) == WorldCull_outside;
+    model->m_runtimeFlags = (model->m_runtimeFlags & ~M2_FLAGS::M2_CULLED) | (isOutside << M2_BITS::M2_BIT_CULLED);
 
     for (CM2Model* attached = model->m_attachList; attached; attached = attached->m_attachNext) {
         CWorldScene::CullModelRecursive(attached);
@@ -3356,6 +3358,8 @@ void CWorldScene::Render(const C3Vector& cameraPos, float time
         clearColor = info->fogInterior.color;
     } else if (s_liquidTypeId || (!info->showSky && DayNight::GetFogOverride())) {
         clearColor = info->fog.color;
+    } else if (const std::optional<CImVector> plain = SkyDraw::PlainColour()) {
+        clearColor = *plain;
     } else {
         clearColor.b = 0x00;
         clearColor.g = 0x00;
@@ -3393,8 +3397,8 @@ void CWorldScene::Render(const C3Vector& cameraPos, float time
     CShaderEffect::UpdateProjMatrix();
     CWorldScene::ApplyFogState();
 
-    // The prepass of a newer map draws the models before RenderEntitys looks at them.
-    if (CMap::s_map.filesByNumber) {
+    // The prepass of the passes over the screen draws the models before RenderEntitys looks at them.
+    if (ScreenPassDraw::AsksForModels()) {
         CWorldScene::CullEntityModels();
     }
 

@@ -437,7 +437,7 @@ Models::Choice Models::FindChoice(const Modern::ModelMaterial& material, Modern:
     const uint64_t key = static_cast<uint64_t>(material.shader) | static_cast<uint64_t>(std::min<uint32_t>(material.textureCount, 7)) << 17
         | static_cast<uint64_t>(material.blend) << 20 | static_cast<uint64_t>(material.unfogged) << 24 | static_cast<uint64_t>(material.softEdge) << 25 | static_cast<uint64_t>(material.writesDepth) << 26
         | static_cast<uint64_t>(vertices) << 27 | static_cast<uint64_t>(namesBones) << 30 | static_cast<uint64_t>(prepass) << 31 | static_cast<uint64_t>(cover) << 32
-        | static_cast<uint64_t>(seen - this->m_targetsSeen.begin()) << 34;
+        | static_cast<uint64_t>(seen - this->m_targetsSeen.begin()) << 34 | static_cast<uint64_t>(this->m_isSky) << 63;
     Choice& choice = this->m_choices[key];
     const uint64_t now = this->m_frames->Current();
     const bool wasRefused = choice.state == State::Refused;
@@ -452,7 +452,7 @@ Models::Choice Models::FindChoice(const Modern::ModelMaterial& material, Modern:
     }
 
     choice.askedIn = now;
-    Modern::ModelKind kind = Modern::MakeModelKind(material, vertices, this->m_quality, this->m_ways);
+    Modern::ModelKind kind = Modern::MakeModelKind(material, vertices, this->Quality(), this->m_ways);
     kind.prepass = prepass;
     choice.pipeline = VK_NULL_HANDLE;
     choice.state = this->FindPipeline(kind, namesBones, cover, targets, ahead, wasRefused, choice.pipeline);
@@ -625,7 +625,7 @@ bool Models::WriteItem(const ModelPass& pass, const ModelItem& item, const Choic
     if (!materialBlocks) {
         const std::span<std::byte> to = this->Allocate(PART_ALIGNMENT + Modern::MODEL_EDGE_FADE_BYTES, materialBlocks);
 
-        if (to.empty() || !Modern::FillModelMaterial(material, this->m_quality, to.first(Modern::MODEL_MATERIAL_BYTES)) || !Modern::FillModelEdgeFade(material, to.subspan(PART_ALIGNMENT, Modern::MODEL_EDGE_FADE_BYTES))) {
+        if (to.empty() || !Modern::FillModelMaterial(material, this->Quality(), to.first(Modern::MODEL_MATERIAL_BYTES)) || !Modern::FillModelEdgeFade(material, to.subspan(PART_ALIGNMENT, Modern::MODEL_EDGE_FADE_BYTES))) {
             materialBlocks = 0;
             return false;
         }
@@ -633,7 +633,7 @@ bool Models::WriteItem(const ModelPass& pass, const ModelItem& item, const Choic
 
     const std::span<std::byte> surface = this->Allocate(Modern::ModelSurfaceBytes(copies.size()), pixel.surface);
 
-    if (surface.empty() || !Modern::FillModelSurface(this->m_frame, material, state, this->m_quality, copies, surface)) {
+    if (surface.empty() || !Modern::FillModelSurface(this->m_frame, material, state, this->Quality(), copies, surface)) {
         return false;
     }
 
@@ -657,9 +657,9 @@ bool Models::WriteItem(const ModelPass& pass, const ModelItem& item, const Choic
     pixel.shadows = scene.shadows;
     pixel.unread = scene.unread;
     vertex.edgeFade = materialBlocks + PART_ALIGNMENT;
-    vertex.projection = scene.projection;
+    vertex.projection = this->m_projection;
     vertex.unread = scene.unread;
-    return Modern::FillModelPixelRecord(this->m_frame, material, this->m_quality, pixel, pixelRecord) && Modern::FillModelVertexRecord(this->m_frame, vertex, vertexRecord);
+    return Modern::FillModelPixelRecord(this->m_frame, material, this->Quality(), pixel, pixelRecord) && Modern::FillModelVertexRecord(this->m_frame, vertex, vertexRecord);
 }
 
 uint32_t Models::Prepare(const ModelPass& pass, const TargetFormats& targets, std::span<const ModelItem> items) {
@@ -698,10 +698,15 @@ uint32_t Models::Prepare(const ModelPass& pass, const TargetFormats& targets, st
     const SceneOfPicture& scene = *pass.scene;
     this->SetQuality(scene.quality, scene.ways, pass.softEdges);
     this->m_frame = scene.frame;
+
+    if (pass.sky) {
+        this->m_frame = Modern::MakeSkyBoxFrame(this->m_frame, *pass.sky);
+    }
+
     this->m_frame.viewDepth = pass.softEdges ? pass.viewDepth : 0;
     this->m_frame.nearestSampler = pass.softEdges ? pass.nearestSampler : this->m_frame.nearestSampler;
-    this->m_frame.frame.fogs = pass.fogs;
-    this->m_frame.groupFogs = pass.groupFogs;
+    this->m_frame.frame.fogs = pass.sky ? std::span<const Modern::Fog>() : pass.fogs;
+    this->m_frame.groupFogs = pass.sky ? std::span<const Modern::Fog>() : pass.groupFogs;
     this->m_frame.white = this->m_whiteSlot;
     this->m_frame.greyTwice = this->m_frame.frame.light.linear ? this->m_linearGreyTwiceSlot : this->m_greyTwiceSlot;
 
@@ -766,7 +771,15 @@ uint32_t Models::Prepare(const ModelPass& pass, const TargetFormats& targets, st
 
     const std::span<std::byte> sceneBlock = this->m_set ? this->Allocate(Modern::MODEL_SCENE_BYTES, this->m_sceneBlock) : std::span<std::byte>();
 
-    if (sceneBlock.empty() || !Modern::FillModelScene(this->m_frame, sceneBlock)) {
+    std::span<std::byte> projection;
+    this->m_projection = scene.projection;
+
+    // Its depth is another than that of the world.
+    if (pass.sky && !sceneBlock.empty()) {
+        projection = this->Allocate(Modern::PROJECTION_BYTES, this->m_projection);
+    }
+
+    if (sceneBlock.empty() || !Modern::FillModelScene(this->m_frame, sceneBlock) || (pass.sky && (projection.empty() || !Modern::FillProjection(this->m_frame, projection)))) {
         this->m_leftOut.noRoom += wanted;
         this->m_frame.frame.fogs = {};
         this->m_frame.groupFogs = {};

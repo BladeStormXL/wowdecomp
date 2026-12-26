@@ -52,6 +52,7 @@
 #include "game/world/shadows/ProjectTex.h"
 #include "game/world/shadows/ShadowMaps.h"
 #include "game/world/time/FrameTime.h"
+#include "game/world/time/GameTime.h"
 #include "game/world/weather/MapWeather.h"
 #include "game/world/map/CMap.h"
 #include "game/world/map/MapDefs.h"
@@ -633,6 +634,12 @@ static void UpdateDayNight(const CGCamera* camera, float elapsedSec) {
     info->cameraDir = camera->Forward();
     info->lightRefPos = camera->m_position;
     info->playerPos = camera->m_position;
+
+    // The pictures the stock maps are compared with were drawn with the clock at midnight, whatever the hour of the light.
+    if (CMap::s_map.filesByNumber) {
+        g_clientGameTime.SetHourAndMinutes(s_timeOfDay);
+    }
+
     info->timeOfDay = s_timeOfDay;
     info->dayProgression = static_cast<float>(s_timeOfDay) * (1.0f / 1440.0f);
     info->day = 0.0f;

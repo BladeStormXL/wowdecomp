@@ -2,7 +2,8 @@
 #include <cmath>
 #include "engine/console/ConsoleVar.h"
 #include "game/entities/manager/ObjectMgrClient.h"
-#include "game/entities/players/Player_C.h"
+#include "engine/math/C3Vector.h"
+#include "game/entities/players/Player.h"
 #include "game/world/WorldParam.h"
 #include "game/world/map/CMap.h"
 
@@ -18,7 +19,7 @@ float s_facing = 0.0f;
 
 /// The feet of the character and the way the lamp is held.
 bool FindBearer(C3Vector& feet, float& facing) {
-    const CGPlayer_C* const player = ClntObjMgrGetActivePlayerObj();
+    Player const player = ClntObjMgrGetActivePlayerObj();
 
     if (player) {
         feet = player->GetPosition();

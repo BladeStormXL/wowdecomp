@@ -4,6 +4,7 @@
 #include <cstdint>
 #include <memory>
 #include <span>
+#include <vector>
 #include <windows.h>
 #include "engine/models/Types.h"
 #include "engine/graphics/device/Types.h"
@@ -32,6 +33,8 @@ class CImVector;
 class CM2Lighting;
 class CM2Model;
 struct CM2SequencePlayBack;
+struct ExtraModel;
+struct ExtraModelOnBody;
 class CParticleEmitter2;
 class CRibbonEmitter;
 class CShaderEffect;
@@ -181,6 +184,11 @@ class CM2Model {
     public:
     // SetWorldTransform resolves this sentinel from the model file options.
     static const uint32_t USE_MODEL_ALIGNMENT = 0xFFFFFFFFu;
+    /// A texture the game gave for a kind of texture of the model.
+    struct GivenTexture {
+        uint32_t kind = 0;
+        std::shared_ptr<HTEXTURE__> texture;
+    };
     /// A batch with less is not drawn.
     static constexpr float LEAST_ALPHA = 0.0001f;
     /// A batch with less lets what is behind it through.
@@ -311,6 +319,10 @@ class CM2Model {
     FilePrograms m_lastFilePrograms;
     /// The poses its look gives to some of its bones: SetBoneSets. Null for a model without any.
     std::unique_ptr<ModelBoneSets> m_boneSets;
+    /// Set while the model is an extra one of the look of its parent: SetExtraModels.
+    std::unique_ptr<ExtraModelOnBody> m_onBody;
+    /// The textures it was given of kinds its own file does not have: an extra model that comes later may.
+    std::vector<GivenTexture> m_otherTextures;
 #ifdef WOWDECOMP_DEBUG_FEATURES
     // Debug feature: which bounds the model shows (0.5.3 CModelBase::m_boundsModel, with m_flags bit 1 telling a
     // sphere from a box). Appended after the 3.3.5 layout.
@@ -414,6 +426,28 @@ class CM2Model {
      * @param files    the numbers of the files in their order; none gives the bones back the poses of the model
      */
     void SetBoneSets(std::span<const uint32_t> files);
+    /**
+     * Gives the model others that its bones move, as the look of a character asks. They are attached to it: they fade, are lit, are
+     * hit and cast a shadow with it, and are drawn wherever it is. A copy of the model has them too. On the main thread, whether the
+     * model is loaded or not.
+     *
+     * One that is new is seen at once when its files were read before. They show the textures this model was given, before or after
+     * them, for the kinds they are given none for.
+     *
+     * @param models    all of them, each with another file or other textures than the rest. Those that are there stay, and show the
+     *                  sections asked for now; those that are not among them go
+     */
+    void SetExtraModels(std::span<const ExtraModel> models);
+    /// Whether it is an extra model of its parent.
+    bool IsExtraModel() const {
+        return this->m_onBody && this->m_attachParent;
+    }
+    /// Whether it is an extra model whose file cannot be used: its parent is whole without it.
+    bool IsRefusedExtraModel() const;
+    /// Finds which bones of its parent move it, once both are initialized.
+    void JoinExtraModel();
+    /// Takes the matrices of the bones of its parent, that has been animated before.
+    void TakeBonesOfBody(uint32_t delta);
     void UnoptimizeVisibleGeometry();
     void Animate();
     void AttachToScene(CM2Scene* scene);
@@ -573,7 +607,8 @@ class CM2Model {
     /// Whether the game shows the part a batch of GetDrawnBatches draws.
     bool IsBatchShown(const ModelBatch& batch) const;
     /**
-     * The opacity of a batch: that of the model, of its colour and of its first texture.
+     * The opacity of a batch: that of the model, of its colour and of its first texture, unless that one fades into the others. The last is
+     * so in the file, for the models of the world as for those of a sky and whoever's programs draw them: no setting changes it.
      *
      * @param batch  one of GetDrawnBatches
      */

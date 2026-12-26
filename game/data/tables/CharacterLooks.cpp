@@ -13,6 +13,7 @@
 #include "game/data/db/DBClient.h"
 #include "game/data/tables/ClientTables.h"
 #include "game/data/tables/CreatureLooks.h"
+#include "game/data/tables/RowLists.h"
 
 // See CharacterLooks.h.
 
@@ -27,8 +28,9 @@ constexpr size_t LONGEST_PATH = 259;
 constexpr uint32_t EYE_GLOW = 17;
 constexpr uint32_t GROUP_SIZE = 100;
 
-/// Rows found by a number they name: the number, then the place of the row in its table. Sorted.
-using RowsBy = std::vector<std::pair<uint32_t, uint32_t>>;
+using RowLists::List;
+using RowLists::Of;
+using RowLists::RowsBy;
 
 /// The choices of each option and the options of each model, in the order the game offers them.
 std::unordered_map<uint32_t, std::vector<const CharacterChoiceRow*>> s_choicesByOption;
@@ -53,30 +55,6 @@ bool s_racesAreNewer = true;
 std::unordered_map<std::string, const CharacterModelRow*> s_modelByPath;
 /// The numbers of the models that have a choice of another body.
 std::vector<uint32_t> s_modelsWithBodies;
-
-template <class Row, class Key>
-void List(const Formats::Table<Row>& table, RowsBy& list, Key key) {
-    const std::span<const Row> rows = table.Rows();
-    list.clear();
-    list.reserve(rows.size());
-
-    for (size_t row = 0; row < rows.size(); row++) {
-        list.emplace_back(key(rows[row]), static_cast<uint32_t>(row));
-    }
-
-    std::sort(list.begin(), list.end());
-}
-
-std::span<const std::pair<uint32_t, uint32_t>> Of(const RowsBy& list, uint32_t key) {
-    const auto first = std::lower_bound(list.begin(), list.end(), std::pair<uint32_t, uint32_t>(key, 0));
-    auto last = first;
-
-    while (last != list.end() && last->first == key) {
-        ++last;
-    }
-
-    return { first, last };
-}
 
 /// A race and a sex as one number.
 uint32_t Pair(uint32_t raceId, uint32_t sexId) {
@@ -762,6 +740,10 @@ bool CharacterLooks::BakedSkin(const CreatureExtraRow& extra, char* path, size_t
     }
 
     return false;
+}
+
+std::span<const std::pair<uint32_t, uint32_t>> CharacterLooks::FilesOfMaterial(uint32_t material) {
+    return Of(s_fileByMaterial, material);
 }
 
 bool CharacterLooks::HelmetHides(uint32_t helmetId, uint32_t raceId, uint32_t group, bool& known) {

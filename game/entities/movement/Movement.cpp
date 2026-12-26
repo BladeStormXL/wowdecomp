@@ -28,7 +28,7 @@
 #include "game/entities/movement/SplineMove.h"
 #include "game/entities/game-objects/GameObjects.h"
 #include "game/entities/movement/Movement_C.h"
-#include "game/entities/players/Player_C.h"
+#include "game/entities/objects/WGUID.h"
 #include <cstdint>
 #include <windows.h>
 #include "engine/math/C3Vector.h"

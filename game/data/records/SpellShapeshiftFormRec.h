@@ -22,7 +22,7 @@ enum SPELL_SHAPESHIFT_FORM_FLAGS : int32_t {
     SPELL_SHAPESHIFT_FORM_FLAG_AGILITY_TO_ATTACK_POWER = 0x20,
     SPELL_SHAPESHIFT_FORM_FLAG_CAN_USE_EQUIPPED_ITEMS = 0x40,
     SPELL_SHAPESHIFT_FORM_FLAG_CAN_USE_ITEMS = 0x80,
-    // Also prevents looting while shifted (CGPlayer_C::CanLoot).
+    // Also prevents looting while shifted (Players::CanLoot).
     SPELL_SHAPESHIFT_FORM_FLAG_NO_AUTO_UNSHIFT = 0x100,
     SPELL_SHAPESHIFT_FORM_FLAG_UNKNOWN_9 = 0x200, // Later reference: ConsideredDead; unverified in this client.
     SPELL_SHAPESHIFT_FORM_FLAG_RESTRICT_SPELLS_TO_FORM = 0x400,
