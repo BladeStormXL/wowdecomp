@@ -25,5 +25,7 @@ bool IsOpen();
  * @param place  in the world
  */
 CImVector FarColour(const C3Vector& place);
+/// The same before it is rounded: red, green, blue. Both are for any thread.
+C3Vector FarTone(const C3Vector& place);
 
 } // namespace PlaceFogDraw

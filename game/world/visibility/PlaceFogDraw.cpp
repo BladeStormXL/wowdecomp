@@ -4,6 +4,8 @@
 #include <cmath>
 #include "engine/console/ConsoleVar.h"
 #include "engine/console/Types.h"
+#include "engine/graphics/device/Gx.h"
+#include "engine/math/C44Matrix.h"
 #include "engine/models/M2Light.h"
 #include "engine/models/M2PlaceFogs.h"
 #include "engine/models/M2Scene.h"
@@ -28,29 +30,17 @@ class ViewPlaceFogs final : public M2PlaceFogs {
 
     SeenFogs view;
     SeenFogs rooms;
+    /// How far the corner of the view is at a depth of one yard.
+    float corner = 1.0f;
     bool hasRooms = false;
     bool isOpen = false;
 };
 
 ViewPlaceFogs s_fogs;
 
-/// Under this depth, in yards, the way to a place may be all across the view: it says nothing of how its depth and its distance go together.
-constexpr float LEAST_DEPTH = 1.0f;
-/// What is left falls by this for a yard at least: a line needs an end.
-constexpr float LEAST_FALL = 1.0e-6f;
-
 M2DepthFog ViewPlaceFogs::At(const C3Vector& place, const C3Vector& eye, float depth, bool inRoom) const {
-    const C3Vector fromEye = place - eye;
-    const SeenFog seen = (inRoom && this->hasRooms ? this->rooms : this->view).At(Values(fromEye), place.z);
-    const float distance = std::sqrt(fromEye.x * fromEye.x + fromEye.y * fromEye.y + fromEye.z * fromEye.z);
-    // A yard of depth is this many yards of the way there.
-    const float yards = depth > LEAST_DEPTH ? distance / depth : 1.0f;
-    const float fall = std::max(-seen.change * yards, LEAST_FALL);
-    M2DepthFog fog;
-    fog.color = C3Vector(seen.colour.x, seen.colour.y, seen.colour.z);
-    fog.end = depth + seen.left / fall;
-    fog.start = fog.end - 1.0f / fall;
-    return fog;
+    const FogLine line = (inRoom && this->hasRooms ? this->rooms : this->view).LineAt(Values(place - eye), eye.z, depth, this->corner);
+    return { C3Vector(line.colour.x, line.colour.y, line.colour.z), line.start, line.end };
 }
 
 uint8_t Byte(float value) {
@@ -73,6 +63,11 @@ void PlaceFogDraw::Open() {
         lighting.AddLight(&CMap::s_mapLight->light);
         C3Vector direction, ambient, diffuse, specular;
         lighting.GetSunLight(direction, ambient, diffuse, specular);
+        C44Matrix projection;
+        GxXformProjection(projection);
+        const float across = 1.0f / projection.a0;
+        const float up = 1.0f / projection.b1;
+        s_fogs.corner = std::sqrt(1.0f + across * across + up * up);
         const GroundFogList rooms = MakeRoomFogs();
         s_fogs.view = SeenFogs(MakeViewFogs(), Values(direction));
         s_fogs.hasRooms = rooms.count > 0;
@@ -90,11 +85,11 @@ bool PlaceFogDraw::IsOpen() {
 }
 
 CImVector PlaceFogDraw::FarColour(const C3Vector& place) {
+    const C3Vector tone = PlaceFogDraw::FarTone(place);
+    return CImVector(Byte(tone.z), Byte(tone.y), Byte(tone.x), 0xFF);
+}
+
+C3Vector PlaceFogDraw::FarTone(const C3Vector& place) {
     const SeenFog seen = s_fogs.view.At(Values(place - CWorldScene::s_activeWorldView), place.z);
-    CImVector colour;
-    colour.r = Byte(seen.colour.x);
-    colour.g = Byte(seen.colour.y);
-    colour.b = Byte(seen.colour.z);
-    colour.a = 0xFF;
-    return colour;
+    return C3Vector(seen.colour.x, seen.colour.y, seen.colour.z);
 }

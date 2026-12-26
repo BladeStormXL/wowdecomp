@@ -15,6 +15,11 @@ constexpr float MOST_CONE = 0.9999f;
 /// Less than this hides nothing on 8 bits.
 constexpr float LEAST_HIDDEN = 1.0e-4f;
 
+/// What is left falls by this for a yard at least: a line needs an end.
+constexpr float LEAST_FALL = 1.0e-6f;
+/// The depth of the eye itself: a fog that starts there has no slope before.
+constexpr float LEAST_DEPTH = 0.01f;
+
 /// From 0 to 1, and 0 for what is not a number.
 float Part(float value) {
     return value > 0.0f ? std::min(value, 1.0f) : 0.0f;
@@ -152,4 +157,21 @@ SeenFog SeenFogs::At(const Vector3& fromEye, float height) const {
     }
 
     return seen;
+}
+
+FogLine SeenFogs::LineAt(const Vector3& fromEye, float eyeHeight, float depth, float corner) const {
+    const float inFront = std::max(depth, LEAST_DEPTH);
+    const float distance = std::sqrt(Dot(fromEye, fromEye));
+    const float seenDistance = std::min(distance, corner * inFront);
+    const float share = distance > 0.0f ? seenDistance / distance : 0.0f;
+    const Vector3 place = { fromEye.x * share, fromEye.y * share, fromEye.z * share };
+    const SeenFog seen = this->At(place, eyeHeight + place.z);
+    // A yard of depth is this many yards of the way there.
+    const float yards = std::max(seenDistance / inFront, 1.0f);
+    const float fall = std::max(-seen.change * yards, LEAST_FALL);
+    FogLine line;
+    line.colour = seen.colour;
+    line.end = inFront + seen.left / fall;
+    line.start = line.end - 1.0f / fall;
+    return line;
 }
