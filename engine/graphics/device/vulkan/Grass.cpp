@@ -58,6 +58,9 @@ VkFormat FormatOf(Modern::PictureFormat format) {
     }
 }
 
+/// The fog over the screen comes after the plants, and the sun reaches one no more than the shadow its map file holds lets through.
+constexpr Modern::GrassWays WAYS = { false, false, true };
+
 /// What the uploads wrote, for all that comes after it.
 void ShowWrites(VkCommandBuffer commands) {
     VkMemoryBarrier2 barrier = { VK_STRUCTURE_TYPE_MEMORY_BARRIER_2 };
@@ -449,7 +452,7 @@ bool Grass::HasPrograms(const Modern::GrassSettings& settings, const TargetForma
     }
 
     bool isRefused = false;
-    const VkPipeline plants = this->FindPipeline(Work::Plants, Modern::ChooseGrassPrograms(settings, { false, false }, this->m_ways), targets, isRefused);
+    const VkPipeline plants = this->FindPipeline(Work::Plants, Modern::ChooseGrassPrograms(settings, WAYS, this->m_ways), targets, isRefused);
 
     // Without the programs of the plants nothing else is of use.
     if (isRefused) {
@@ -1031,14 +1034,8 @@ bool Grass::FillRecords(const GrassPass& pass, const Modern::GrassLampPlan& plan
         return false;
     }
 
-    // The sun reaches a plant no more than the alpha of its colour says, which is 0 in a shadow the map file holds. The library has no such
-    // choice yet: this is the row its program reads.
-    constexpr float BAKED_SHADOW[] = { 0.0f, 0.0f, 1.0f, 0.0f };
-    static_assert(sizeof(BAKED_SHADOW) == Modern::GRASS_SURFACE_BYTES);
-    std::ranges::copy(std::as_bytes(std::span(BAKED_SHADOW)), surface.begin());
-
     bool isFilled = Modern::FillGrassPlaces(placed, corner, plan, pass.view.values, moment, places) && Modern::FillGrassFade(pass.view.settings, fade)
-        && Modern::FillGrassFogChoice(frame, { false, false }, fogChoice) && Modern::FillModelScene(frame, sceneBlock);
+        && Modern::FillGrassSurface(WAYS, surface) && Modern::FillGrassFogChoice(frame, WAYS, fogChoice) && Modern::FillModelScene(frame, sceneBlock);
 
     for (uint32_t i = 0; i < models && isFilled; i++) {
         isFilled = Modern::FillGrassPixelRecord(frame, slots, plan, pixel, pass.pictures[this->m_modelsDrawn[i]], record(pixelRecords, FIRST_PLANT_RECORD + i))
@@ -1197,7 +1194,7 @@ bool Grass::Prepare(const GrassPass& pass, const TargetFormats& targets) {
     this->m_ways.shadowMaps &= pass.scene->quality.shadows;
     std::array<VkPipeline, 4> cullers;
     bool isRefused = false;
-    this->m_pipeline = this->FindPipeline(Work::Plants, Modern::ChooseGrassPrograms(pass.view.settings, { false, false }, this->m_ways), targets, isRefused);
+    this->m_pipeline = this->FindPipeline(Work::Plants, Modern::ChooseGrassPrograms(pass.view.settings, WAYS, this->m_ways), targets, isRefused);
 
     if (!this->m_pipeline || !this->FindCullers(cullers)) {
         return false;

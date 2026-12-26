@@ -288,6 +288,7 @@ class Lawn {
             plant.down = static_cast<float>(i * 101 % 512) / 512.0f * Modern::GRASS_CELL_SIDE;
             plant.across = static_cast<float>(i * 211 % 512) / 512.0f * Modern::GRASS_CELL_SIDE;
             plant.size = 0.5f + static_cast<float>(i % 4) * 0.25f;
+            plant.sun = this->m_bakedShadow ? 0.0f : 1.0f;
         }
 
         constexpr std::array<Modern::GrassDoodad, MODELS> DOODADS = { { { 0 }, { 1 }, { 2 } } };
@@ -311,12 +312,6 @@ class Lawn {
 
         if (!Modern::PlantGrass(chunk, list, {}, plants, runs, planted) || planted.plants != PLANTS) {
             return false;
-        }
-
-        if (this->m_bakedShadow) {
-            for (Modern::GrassInstance& plant : plants) {
-                plant.colour[3] = 0;
-            }
         }
 
         for (Modern::GrassInstance& plant : plants) {

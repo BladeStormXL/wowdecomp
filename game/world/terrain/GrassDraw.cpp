@@ -565,6 +565,11 @@ Planting Plant(GrassRenderer& renderer, const CDetailDoodadInst& inst) {
         doodad.push = named.isNewer ? s_newerPlants[named.row].push : 0.0f;
     }
 
+    for (GrassPlant& plant : s_list) {
+        const bool isShaded = IsInBakedShadow(chunk, static_cast<float>(plant.row) * GRASS_CELL_SIDE + plant.down, static_cast<float>(plant.column) * GRASS_CELL_SIDE + plant.across);
+        plant.sun = isShaded ? 0.0f : 1.0f;
+    }
+
     ground.doodads = doodads;
     s_plants.resize(s_list.size());
     std::array<GrassRun, GRASS_MAX_RUNS> runs;
@@ -575,13 +580,7 @@ Planting Plant(GrassRenderer& renderer, const CDetailDoodadInst& inst) {
         return Planting::Done;
     }
 
-    const std::span<GrassInstance> plants = std::span(s_plants).first(planted.plants);
-
-    for (GrassInstance& plant : plants) {
-        // What the sun gives a plant is held under this.
-        plant.colour[3] = IsInBakedShadow(chunk, -plant.place[0], -plant.place[1]) ? 0 : UINT8_MAX;
-    }
-
+    const std::span<const GrassInstance> plants = std::span(s_plants).first(planted.plants);
     const std::span<const int8_t> normals(chunk.normals, chunk.normals ? 3 * GRASS_CHUNK_VERTICES : 0);
     kept.chunk = renderer.AddChunk({ ground.corner, plants, std::span(runs).first(planted.runs), GRASS_FULL_DENSITY, ground.heights, normals });
 
