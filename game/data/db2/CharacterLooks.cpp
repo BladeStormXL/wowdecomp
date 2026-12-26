@@ -2,9 +2,12 @@
 #include <algorithm>
 #include <cctype>
 #include <cstring>
+#include <span>
+#include <string>
 #include <string_view>
 #include <unordered_map>
 #include <utility>
+#include <vector>
 #include "engine/blizzard-core/files/SFile2-Core.h"
 #include "engine/console/ConsoleVar.h"
 #include "engine/console/IConsole.h"
@@ -71,6 +74,69 @@ std::string PathKey(std::string_view path) {
     }
 
     return key;
+}
+
+std::string_view NameOf(std::string_view path) {
+    const size_t cut = path.find_last_of("\\/");
+    return cut == std::string_view::npos ? path : path.substr(cut + 1);
+}
+
+/// The size of a file and how it starts: the start of a model has the counts and the places of all it is made of. An
+/// empty text for one no archive holds.
+std::string StartOf(const char* path) {
+    constexpr uint32_t START = 0x4000;
+    SFileImpl* file = nullptr;
+
+    if (!SFileOpenFile(path, &file)) {
+        return {};
+    }
+
+    const uint32_t size = SFileGetFileSize(file, nullptr);
+    std::string start(std::min(size, START), '\0');
+    const bool read = !start.empty() && SFileReadFile(file, start.data(), static_cast<uint32_t>(start.size()), nullptr, nullptr, 0);
+    SFileCloseFile(file);
+    return read ? std::to_string(size) + ':' + start : std::string();
+}
+
+/// The data may have the file of a newer body at the path of the 3.3.5 model of the race too: whoever asks for that one
+/// is given the newer body all the same.
+void FindCopies() {
+    std::unordered_map<std::string, std::string> starts;
+    std::vector<std::pair<std::string, const CharacterModelRow*>> copies;
+    std::unordered_map<std::string_view, std::vector<const std::string*>> bodies;
+    const auto startOf = [&starts](const std::string& path) -> const std::string& {
+        const auto [at, isNew] = starts.try_emplace(path);
+
+        if (isNew) {
+            at->second = StartOf((path + ".m2").c_str());
+        }
+
+        return at->second;
+    };
+
+    for (const auto& [path, model] : s_modelByPath) {
+        bodies[NameOf(path)].push_back(&path);
+    }
+
+    for (const std::span<const CreatureModelRow> rows : { g_creatureModelTable.Rows(), g_creatureModelTable.Shadowed() }) {
+        for (const CreatureModelRow& row : rows) {
+            const std::string path = row.modelName && !CreatureLooks::IsNewer(row) ? PathKey(row.modelName) : std::string();
+            const auto same = bodies.find(NameOf(path));
+
+            if (path.empty() || same == bodies.end() || s_modelByPath.contains(path)) {
+                continue;
+            }
+
+            for (const std::string* body : same->second) {
+                if (const std::string& start = startOf(path); !start.empty() && start == startOf(*body)) {
+                    copies.emplace_back(path, s_modelByPath.at(*body));
+                    break;
+                }
+            }
+        }
+    }
+
+    s_modelByPath.insert(copies.begin(), copies.end());
 }
 
 /// The path of the colours of a material, or an empty text when no archive holds them.
@@ -553,6 +619,8 @@ void CharacterLooks::FinishModels() {
             s_modelsWithBodies.push_back(model->id);
         }
     }
+
+    FindCopies();
 }
 
 const CharacterModelRow* CharacterLooks::Find(uint32_t raceId, uint32_t sexId) {

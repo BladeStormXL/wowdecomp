@@ -1033,7 +1033,7 @@ std::string PathKeyOf(const char* file) {
     return path;
 }
 
-/// A row of the 3.3.5 file that names the file of a newer body is one of that model, and no other row of it is.
+/// A row of the 3.3.5 file that names the file of a newer body is one of that model.
 void CheckBodies() {
     std::map<std::string, const CreatureModelRow*> bodies;
     uint32_t newer = 0, shared = 0, wrong = 0;
@@ -1051,7 +1051,7 @@ void CheckBodies() {
             if (!CreatureLooks::IsNewer(row)) {
                 const bool same = bodies.contains(pathOf(row));
                 shared += same;
-                wrong += (CharacterLooks::OfBody(&row) != nullptr) != same;
+                wrong += same && !CharacterLooks::OfBody(&row);
 
                 if (same) {
                     Trace("the 3.3.5 model %u names the file of the newer one %u: %s", row.id, bodies[pathOf(row)]->id, row.modelName);

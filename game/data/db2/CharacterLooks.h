@@ -207,7 +207,8 @@ uint32_t StockDisplayOf(const CharacterModelRow& model);
  * The model of character a body is of.
  *
  * The file of a body decides, whichever row names it: the meshes and the textures of a newer body are those of its
- * choices, and the 3.3.5 files know nothing of them. A 3.3.5 row that names such a file is drawn by the newer rules.
+ * choices, and the 3.3.5 files know nothing of them. A 3.3.5 row that names such a file is drawn by the newer rules,
+ * also when the data has the same file at the path of the 3.3.5 model of the race.
  *
  * @return    null for any other model
  */
