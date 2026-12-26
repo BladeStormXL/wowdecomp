@@ -1,5 +1,7 @@
 #include "game/world/doodads/PlacedObjects.h"
 #include <algorithm>
+#include <cmath>
+#include <span>
 #include <string_view>
 #include <unordered_map>
 #include <vector>
@@ -27,6 +29,8 @@ constexpr uint32_t PROP_KEY = 0x80000000u;
 
 constexpr float CHUNK_SIZE = 100.0f / 3.0f;
 constexpr float WORLD_CORNER = CHUNK_SIZE * MAP_CHUNKS_PER_MAP_AXIS / 2;
+/// Four tiles: a prop that is longer than this along one side of the world comes from a damaged row.
+constexpr float LONGEST_PROP = 64 * CHUNK_SIZE;
 
 struct Prop {
     uint32_t id = 0;
@@ -66,8 +70,23 @@ bool IsBuilding(std::string_view name) {
     return name.size() > 4 && !SStrCmpI(name.data() + name.size() - 4, ".wmo", STORM_MAX_STR);
 }
 
-void Add(const PlacedObjectRow& row, const PlacedObjectDisplayRow& display) {
-    Prop& prop = s_props.emplace_back();
+bool AreFinite(std::span<const float> numbers) {
+    return std::ranges::all_of(numbers, [](float number) { return std::isfinite(number); });
+}
+
+/** Whether a prop can stand in the world with these numbers. */
+bool IsSound(const PlacedObjectRow& row, const PlacedObjectDisplayRow& display) {
+    return AreFinite(row.position) && AreFinite(row.rotation) && AreFinite(display.box) && std::isfinite(row.scale) && row.scale > 0.0f
+        && std::abs(row.position[0]) < WORLD_CORNER && std::abs(row.position[1]) < WORLD_CORNER;
+}
+
+/** @return false, with nothing kept, when the numbers of the row are damaged */
+bool Add(const PlacedObjectRow& row, const PlacedObjectDisplayRow& display) {
+    if (!IsSound(row, display)) {
+        return false;
+    }
+
+    Prop prop;
     prop.id = row.id;
     prop.placement.model.id = display.model;
     prop.placement.pos = C3Vector(row.position[0], row.position[1], row.position[2]);
@@ -80,11 +99,26 @@ void Add(const PlacedObjectRow& row, const PlacedObjectDisplayRow& display) {
 
     const CAaBox box = BoxOf(prop.placement, display);
 
+    // Written so that a side that is no number is refused too.
+    if (!(box.t.x - box.b.x <= LONGEST_PROP && box.t.y - box.b.y <= LONGEST_PROP)) {
+        return false;
+    }
+
+    s_props.push_back(prop);
+
     for (int32_t y = ChunkAt(box.t.x); y <= ChunkAt(box.b.x); y++) {
         for (int32_t x = ChunkAt(box.t.y); x <= ChunkAt(box.b.y); x++) {
             s_ofChunk[ChunkKey(x, y)].push_back(static_cast<uint32_t>(s_props.size() - 1));
         }
     }
+
+    return true;
+}
+
+/** The name of the model of a display; null when nothing names it, and for a building: only models are placed. */
+const char* FindName(uint32_t model) {
+    const char* const name = CMap::FindModelByNumber(model);
+    return name && !IsBuilding(name) ? name : nullptr;
 }
 
 } // namespace
@@ -105,6 +139,7 @@ void PlacedObjects::LoadMap(int32_t mapId) {
     uint32_t otherPhase = 0;
     uint32_t notProps = 0;
     uint32_t withoutModel = 0;
+    uint32_t damaged = 0;
 
     for (const PlacedObjectRow& row : g_placedObjectTable.Rows()) {
         if (row.map != static_cast<uint32_t>(mapId)) {
@@ -118,15 +153,15 @@ void PlacedObjects::LoadMap(int32_t mapId) {
             notProps++;
         } else if (!row.IsSeen(InPhase(row))) {
             otherPhase++;
-        } else if (!display || !display->model) {
+        } else if (!display || !FindName(display->model)) {
             withoutModel++;
-        } else {
-            Add(row, *display);
+        } else if (!Add(row, *display)) {
+            damaged++;
         }
     }
 
     if (rows) {
-        GxLog("Objects placed by the table on %s: %u of %u; left out: %u for their phase, %u that are no props, %u whose display names no model", CMap::mapName, static_cast<uint32_t>(s_props.size()), rows, otherPhase, notProps, withoutModel);
+        GxLog("Objects of the table for %s: %u of %u are placed with their chunks; left out: %u for their phase, %u that are no props, %u without a named model, %u damaged", CMap::mapName, static_cast<uint32_t>(s_props.size()), rows, otherPhase, notProps, withoutModel, damaged);
     }
 }
 
@@ -139,10 +174,9 @@ void PlacedObjects::Place(CMapChunk& chunk) {
 
     for (const uint32_t index : found->second) {
         const Prop& prop = s_props[index];
-        const char* const name = CMap::FindModelByNumber(prop.placement.model.id);
+        const char* const name = FindName(prop.placement.model.id);
 
-        // A display may be a building: only models are placed.
-        if (!name || IsBuilding(name)) {
+        if (!name) {
             continue;
         }
 
