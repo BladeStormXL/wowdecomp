@@ -23,15 +23,11 @@ constexpr std::string_view RIVER_NAME = "proceduralriverdepthtex";
 constexpr std::string_view OCEAN_NAME = "proceduraloceandepthtex";
 constexpr std::string_view BUILDING_NAME = "proceduralwmowatertex";
 
-/// The side of a tile of the map, of a chunk and of a cell, in yards.
-constexpr float TILE = 1600.0f / 3.0f;
-constexpr float CHUNK = TILE / 16;
-constexpr float CELL = CHUNK / 8;
+/// The side of a cell, in yards: a tile of the map has 128 along each side.
+constexpr double CELL = 1600.0 / 3.0 / 128.0;
 /// The coordinates of a vertex are its world place times this: the vertex program divides them by 32, which leaves one
 /// repeat a tile.
 constexpr float COORDINATES_A_YARD = 0.06f;
-/// A cell of a building's sheet whose low bits are all set has no liquid.
-constexpr uint8_t BUILDING_CELL_EMPTY = 0x0F;
 /// The foam reads the coordinates of the first layer this many times finer.
 constexpr double FOAM_FINER = 228.0;
 /// What the program from above raises a colour to in linear light.
@@ -222,17 +218,6 @@ bool Sound(const GroundSheet& sheet) {
         && std::isfinite(sheet.corner.y) && std::isfinite(sheet.origin.x) && std::isfinite(sheet.origin.y) && std::isfinite(sheet.origin.z);
 }
 
-bool Sound(const BuildingSheet& sheet) {
-    if (sheet.columns == 0 || sheet.rows == 0 || sheet.columns >= BUILDING_SHEET_VERTICES || sheet.rows >= BUILDING_SHEET_VERTICES) {
-        return false;
-    }
-
-    const uint64_t corners = (static_cast<uint64_t>(sheet.columns) + 1) * (static_cast<uint64_t>(sheet.rows) + 1);
-    const uint64_t cells = static_cast<uint64_t>(sheet.columns) * sheet.rows;
-    return corners <= BUILDING_SHEET_VERTICES && sheet.heights.size() >= corners && (sheet.cells.empty() || sheet.cells.size() >= cells)
-        && std::isfinite(sheet.corner.x) && std::isfinite(sheet.corner.y) && std::isfinite(sheet.corner.z);
-}
-
 } // namespace
 
 bool HasWater(const WaterSettings& settings) {
@@ -261,16 +246,6 @@ bool GroundSheetSize(const GroundSheet& sheet, uint32_t& vertices, uint32_t& ind
     return true;
 }
 
-bool BuildingSheetSize(const BuildingSheet& sheet, uint32_t& vertices, uint32_t& indices) {
-    if (!Sound(sheet)) {
-        return false;
-    }
-
-    vertices = (sheet.columns + 1) * (sheet.rows + 1);
-    indices = sheet.columns * sheet.rows * 6;
-    return true;
-}
-
 bool BuildGroundSheet(const GroundSheet& sheet, const WaterValues& values, std::span<WaterVertex> vertices, std::span<uint16_t> indices, WaterMesh& mesh) {
     uint32_t corners = 0;
     uint32_t most = 0;
@@ -283,16 +258,23 @@ bool BuildGroundSheet(const GroundSheet& sheet, const WaterValues& values, std::
     WaterMesh made;
     made.vertices = corners;
     made.lowest = made.highest = sheet.level;
+    // The chunk's corner in whole cells from the middle of the map: a corner that two sheets share is one number for both, where each counting
+    // from its own chunk rounds it apart and leaves a gap a pixel falls through.
+    const double cornerX = std::round(sheet.corner.x / CELL);
+    const double cornerY = std::round(sheet.corner.y / CELL);
 
     for (uint32_t row = 0; row <= sheet.rows; row++) {
         for (uint32_t column = 0; column <= sheet.columns; column++) {
             const uint32_t corner = row * (sheet.columns + 1u) + column;
             // The first axis of the world runs down the rows, the second down the columns.
-            const float x = sheet.corner.x - (sheet.row + row) * CELL;
-            const float y = sheet.corner.y - (sheet.column + column) * CELL;
+            const double x = (cornerX - (sheet.row + row)) * CELL;
+            const double y = (cornerY - (sheet.column + column)) * CELL;
             const float height = sheet.heights.empty() ? sheet.level : NumberOr(sheet.heights[corner], sheet.level);
             const float share = sheet.depths.empty() ? 1.0f : std::min(1.0f, sheet.depths[corner] / full);
-            vertices[corner] = { { x - sheet.origin.x, y - sheet.origin.y, height - sheet.origin.z }, { 1.0f, 1.0f, 1.0f, 1.0f }, { x * COORDINATES_A_YARD, y * COORDINATES_A_YARD }, { 0.0f, share } };
+            vertices[corner] = { { static_cast<float>(x - sheet.origin.x), static_cast<float>(y - sheet.origin.y), height - sheet.origin.z },
+                { 1.0f, 1.0f, 1.0f, 1.0f },
+                { static_cast<float>(x) * COORDINATES_A_YARD, static_cast<float>(y) * COORDINATES_A_YARD },
+                { 0.0f, share } };
         }
     }
 
@@ -303,44 +285,6 @@ bool BuildGroundSheet(const GroundSheet& sheet, const WaterValues& values, std::
     // The heights of the corners no cell touches are not those of the surface: only what is drawn counts.
     for (uint32_t i = 0; i < made.indices; i++) {
         const float height = vertices[indices[i]].place[2] + sheet.origin.z;
-        made.lowest = first ? height : std::min(made.lowest, height);
-        made.highest = first ? height : std::max(made.highest, height);
-        first = false;
-    }
-
-    mesh = made;
-    return true;
-}
-
-bool BuildBuildingSheet(const BuildingSheet& sheet, const WaterValues& values, std::span<WaterVertex> vertices, std::span<uint16_t> indices, WaterMesh& mesh) {
-    uint32_t corners = 0;
-    uint32_t most = 0;
-
-    if (!BuildingSheetSize(sheet, corners, most) || vertices.size() < corners || indices.size() < most) {
-        return false;
-    }
-
-    const float share = Share(values.buildingDepth);
-    WaterMesh made;
-    made.vertices = corners;
-    made.lowest = made.highest = sheet.corner.z;
-
-    for (uint32_t row = 0; row <= sheet.rows; row++) {
-        for (uint32_t column = 0; column <= sheet.columns; column++) {
-            const uint32_t corner = row * (sheet.columns + 1) + column;
-            const float x = sheet.corner.x + column * CELL;
-            const float y = sheet.corner.y + row * CELL;
-            const float height = NumberOr(sheet.heights[corner], sheet.corner.z);
-            vertices[corner] = { { x, y, height }, { 1.0f, 1.0f, 1.0f, 1.0f }, { x * COORDINATES_A_YARD, y * COORDINATES_A_YARD }, { 0.0f, share } };
-        }
-    }
-
-    const auto there = [&](uint32_t cell) { return sheet.cells.empty() || (sheet.cells[cell] & BUILDING_CELL_EMPTY) != BUILDING_CELL_EMPTY; };
-    made.indices = WriteCells(sheet.columns, sheet.rows, there, indices);
-    bool first = true;
-
-    for (uint32_t i = 0; i < made.indices; i++) {
-        const float height = vertices[indices[i]].place[2];
         made.lowest = first ? height : std::min(made.lowest, height);
         made.highest = first ? height : std::max(made.highest, height);
         first = false;

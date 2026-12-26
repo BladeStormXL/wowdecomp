@@ -34,7 +34,7 @@ void Expect(bool right, const char* what) {
 constexpr std::byte UNTOUCHED{ 0xA5 };
 constexpr uint64_t UNREAD = 0x1000;
 constexpr float NO_NUMBER = std::numeric_limits<float>::quiet_NaN();
-constexpr float CELL = 1600.0f / 3.0f / 16 / 8;
+constexpr double CELL = 1600.0 / 3.0 / 128.0;
 
 /// Fills memory of the right size with a guard behind it, then memory one byte short, which must stay as it was.
 template <typename Fill>
@@ -104,7 +104,8 @@ void CheckGroundSheet() {
     // Cells 0, 2 and 3 of six: the last corner, with its height of 99, is touched by no cell.
     const uint8_t cells[1] = { 0b001101 };
     GroundSheet sheet;
-    sheet.corner = { 1000.0f, 2000.0f };
+    // 15 chunks and 30 chunks from the middle of the map.
+    sheet.corner = { 500.0f, 1000.0f };
     sheet.column = 2;
     sheet.row = 1;
     sheet.columns = 3;
@@ -113,7 +114,7 @@ void CheckGroundSheet() {
     sheet.heights = heights;
     sheet.depths = depths;
     sheet.cells = cells;
-    sheet.origin = { 900.0f, 1900.0f, 1.0f };
+    sheet.origin = { 400.0f, 900.0f, 1.0f };
 
     uint32_t vertexCount = 0;
     uint32_t indexCount = 0;
@@ -127,10 +128,10 @@ void CheckGroundSheet() {
     Expect(vertices[12].place[0] == -1.0f && indices[36] == 0xABCD && indices[18] == 0xABCD, "a sheet writes what it says and no more");
 
     const WaterVertex& first = vertices[0];
-    Expect(first.place[0] == 1000.0f - 1 * CELL - 900.0f && first.place[1] == 2000.0f - 2 * CELL - 1900.0f && first.place[2] == 4.0f, "the first vertex of a sheet, minus its origin");
+    Expect(first.place[0] == static_cast<float>((120 - 1) * CELL - 400.0) && first.place[1] == static_cast<float>((240 - 2) * CELL - 900.0) && first.place[2] == 4.0f, "the first vertex of a sheet, minus its origin");
     const WaterVertex& other = vertices[6];
-    Expect(other.place[0] == 1000.0f - 2 * CELL - 900.0f && other.place[1] == 2000.0f - 4 * CELL - 1900.0f && other.place[2] == 7.0f, "rows go down the first axis, columns down the second");
-    Expect(other.coordinates[0] == (1000.0f - 2 * CELL) * 0.06f && other.coordinates[1] == (2000.0f - 4 * CELL) * 0.06f, "the coordinates are the world place, whatever the origin");
+    Expect(other.place[0] == static_cast<float>((120 - 2) * CELL - 400.0) && other.place[1] == static_cast<float>((240 - 4) * CELL - 900.0) && other.place[2] == 7.0f, "rows go down the first axis, columns down the second");
+    Expect(other.coordinates[0] == static_cast<float>((120 - 2) * CELL) * 0.06f && other.coordinates[1] == static_cast<float>((240 - 4) * CELL) * 0.06f, "the coordinates are the world place, whatever the origin");
     Expect(first.colour[0] == 1.0f && first.colour[1] == 1.0f && first.colour[2] == 1.0f && first.colour[3] == 1.0f, "the colour of a vertex is white");
     Expect(vertices[0].depth[1] == 0.0f && vertices[1].depth[1] == 0.5f && vertices[2].depth[1] == 1.0f && vertices[3].depth[1] == 1.0f && vertices[4].depth[1] == 1.0f && vertices[0].depth[0] == 0.0f,
         "the depth share is the byte over 64, 1 at most");
@@ -191,49 +192,43 @@ void CheckGroundSheet() {
     Expect(vertices[2].depth[1] == 0.5f, "the depth at which the far colour is whole is a value");
 }
 
-void CheckBuildingSheet() {
-    const float heights[6] = { 1.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f };
-    const uint8_t cells[2] = { 0x4F, 0x41 };
-    BuildingSheet sheet;
-    sheet.corner = { 10.0f, 20.0f, 0.5f };
-    sheet.columns = 2;
-    sheet.rows = 1;
-    sheet.heights = heights;
-    sheet.cells = cells;
+/// The corners two chunks share are the same bytes from both sides, all over a map and along both axes, with the corner of each chunk rounded
+/// its own way.
+void CheckSharedCorners() {
+    std::vector<WaterVertex> nearSide(GROUND_SHEET_VERTICES);
+    std::vector<WaterVertex> farSide(GROUND_SHEET_VERTICES);
+    std::vector<uint16_t> indices(GROUND_SHEET_INDICES);
+    constexpr float CHUNK = 1600.0f / 3.0f / 16.0f;
+    constexpr uint32_t SIDE = GROUND_SHEET_SIDE + 1;
+    uint32_t apart = 0;
 
-    std::vector<WaterVertex> vertices(6);
-    std::vector<uint16_t> indices(12, 0xABCD);
-    WaterMesh mesh;
-    WaterValues values;
-    values.buildingDepth = 0.25f;
-    Expect(BuildBuildingSheet(sheet, values, vertices, indices, mesh) && mesh.vertices == 6 && mesh.indices == 6, "a sheet of a building leaves out the cells without liquid");
-    Expect(vertices[4].place[0] == 10.0f + CELL && vertices[4].place[1] == 20.0f + CELL && vertices[4].place[2] == 5.0f, "a vertex of a building's sheet, in the space of its group");
-    Expect(vertices[4].depth[1] == 0.25f && vertices[4].colour[3] == 1.0f, "the depth share of a building's sheet is a value");
-    const uint16_t wanted[6] = { 1, 2, 5, 1, 5, 4 };
-    Expect(std::equal(std::begin(wanted), std::end(wanted), indices.begin()) && indices[6] == 0xABCD, "the triangles of a building's sheet");
-    Expect(mesh.lowest == 2.0f && mesh.highest == 6.0f, "the heights of a building's sheet");
+    const auto build = [&](Vector2 corner, std::vector<WaterVertex>& to) {
+        GroundSheet sheet;
+        WaterMesh mesh;
+        sheet.origin = { 534.0f, -1068.0f, 3.0f };
+        sheet.corner = corner;
+        apart += !BuildGroundSheet(sheet, {}, to, indices, mesh);
+    };
 
-    WaterMesh untouched;
-    untouched.vertices = 77;
-    Expect(!BuildBuildingSheet(sheet, {}, std::span(vertices).first(5), indices, untouched) && untouched.vertices == 77, "a building's sheet refuses memory that is too small");
-    BuildingSheet shortOne = sheet;
-    shortOne.heights = std::span(heights).first(5);
-    Expect(!BuildBuildingSheet(shortOne, {}, vertices, indices, untouched), "a building's sheet whose heights end early is refused");
-    BuildingSheet huge = sheet;
-    huge.columns = 255;
-    huge.rows = 256;
-    uint32_t vertexCount = 0;
-    uint32_t indexCount = 0;
-    Expect(!BuildingSheetSize(huge, vertexCount, indexCount), "a building's sheet past what 16 bits can name is refused");
-    huge.columns = 0xFFFFFFFFu;
-    huge.rows = 0xFFFFFFFFu;
-    Expect(!BuildingSheetSize(huge, vertexCount, indexCount), "a building's sheet of a size that wraps is refused");
-    huge.columns = 255;
-    huge.rows = 255;
-    std::vector<float> many(65536, 1.0f);
-    huge.heights = many;
-    huge.cells = {};
-    Expect(BuildingSheetSize(huge, vertexCount, indexCount) && vertexCount == 65536 && indexCount == 255 * 255 * 6, "the largest sheet of a building");
+    for (int chunk = -511; chunk < 512; chunk++) {
+        // The one counts from the middle of the map, the other down from its corner.
+        const float here = chunk * CHUNK;
+        const float next = 51200.0f / 3.0f - (513 - chunk) * CHUNK;
+        build({ here, here }, nearSide);
+        build({ next, here }, farSide);
+
+        for (uint32_t i = 0; i < SIDE; i++) {
+            apart += std::memcmp(&nearSide[GROUND_SHEET_SIDE * SIDE + i], &farSide[i], sizeof(WaterVertex)) != 0;
+        }
+
+        build({ here, next }, farSide);
+
+        for (uint32_t i = 0; i < SIDE; i++) {
+            apart += std::memcmp(&nearSide[i * SIDE + GROUND_SHEET_SIDE], &farSide[i * SIDE], sizeof(WaterVertex)) != 0;
+        }
+    }
+
+    Expect(apart == 0, "two chunks give the corners they share the same bytes");
 }
 
 void CheckChoice() {
@@ -608,7 +603,7 @@ uint32_t RunWaterChecks() {
     g_failures = 0;
     CheckKinds();
     CheckGroundSheet();
-    CheckBuildingSheet();
+    CheckSharedCorners();
     CheckChoice();
     CheckVertexBlock();
     CheckPixelBlock();

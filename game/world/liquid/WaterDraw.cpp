@@ -160,13 +160,6 @@ Look& FindLook(uint32_t type, uint32_t object) {
     return found != s_looks.end() ? *found : s_looks.emplace_back(ReadLook(type, object));
 }
 
-/// A place on the grid of the cells of a map. Two sheets that meet work the same corner out from two sides, and what they round apart is a gap
-/// a pixel falls through.
-double OnGrid(double value) {
-    constexpr double CELL = 1600.0 / 3.0 / 128.0;
-    return std::round(value / CELL) * CELL;
-}
-
 /// The corner of the grid of places next to a place of the world.
 float PlaceOf(float value) {
     return static_cast<float>(std::round(value / PLACE_SIDE) * PLACE_SIDE);
@@ -375,11 +368,6 @@ void GroundWater::Fill(std::vector<Modern::WaterVertex>& vertices, std::vector<u
 
         vertices.resize(firstVertex + mesh.vertices);
         indices.resize(firstIndex + mesh.indices);
-
-        for (Modern::WaterVertex& vertex : std::span(vertices).subspan(firstVertex)) {
-            vertex.place[0] = static_cast<float>(OnGrid(static_cast<double>(vertex.place[0]) + this->m_origin.x) - this->m_origin.x);
-            vertex.place[1] = static_cast<float>(OnGrid(static_cast<double>(vertex.place[1]) + this->m_origin.y) - this->m_origin.y);
-        }
 
         for (uint16_t& index : std::span(indices).subspan(firstIndex)) {
             index = static_cast<uint16_t>(index + firstVertex);
