@@ -34,6 +34,8 @@ constexpr uint32_t AREAS_PER_JOB = 8;
 struct Look {
     CMapAreaLow* area;
     float change;
+    /// The change is there and may not wait.
+    bool isJump;
     decltype(Block::m_looks) colours;
 };
 
@@ -83,6 +85,12 @@ void LookAt(Look& look) {
     for (size_t i = 0; isMade && i < look.colours.size(); i++) {
         look.change = std::max(look.change, Change(look.colours[i], block.m_looks[i]));
     }
+
+    look.isJump = look.change >= SHOWS_WELL;
+
+    if (isMade) {
+        look.change = std::max(look.change, HeightChange(block.m_heights, PlaceFogDraw::Heights(), look.area->heights[block.m_lowest], look.area->heights[block.m_highest]));
+    }
 }
 
 } // namespace
@@ -122,8 +130,8 @@ void FarGround::Update(std::span<CMapAreaLow* const> areas) {
         }
     }
 
-    std::ranges::sort(s_redone, std::ranges::greater(), &Look::change);
-    const size_t atOnce = std::ranges::find_if(s_redone, [](const Look* look) { return look->change < SHOWS_WELL; }) - s_redone.begin();
+    std::ranges::sort(s_redone, [](const Look* a, const Look* b) { return a->isJump != b->isJump ? a->isJump : a->change > b->change; });
+    const size_t atOnce = std::ranges::count_if(s_redone, &Look::isJump);
     s_redone.resize(std::min(s_redone.size(), std::max(atOnce, MOST_WAITING)));
     s_colours.resize(std::max(s_colours.size(), s_redone.size()));
     Jobs::For(static_cast<uint32_t>(s_redone.size()), 1, [](uint32_t begin, uint32_t end) {
@@ -138,5 +146,6 @@ void FarGround::Update(std::span<CMapAreaLow* const> areas) {
         CMap::BuildLowDetailGridVertices(look.area, block.m_buf, &s_colours[i]);
         block.m_isFogged = true;
         block.m_looks = look.colours;
+        block.m_heights = PlaceFogDraw::Heights();
     }
 }

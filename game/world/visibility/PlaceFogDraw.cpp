@@ -93,3 +93,7 @@ C3Vector PlaceFogDraw::FarTone(const C3Vector& place) {
     const SeenFog seen = s_fogs.view.At(Values(place - CWorldScene::s_activeWorldView), place.z);
     return C3Vector(seen.colour.x, seen.colour.y, seen.colour.z);
 }
+
+const FogHeights& PlaceFogDraw::Heights() {
+    return s_fogs.view.Heights();
+}

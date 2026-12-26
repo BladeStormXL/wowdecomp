@@ -2,6 +2,7 @@
 
 #include <array>
 #include <cstdint>
+#include "game/world/terrain/FogHeights.h"
 #include "game/world/terrain/GroundFogs.h"
 
 /** What the fogs of a view do to what stands at one place. */
@@ -63,10 +64,14 @@ class SeenFogs {
     FogLine LineAt(const ModernPrograms::Vector3& fromEye, float eyeHeight, float depth, float corner) const;
     /// Whether one of them hides anything at all.
     bool Hides() const { return this->m_hides; }
+    /// The heights at which they change.
+    const FogHeights& Heights() const { return this->m_heights; }
 
     private:
     std::array<ModernPrograms::GroundFog, ModernPrograms::GROUND_MIXED_FOGS> m_fogs;
     uint32_t m_count = 0;
     bool m_hides = false;
+    /// The band of each, in their order.
+    FogHeights m_heights;
     ModernPrograms::Vector3 m_toSun;
 };

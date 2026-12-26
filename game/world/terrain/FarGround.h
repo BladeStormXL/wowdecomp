@@ -13,6 +13,8 @@ class CMapAreaLow;
  * The buffer of an area is kept, and looked at each frame at a few places of the area: once a colour there is no longer the one it was made
  * with, by what a screen can show, the area waits to be made again. A few are each frame, those that are most off first, so that a camera
  * that moves costs the same in every frame. One that is far off, after a jump or with another light, does not wait.
+ *
+ * A fog whose height moves may show between these places alone: the area waits then too, once its slopes are off by as much (HeightChange).
  */
 namespace FarGround {
 

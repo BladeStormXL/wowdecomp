@@ -3,6 +3,7 @@
 #include <optional>
 #include "engine/math/C3Vector.h"
 #include "engine/math/CImVector.h"
+#include "game/world/terrain/FogHeights.h"
 
 /**
  * Has what is drawn with a fog by the depth alone take the fogs of the view (ViewFogs.h) on the maps of CMap::DrawsNewer: the particles and
@@ -27,5 +28,7 @@ bool IsOpen();
 CImVector FarColour(const C3Vector& place);
 /// The same before it is rounded: red, green, blue. Both are for any thread.
 C3Vector FarTone(const C3Vector& place);
+/// The heights at which the fogs of FarColour change.
+const FogHeights& Heights();
 
 } // namespace PlaceFogDraw

@@ -8,6 +8,8 @@ namespace {
 using ModernPrograms::GroundFog;
 using ModernPrograms::Vector3;
 
+static_assert(FogHeights::MOST == ModernPrograms::GROUND_MIXED_FOGS);
+
 /// The part of the way to its end from which a fog is held under a line.
 constexpr float LINE_FROM = 0.3f;
 /// A cone that starts at a cosine of 1 has no width.
@@ -46,6 +48,11 @@ bool OlderDraws(const GroundFog& fog) {
 
 bool Draws(const GroundFog& fog) {
     return fog.older ? OlderDraws(fog) : fog.density > 0.0f || fog.heightDensity > 0.0f || fog.end < GroundFog().end;
+}
+
+/// The most a part of two colours differs.
+float Apart(const Vector3& a, const Vector3& b) {
+    return std::max({ std::fabs(a.x - b.x), std::fabs(a.y - b.y), std::fabs(a.z - b.z) });
 }
 
 /// What one fog leaves, and how that changes for a yard.
@@ -114,7 +121,14 @@ SeenFogs::SeenFogs(const GroundFogList& list, const Vector3& sunDirection)
         GroundFog& fog = this->m_fogs[i];
         this->m_hides |= sum <= 0.0f && Draws(fog);
         fog.weight = sum > 0.0f ? fog.weight / sum : 1.0f / static_cast<float>(this->m_count);
+        // One of an older map is the same at all heights.
+        this->m_heights.bands[i] = { fog.height, fog.older ? 0.0f : fog.heightRange, fog.older ? std::array{ 0.0f, 0.0f, 0.0f, 1.0f } : fog.heightCurve, fog.weight };
     }
+
+    // All have the colours of the first.
+    const GroundFog& first = this->m_fogs[0];
+    this->m_heights.count = this->m_count;
+    this->m_heights.contrast = std::max({ Apart(first.nearColour, first.lowNearColour), Apart(first.farColour, first.lowFarColour), Apart(first.nearColour, first.lowFarColour), Apart(first.farColour, first.lowNearColour) });
 }
 
 SeenFog SeenFogs::At(const Vector3& fromEye, float height) const {
@@ -132,8 +146,7 @@ SeenFog SeenFogs::At(const Vector3& fromEye, float height) const {
 
     for (uint32_t i = 0; i < this->m_count; i++) {
         const GroundFog& fog = this->m_fogs[i];
-        const float c = 1.0f - Part((height - fog.height) * fog.heightRange);
-        const float over = fog.older ? 0.0f : 1.0f - Part(((fog.heightCurve[0] * c + fog.heightCurve[1]) * c + fog.heightCurve[2]) * c + fog.heightCurve[3]);
+        const float over = this->m_heights.bands[i].Over(height);
         const Left left = fog.older ? OlderLeft(fog, distance) : NewerLeft(fog, distance, over);
 
         const float way = Part((distance - fog.colourStart) / (fog.colourDistance != 0.0f ? fog.colourDistance : GroundFog().colourDistance));

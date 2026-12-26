@@ -1049,6 +1049,49 @@ void CheckLine() {
     Expect(jump < 1.0f / 255.0f, "a view that turns: no jump");
 }
 
+/// Far ground keeps its colours while nothing changes at a few of its places. On an even slope the narrow band of a fog moves between them.
+void CheckFogHeights() {
+    constexpr float LOWEST = 0.0f;
+    constexpr float HIGHEST = 400.0f;
+    constexpr float FAR_AWAY = 4000.0f;
+    const auto fogsAt = [](float height, float thickness) {
+        GroundFog fog;
+        fog.density = fog.heightDensity = 0.01f;
+        fog.height = height;
+        fog.heightRange = 1.0f / thickness;
+        fog.nearColour = fog.farColour = { 0.2f, 0.3f, 0.4f };
+        fog.lowNearColour = fog.lowFarColour = { 0.5f, 0.35f, 0.4f };
+        GroundFogList list;
+        list.count = 1;
+        list.fogs[0] = fog;
+        return SeenFogs(list, {});
+    };
+    const auto apart = [](const SeenFogs& a, const SeenFogs& b, float height) { return std::fabs(a.At({ FAR_AWAY, 0.0f, 0.0f }, height).colour.x - b.At({ FAR_AWAY, 0.0f, 0.0f }, height).colour.x); };
+    const SeenFogs made = fogsAt(110.0f, 10.0f);
+    float least = 1.0f;
+    float most = 0.0f;
+
+    for (const float to : { 110.2f, 111.0f, 115.0f, 130.0f, 180.0f }) {
+        const SeenFogs now = fogsAt(to, 10.0f);
+        float worst = 0.0f;
+
+        for (float height = LOWEST; height <= HIGHEST; height += 0.25f) {
+            worst = std::max(worst, apart(made, now, height));
+        }
+
+        // The corners, the middles of the sides and the middle of the slope.
+        Expect(apart(made, now, 0.0f) + apart(made, now, 100.0f) + apart(made, now, 200.0f) + apart(made, now, 300.0f) + apart(made, now, 400.0f) == 0.0f, "nothing of the band is seen at the places that are looked at");
+        const float change = HeightChange(made.Heights(), now.Heights(), LOWEST, HIGHEST);
+        least = std::min(least, change - worst);
+        most = std::max(most, change - worst);
+    }
+
+    Expect(least > -0.25f / 255.0f && most < 0.25f / 255.0f, "what changes on the slope between them is known from the band");
+    Expect(HeightChange(made.Heights(), fogsAt(110.0f, 60.0f).Heights(), LOWEST, HIGHEST) > 0.1f, "a band that grows as well");
+    Expect(HeightChange(made.Heights(), fogsAt(110.0f, 10.0f).Heights(), LOWEST, HIGHEST) == 0.0f && HeightChange(made.Heights(), fogsAt(180.0f, 10.0f).Heights(), 200.0f, HIGHEST) == 0.0f,
+        "the same fogs change nothing, nor does a band the slope does not reach");
+}
+
 void Put(std::vector<std::byte>& bytes, size_t at, float value) {
     std::memcpy(bytes.data() + at, &value, sizeof(value));
 }
@@ -1164,14 +1207,22 @@ void CheckFogLevels() {
 
         if (level.IsTime(now)) {
             looks++;
-            level.Take(level.Fitting({ 900 * MB, BUDGET, 0 }), now);
+            level.Take(level.Higher({ 900 * MB, BUDGET, 0 }), now);
         }
     }
 
     Expect(looks == 5, "in a minute without room it looks five times");
     now += Level::LONGEST_WAIT;
     Expect(level.IsTime(now), "it still looks after that");
-    level.Take(level.Fitting({ 500 * MB, BUDGET, 0 }), now);
+
+    // The client is short from 90 % of the budget on, until it is back at 80 %.
+    const uint64_t third = ModernPrograms::FogPictureBytes(level.SettingsAt(3), 1920, 1080);
+    Expect(level.Higher({ 500 * MB, BUDGET, 0, true }) == 0 && level.Fitting({ 500 * MB, BUDGET, 0, true }) == 3, "while the client gives memory back the fog does not go up");
+    Expect(level.Higher({ 800 * MB - third, BUDGET, 0 }) == 3 && level.Higher({ 801 * MB - third, BUDGET, 0 }) == 2 && level.Fitting({ 801 * MB - third, BUDGET, 0 }) == 3,
+        "it goes up as far as leaves free what ends a shortage, a first choice further");
+    level.Take(2, now);
+    Expect(level.Higher({ 850 * MB, BUDGET, 0 }) == 2, "and never down");
+    level.Take(level.Higher({ 500 * MB, BUDGET, 0 }), now);
     Expect(level.Level() == 3 && !level.IsLess() && !level.IsTime(now + Level::LONGEST_WAIT), "with room again it is what the setting asks for, and looks no more");
     level.Refuse(now);
     Expect(level.Level() == 2 && level.Fitting({ 0, BUDGET, 0 }) == 2, "what the card refused is not asked for again");
@@ -1383,6 +1434,7 @@ int main() {
     CheckMoreThanFour();
     CheckSeen();
     CheckLine();
+    CheckFogHeights();
     CheckFogFiles();
     CheckFogLevels();
     CheckOlderAlone();
