@@ -43,7 +43,8 @@
 // corpse with the same look and the same clothes before it. -self <one>: the character has this look. -becomes <one>: half way
 // through -hold, the server gives all of them the skin, the face, the hair and the beard of this look; a client takes the face
 // only with a new player. -in-turn 1: the character targets each of them, half a second one after the other, and again after
-// -becomes, for an addon that shows the target. -ahead, -apart, -hold: as in "creature-looks".
+// -becomes, for an addon that shows the target. -given <choice>/<choice>...: each has these choices of the newer files, those
+// that are of its model. -dying 1: they die half way through -hold. -ahead, -apart, -hold: as in "creature-looks".
 
 static ArgumentEntry s_people("people");
 static ArgumentEntry s_dressed("dressed");
@@ -51,6 +52,8 @@ static ArgumentEntry s_withCorpses("corpses");
 static ArgumentEntry s_self("self");
 static ArgumentEntry s_becomes("becomes");
 static ArgumentEntry s_inTurn("in-turn");
+static ArgumentEntry s_given("given");
+static ArgumentEntry s_dying("dying");
 
 static const float SPOT[4] = { -8833.38f, 628.63f, 94.01f, 0.6f };
 static std::vector<Thing> s_persons;
@@ -147,6 +150,21 @@ static std::string MeshesOf(const CM2Model& model) {
     return text;
 }
 
+/// The animation each person, and each corpse, plays.
+static void TraceSequences() {
+    for (const Thing& person : s_persons) {
+        CM2Model& model = *ComponentOf(person.guid)->m_data.model2;
+        uint32_t variation = 0;
+        Trace("%s plays %u, %u of %zu sequences", person.name.c_str(), model.GetBoneSequenceId(0xFFFFFFFF), model.GetBoneSequenceAnimId(0xFFFFFFFF, &variation), model.m_shared->Model().skeleton->sequences.size());
+    }
+
+    for (const Thing& thing : s_corpses) {
+        const Corpse corpse = Corpse::Find(WOWGUID{ thing.guid });
+        CM2Model* model = corpse ? corpse.Object()->m_worldModel : nullptr;
+        Trace("%s plays %u", thing.name.c_str(), model ? model->GetBoneSequenceId(0xFFFFFFFF) : 0);
+    }
+}
+
 /// The files that pose the bones of its face.
 static std::string BoneSetsOf(const CCharacterComponent& component) {
     uint32_t version;
@@ -214,6 +232,16 @@ static void SceneCharacters(Script& script) {
             const auto [x, y] = at(distance);
             s_persons.push_back(MakePerson(700 + static_cast<uint32_t>(i), texts[i], x, y, SPOT[3] + 3.14159f));
             update.Create(s_persons.back());
+            std::vector<GivenChoice> given;
+
+            for (const char* choice = Option("given", nullptr); choice; choice = strchr(choice, '/')) {
+                choice += *choice == '/' ? 1 : 0;
+                given.push_back({ 0, static_cast<uint32_t>(strtoul(choice, nullptr, 10)) });
+            }
+
+            if (!given.empty()) {
+                CharacterChoices::Set(s_persons.back().guid, given.data(), static_cast<uint32_t>(given.size()));
+            }
 
             if (atoi(Option("corpses", "0"))) {
                 const auto [corpseX, corpseY] = at(distance - 2.0f);
@@ -236,6 +264,8 @@ static void SceneCharacters(Script& script) {
         for (const Thing& corpse : s_corpses) {
             Check(HasObject(corpse.guid), "%s is there", corpse.name.c_str());
         }
+
+        TraceSequences();
     });
     TargetInTurn(script);
     const uint32_t hold = static_cast<uint32_t>(atoi(Option("hold", "6000")));
@@ -260,7 +290,24 @@ static void SceneCharacters(Script& script) {
         TargetInTurn(script);
     }
 
-    script.After(Option("becomes", nullptr) ? hold - hold / 2 : hold, "they go", [] {
+    const bool dying = atoi(Option("dying", "0"));
+
+    if (dying) {
+        script.After(hold / 2, "they die", [] {
+            Update update;
+
+            for (Thing& person : s_persons) {
+                person.Set(F_UNIT_HEALTH, 0);
+                update.Values(person, { F_UNIT_HEALTH });
+            }
+
+            update.Send();
+        });
+        script.After(500, "they fall", [] { TraceSequences(); });
+        script.After(3500, "they lie", [] { TraceSequences(); });
+    }
+
+    script.After(Option("becomes", nullptr) || dying ? hold - hold / 2 : hold, "they go", [] {
         std::vector<uint64_t> guids;
 
         for (const std::vector<Thing>* things : { &s_persons, &s_corpses }) {
