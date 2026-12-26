@@ -50,7 +50,7 @@
 #include "engine/math/geometry/CFacet.h"
 #include "engine/math/CImVector.h"
 #include "engine/math/cmath.h"
-#include "game/data/dbc/DBClient.h"
+#include "game/data/db2/Animations.h"
 #include "game/entities/units/Types.h"
 
 static const uint32_t s_ribbonBlendModes[] = { 0, 1, 2, 10, 3, 4, 5 };
@@ -1292,33 +1292,13 @@ uint32_t CM2Model::ResolveSequenceFallback(uint32_t id) {
 
     this->EnsureInitialized();
 
-    int32_t visited[ANIM_COUNT];
-    memset(visited, 0, sizeof(visited));
+    Animations::Fallbacks fallbacks(id);
 
-    if (this->HasSequence(id)) {
-        return id;
-    }
-
-    while (id < ANIM_COUNT) {
-        AnimationDataRec* rec = g_animationDataDB.GetRecord(id);
-
-        if (visited[id] || !rec) {
-            break;
+    do {
+        if (this->HasSequence(fallbacks.Id())) {
+            return fallbacks.Id();
         }
-
-        uint32_t fallback = rec->m_fallback;
-
-        if (id == fallback) {
-            break;
-        }
-
-        visited[id] = 1;
-        id = fallback;
-
-        if (this->HasSequence(fallback)) {
-            return id;
-        }
-    }
+    } while (fallbacks.Next());
 
     return INVALID_ANIMATION;
 }
@@ -1377,38 +1357,33 @@ M2SequenceFallback* CM2Model::SequenceFallbackById(M2SequenceFallback* result, u
         defaultId = skeleton.sequences.empty() ? INVALID_ANIMATION : skeleton.sequences[0].id;
     }
 
-    int32_t visited[ANIM_COUNT];
-    memset(visited, 0, sizeof(visited));
-
     int32_t direction = 1;
     int32_t reversals = 0;
 
     if (!this->HasSequence(id)) {
-        uint32_t fallback;
+        Animations::Fallbacks fallbacks(id);
 
         do {
-            AnimationDataRec* rec = g_animationDataDB.GetRecord(id);
+            const AnimationRow* row = fallbacks.Next();
 
-            if (id >= ANIM_COUNT || visited[id] || !rec || id == (fallback = rec->m_fallback)) {
+            if (!row) {
                 result->m_id = defaultId;
                 result->m_mode = M2SequenceFallback::MODE_NORMAL;
                 return result;
             }
 
-            int32_t flags = rec->m_flags;
-            visited[id] = 1;
-            id = fallback;
-
-            if (flags & AnimationDataRec::ANIM_FLAG_REVERSE_FALLBACK) {
+            if (Animations::FallbackPlaysBackwards(*row)) {
                 reversals += direction;
                 direction = -direction;
             }
 
-            if (flags & AnimationDataRec::ANIM_FLAG_FREEZE_FALLBACK) {
+            if (Animations::FallbackHoldsLastFrame(*row)) {
                 reversals += direction;
                 direction = 0;
             }
-        } while (!this->HasSequence(fallback));
+        } while (!this->HasSequence(fallbacks.Id()));
+
+        id = fallbacks.Id();
 
         if (direction <= 0) {
             result->m_id = id;

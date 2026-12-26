@@ -9,6 +9,7 @@
 #include "engine/console/IConsole.h"
 #include "engine/storm/storm.h"
 #include "engine/storm/stpl.h"
+#include "game/data/db2/Animations.h"
 #include "game/data/db2/ClientTables.h"
 #include "game/data/db2/CreatureLooks.h"
 #include "game/data/records/MapDifficultyRec.h"
@@ -719,6 +720,7 @@ void ClientDBInitialize() {
     ReadStockTables();
     ClientTables::Load();
     CreatureLooks::Load();
+    Animations::Load();
     GameTablesInitialize();
     InitResistances();
     InitTerrainTypeFlags();

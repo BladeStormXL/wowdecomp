@@ -1,4 +1,5 @@
 #include "game/entities/effects/ObjectEffect.h"
+#include <iterator>
 #include <new>
 #include <typeinfo>
 #include "engine/models/M2Model.h"
@@ -8,7 +9,8 @@
 #include "game/entities/objects/Object_C.h"
 #include "game/entities/units/Types.h"
 
-static ObjectEffectAnimState s_objectEffectAnimStateMap[ANIM_COUNT];
+// The animations of the 3.3.5 client; the newer ones start no state of an effect.
+static ObjectEffectAnimState s_objectEffectAnimStateMap[ANIM_FLY_CARRIED_2H + 1];
 
 static HASHKEY_NONE s_hashKeyNone;
 
@@ -78,7 +80,7 @@ CObjectEffectGroupDefRef::CObjectEffectGroupDefRef() {
 }
 
 void InitObjectEffectStateMap() {
-    for (int32_t i = 0; i < ANIM_COUNT; i++) {
+    for (size_t i = 0; i < std::size(s_objectEffectAnimStateMap); i++) {
         s_objectEffectAnimStateMap[i].animID = ANIM_COUNT;
         s_objectEffectAnimStateMap[i].stateID = OBJECT_EFFECT_STATE_INVALID;
     }
@@ -480,6 +482,10 @@ void CObjectEffectModifier::Apply(CObjectEffectManager* manager, CObjectEffect* 
 }
 
 OBJECT_EFFECT_STATE FindObjectEffectStateFromAnimID(int32_t animID, int32_t alternate) {
+    if (animID >= static_cast<int32_t>(std::size(s_objectEffectAnimStateMap))) {
+        return OBJECT_EFFECT_STATE_INVALID;
+    }
+
     STORM_ASSERT((s_objectEffectAnimStateMap[animID].animID == animID) || ((s_objectEffectAnimStateMap[animID].animID == ANIM_COUNT) && s_objectEffectAnimStateMap[animID].stateID == OBJECT_EFFECT_STATE_INVALID));
 
     if (alternate == 1) {

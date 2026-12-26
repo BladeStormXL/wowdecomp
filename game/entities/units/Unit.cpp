@@ -2,7 +2,6 @@
 #include <cstdint>
 #include "game/entities/manager/ObjectMgrClient.h"
 #include "game/entities/objects/MirrorCheck.h"
-#include "game/data/records/EmotesRec.h"
 #include "game/entities/objects/Types.h"
 #include "game/entities/movement/SplineMove.h"
 #include "game/entities/movement/Movement.h"

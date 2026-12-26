@@ -3,6 +3,7 @@
 #include <cstdint>
 #include <string>
 #include "engine/math/C3Vector.h"
+#include "game/entities/effects/NewerVisualsBox.h"
 #include "game/entities/objects/WGUID.h"
 
 class CGObject_C;
@@ -111,6 +112,7 @@ struct Moment {
     WOWGUID transport{};
     bool failed = false;       ///< for End: the cast failed
     bool ofCast = true;        ///< for Start: what the cast shows once is part of it, false after the first target
+    bool ofEmote = false;      ///< the kit of an emote, without a visual
 };
 
 /** Starts the kits of the events of the visual that start at this moment. */
@@ -157,6 +159,20 @@ void AreaEnd(CGObject_C* area);
  * @return          false when the visual asks for none
  */
 bool CastingAnim(const SpellRec* spell, bool casting, uint32_t* anim);
+
+/**
+ * The kits of the emotes of a unit. A kit an emote names is no spell: it is shown on the unit itself, its models and its
+ * looped sounds last until it is taken off, and its animation is the one of the emote (Units::ChooseEmoteAnim).
+ * Units::UpdateEmoteKit says when.
+ */
+RunningNewerVisuals::Emotes EmotesOf(Unit unit);
+/**
+ * Makes the unit show these kits and no other of an emote. One that is already shown stays as it is, and is shown once
+ * when both emotes name it; on another model than before, all start again.
+ */
+void ShowEmotes(Unit unit, const RunningNewerVisuals::Emotes& wanted);
+/** The animation a kit asks its unit to hold; false when it asks for none the client has. */
+bool KitAnim(uint32_t kitId, uint32_t* anim);
 
 /** Once a frame: the starts and the ends that waited, the missiles in flight. */
 void Tick();

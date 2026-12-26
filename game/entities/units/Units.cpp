@@ -18,8 +18,8 @@
 #include "game/data/cache/CreatureStats.h"
 #include "game/data/cache/CreatureStats_C.h"
 #include "game/data/cache/DBCacheInstances.h"
+#include "game/data/db2/Animations.h"
 #include "game/data/dbc/DBClient.h"
-#include "game/data/records/AnimationDataRec.h"
 #include "game/data/records/ChrRacesRec.h"
 #include "game/data/records/CreatureModelDataRec.h"
 #include "game/data/records/EnvironmentalDamageRec.h"
@@ -866,9 +866,7 @@ void Units::PostInit(Unit unit, uint32_t time, const CClientObjCreate& create, b
         sequenceId = INVALID_ANIMATION;
     }
 
-    AnimationDataRec* anim = g_animationDataDB.GetRecord(sequenceId);
-
-    if (anim && anim->m_behaviorID == ANIM_BIRTH) {
+    if (Animations::BehaviorOf(sequenceId) == ANIM_BIRTH) {
         unit->m_fade->m_fadeDuration = 0;
         unit->m_fade->m_alpha = unit->m_fade->m_fadeEndAlpha;
     }

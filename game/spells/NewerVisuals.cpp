@@ -14,9 +14,9 @@
 #include "engine/platform/TimeManager.h"
 #include "engine/services/WorldFileNames.h"
 #include "engine/storm/storm.h"
+#include "game/data/db2/Animations.h"
 #include "game/data/db2/ClientTables.h"
 #include "game/data/dbc/DBClient.h"
-#include "game/data/records/AnimationDataRec.h"
 #include "game/data/records/SpellRec.h"
 #include "game/ecs/Ecs.h"
 #include "game/entities/effects/Effect_C.h"
@@ -59,6 +59,8 @@ NewerVisuals::Counts s_counts;
 std::set<uint64_t> s_named;
 std::vector<uint64_t> s_active; // the objects that have a box
 uint32_t s_nextTag = 1;
+// The event of the kit of an emote, by kit: the tables have none, and an effect points at the event that started it.
+std::unordered_map<uint32_t, SpellVisualEventRow> s_emoteEvents;
 
 template <class Row, uint32_t Row::* Parent>
 void Sort(std::span<const Row> rows, std::vector<const Row*>& out) {
@@ -398,7 +400,7 @@ WOWGUID StarterOf(const NewerVisuals::Moment& moment, const SpellVisualEventRow&
 // ---- The effects of a kit.
 
 bool Animation(int32_t id) {
-    return id > 0 && g_animationDataDB.GetRecord(id);
+    return id > 0 && Animations::Find(id);
 }
 
 void ShowModel(const NewerVisuals::Moment& moment, const SpellVisualEventRow& row, const SpellVisualKitModelAttachRow& attach, const Where& where) {
@@ -525,7 +527,8 @@ void PlayAnimation(const NewerVisuals::Moment& moment, const SpellVisualEventRow
 
     Unit unit = where.inWorld ? nullptr : UnitOf(where.holder);
 
-    if (!unit) {
+    // The one of an emote is chosen with the emote.
+    if (!unit || moment.ofEmote) {
         return;
     }
 
@@ -992,6 +995,34 @@ NewerVisuals::Moment MomentOf(const SpellVisualRow* visual, uint32_t spellId, ui
     return moment;
 }
 
+// ---- Emotes.
+
+/// The kit of an emote starts and ends as what an aura shows: on the unit, until it is ended.
+const SpellVisualEventRow& EmoteEvent(uint32_t kitId) {
+    SpellVisualEventRow& row = s_emoteEvents[kitId];
+    row.kitId = static_cast<int32_t>(kitId);
+    row.startEvent = Event::EVENT_AURA_START;
+    row.endEvent = Event::EVENT_AURA_END;
+    row.targetType = SpellVisualEventRow::TARGET_TARGET;
+    return row;
+}
+
+void StartOfEmote(CGObject_C* holder, const SpellVisualEventRow& row, const SpellVisualKitModelAttachRow* only) {
+    NewerVisuals::Moment moment = MomentOf(nullptr, 0, Event::EVENT_AURA_START, holder->m_obj->m_guid, holder->m_obj->m_guid);
+    moment.ofEmote = true;
+    Where where;
+    where.holder = holder;
+    PlayKit(moment, row, only, where);
+}
+
+void EndOfEmote(CGObject_C* holder, const SpellVisualEventRow& row) {
+    EndOn(holder, 0, WOWGUID(), [&row](const SpellVisualEventRow& started, bool) { return &started == &row; });
+
+    if (RunningNewerVisuals* box = BoxOf(holder, false)) {
+        std::erase_if(box->later, [&row](const RunningNewerVisuals::Later& later) { return later.event == &row; });
+    }
+}
+
 const SpellVisualRow* OfId(int32_t spellId) {
     SpellRec spell;
     return spellId > 0 && g_spellDB.GetRecord(spellId, &spell) ? NewerVisuals::Of(&spell) : nullptr;
@@ -1335,6 +1366,49 @@ bool NewerVisuals::CastingAnim(const SpellRec* spell, bool casting, uint32_t* an
     return false;
 }
 
+RunningNewerVisuals::Emotes NewerVisuals::EmotesOf(Unit unit) {
+    const RunningNewerVisuals* box = BoxOf(unit.Object(), false);
+    return box ? box->emotes : RunningNewerVisuals::Emotes();
+}
+
+void NewerVisuals::ShowEmotes(Unit unit, const RunningNewerVisuals::Emotes& wanted) {
+    CGObject_C* holder = unit.Object();
+    RunningNewerVisuals* box = BoxOf(holder, !wanted.Nothing());
+
+    if (!box) {
+        return;
+    }
+
+    const RunningNewerVisuals::Emotes before = box->emotes;
+    const bool again = before.model != wanted.model;
+    box->emotes = wanted;
+
+    for (const uint32_t kitId : { before.held, before.once == before.held ? 0 : before.once }) {
+        if (kitId && (again || !wanted.Shows(kitId))) {
+            EndOfEmote(holder, EmoteEvent(kitId));
+        }
+    }
+
+    for (const uint32_t kitId : { wanted.held, wanted.once == wanted.held ? 0 : wanted.once }) {
+        if (kitId && (again || !before.Shows(kitId))) {
+            StartOfEmote(holder, EmoteEvent(kitId), nullptr);
+        }
+    }
+}
+
+bool NewerVisuals::KitAnim(uint32_t kitId, uint32_t* anim) {
+    for (const SpellVisualKitEffectRow* effect : EffectsOf(kitId)) {
+        const SpellVisualAnimRow* found = effect->effectType == SpellVisualKitEffectRow::TYPE_ANIMATION ? g_spellVisualAnimTable.Find(effect->effect) : nullptr;
+
+        if (found && Animation(found->loopAnimId)) {
+            *anim = static_cast<uint32_t>(found->loopAnimId);
+            return true;
+        }
+    }
+
+    return false;
+}
+
 void NewerVisuals::Tick() {
     if (s_active.empty()) {
         return;
@@ -1387,6 +1461,11 @@ void NewerVisuals::Tick() {
         std::erase_if(box->flights, [&](const RunningNewerVisuals::Flight& flight) { return static_cast<float>(now - flight.start) >= static_cast<float>(flight.duration); });
 
         for (const RunningNewerVisuals::Later& later : due) {
+            if (!later.visual) {
+                StartOfEmote(holder, *later.event, later.attach);
+                continue;
+            }
+
             Moment moment = MomentOf(later.visual, later.spellId, later.end ? later.event->endEvent : later.event->startEvent, later.caster, later.target);
             moment.hasPlace = later.hasPlace;
             moment.place = later.place;

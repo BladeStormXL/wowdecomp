@@ -1,6 +1,7 @@
 #include <cstddef>
 #include <cstdint>
 #include "engine/ui/widgets/CSimpleModel.h"
+#include "game/data/db2/Animations.h"
 #include "game/entities/units/Types.h"
 #include "engine/ui/script/FrameScript.h"
 #include "engine/ui/script/FrameScript_Object.h"
@@ -152,9 +153,9 @@ static int32_t Script_SetSequence(lua_State* L) {
 
     uint32_t sequence = static_cast<uint32_t>(lua_tonumber(L, 2));
 
-    if (sequence >= ANIM_COUNT) {
+    if (sequence >= Animations::Count()) {
         const char* name = model->GetName();
-        luaL_error(L, "Error: %s:SetSequence(sequence) exceeds valid range of 0 - %d", name ? name : "<unnamed>", ANIM_COUNT);
+        luaL_error(L, "Error: %s:SetSequence(sequence) exceeds valid range of 0 - %d", name ? name : "<unnamed>", Animations::Count());
         return 0;
     }
 

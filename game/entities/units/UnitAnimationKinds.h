@@ -33,10 +33,6 @@ BOOL IsJumpLandAnim(uint32_t animId);
 BOOL IsFishingAnim(uint32_t animId);
 BOOL IsRangedWeaponAnim(uint32_t animId);
 
-namespace AnimationData {
-    int32_t FindIdByBehaviorAndTier(uint32_t behavior, int32_t tier, uint32_t* anim);
-}
-
 /** What kind of animation an identifier names. */
 namespace Units {
     BOOL IsWoundAnim(int32_t animId);
