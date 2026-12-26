@@ -54,9 +54,16 @@ Bytes Filled(size_t size, const Fill& fill, const char* what) {
     return bytes;
 }
 
+/// The common frame, with an origin that is off the ground too.
+Frame FarFrame() {
+    Frame frame = SomeFrame().frame;
+    frame.origin.z = 24.0f;
+    return frame;
+}
+
 FarGroundTile SomeTile() {
     FarGroundTile tile;
-    tile.corner = { 633.0f, 1266.0f, 0.0f };
+    tile.corner = { 633.0f, 1266.0f, 56.0f };
     tile.colours = 70;
     tile.normals = 71;
     return tile;
@@ -86,7 +93,7 @@ void CheckChoice() {
 }
 
 void CheckPlace() {
-    const Frame frame = SomeFrame().frame;
+    const Frame frame = FarFrame();
     const FarGroundTile tile = SomeTile();
     const Bytes block = PlaceOf(frame, tile);
     const Matrix& view = frame.groundToView;
@@ -99,7 +106,7 @@ void CheckPlace() {
             const double y = -east * SIDE;
             const double z = 47.0;
             // The same place as ground space has it, as the vertices of the near ground come.
-            const double ground[3] = { tile.corner.x - frame.origin.x + x, tile.corner.y - frame.origin.y + y, z };
+            const double ground[3] = { tile.corner.x - frame.origin.x + x, tile.corner.y - frame.origin.y + y, tile.corner.z - frame.origin.z + z };
 
             for (size_t row = 0; row < 3; row++) {
                 const double wanted = view.m[row] * ground[0] + view.m[4 + row] * ground[1] + view.m[8 + row] * ground[2] + view.m[12 + row];
@@ -121,20 +128,57 @@ void CheckPlace() {
 
     // The origin moves, and the view with it: the vertices and the block stay.
     Frame moved = frame;
-    moved.origin = { 164.0f, 72.0f, 0.0f };
-    moved.groundToView.m[12] += 64.0f * view.m[0] - 128.0f * view.m[4];
-    moved.groundToView.m[13] += 64.0f * view.m[1] - 128.0f * view.m[5];
-    moved.groundToView.m[14] += 64.0f * view.m[2] - 128.0f * view.m[6];
+    moved.origin = { 164.0f, 72.0f, 40.0f };
+
+    for (size_t i = 0; i < 3; i++) {
+        moved.groundToView.m[12 + i] += 64.0f * view.m[i] - 128.0f * view.m[4 + i] + 16.0f * view.m[8 + i];
+    }
+
     Expect(RowsThatDiffer(block, PlaceOf(moved, tile)).empty(), "an origin that moves with the view changes nothing");
 
     const Matrix ground = FarGroundToGround(frame, tile);
-    Expect(ground.m[0] == 1.0f && ground.m[5] == 1.0f && ground.m[10] == 1.0f && ground.m[12] == 533.0f && ground.m[13] == 1066.0f && ground.m[14] == 0.0f && ground.m[15] == 1.0f, "the way to ground space is a move");
+    Expect(ground.m[0] == 1.0f && ground.m[5] == 1.0f && ground.m[10] == 1.0f && ground.m[12] == 533.0f && ground.m[13] == 1066.0f && ground.m[14] == 32.0f && ground.m[15] == 1.0f, "the way to ground space is a move");
+}
+
+/// A slanted view a few yards from a tile that is far from the origin: the products of the sum are thousands of yards and nearly
+/// cancel, so a sum in float loses the place of the tile beside the near ground.
+void CheckFarFromOrigin() {
+    Frame frame = FarFrame();
+    // Turned by 3-4-5 about the up, then by 5-12-13 about the right.
+    const double turn[3][3] = { { -0.8, -0.6 * 5.0 / 13.0, 0.6 * 12.0 / 13.0 }, { 0.6, -0.8 * 5.0 / 13.0, 0.8 * 12.0 / 13.0 }, { 0.0, 12.0 / 13.0, 5.0 / 13.0 } };
+    const double eye[3] = { 16003.0, -11994.0, 411.0 };
+    FarGroundTile tile = SomeTile();
+    tile.corner = { 16100.0f, -11800.0f, 424.0f };
+
+    for (size_t i = 0; i < 3; i++) {
+        double move = 0.0;
+
+        for (size_t axis = 0; axis < 3; axis++) {
+            frame.groundToView.m[axis * 4 + i] = static_cast<float>(turn[axis][i]);
+            move -= eye[axis] * turn[axis][i];
+        }
+
+        frame.groundToView.m[12 + i] = static_cast<float>(move);
+    }
+
+    const Bytes block = PlaceOf(frame, tile);
+    const Matrix& view = frame.groundToView;
+    const double corner[3] = { tile.corner.x - frame.origin.x, tile.corner.y - frame.origin.y, tile.corner.z - frame.origin.z };
+    double worst = 0.0;
+
+    for (size_t row = 0; row < 3; row++) {
+        const double wanted = view.m[row] * corner[0] + view.m[4 + row] * corner[1] + view.m[8 + row] * corner[2] + view.m[12 + row];
+        worst = std::max(worst, std::abs(FloatAt(block, row, 3) - wanted));
+    }
+
+    Expect(worst < 5.0e-5, "far from the origin the corner of a tile keeps its place");
 }
 
 void CheckPixelBlocks() {
-    const Frame frame = SomeFrame().frame;
+    const Frame frame = FarFrame();
     const Bytes screen = Filled(FAR_GROUND_SCREEN_BYTES, [&](std::span<std::byte> to) { return FillFarGroundScreen(frame, to); }, "the block of the screen");
-    Expect(FloatAt(screen, 0, 0) == 1.0f / 800.0f && FloatAt(screen, 0, 1) == 1.0f / 400.0f && FloatAt(screen, 1, 0) == 1.0f / 800.0f && FloatAt(screen, 1, 1) == 1.0f / 400.0f, "the size of the screen, for the lights and for the mask");
+    // z and w are added to the place of a pixel.
+    Expect(RowIs(screen, 0, 1.0f / 800.0f, 1.0f / 400.0f, 0.0f, 0.0f) && RowIs(screen, 1, 1.0f / 800.0f, 1.0f / 400.0f, 0.0f, 0.0f), "the size of the screen, for the lights and for the mask, and nothing added");
 
     // The view looks along x: right is -y, up is z.
     const Bytes turn = Filled(FAR_GROUND_TURN_BYTES, [&](std::span<std::byte> to) { return FillFarGroundTurn(frame, to); }, "the block of the turn");
@@ -155,7 +199,7 @@ void CheckPixelBlocks() {
 }
 
 void CheckRecords() {
-    const Frame frame = SomeFrame().frame;
+    const Frame frame = FarFrame();
     const FarGroundTile tile = SomeTile();
     const Bytes colours = Filled(RECORD_BYTES, [&](std::span<std::byte> to) { return FillFarGroundPixelRecord(frame, tile, COLOURS, PIXEL_BLOCKS, to); }, "the pixel record of the colours");
     Expect(AddressAt(colours, 8) == 0x2000 && AddressAt(colours, 24) == 0x4000 && AddressAt(colours, 40) == 0x5000 && AddressAt(colours, 56) == 0x6000 && AddressAt(colours, 64) == 0x7000 && AddressAt(colours, 0) == UNREAD && AddressAt(colours, 16) == UNREAD,
@@ -195,6 +239,7 @@ uint32_t RunFarGroundChecks() {
     g_failures = 0;
     CheckChoice();
     CheckPlace();
+    CheckFarFromOrigin();
     CheckPixelBlocks();
     CheckRecords();
     return g_failures;

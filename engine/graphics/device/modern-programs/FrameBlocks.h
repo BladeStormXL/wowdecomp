@@ -86,19 +86,20 @@ static_assert(offsetof(SceneBlock, volume) == 178 * ROW_BYTES);
 
 /// Pixel stage, register 7.
 struct ExtraLightBlock {
-    /// The direction, in view space; w: the strength, 0 for none.
+    /// The direction, in the axes of the light block; w: the strength, 0 for none.
     Row directionAndStrength;
     Row colour;
 };
 
 static_assert(sizeof(ExtraLightBlock) == EXTRA_LIGHT_BYTES);
 
-/// Pixel stage, register 8.
+/// Pixel stage, register 8. Its two directions are in the axes of the normals the program lights: those of view space, but
+/// those of ground space for the ground seen from far.
 struct LightBlock {
     Row skyAmbient;
     Row horizonAmbient;
     Row groundAmbient;
-    /// The way the sunlight travels, in view space.
+    /// The way the sunlight travels.
     Row sunDirection;
     /// Where the sunlight fades around, then x: where the fade starts, y: 1 / its length, z: its strength, 0 for none.
     Row fadeCentre;
@@ -110,7 +111,7 @@ struct LightBlock {
     Row edgesAndHighlight;
     /// Added to the light by the programs with the simple light alone: 0 here.
     Row added;
-    /// The world's up, in view space.
+    /// The world's up.
     Row up;
 };
 
@@ -182,8 +183,11 @@ FogRecord MakeFogRecord(const Fog& given, float weight, const Frame& frame);
 /// The fogs in view space, and the switches of the picture.
 SceneBlock MakeSceneBlock(const Frame& frame);
 
-/// The sun and the three ambient colours, in view space.
-LightBlock MakeLightBlock(const Matrix& groundToView, const Light& light);
+/// The sun and the three ambient colours.
+///
+/// @param toNormals  from ground space to the space of the normals: Frame::groundToView where they are in view space, the
+///                   identity where they are in ground space
+LightBlock MakeLightBlock(const Matrix& toNormals, const Light& light);
 
 /// From view space to the screen.
 ProjectionBlock MakeProjectionBlock(const Frame& frame);

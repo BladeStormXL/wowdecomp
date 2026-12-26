@@ -4,15 +4,18 @@
 // its normals, from the coarse file of the tile. No layers and no weights. Nothing here knows a graphics device: the caller
 // owns the memory, the addresses and the slots.
 //
-// Light, fogs, shadow of the sun and lamps are made as those of the near ground (Ground.h), from the same rows, but for this:
+// Light, fogs and shadow of the sun are made as those of the near ground (Ground.h), from the same rows, but for this:
 //
 //   - the colours take the normals of the picture as they are, in the world's axes: the block of the light is one of its own,
 //     with its directions in these axes (FillFarGroundLight);
 //   - there is no highlight and no occlusion: of the mask, only the shadow of the sun is read;
-//   - no baked shadow and no vertex colours: the picture of the colours has the vertex colours in it already.
+//   - no baked shadow and no vertex colours: the picture of the colours has the vertex colours in it already;
+//   - of the lamps, Frame::light1 is multiplied by its own alpha before it is added to Frame::light0, where the near ground adds
+//     both as they are. What writes that picture writes 1 in its alpha, or its lamps are weaker here than on the near ground.
 //
 // Five blocks are those of the near ground, the same bytes, so one copy of each serves both: FillGroundFogChoice,
-// FillGroundScene, FillGroundExtraLight, FillGroundProjection, and what is given to the registers that are not read.
+// FillGroundScene, FillGroundExtraLight, FillGroundProjection, and what is given to the registers that are not read. The one of
+// FillGroundExtraLight serves both only while it is all zeros: these programs take its direction in the world's axes.
 
 #include <cstddef>
 #include <cstdint>
