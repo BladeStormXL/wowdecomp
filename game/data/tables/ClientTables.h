@@ -9,6 +9,7 @@
 #include "game/data/tables/ItemRows.h"
 #include "game/data/tables/LightRows.h"
 #include "game/data/tables/LiquidRows.h"
+#include "game/data/tables/PlacedObjectRows.h"
 #include "game/data/tables/SpellVisualRows.h"
 
 /**
@@ -39,6 +40,9 @@ extern Formats::Table<LiquidObjectRow> g_liquidObjectTable;
 extern Formats::Table<LiquidMaterialRow> g_liquidMaterialTable;
 extern Formats::Table<GroundEffectTextureRow> g_groundEffectTextureTable;
 extern Formats::Table<GroundEffectDoodadRow> g_groundEffectDoodadTable;
+/// The props a newer map has beside those of its tiles, and what they look like, from newer files alone: PlacedObjects.h.
+extern Formats::Table<PlacedObjectRow> g_placedObjectTable;
+extern Formats::Table<PlacedObjectDisplayRow> g_placedObjectDisplayTable;
 /// The creatures: the models and the looks of the 3.3.5 files, and those of the newer files where the data has them,
 /// each row as its file has it. CreatureLooks.h says which row an id means. The groups of meshes have a newer file
 /// alone.

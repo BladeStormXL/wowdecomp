@@ -6,7 +6,7 @@
 #include "engine/storm/stpl.h"
 
 /**
- * The patch archives of the data folder and of its locale folder, an archive or a folder each. The stock client takes one
+ * The patch archives of the data folder, of its folder x64 and of its locale folder, an archive or a folder each. The stock client takes one
  * character after "patch-" (patch-2.MPQ); any name is taken here (patch-World.MPQ). They are sorted by path without
  * case, and a file is read from the greatest path that has it.
  */

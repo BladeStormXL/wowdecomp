@@ -4,6 +4,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <iterator>
+#include <numeric>
 #include "engine/graphics/device/CGxDevice.h"
 #include "engine/graphics/device/vulkan/GroundMemory.h"
 #include "engine/graphics/device/vulkan/TranslatedPrograms.h"
@@ -139,6 +140,41 @@ VkViewport TurnedViewport(uint32_t width, uint32_t height) {
     return { 0.0f, static_cast<float>(height), static_cast<float>(width), -static_cast<float>(height), 0.0f, 1.0f };
 }
 
+/// Left, bottom, right and top, -1 to 1 across and up the screen.
+using ScreenPart = std::array<float, 4>;
+
+bool Meet(const ScreenPart& a, const ScreenPart& b) {
+    return a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3];
+}
+
+/// Widens a part of the screen by the ball around who carries a lamp. @return false when nothing of them is on the screen
+bool AddBearer(const Modern::SceneFrame& frame, const Modern::PassView& view, const Modern::Lamp& lamp, std::optional<ScreenPart>& part) {
+    Modern::Lamp ball;
+    ball.place = lamp.bearerPlace;
+    ball.end = lamp.bearerReach;
+    Modern::PlacedLamp placed;
+
+    if (Modern::PlaceLamp(frame, view, ball, placed) != Modern::LampOnScreen::Drawn) {
+        return false;
+    }
+
+    const ScreenPart& own = placed.rectangle;
+    part = part ? ScreenPart{ std::min((*part)[0], own[0]), std::min((*part)[1], own[1]), std::max((*part)[2], own[2]), std::max((*part)[3], own[3]) } : own;
+    return true;
+}
+
+/// The pixels of a part of a picture whose first line is its top, with one more on each side for what is filtered.
+VkRect2D PixelsOf(const ScreenPart& part, uint32_t width, uint32_t height) {
+    const auto pixel = [](float along, uint32_t size, float more) {
+        return static_cast<int32_t>(std::clamp((along * 0.5f + 0.5f) * static_cast<float>(size) + more, 0.0f, static_cast<float>(size)));
+    };
+    const int32_t left = pixel(part[0], width, -1.0f);
+    const int32_t top = pixel(-part[3], height, -1.0f);
+    const int32_t right = pixel(part[2], width, 2.0f);
+    const int32_t bottom = pixel(-part[1], height, 2.0f);
+    return { { left, top }, { static_cast<uint32_t>(right - left), static_cast<uint32_t>(bottom - top) } };
+}
+
 } // namespace
 
 ScreenPasses::ScreenPasses() = default;
@@ -178,6 +214,10 @@ void ScreenPasses::Destroy() {
         state = {};
     }
 
+    this->m_context->DestroyImage(this->m_bearerLight.image);
+    this->m_bearerLight = {};
+    this->m_bearersIn = 0;
+    this->m_isBearerLightUsed = false;
     this->m_context->DestroyImage(this->m_ownDepth);
     this->m_context->DestroyImage(this->m_noMaps);
     this->m_context->DestroyBuffer(this->m_records);
@@ -246,6 +286,9 @@ void ScreenPasses::LeavePictures() {
         this->LeavePicture(state);
     }
 
+    this->LeavePicture(this->m_bearerLight);
+    this->m_bearersIn = 0;
+
     if (this->m_ownDepth.handle) {
         this->m_frames->Retire(this->m_ownDepth);
         this->m_ownDepth = {};
@@ -257,6 +300,14 @@ void ScreenPasses::LeavePictures() {
 void ScreenPasses::Update(std::chrono::steady_clock::time_point now) {
     if (!this->m_context) {
         return;
+    }
+
+    if (this->m_isBearerLightUsed) {
+        this->m_isBearerLightUsed = false;
+        this->m_bearerLightUsed = now;
+    } else if (this->m_bearerLight.image.handle && now - this->m_bearerLightUsed > KEPT_FOR) {
+        this->LeavePicture(this->m_bearerLight);
+        this->m_bearersIn = 0;
     }
 
     if (this->m_asked) {
@@ -354,6 +405,28 @@ bool ScreenPasses::MakePicture(PictureState& state, const Modern::PictureDescrip
     }
 
     return isMade;
+}
+
+bool ScreenPasses::MakeBearerLight() {
+    const Modern::PictureDescription& wanted = this->Of(Modern::Picture::LightImage).description;
+
+    if (this->m_bearerLight.image.handle && IsSame(this->m_bearerLight.description, wanted)) {
+        return true;
+    }
+
+    this->LeavePicture(this->m_bearerLight);
+
+    if (this->m_refusedIn == this->m_frames->Current()) {
+        return false;
+    }
+
+    if (!this->MakePicture(this->m_bearerLight, wanted)) {
+        this->LeavePicture(this->m_bearerLight);
+        this->m_refusedIn = this->m_frames->Current();
+        return false;
+    }
+
+    return true;
 }
 
 bool ScreenPasses::MakePictures(uint32_t width, uint32_t height, VkSampleCountFlagBits samples) {
@@ -817,6 +890,39 @@ void ScreenPasses::DrawOver(VkCommandBuffer commands, std::span<const Target> ta
     }
 }
 
+void ScreenPasses::DrawLamps(VkCommandBuffer commands, const PictureState& state, const Slice& rectangles, std::span<const uint32_t> lamps, const VkRect2D& part) {
+    BecomeTarget(commands, state.image.handle, 0, 0);
+    VkRenderingAttachmentInfo color = { VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO };
+    color.imageView = state.image.targetViews[0];
+    color.imageLayout = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
+    color.loadOp = VK_ATTACHMENT_LOAD_OP_CLEAR;
+    color.storeOp = VK_ATTACHMENT_STORE_OP_STORE;
+    VkRenderingInfo rendering = { VK_STRUCTURE_TYPE_RENDERING_INFO };
+    rendering.renderArea.extent = { state.image.width, state.image.height };
+    rendering.layerCount = 1;
+    rendering.colorAttachmentCount = 1;
+    rendering.pColorAttachments = &color;
+    vkCmdBeginRendering(commands, &rendering);
+
+    if (!lamps.empty()) {
+        const VkViewport viewport = TurnedViewport(state.image.width, state.image.height);
+        const VkDeviceSize stride = Modern::LIGHT_IMAGE_VERTEX_BYTES;
+        vkCmdSetViewport(commands, 0, 1, &viewport);
+        vkCmdSetScissor(commands, 0, 1, &part);
+        vkCmdBindPipeline(commands, VK_PIPELINE_BIND_POINT_GRAPHICS, this->m_lampPipeline);
+        vkCmdBindVertexBuffers2(commands, 0, 1, &rectangles.buffer, &rectangles.offset, nullptr, &stride);
+
+        for (const uint32_t lamp : lamps) {
+            const uint32_t record = FIRST_LAMP_RECORD + lamp;
+            vkCmdPushConstants(commands, this->m_bindless->RecordsLayout(), Bindless::PUSH_STAGES, Modern::RECORD_NUMBER_PUSH_OFFSET, sizeof(record), &record);
+            vkCmdDraw(commands, Modern::LIGHT_IMAGE_VERTICES, 1, lamp * Modern::LIGHT_IMAGE_VERTICES, 0);
+        }
+    }
+
+    vkCmdEndRendering(commands);
+    BecomeRead(commands, state.image.handle, 0, 0);
+}
+
 void ScreenPasses::Fill(VkCommandBuffer commands, Modern::Picture picture, float value) {
     const PictureState& state = this->Of(picture);
 
@@ -853,6 +959,7 @@ void ScreenPasses::FillUndrawn(VkCommandBuffer commands, bool mask, bool light) 
 
 bool ScreenPasses::Draw(VkCommandBuffer commands, const ScreenPassView& view) {
     this->m_counts = {};
+    this->m_bearersIn = 0;
 
     if (!this->IsReady()) {
         return false;
@@ -948,6 +1055,10 @@ bool ScreenPasses::Draw(VkCommandBuffer commands, const ScreenPassView& view) {
     }
 
     uint32_t lampCount = 0;
+    // The parts of the screen the drawn lamps light, and the one that holds who carries one of them.
+    std::array<ScreenPart, MOST_LAMPS> parts;
+    std::array<bool, MOST_LAMPS> isCarried;
+    std::optional<ScreenPart> bearers;
 
     if (this->m_lampPipeline) {
         isWritten = isWritten && Modern::FillLightImageScreen(blocks.subspan(screen, Modern::LIGHT_IMAGE_SCREEN_BYTES));
@@ -971,7 +1082,14 @@ bool ScreenPasses::Draw(VkCommandBuffer commands, const ScreenPassView& view) {
             isWritten = isWritten && !pixel.empty() && !vertex.empty()
                 && Modern::FillLightImagePixelRecord(frame, slots, lampBlocks.address + lampCount * Modern::LIGHT_IMAGE_LAMP_BYTES, common.address + unread, std::as_writable_bytes(pixel))
                 && Modern::FillLightImageVertexRecord(common.address + screen, common.address + unread, std::as_writable_bytes(vertex));
-            lampCount += isWritten;
+
+            if (!isWritten) {
+                continue;
+            }
+
+            parts[lampCount] = placed.rectangle;
+            isCarried[lampCount] = lamp.bearerReach > 0.0f && AddBearer(frame, view.view, lamp, bearers);
+            lampCount++;
         }
     }
 
@@ -1024,38 +1142,33 @@ bool ScreenPasses::Draw(VkCommandBuffer commands, const ScreenPassView& view) {
     }
 
     if (this->m_lampPipeline) {
+        // The numbers of the lamps to draw.
+        std::array<uint32_t, MOST_LAMPS> drawn;
+        std::iota(drawn.begin(), drawn.end(), 0u);
         const PictureState& state = this->Of(Modern::Picture::LightImage);
-        BecomeTarget(commands, state.image.handle, 0, 0);
-        VkRenderingAttachmentInfo color = { VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO };
-        color.imageView = state.image.targetViews[0];
-        color.imageLayout = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
-        color.loadOp = VK_ATTACHMENT_LOAD_OP_CLEAR;
-        color.storeOp = VK_ATTACHMENT_STORE_OP_STORE;
-        VkRenderingInfo rendering = { VK_STRUCTURE_TYPE_RENDERING_INFO };
-        rendering.renderArea.extent = { state.image.width, state.image.height };
-        rendering.layerCount = 1;
-        rendering.colorAttachmentCount = 1;
-        rendering.pColorAttachments = &color;
-        vkCmdBeginRendering(commands, &rendering);
+        this->DrawLamps(commands, state, rectangles, std::span(drawn).first(isWritten ? lampCount : 0), { {}, { state.image.width, state.image.height } });
+        this->m_counts.lamps = lampCount;
 
-        if (isWritten && lampCount) {
-            const VkViewport viewport = TurnedViewport(state.image.width, state.image.height);
-            const VkDeviceSize stride = Modern::LIGHT_IMAGE_VERTEX_BYTES;
-            vkCmdSetViewport(commands, 0, 1, &viewport);
-            vkCmdSetScissor(commands, 0, 1, &rendering.renderArea);
-            vkCmdBindPipeline(commands, VK_PIPELINE_BIND_POINT_GRAPHICS, this->m_lampPipeline);
-            vkCmdBindVertexBuffers2(commands, 0, 1, &rectangles.buffer, &rectangles.offset, nullptr, &stride);
+        if (isWritten && bearers) {
+            uint32_t others = 0;
 
             for (uint32_t i = 0; i < lampCount; i++) {
-                const uint32_t record = FIRST_LAMP_RECORD + i;
-                vkCmdPushConstants(commands, this->m_bindless->RecordsLayout(), Bindless::PUSH_STAGES, Modern::RECORD_NUMBER_PUSH_OFFSET, sizeof(record), &record);
-                vkCmdDraw(commands, Modern::LIGHT_IMAGE_VERTICES, 1, i * Modern::LIGHT_IMAGE_VERTICES, 0);
+                if (!isCarried[i] && Meet(parts[i], *bearers)) {
+                    drawn[others++] = i;
+                }
+            }
+
+            if (!others) {
+                this->m_bearerSlot = Bindless::BLACK_SLOT;
+                this->m_bearersIn = this->m_frames->Current();
+            } else if (this->MakeBearerLight()) {
+                this->DrawLamps(commands, this->m_bearerLight, rectangles, std::span(drawn).first(others), PixelsOf(*bearers, state.image.width, state.image.height));
+                this->m_bearerSlot = this->m_bearerLight.slot;
+                this->m_bearersIn = this->m_frames->Current();
+                this->m_isBearerLightUsed = true;
+                this->m_counts.bearerLamps = others;
             }
         }
-
-        vkCmdEndRendering(commands);
-        BecomeRead(commands, state.image.handle, 0, 0);
-        this->m_counts.lamps = lampCount;
     }
 
     return isWritten;
@@ -1067,6 +1180,8 @@ VkDeviceSize ScreenPasses::Bytes() const {
     for (const PictureState& state : this->m_pictures) {
         bytes += state.image.handle ? state.description.bytes : 0;
     }
+
+    bytes += this->m_bearerLight.image.handle ? this->m_bearerLight.description.bytes : 0;
 
     for (const Image* image : { &this->m_ownDepth, &this->m_noMaps }) {
         if (image->handle) {

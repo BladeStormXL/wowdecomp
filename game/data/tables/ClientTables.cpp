@@ -18,6 +18,8 @@ Formats::Table<LiquidObjectRow> g_liquidObjectTable;
 Formats::Table<LiquidMaterialRow> g_liquidMaterialTable;
 Formats::Table<GroundEffectTextureRow> g_groundEffectTextureTable;
 Formats::Table<GroundEffectDoodadRow> g_groundEffectDoodadTable;
+Formats::Table<PlacedObjectRow> g_placedObjectTable;
+Formats::Table<PlacedObjectDisplayRow> g_placedObjectDisplayTable;
 Formats::Table<CreatureModelRow> g_creatureModelTable;
 Formats::Table<CreatureDisplayRow> g_creatureDisplayTable;
 Formats::Table<CreatureDisplayGeosetRow> g_creatureDisplayGeosetTable;
@@ -163,6 +165,8 @@ void ClientTables::Load() {
     LoadTable(g_liquidMaterialTable, locale);
     LoadTable(g_groundEffectTextureTable, locale);
     LoadTable(g_groundEffectDoodadTable, locale);
+    LoadTable(g_placedObjectTable, locale, false, {});
+    LoadTable(g_placedObjectDisplayTable, locale, false, {});
     LoadTable(g_creatureModelTable, locale, true, TableRules::NewerWins<CreatureModelRow>());
     LoadTable(g_creatureDisplayTable, locale, true, TableRules::NewerWins<CreatureDisplayRow>());
     LoadTable(g_creatureDisplayGeosetTable, locale);

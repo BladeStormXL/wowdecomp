@@ -9,6 +9,7 @@
 #include "game/world/WorldParam.h"
 #include "game/world/buildings/BuildingDraw.h"
 #include "game/world/buildings/BuildingScene.h"
+#include "game/world/lighting/PlayerLamp.h"
 #include "game/world/lighting/ViewFrame.h"
 #include "game/world/map/CMap.h"
 #include "game/world/visibility/ScreenPassDraw.h"
@@ -82,5 +83,5 @@ void ModelScene::Register() {
             // As the renderer of the buildings has it: no maps of the sun without its shadow.
             ways.shadowMaps = ways.shadowMaps && quality.shadows;
         },
-        HasOwnLight, FitLight, ScreenPassDraw::HasModels });
+        HasOwnLight, FitLight, ScreenPassDraw::HasModels, [] { return PlayerLamp::FindBearer(); } });
 }
