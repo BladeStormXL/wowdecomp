@@ -21,9 +21,11 @@
 #include "engine/models/data/ModelData.h"
 #include "engine/services/WorldFileNames.h"
 #include "game/data/db/DBClient.h"
+#include "game/data/records/ItemRec.h"
 #include "game/data/tables/CharacterLooks.h"
 #include "game/data/tables/ClientTables.h"
 #include "game/data/tables/CreatureLooks.h"
+#include "game/data/tables/ItemLooks.h"
 #include "game/entities/appearance/CharacterChoices.h"
 #include "game/entities/appearance/CharacterComponent.h"
 #include "game/entities/appearance/CharacterSheet.h"
@@ -47,10 +49,12 @@
 // corpse with the same look and the same clothes before it. -self <one>: the character has this look. -becomes <one>: half way
 // through -hold, the server gives all of them the skin, the face, the hair and the beard of this look; a client takes the face
 // only with a new player. -in-turn 1: the character targets each of them, half a second one after the other, and again after
-// -becomes, for an addon that shows the target. -given <choice>/<choice>...: each has these choices of the newer files, those
-// that are of its model. -dying 1: they die half way through -hold. -swimming 1: they swim, first on the spot, then forward
-// in the last seconds of -hold; there is no water here and the client stops who swims without, so they fly, with the same
-// sequences. -ahead, -apart, -hold: as in "creature-looks".
+// -becomes, for an addon that shows the target. -wears <items>/<items>...: each of them wears these items, numbers of Item.dbc between
+// commas, and one list serves for all; what it wears by the newer files is traced. -then-wears <items>/...: what the server has them
+// wear half way through -hold. -turned <angle>: they turn away from the character by that much. -given <choice>/<choice>...: each
+// has these choices of the newer files, those that are of its model. -dying 1: they die half way through -hold. -swimming 1: they
+// swim, first on the spot, then forward in the last seconds of -hold; there is no water here and the client stops who swims
+// without, so they fly, with the same sequences. -ahead, -apart, -hold: as in "creature-looks".
 
 static ArgumentEntry s_people("people");
 static ArgumentEntry s_dressed("dressed");
@@ -58,6 +62,9 @@ static ArgumentEntry s_withCorpses("corpses");
 static ArgumentEntry s_self("self");
 static ArgumentEntry s_becomes("becomes");
 static ArgumentEntry s_inTurn("in-turn");
+static ArgumentEntry s_wears("wears");
+static ArgumentEntry s_thenWears("then-wears");
+static ArgumentEntry s_turned("turned");
 static ArgumentEntry s_given("given");
 static ArgumentEntry s_dying("dying");
 static ArgumentEntry s_swimming("swimming");
@@ -206,6 +213,98 @@ static std::string BoneSetsOf(const CCharacterComponent& component) {
     return text.empty() ? " none" : text;
 }
 
+/// Dresses a person with a list of items of an option, the list of its place among the people or the last one.
+static void Wear(Thing& person, const char* lists, size_t place) {
+    for (const char* next = strchr(lists, '/'); place && next; next = strchr(lists, '/'), place--) {
+        lists = next + 1;
+    }
+
+    // The place each type of item has on the body, from the head to the back and to the tabard.
+    static constexpr struct {
+        INVENTORY_TYPES type;
+        uint16_t slot;
+    } PLACES[] = {
+        { INVTYPE_HEAD, 0 }, { INVTYPE_SHOULDERS, 2 }, { INVTYPE_BODY, 3 }, { INVTYPE_CHEST, 4 }, { INVTYPE_ROBE, 4 }, { INVTYPE_WAIST, 5 }, { INVTYPE_LEGS, 6 }, { INVTYPE_FEET, 7 }, { INVTYPE_WRISTS, 8 }, { INVTYPE_HANDS, 9 }, { INVTYPE_CLOAK, 14 }, { INVTYPE_TABARD, 18 },
+    };
+
+    for (uint16_t slot = 0; slot < 19; slot++) {
+        person.Set(F_PLAYER_VISIBLE_ITEM_1 + 2 * slot, 0);
+    }
+
+    while (*lists && *lists != '/') {
+        char* end;
+        const int32_t entry = static_cast<int32_t>(strtol(lists, &end, 10));
+        const ItemRec* item = g_itemDB.GetRecord(entry);
+        const auto at = std::ranges::find_if(PLACES, [item](const auto& one) { return item && one.type == item->m_inventoryType; });
+        Check(at != std::end(PLACES), "the item %d can be worn", entry);
+
+        if (at != std::end(PLACES)) {
+            person.Set(F_PLAYER_VISIBLE_ITEM_1 + 2 * at->slot, static_cast<uint32_t>(entry));
+            ItemTemplate& known = g_server.items[static_cast<uint32_t>(entry)];
+            known.name = "Item " + std::to_string(entry);
+            known.itemClass = static_cast<uint32_t>(item->m_classID);
+            known.subClass = static_cast<uint32_t>(item->m_subclassID);
+            known.displayId = static_cast<uint32_t>(item->m_displayInfoID);
+            known.inventoryType = static_cast<uint32_t>(item->m_inventoryType);
+        }
+
+        lists = *end == ',' ? end + 1 : end;
+
+        if (end == lists && *end != '/') {
+            break;
+        }
+    }
+}
+
+/// Traces what a character wears: the newer look of each item it has one for, the models at its points and those that move with its bones.
+static void TraceWorn(const char* name, const CCharacterComponent& component) {
+    const CharacterPreferences& who = component.m_data.preferences;
+    std::string newer;
+    uint32_t helmets = 0, shoulders = 0;
+
+    for (int32_t slot = 0; slot < NUM_ITEM_SLOT; slot++) {
+        const uint32_t display = component.GetItemDisplay(static_cast<ITEM_SLOT>(slot));
+
+        if (const ItemLook* look = component.GetNewerModel() ? ItemLooks::Of(display, who.m_raceID, who.m_sexID, who.m_classId) : nullptr) {
+            newer += " " + std::to_string(slot) + ":" + std::to_string(display) + ">" + std::to_string(look->row->id) + "(" + std::to_string(std::ranges::count_if(look->sections, [](const std::string& path) { return !path.empty(); })) + ")";
+            const uint32_t points = static_cast<uint32_t>(std::ranges::count_if(look->models, [](const ItemModel& model) { return !model.isPiece; }));
+            helmets += slot == ITEMSLOT_HEAD ? std::min(points, 1u) : 0;
+            shoulders += slot == ITEMSLOT_SHOULDER ? points : 0;
+        } else if (display) {
+            newer += " " + std::to_string(slot) + ":" + std::to_string(display);
+        }
+    }
+
+    Trace("%s: wears%s", name, newer.c_str());
+    uint32_t foundHelmets = 0, foundShoulders = 0;
+
+    for (const CM2Model* model = component.m_data.model2->m_attachList; model; model = model->m_attachNext) {
+        const char* file = model->m_shared->m_fileName;
+        Trace("%s: at %u %s; meshes %s", name, model->m_attachmentId, file, MeshesOf(*model).c_str());
+        // What only the 3.3.5 files name may be missing from them too.
+        const bool isNewer = (model->m_attachmentId == ATTACH_HELM && helmets) || (model->m_attachmentId != ATTACH_HELM && shoulders);
+        Check(!isNewer || !SStrStrI(file, "ErrorCube"), "%s wears no model that is missing", name);
+        foundHelmets += model->m_attachmentId == ATTACH_HELM;
+        foundShoulders += model->m_attachmentId == MODEL_ATTACHMENT_ID::ATTACH_SHOULDERL || model->m_attachmentId == MODEL_ATTACHMENT_ID::ATTACH_SHOULDERR;
+    }
+
+    Check(foundHelmets >= helmets && foundShoulders >= shoulders && foundHelmets <= 1 && foundShoulders <= 2, "%s has one helmet and its shoulders: %u, %u", name, foundHelmets, foundShoulders);
+    uint32_t version;
+    const CharacterParts* parts = component.GetParts(version);
+
+    for (const CharacterExtraModel& model : parts ? parts->models : std::vector<CharacterExtraModel>()) {
+        char file[260];
+        std::string meshes;
+        WorldFileNames::Find(model.file, "m2", file, sizeof(file));
+
+        for (const uint32_t mesh : model.geosets) {
+            meshes += " " + std::to_string(mesh);
+        }
+
+        Trace("%s: moves with it %s; meshes%s", name, file, meshes.c_str());
+    }
+}
+
 /// Gives a person the look of another: with its race, its sex and its class, or without them.
 static void TakeLook(Thing& person, const Thing& other, bool all) {
     person.Set(F_PLAYER_BYTES, other.Get(F_PLAYER_BYTES)).Set(F_PLAYER_BYTES_2, other.Get(F_PLAYER_BYTES_2));
@@ -256,7 +355,12 @@ static void SceneCharacters(Script& script) {
             const float side = (static_cast<float>(i) - static_cast<float>(texts.size() - 1) * 0.5f) * static_cast<float>(atof(Option("apart", "1.5")));
             const auto at = [&](float far) { return std::pair(SPOT[0] + ahead[0] * far - ahead[1] * side, SPOT[1] + ahead[1] * far + ahead[0] * side); };
             const auto [x, y] = at(distance);
-            s_persons.push_back(MakePerson(700 + static_cast<uint32_t>(i), texts[i], x, y, SPOT[3] + 3.14159f));
+            s_persons.push_back(MakePerson(700 + static_cast<uint32_t>(i), texts[i], x, y, SPOT[3] + 3.14159f + static_cast<float>(atof(Option("turned", "0")))));
+
+            if (const char* items = Option("wears", nullptr)) {
+                Wear(s_persons.back(), items, i);
+            }
+
             update.Create(s_persons.back());
             std::vector<GivenChoice> given;
 
@@ -285,6 +389,10 @@ static void SceneCharacters(Script& script) {
             Check(look && ClientModelDisplay(person.guid) == look.display->id, "%s has the look its id means: %u", person.name.c_str(), look ? look.display->id : 0);
             Trace("%s: a model of the %s file, %s; meshes %s", person.name.c_str(), look && CreatureLooks::IsNewer(*look.model) ? "newer" : "3.3.5", ClientModelFile(person.guid).c_str(), MeshesOf(*component->m_data.model2).c_str());
             Trace("%s: bone sets%s", person.name.c_str(), BoneSetsOf(*component).c_str());
+
+            if (Option("wears", nullptr)) {
+                TraceWorn(person.name.c_str(), *component);
+            }
         }
 
         for (const Thing& corpse : s_corpses) {
@@ -314,6 +422,35 @@ static void SceneCharacters(Script& script) {
             }
         });
         TargetInTurn(script);
+    }
+
+    if (Option("then-wears", nullptr)) {
+        script.After(hold / 2, "they change what they wear", [] {
+            Update update;
+
+            for (size_t i = 0; i < s_persons.size(); i++) {
+                std::map<uint16_t, uint32_t> fields;
+                Wear(s_persons[i], Option("then-wears", ""), i);
+
+                for (uint16_t slot = 0; slot < 19; slot++) {
+                    const uint16_t field = static_cast<uint16_t>(F_PLAYER_VISIBLE_ITEM_1 + 2 * slot);
+                    fields[field] = s_persons[i].Get(field);
+                }
+
+                update.Values(s_persons[i].guid, fields);
+            }
+
+            update.Send();
+        });
+        // The first frames after the message still show the look before.
+        script.After(500, "the change was seen", [] {});
+        script.When("they wear it", [] { return std::ranges::all_of(s_persons, IsDressed); }, 30000, [] {
+            for (const Thing& person : s_persons) {
+                const CCharacterComponent* component = ComponentOf(person.guid);
+                Trace("%s: meshes %s", person.name.c_str(), MeshesOf(*component->m_data.model2).c_str());
+                TraceWorn(person.name.c_str(), *component);
+            }
+        });
     }
 
     if (atoi(Option("swimming", "0"))) {
@@ -346,7 +483,7 @@ static void SceneCharacters(Script& script) {
         script.After(3500, "they lie", [] { TraceSequences(); });
     }
 
-    script.After(Option("becomes", nullptr) || dying ? hold - hold / 2 : hold, "they go", [] {
+    script.After(Option("becomes", nullptr) || Option("then-wears", nullptr) || dying ? hold - hold / 2 : hold, "they go", [] {
         std::vector<uint64_t> guids;
 
         for (const std::vector<Thing>* things : { &s_persons, &s_corpses }) {

@@ -4,12 +4,15 @@
 #include "engine/base/Profile.h"
 #include "game/data/tables/CharacterLooks.h"
 #include "game/data/tables/CreatureLooks.h"
+#include "game/data/tables/ItemLooks.h"
 #include "game/data/Types.h"
 #include <cstdint>
 #include <cmath>
 #include <cstring>
 #include <emmintrin.h>
+#include <iterator>
 #include <new>
+#include <string>
 #include <utility>
 #include <typeinfo>
 #include <malloc.h>
@@ -116,7 +119,7 @@ EGxTexFormat CCharacterComponent::s_gxFormatHigh;
 
 static char s_buffer[260];
 
-void (CCharacterComponent::*CCharacterComponent::m_itemFunc[NUM_COMPONENT_SECTIONS])(ITEM_SLOT, const ItemDisplayInfoRec*, bool);
+void (CCharacterComponent::*CCharacterComponent::m_itemFunc[NUM_COMPONENT_SECTIONS])(ITEM_SLOT, const WornItem*, bool);
 
 void (CCharacterComponent::*CCharacterComponent::m_prepFunc[NUM_COMPONENT_SECTIONS])();
 
@@ -210,8 +213,12 @@ static int32_t CopyStringToBuffer(const char* src, char* dst) {
     return 1;
 }
 
-HTEXTURECACHE CCharacterComponent::LoadItemComponentTexture(const ItemDisplayInfoRec* displayRec, COMPONENT_SECTIONS section) {
-    SStrPrintf(s_path, sizeof(s_path), "Item\\TextureComponents\\%s\\%s_%s.blp", s_componentSections[section], displayRec->m_texture[section], s_fileDecorations[2]);
+HTEXTURECACHE CCharacterComponent::LoadItemComponentTexture(const WornItem& item, COMPONENT_SECTIONS section) {
+    if (item.look) {
+        return TextureCacheCreateTexture(item.textures[section]);
+    }
+
+    SStrPrintf(s_path, sizeof(s_path), "Item\\TextureComponents\\%s\\%s_%s.blp", s_componentSections[section], item.textures[section], s_fileDecorations[2]);
 
     if (!SFile::FileExists(s_path)) {
         s_path[strlen(s_path) - 5] = s_fileDecorations[this->m_data.preferences.m_sexID][0];
@@ -3172,10 +3179,10 @@ bool CCharacterComponent::ItemsLoaded(BOOL wait) {
         for (int32_t layer = 0; layer < NUM_SECTION_LAYERS; layer++) {
             if (sectionData.m_layerItemDisplayId[layer]) {
                 if (!sectionData.m_layerTex[layer]) {
-                    ItemDisplayInfoRec rec;
+                    WornItem item;
 
-                    if (g_itemDisplayInfoDB.GetRecord(sectionData.m_layerItemDisplayId[layer], &rec)) {
-                        sectionData.m_layerTex[layer] = this->LoadItemComponentTexture(&rec, static_cast<COMPONENT_SECTIONS>(section));
+                    if (this->FindWorn(sectionData.m_layerItemDisplayId[layer], item)) {
+                        sectionData.m_layerTex[layer] = this->LoadItemComponentTexture(item, static_cast<COMPONENT_SECTIONS>(section));
                     }
                 }
             } else if (!sectionData.m_layerTex[layer]) {
@@ -3197,6 +3204,7 @@ bool CCharacterComponent::ItemsLoaded(BOOL wait) {
                 sectionData.m_layerMask |= 1 << layer;
             } else {
                 sectionData.m_layerMask &= ~(1 << layer);
+                this->FindLostTexture(sectionData.m_layerItemDisplayId[layer], static_cast<COMPONENT_SECTIONS>(section), sectionData.m_layerTex[layer]);
             }
         }
     }
@@ -3204,12 +3212,44 @@ bool CCharacterComponent::ItemsLoaded(BOOL wait) {
     return loaded;
 }
 
-static bool __stdcall ItemDisplayHasGeosetGroup(uint32_t displayID, int32_t group, ItemDisplayInfoRec& rec) {
-    if (!displayID) {
+bool CCharacterComponent::FindWorn(uint32_t displayId, WornItem& item) const {
+    const CharacterPreferences& who = this->m_data.preferences;
+    item = {};
+
+    const ItemLook* look = nullptr;
+
+    if (this->m_newer && displayId) {
+        // Of what it wears, the look it was put on with.
+        const auto worn = std::ranges::find(this->m_itemDisplayID, displayId);
+        const size_t slot = static_cast<size_t>(worn - std::begin(this->m_itemDisplayID));
+        look = slot < ITEMSLOT_11 ? this->m_newer->wornLooks[slot].get() : ItemLooks::Of(displayId, who.m_raceID, who.m_sexID, who.m_classId);
+    }
+
+    if (look) {
+        item.displayId = displayId;
+        item.flags = look->row->flags;
+        item.look = look;
+        std::copy_n(look->row->groups, std::size(item.groups), item.groups);
+        std::ranges::transform(look->sections, item.textures, [](const std::string& path) { return path.c_str(); });
+        return true;
+    }
+
+    ItemDisplayInfoRec rec;
+
+    if (!displayId || !g_itemDisplayInfoDB.GetRecord(static_cast<int32_t>(displayId), &rec)) {
         return false;
     }
 
-    return g_itemDisplayInfoDB.GetRecord(displayID, &rec) && rec.m_geosetGroup[group];
+    item.displayId = displayId;
+    item.flags = static_cast<uint32_t>(rec.m_flags);
+    std::ranges::copy(rec.m_geosetGroup, item.groups);
+    std::ranges::copy(rec.m_texture, item.textures);
+    return true;
+}
+
+int32_t CCharacterComponent::WornGroup(ITEM_SLOT slot, int32_t group) const {
+    WornItem item;
+    return this->FindWorn(this->m_itemDisplayID[slot], item) ? item.groups[group] : 0;
 }
 
 bool CCharacterComponent::CanWear(int32_t geoset) const {
@@ -3270,13 +3310,18 @@ void CCharacterComponent::GeosRenderPrep() {
 }
 
 void CCharacterComponent::DressGeosets() {
-    ItemDisplayInfoRec rec;
+    using Group = ItemDisplayInfoRec::GEOSET_GROUP;
+    CM2Model* model = this->m_data.model2;
+    const bool noPants = this->m_flags & FLAGS::HIDE_PANTS_AND_BELT;
+    const int32_t gloves = this->WornGroup(ITEMSLOT_GLOVES, Group::PRIMARY);
+    const int32_t chestSleeves = this->WornGroup(ITEMSLOT_CHEST, Group::PRIMARY);
+    const int32_t shirtSleeves = this->WornGroup(ITEMSLOT_SHIRT, Group::PRIMARY);
 
-    if (this->m_itemDisplayID[ITEMSLOT_GLOVES] && g_itemDisplayInfoDB.GetRecord(this->m_itemDisplayID[ITEMSLOT_GLOVES], &rec) && rec.m_geosetGroup[ItemDisplayInfoRec::GEOSET_GROUP::PRIMARY] && this->CanWear(rec.m_geosetGroup[ItemDisplayInfoRec::GEOSET_GROUP::PRIMARY] + CHARACTER_GEOSET_ID::GLOVE_DEFAULT)) {
-        this->m_data.model2->SetGeometryVisible(CHARACTER_GEOSET_ID::GLOVE_DEFAULT, CHARACTER_GEOSET_ID::GLOVE_LAST, 0);
-        this->WearGeoset(rec.m_geosetGroup[ItemDisplayInfoRec::GEOSET_GROUP::PRIMARY] + CHARACTER_GEOSET_ID::GLOVE_DEFAULT);
-    } else if (this->m_itemDisplayID[ITEMSLOT_CHEST] && g_itemDisplayInfoDB.GetRecord(this->m_itemDisplayID[ITEMSLOT_CHEST], &rec) && rec.m_geosetGroup[ItemDisplayInfoRec::GEOSET_GROUP::PRIMARY]) {
-        this->WearGeoset(rec.m_geosetGroup[ItemDisplayInfoRec::GEOSET_GROUP::PRIMARY] + CHARACTER_GEOSET_ID::SLEEVES_DEFAULT);
+    if (gloves && this->CanWear(gloves + CHARACTER_GEOSET_ID::GLOVE_DEFAULT)) {
+        model->SetGeometryVisible(CHARACTER_GEOSET_ID::GLOVE_DEFAULT, CHARACTER_GEOSET_ID::GLOVE_LAST, 0);
+        this->WearGeoset(gloves + CHARACTER_GEOSET_ID::GLOVE_DEFAULT);
+    } else if (chestSleeves) {
+        this->WearGeoset(chestSleeves + CHARACTER_GEOSET_ID::SLEEVES_DEFAULT);
     }
 
     int32_t layer;
@@ -3287,41 +3332,43 @@ void CCharacterComponent::DressGeosets() {
         }
     }
 
-    if (layer >= 7 && this->m_itemDisplayID[ITEMSLOT_SHIRT] && g_itemDisplayInfoDB.GetRecord(this->m_itemDisplayID[ITEMSLOT_SHIRT], &rec) && rec.m_geosetGroup[ItemDisplayInfoRec::GEOSET_GROUP::PRIMARY]) {
-        this->WearGeoset(rec.m_geosetGroup[ItemDisplayInfoRec::GEOSET_GROUP::PRIMARY] + CHARACTER_GEOSET_ID::SLEEVES_DEFAULT);
+    if (layer >= NUM_SECTION_LAYERS && shirtSleeves) {
+        this->WearGeoset(shirtSleeves + CHARACTER_GEOSET_ID::SLEEVES_DEFAULT);
     }
 
-    bool robe = false;
-    bool dress = false;
-    bool tabard = false;
-
-    if (this->m_itemDisplayID[ITEMSLOT_CHEST] && g_itemDisplayInfoDB.GetRecord(this->m_itemDisplayID[ITEMSLOT_CHEST], &rec) && rec.m_geosetGroup[ItemDisplayInfoRec::GEOSET_GROUP::ROBE] && this->CanWear(rec.m_geosetGroup[ItemDisplayInfoRec::GEOSET_GROUP::ROBE] + CHARACTER_GEOSET_ID::ROBE_DEFAULT)) {
-        this->m_data.model2->SetGeometryVisible(CHARACTER_GEOSET_ID::BOOT_DEFAULT, CHARACTER_GEOSET_ID::BOOT_LAST, 0);
-        this->m_data.model2->SetGeometryVisible(CHARACTER_GEOSET_ID::PANTS_VARIANT_2, CHARACTER_GEOSET_ID::PANTS_LAST, 0);
-        this->m_data.model2->SetGeometryVisible(CHARACTER_GEOSET_ID::PANTDOUBLET_BASE, CHARACTER_GEOSET_ID::PANTDOUBLET_LAST, 0);
-        this->m_data.model2->SetGeometryVisible(CHARACTER_GEOSET_ID::ROBE_BASE, CHARACTER_GEOSET_ID::ROBE_LAST, 0);
-        this->WearGeoset(rec.m_geosetGroup[ItemDisplayInfoRec::GEOSET_GROUP::ROBE] + CHARACTER_GEOSET_ID::ROBE_DEFAULT);
-        robe = true;
-    } else if (this->m_itemDisplayID[ITEMSLOT_PANTS] && g_itemDisplayInfoDB.GetRecord(this->m_itemDisplayID[ITEMSLOT_PANTS], &rec) && rec.m_geosetGroup[ItemDisplayInfoRec::GEOSET_GROUP::ROBE] && !(this->m_flags & FLAGS::HIDE_PANTS_AND_BELT) && this->CanWear(rec.m_geosetGroup[ItemDisplayInfoRec::GEOSET_GROUP::ROBE] + CHARACTER_GEOSET_ID::ROBE_DEFAULT)) {
-        this->m_data.model2->SetGeometryVisible(CHARACTER_GEOSET_ID::BOOT_DEFAULT, CHARACTER_GEOSET_ID::BOOT_LAST, 0);
-        this->m_data.model2->SetGeometryVisible(CHARACTER_GEOSET_ID::PANTS_VARIANT_2, CHARACTER_GEOSET_ID::PANTS_LAST, 0);
-        this->m_data.model2->SetGeometryVisible(CHARACTER_GEOSET_ID::PANTDOUBLET_BASE, CHARACTER_GEOSET_ID::PANTDOUBLET_LAST, 0);
-        this->m_data.model2->SetGeometryVisible(CHARACTER_GEOSET_ID::ROBE_BASE, CHARACTER_GEOSET_ID::ROBE_LAST, 0);
-        this->WearGeoset(rec.m_geosetGroup[ItemDisplayInfoRec::GEOSET_GROUP::ROBE] + CHARACTER_GEOSET_ID::ROBE_DEFAULT);
-        dress = true;
-    } else {
-        if (this->m_itemDisplayID[ITEMSLOT_BOOTS] && g_itemDisplayInfoDB.GetRecord(this->m_itemDisplayID[ITEMSLOT_BOOTS], &rec) && rec.m_geosetGroup[ItemDisplayInfoRec::GEOSET_GROUP::PRIMARY] && this->CanWear(rec.m_geosetGroup[ItemDisplayInfoRec::GEOSET_GROUP::PRIMARY] + CHARACTER_GEOSET_ID::BOOT_DEFAULT)) {
-            this->m_data.model2->SetGeometryVisible(CHARACTER_GEOSET_ID::BOOT_DEFAULT, CHARACTER_GEOSET_ID::BOOT_LAST, 0);
-            this->WearGeoset(CHARACTER_GEOSET_ID::PANTS_DEFAULT);
-            this->WearGeoset(rec.m_geosetGroup[ItemDisplayInfoRec::GEOSET_GROUP::PRIMARY] + CHARACTER_GEOSET_ID::BOOT_DEFAULT);
-        } else if (this->m_itemDisplayID[ITEMSLOT_PANTS] && g_itemDisplayInfoDB.GetRecord(this->m_itemDisplayID[ITEMSLOT_PANTS], &rec) && rec.m_geosetGroup[ItemDisplayInfoRec::GEOSET_GROUP::SECONDARY] && !(this->m_flags & FLAGS::HIDE_PANTS_AND_BELT)) {
-            this->WearGeoset(rec.m_geosetGroup[ItemDisplayInfoRec::GEOSET_GROUP::SECONDARY] + CHARACTER_GEOSET_ID::PANTS_DEFAULT);
-        } else {
-            this->WearGeoset(CHARACTER_GEOSET_ID::PANTS_DEFAULT);
+    // The skirt of a robe, or that of trousers, stands in the place of the boots and of the legs.
+    const auto wearSkirt = [&](int32_t skirt) {
+        if (!skirt || !this->CanWear(skirt + CHARACTER_GEOSET_ID::ROBE_DEFAULT)) {
+            return false;
         }
 
-        if (this->m_itemDisplayID[ITEMSLOT_TABARD] && g_itemDisplayInfoDB.GetRecord(this->m_itemDisplayID[ITEMSLOT_TABARD], &rec) && rec.m_geosetGroup[ItemDisplayInfoRec::GEOSET_GROUP::PRIMARY]) {
-            this->WearGeoset(rec.m_geosetGroup[ItemDisplayInfoRec::GEOSET_GROUP::PRIMARY] + CHARACTER_GEOSET_ID::TABARD_DEFAULT);
+        model->SetGeometryVisible(CHARACTER_GEOSET_ID::BOOT_DEFAULT, CHARACTER_GEOSET_ID::BOOT_LAST, 0);
+        model->SetGeometryVisible(CHARACTER_GEOSET_ID::PANTS_VARIANT_2, CHARACTER_GEOSET_ID::PANTS_LAST, 0);
+        model->SetGeometryVisible(CHARACTER_GEOSET_ID::PANTDOUBLET_BASE, CHARACTER_GEOSET_ID::PANTDOUBLET_LAST, 0);
+        model->SetGeometryVisible(CHARACTER_GEOSET_ID::ROBE_BASE, CHARACTER_GEOSET_ID::ROBE_LAST, 0);
+        this->WearGeoset(skirt + CHARACTER_GEOSET_ID::ROBE_DEFAULT);
+        return true;
+    };
+
+    const bool robe = wearSkirt(this->WornGroup(ITEMSLOT_CHEST, Group::ROBE));
+    const bool dress = !robe && !noPants && wearSkirt(this->WornGroup(ITEMSLOT_PANTS, Group::ROBE));
+    bool tabard = false;
+
+    if (!robe && !dress) {
+        const int32_t boots = this->WornGroup(ITEMSLOT_BOOTS, Group::PRIMARY);
+        const int32_t knees = this->WornGroup(ITEMSLOT_PANTS, Group::SECONDARY);
+        const int32_t tabardMesh = this->WornGroup(ITEMSLOT_TABARD, Group::PRIMARY);
+
+        if (boots && this->CanWear(boots + CHARACTER_GEOSET_ID::BOOT_DEFAULT)) {
+            model->SetGeometryVisible(CHARACTER_GEOSET_ID::BOOT_DEFAULT, CHARACTER_GEOSET_ID::BOOT_LAST, 0);
+            this->WearGeoset(CHARACTER_GEOSET_ID::PANTS_DEFAULT);
+            this->WearGeoset(boots + CHARACTER_GEOSET_ID::BOOT_DEFAULT);
+        } else {
+            this->WearGeoset((noPants ? 0 : knees) + CHARACTER_GEOSET_ID::PANTS_DEFAULT);
+        }
+
+        if (tabardMesh) {
+            this->WearGeoset(tabardMesh + CHARACTER_GEOSET_ID::TABARD_DEFAULT);
             tabard = true;
         }
     }
@@ -3335,28 +3382,35 @@ void CCharacterComponent::DressGeosets() {
     }
 
     if (!robe) {
-        if (!tabard && this->m_itemDisplayID[ITEMSLOT_SHIRT] && g_itemDisplayInfoDB.GetRecord(this->m_itemDisplayID[ITEMSLOT_SHIRT], &rec) && rec.m_geosetGroup[ItemDisplayInfoRec::GEOSET_GROUP::SECONDARY]) {
-            this->WearGeoset(rec.m_geosetGroup[ItemDisplayInfoRec::GEOSET_GROUP::SECONDARY] + CHARACTER_GEOSET_ID::DOUBLET_DEFAULT);
+        const int32_t shirt = this->WornGroup(ITEMSLOT_SHIRT, Group::SECONDARY);
+        const int32_t pants = noPants ? 0 : this->WornGroup(ITEMSLOT_PANTS, Group::PRIMARY);
+
+        if (!tabard && shirt) {
+            this->WearGeoset(shirt + CHARACTER_GEOSET_ID::DOUBLET_DEFAULT);
         }
 
-        if (!(this->m_flags & FLAGS::HIDE_PANTS_AND_BELT) && this->m_itemDisplayID[ITEMSLOT_PANTS] && g_itemDisplayInfoDB.GetRecord(this->m_itemDisplayID[ITEMSLOT_PANTS], &rec) && rec.m_geosetGroup[ItemDisplayInfoRec::GEOSET_GROUP::PRIMARY] && this->CanWear(rec.m_geosetGroup[ItemDisplayInfoRec::GEOSET_GROUP::PRIMARY] + CHARACTER_GEOSET_ID::PANTDOUBLET_DEFAULT)) {
-            if (rec.m_geosetGroup[ItemDisplayInfoRec::GEOSET_GROUP::PRIMARY] > 2) {
-                this->m_data.model2->SetGeometryVisible(CHARACTER_GEOSET_ID::ROBE_BASE, CHARACTER_GEOSET_ID::ROBE_LAST, 0);
-                this->WearGeoset(rec.m_geosetGroup[ItemDisplayInfoRec::GEOSET_GROUP::PRIMARY] + CHARACTER_GEOSET_ID::PANTDOUBLET_DEFAULT);
-            } else if (!tabard) {
-                this->WearGeoset(rec.m_geosetGroup[ItemDisplayInfoRec::GEOSET_GROUP::PRIMARY] + CHARACTER_GEOSET_ID::PANTDOUBLET_DEFAULT);
+        if (pants && this->CanWear(pants + CHARACTER_GEOSET_ID::PANTDOUBLET_DEFAULT)) {
+            if (pants > 2) {
+                model->SetGeometryVisible(CHARACTER_GEOSET_ID::ROBE_BASE, CHARACTER_GEOSET_ID::ROBE_LAST, 0);
+            }
+
+            if (pants > 2 || !tabard) {
+                this->WearGeoset(pants + CHARACTER_GEOSET_ID::PANTDOUBLET_DEFAULT);
             }
         }
     }
 
-    if (this->m_itemDisplayID[ITEMSLOT_CAPE] && g_itemDisplayInfoDB.GetRecord(this->m_itemDisplayID[ITEMSLOT_CAPE], &rec) && rec.m_geosetGroup[ItemDisplayInfoRec::GEOSET_GROUP::PRIMARY] && this->CanWear(rec.m_geosetGroup[ItemDisplayInfoRec::GEOSET_GROUP::PRIMARY] + CHARACTER_GEOSET_ID::CAPE_DEFAULT)) {
-        this->m_data.model2->SetGeometryVisible(CHARACTER_GEOSET_ID::CAPE_BASE, CHARACTER_GEOSET_ID::CAPE_LAST, 0);
-        this->WearGeoset(rec.m_geosetGroup[ItemDisplayInfoRec::GEOSET_GROUP::PRIMARY] + CHARACTER_GEOSET_ID::CAPE_DEFAULT);
+    const int32_t cape = this->WornGroup(ITEMSLOT_CAPE, Group::PRIMARY);
+    const int32_t belt = this->WornGroup(ITEMSLOT_BELT, Group::PRIMARY);
+
+    if (cape && this->CanWear(cape + CHARACTER_GEOSET_ID::CAPE_DEFAULT)) {
+        model->SetGeometryVisible(CHARACTER_GEOSET_ID::CAPE_BASE, CHARACTER_GEOSET_ID::CAPE_LAST, 0);
+        this->WearGeoset(cape + CHARACTER_GEOSET_ID::CAPE_DEFAULT);
     }
 
-    if (this->m_itemDisplayID[ITEMSLOT_BELT] && g_itemDisplayInfoDB.GetRecord(this->m_itemDisplayID[ITEMSLOT_BELT], &rec) && rec.m_geosetGroup[ItemDisplayInfoRec::GEOSET_GROUP::PRIMARY] && this->CanWear(rec.m_geosetGroup[ItemDisplayInfoRec::GEOSET_GROUP::PRIMARY] + CHARACTER_GEOSET_ID::BELT_DEFAULT)) {
-        this->m_data.model2->SetGeometryVisible(CHARACTER_GEOSET_ID::BELT_BASE, CHARACTER_GEOSET_ID::BELT_LAST, 0);
-        this->WearGeoset(rec.m_geosetGroup[ItemDisplayInfoRec::GEOSET_GROUP::PRIMARY] + CHARACTER_GEOSET_ID::BELT_DEFAULT);
+    if (belt && this->CanWear(belt + CHARACTER_GEOSET_ID::BELT_DEFAULT)) {
+        model->SetGeometryVisible(CHARACTER_GEOSET_ID::BELT_BASE, CHARACTER_GEOSET_ID::BELT_LAST, 0);
+        this->WearGeoset(belt + CHARACTER_GEOSET_ID::BELT_DEFAULT);
     }
 }
 
@@ -3438,7 +3492,7 @@ void CCharacterComponent::RenderPrepAll() {
     this->m_link.Unlink();
 }
 
-int32_t CCharacterComponent::UpdateItemDisplay(COMPONENT_SECTIONS section, const ItemDisplayInfoRec* displayRec, int32_t priority) {
+int32_t CCharacterComponent::UpdateItemDisplay(COMPONENT_SECTIONS section, const WornItem* item, int32_t priority) {
     STORM_ASSERT(priority >= 0);
 
     if (this->m_data.flags & ComponentData::DATA_FLAGS::NPC_SKIN) {
@@ -3447,10 +3501,15 @@ int32_t CCharacterComponent::UpdateItemDisplay(COMPONENT_SECTIONS section, const
 
     CharacterSection& sectionData = this->m_section[section];
 
-    if (sectionData.m_layerItemDisplayId[priority]) {
-        ItemDisplayInfoRec rec;
+    if (item->look && !*item->textures[section]) {
+        this->FreeSectionTexture(section, priority);
+        return 0;
+    }
 
-        if (g_itemDisplayInfoDB.GetRecord(sectionData.m_layerItemDisplayId[priority], &rec) && rec.m_texture[section] == displayRec->m_texture[section]) {
+    if (sectionData.m_layerItemDisplayId[priority]) {
+        WornItem present;
+
+        if (this->FindWorn(sectionData.m_layerItemDisplayId[priority], present) && present.textures[section] == item->textures[section]) {
             return 0;
         }
     }
@@ -3462,7 +3521,7 @@ int32_t CCharacterComponent::UpdateItemDisplay(COMPONENT_SECTIONS section, const
         sectionData.m_layerTex[priority] = nullptr;
     }
 
-    sectionData.SetItemDisplayID(priority, displayRec->m_ID);
+    sectionData.SetItemDisplayID(priority, item->displayId);
 
     return 1;
 }
@@ -3513,11 +3572,24 @@ void CCharacterComponent::RemoveItem(ITEM_SLOT itemSlot) {
     }
 
     this->m_flags |= FLAGS::GEOSETS_DIRTY;
+    // What a newer look put on goes with the rest of it, in one frame: DressNewer.
+    const bool isNewer = this->NewerLook(itemSlot) != nullptr;
+
+    if (isNewer) {
+        this->ChangeWorn();
+    } else if (this->m_newer && this->m_data.model2->IsLoaded(0, 0)) {
+        // They go right below. Those of a body that is not read yet go with its next look.
+        this->m_newer->hasStock[itemSlot] = false;
+    }
 
     switch (itemSlot) {
         case ITEMSLOT_HEAD: {
             this->m_data.geosets[CHARGEOSET_HAIR] = GetConditionalGeoset(&this->m_data.preferences);
-            CCharacterComponent::RemoveLinkpt(this->m_data.model2, ATTACH_HELM);
+
+            if (!isNewer) {
+                CCharacterComponent::RemoveLinkpt(this->m_data.model2, ATTACH_HELM);
+            }
+
             CharacterFacialHairStylesRec* styleRec = GetConditionalFacialHairStyle(&this->m_data.preferences);
 
             if (styleRec) {
@@ -3534,8 +3606,11 @@ void CCharacterComponent::RemoveItem(ITEM_SLOT itemSlot) {
         }
 
         case ITEMSLOT_SHOULDER:
-            CCharacterComponent::RemoveLinkpt(this->m_data.model2, MODEL_ATTACHMENT_ID::ATTACH_SHOULDERL);
-            CCharacterComponent::RemoveLinkpt(this->m_data.model2, MODEL_ATTACHMENT_ID::ATTACH_SHOULDERR);
+            if (!isNewer) {
+                CCharacterComponent::RemoveLinkpt(this->m_data.model2, MODEL_ATTACHMENT_ID::ATTACH_SHOULDERL);
+                CCharacterComponent::RemoveLinkpt(this->m_data.model2, MODEL_ATTACHMENT_ID::ATTACH_SHOULDERR);
+            }
+
             this->m_itemDisplayID[itemSlot] = 0;
             return;
 
@@ -3571,17 +3646,13 @@ void CCharacterComponent::RemoveItem(ITEM_SLOT itemSlot) {
             break;
     }
 
-    const ItemDisplayInfoRec* displayRec = nullptr;
-    ItemDisplayInfoRec rec;
-
-    if (g_itemDisplayInfoDB.GetRecord(this->m_itemDisplayID[itemSlot], &rec)) {
-        displayRec = &rec;
-    }
+    WornItem item;
+    const bool isKnown = this->FindWorn(this->m_itemDisplayID[itemSlot], item);
 
     this->m_itemDisplayID[itemSlot] = 0;
 
     for (int32_t section = 0; section < 8; section++) {
-        (this->*CCharacterComponent::m_itemFunc[section])(itemSlot, displayRec, false);
+        (this->*CCharacterComponent::m_itemFunc[section])(itemSlot, isKnown ? &item : nullptr, false);
     }
 }
 
@@ -3932,12 +4003,6 @@ void CCharacterComponent::ComputeLoadProgress(int64_t& local, int64_t& total) {
     }
 }
 
-static bool __stdcall ItemDisplayHasGeosetGroup(uint32_t displayID, int32_t group) {
-    ItemDisplayInfoRec rec;
-
-    return displayID && g_itemDisplayInfoDB.GetRecord(displayID, &rec) && rec.m_geosetGroup[group];
-}
-
 inline CharacterSection::CharacterSection() {
     for (int32_t layer = 0; layer < NUM_SECTION_LAYERS; layer++) {
         this->m_layerTex[layer] = nullptr;
@@ -4114,11 +4179,11 @@ void CCharacterComponent::CreateBaseTexture() {
     this->m_data.model2->ReplaceTexture(M2TEX_SKIN, this->m_baseTexture);
 }
 
-void CCharacterComponent::UpdateItem(ITEM_SLOT itemSlot, COMPONENT_SECTIONS section, const ItemDisplayInfoRec* displayRec, bool apply) {
+void CCharacterComponent::UpdateItem(ITEM_SLOT itemSlot, COMPONENT_SECTIONS section, const WornItem* item, bool apply) {
     int32_t layer = s_itemPriority[itemSlot][section];
 
     if (section == SECTION_ARM_LOWER) {
-        if (displayRec && displayRec->m_geosetGroup[ItemDisplayInfoRec::GEOSET_GROUP::PRIMARY]) {
+        if (item && item->groups[ItemDisplayInfoRec::GEOSET_GROUP::PRIMARY]) {
             if (itemSlot == ITEMSLOT_CHEST) {
                 layer = 5;
             } else if (itemSlot == ITEMSLOT_GLOVES) {
@@ -4127,15 +4192,13 @@ void CCharacterComponent::UpdateItem(ITEM_SLOT itemSlot, COMPONENT_SECTIONS sect
         }
     } else if (section == SECTION_LEG_LOWER) {
         if (itemSlot == ITEMSLOT_CHEST) {
-            if (displayRec && displayRec->m_geosetGroup[ItemDisplayInfoRec::GEOSET_GROUP::ROBE]) {
+            if (item && item->groups[ItemDisplayInfoRec::GEOSET_GROUP::ROBE]) {
                 layer = 4;
                 this->m_flags |= FLAGS::GEOSETS_DIRTY;
             }
         } else if (itemSlot == ITEMSLOT_PANTS) {
-            if (displayRec && displayRec->m_geosetGroup[ItemDisplayInfoRec::GEOSET_GROUP::ROBE]) {
-                uint32_t chestID = this->m_itemDisplayID[ITEMSLOT_CHEST];
-
-                if (chestID && ItemDisplayHasGeosetGroup(chestID, ItemDisplayInfoRec::GEOSET_GROUP::ROBE)) {
+            if (item && item->groups[ItemDisplayInfoRec::GEOSET_GROUP::ROBE]) {
+                if (this->WornGroup(ITEMSLOT_CHEST, ItemDisplayInfoRec::GEOSET_GROUP::ROBE)) {
                     layer = 3;
                 } else {
                     layer = 4;
@@ -4143,7 +4206,7 @@ void CCharacterComponent::UpdateItem(ITEM_SLOT itemSlot, COMPONENT_SECTIONS sect
 
                 this->m_flags |= FLAGS::GEOSETS_DIRTY;
             }
-        } else if (itemSlot == ITEMSLOT_BOOTS && displayRec && displayRec->m_geosetGroup[ItemDisplayInfoRec::GEOSET_GROUP::PRIMARY]) {
+        } else if (itemSlot == ITEMSLOT_BOOTS && item && item->groups[ItemDisplayInfoRec::GEOSET_GROUP::PRIMARY]) {
             this->m_flags |= FLAGS::GEOSETS_DIRTY;
             layer = 3;
         }
@@ -4154,7 +4217,7 @@ void CCharacterComponent::UpdateItem(ITEM_SLOT itemSlot, COMPONENT_SECTIONS sect
 
     if (section != SECTION_FOOT || !(this->m_flags & FLAGS::BARE_FEET)) {
         if (apply) {
-            if (!this->UpdateItemDisplay(section, displayRec, layer)) {
+            if (!this->UpdateItemDisplay(section, item, layer)) {
                 return;
             }
         } else {
@@ -4163,19 +4226,20 @@ void CCharacterComponent::UpdateItem(ITEM_SLOT itemSlot, COMPONENT_SECTIONS sect
     }
 
     if (section == SECTION_LEG_LOWER && !apply) {
-        ItemDisplayInfoRec rec;
+        WornItem worn;
+        const auto wears = [&](ITEM_SLOT slot, int32_t group) { return this->FindWorn(this->m_itemDisplayID[slot], worn) && worn.groups[group]; };
 
         if (itemSlot == ITEMSLOT_CHEST) {
-            if (ItemDisplayHasGeosetGroup(this->m_itemDisplayID[ITEMSLOT_PANTS], ItemDisplayInfoRec::GEOSET_GROUP::ROBE, rec)) {
+            if (wears(ITEMSLOT_PANTS, ItemDisplayInfoRec::GEOSET_GROUP::ROBE)) {
                 this->FreeSectionTexture(SECTION_LEG_LOWER, 3);
-                this->UpdateItemDisplay(SECTION_LEG_LOWER, &rec, 4);
+                this->UpdateItemDisplay(SECTION_LEG_LOWER, &worn, 4);
             }
 
-            if (ItemDisplayHasGeosetGroup(this->m_itemDisplayID[ITEMSLOT_BOOTS], ItemDisplayInfoRec::GEOSET_GROUP::PRIMARY, rec)) {
-                this->UpdateItemDisplay(SECTION_LEG_LOWER, &rec, 3);
+            if (wears(ITEMSLOT_BOOTS, ItemDisplayInfoRec::GEOSET_GROUP::PRIMARY)) {
+                this->UpdateItemDisplay(SECTION_LEG_LOWER, &worn, 3);
             }
-        } else if (itemSlot == ITEMSLOT_PANTS && ItemDisplayHasGeosetGroup(this->m_itemDisplayID[ITEMSLOT_PANTS], ItemDisplayInfoRec::GEOSET_GROUP::ROBE, rec)) {
-            this->UpdateItemDisplay(SECTION_LEG_LOWER, &rec, 4);
+        } else if (itemSlot == ITEMSLOT_PANTS && wears(ITEMSLOT_PANTS, ItemDisplayInfoRec::GEOSET_GROUP::ROBE)) {
+            this->UpdateItemDisplay(SECTION_LEG_LOWER, &worn, 4);
         }
     }
 
@@ -4184,11 +4248,11 @@ void CCharacterComponent::UpdateItem(ITEM_SLOT itemSlot, COMPONENT_SECTIONS sect
     }
 }
 
-void CCharacterComponent::UpdateItemAU(ITEM_SLOT itemSlot, const ItemDisplayInfoRec* displayRec, bool apply) {
+void CCharacterComponent::UpdateItemAU(ITEM_SLOT itemSlot, const WornItem* item, bool apply) {
     int32_t layer = s_itemPriority[itemSlot][SECTION_ARM_UPPER];
 
     if (apply) {
-        if (!this->UpdateItemDisplay(SECTION_ARM_UPPER, displayRec, layer)) {
+        if (!this->UpdateItemDisplay(SECTION_ARM_UPPER, item, layer)) {
             return;
         }
     } else {
@@ -4200,10 +4264,10 @@ void CCharacterComponent::UpdateItemAU(ITEM_SLOT itemSlot, const ItemDisplayInfo
     }
 }
 
-void CCharacterComponent::UpdateItemAL(ITEM_SLOT itemSlot, const ItemDisplayInfoRec* displayRec, bool apply) {
+void CCharacterComponent::UpdateItemAL(ITEM_SLOT itemSlot, const WornItem* item, bool apply) {
     int32_t layer = s_itemPriority[itemSlot][SECTION_ARM_LOWER];
 
-    if (displayRec && displayRec->m_geosetGroup[ItemDisplayInfoRec::GEOSET_GROUP::PRIMARY]) {
+    if (item && item->groups[ItemDisplayInfoRec::GEOSET_GROUP::PRIMARY]) {
         if (itemSlot == ITEMSLOT_CHEST) {
             layer = 5;
         } else if (itemSlot == ITEMSLOT_GLOVES) {
@@ -4212,7 +4276,7 @@ void CCharacterComponent::UpdateItemAL(ITEM_SLOT itemSlot, const ItemDisplayInfo
     }
 
     if (apply) {
-        if (!this->UpdateItemDisplay(SECTION_ARM_LOWER, displayRec, layer)) {
+        if (!this->UpdateItemDisplay(SECTION_ARM_LOWER, item, layer)) {
             return;
         }
     } else {
@@ -4224,11 +4288,11 @@ void CCharacterComponent::UpdateItemAL(ITEM_SLOT itemSlot, const ItemDisplayInfo
     }
 }
 
-void CCharacterComponent::UpdateItemHA(ITEM_SLOT itemSlot, const ItemDisplayInfoRec* displayRec, bool apply) {
+void CCharacterComponent::UpdateItemHA(ITEM_SLOT itemSlot, const WornItem* item, bool apply) {
     int32_t layer = s_itemPriority[itemSlot][SECTION_HAND];
 
     if (apply) {
-        if (!this->UpdateItemDisplay(SECTION_HAND, displayRec, layer)) {
+        if (!this->UpdateItemDisplay(SECTION_HAND, item, layer)) {
             return;
         }
     } else {
@@ -4240,17 +4304,17 @@ void CCharacterComponent::UpdateItemHA(ITEM_SLOT itemSlot, const ItemDisplayInfo
     }
 }
 
-void CCharacterComponent::UpdateItemHU(ITEM_SLOT itemSlot, const ItemDisplayInfoRec* displayRec, bool apply) {
+void CCharacterComponent::UpdateItemHU(ITEM_SLOT itemSlot, const WornItem* item, bool apply) {
 }
 
-void CCharacterComponent::UpdateItemHL(ITEM_SLOT itemSlot, const ItemDisplayInfoRec* displayRec, bool apply) {
+void CCharacterComponent::UpdateItemHL(ITEM_SLOT itemSlot, const WornItem* item, bool apply) {
 }
 
-void CCharacterComponent::UpdateItemTU(ITEM_SLOT itemSlot, const ItemDisplayInfoRec* displayRec, bool apply) {
+void CCharacterComponent::UpdateItemTU(ITEM_SLOT itemSlot, const WornItem* item, bool apply) {
     int32_t layer = s_itemPriority[itemSlot][SECTION_TORSO_UPPER];
 
     if (apply) {
-        if (!this->UpdateItemDisplay(SECTION_TORSO_UPPER, displayRec, layer)) {
+        if (!this->UpdateItemDisplay(SECTION_TORSO_UPPER, item, layer)) {
             return;
         }
     } else {
@@ -4262,11 +4326,11 @@ void CCharacterComponent::UpdateItemTU(ITEM_SLOT itemSlot, const ItemDisplayInfo
     }
 }
 
-void CCharacterComponent::UpdateItemTL(ITEM_SLOT itemSlot, const ItemDisplayInfoRec* displayRec, bool apply) {
+void CCharacterComponent::UpdateItemTL(ITEM_SLOT itemSlot, const WornItem* item, bool apply) {
     int32_t layer = s_itemPriority[itemSlot][SECTION_TORSO_LOWER];
 
     if (apply) {
-        if (!this->UpdateItemDisplay(SECTION_TORSO_LOWER, displayRec, layer)) {
+        if (!this->UpdateItemDisplay(SECTION_TORSO_LOWER, item, layer)) {
             return;
         }
     } else {
@@ -4278,11 +4342,11 @@ void CCharacterComponent::UpdateItemTL(ITEM_SLOT itemSlot, const ItemDisplayInfo
     }
 }
 
-void CCharacterComponent::UpdateItemLU(ITEM_SLOT itemSlot, const ItemDisplayInfoRec* displayRec, bool apply) {
+void CCharacterComponent::UpdateItemLU(ITEM_SLOT itemSlot, const WornItem* item, bool apply) {
     int32_t layer = s_itemPriority[itemSlot][SECTION_LEG_UPPER];
 
     if (apply) {
-        if (!this->UpdateItemDisplay(SECTION_LEG_UPPER, displayRec, layer)) {
+        if (!this->UpdateItemDisplay(SECTION_LEG_UPPER, item, layer)) {
             return;
         }
     } else {
@@ -4294,15 +4358,15 @@ void CCharacterComponent::UpdateItemLU(ITEM_SLOT itemSlot, const ItemDisplayInfo
     }
 }
 
-void CCharacterComponent::UpdateItemLL(ITEM_SLOT itemSlot, const ItemDisplayInfoRec* displayRec, bool apply) {
-    this->UpdateItem(itemSlot, SECTION_LEG_LOWER, displayRec, apply);
+void CCharacterComponent::UpdateItemLL(ITEM_SLOT itemSlot, const WornItem* item, bool apply) {
+    this->UpdateItem(itemSlot, SECTION_LEG_LOWER, item, apply);
 }
 
-void CCharacterComponent::UpdateItemFO(ITEM_SLOT itemSlot, const ItemDisplayInfoRec* displayRec, bool apply) {
+void CCharacterComponent::UpdateItemFO(ITEM_SLOT itemSlot, const WornItem* item, bool apply) {
     int32_t layer = s_itemPriority[itemSlot][SECTION_FOOT];
 
     if (!(this->m_flags & FLAGS::BARE_FEET) && apply) {
-        if (!this->UpdateItemDisplay(SECTION_FOOT, displayRec, layer)) {
+        if (!this->UpdateItemDisplay(SECTION_FOOT, item, layer)) {
             return;
         }
     } else {
@@ -5332,6 +5396,10 @@ bool CCharacterComponent::Init(ComponentData* data, const char* debug) {
 }
 
 void CCharacterComponent::AddItem(ITEM_SLOT itemSlot, const ItemDisplayInfoRec* displayRec, int32_t itemVisual) {
+    if (this->WearNewer(itemSlot, static_cast<uint32_t>(displayRec->m_ID), itemVisual)) {
+        return;
+    }
+
     this->m_flags |= FLAGS::GEOSETS_DIRTY;
     this->m_itemDisplayID[itemSlot] = displayRec->m_ID;
 
@@ -5374,23 +5442,31 @@ void CCharacterComponent::AddItem(ITEM_SLOT itemSlot, const ItemDisplayInfoRec* 
 
             break;
 
-        default:
-            if (itemSlot == ITEMSLOT_CHEST) {
-                this->m_flags = (this->m_flags & ~FLAGS::HIDE_PANTS_AND_BELT) |
-                    ((displayRec->m_flags & ItemDisplayInfoRec::DISPLAY_FLAGS::HIDE_PANTS_AND_BELT) ? FLAGS::HIDE_PANTS_AND_BELT : 0);
-            }
+        default: {
+            WornItem item;
 
-            if (this->m_data.flags & ComponentData::DATA_FLAGS::NPC_SKIN) {
-                break;
-            }
-
-            for (int32_t section = 0; section < 8; section++) {
-                if (*displayRec->m_texture[section] && s_itemPriority[itemSlot][section] != -1) {
-                    (this->*CCharacterComponent::m_itemFunc[section])(itemSlot, displayRec, true);
-                }
+            if (this->FindWorn(static_cast<uint32_t>(displayRec->m_ID), item)) {
+                this->PaintItem(itemSlot, item);
             }
 
             break;
+        }
+    }
+}
+
+void CCharacterComponent::PaintItem(ITEM_SLOT itemSlot, const WornItem& item) {
+    if (itemSlot == ITEMSLOT_CHEST) {
+        this->m_flags = (this->m_flags & ~FLAGS::HIDE_PANTS_AND_BELT) | ((item.flags & ItemDisplayInfoRec::DISPLAY_FLAGS::HIDE_PANTS_AND_BELT) ? FLAGS::HIDE_PANTS_AND_BELT : 0);
+    }
+
+    if (this->m_data.flags & ComponentData::DATA_FLAGS::NPC_SKIN) {
+        return;
+    }
+
+    for (int32_t section = 0; section < 8; section++) {
+        if (*item.textures[section] && s_itemPriority[itemSlot][section] != -1) {
+            (this->*CCharacterComponent::m_itemFunc[section])(itemSlot, &item, true);
+        }
     }
 }
 
@@ -5403,6 +5479,9 @@ void CCharacterComponent::AddItem(ITEM_SLOT itemSlot, int32_t displayID, int32_t
 
     if (g_itemDisplayInfoDB.GetRecord(displayID, &rec)) {
         this->AddItem(itemSlot, &rec, itemVisual);
+    } else {
+        // An item of the newer file alone is worn by the newer bodies.
+        this->WearNewer(itemSlot, static_cast<uint32_t>(displayID), itemVisual);
     }
 }
 

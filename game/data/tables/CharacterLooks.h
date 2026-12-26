@@ -4,6 +4,7 @@
 #include <cstdint>
 #include <span>
 #include <string>
+#include <utility>
 #include <vector>
 #include "game/data/tables/CharacterRows.h"
 
@@ -104,7 +105,7 @@ struct CharacterExtraModel {
     bool operator==(const CharacterExtraModel&) const = default;
 };
 
-/// What the choices of a character ask of who draws its model.
+/// What the choices of a character, and what it wears, ask of who draws its model.
 struct CharacterParts {
     /// The numbers of the files that give bones another place, in the order they apply.
     std::vector<uint32_t> boneSets;
@@ -249,6 +250,9 @@ CharacterLook ChooseCreature(const CharacterModelRow& model, const CreatureExtra
 
 /** The skin of such a creature, with what it wears painted on it. False when it has none that an archive holds. */
 bool BakedSkin(const CreatureExtraRow& extra, char* path, size_t pathSize);
+
+/** The files of the colours of a material: its number, then that of the file. */
+std::span<const std::pair<uint32_t, uint32_t>> FilesOfMaterial(uint32_t material);
 
 /**
  * Whether a helmet hides a group of meshes on a race.
