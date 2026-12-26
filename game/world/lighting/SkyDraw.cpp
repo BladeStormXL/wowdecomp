@@ -10,7 +10,6 @@
 #include "engine/graphics/device/SkyRenderer.h"
 #include "engine/graphics/textures/Texture.h"
 #include "engine/math/C44Matrix.h"
-#include "engine/models/M2Model.h"
 #include "engine/models/ModelFilePrograms.h"
 #include "game/world/lighting/DayNight.h"
 #include "game/world/lighting/DayNight__DNInfo.h"
@@ -40,6 +39,8 @@ constexpr float WHOLE_BOX = 0.99f;
 /// How far the sun and the moons are from the eye, in yards, and from which height on they are whole.
 constexpr float PLANET_DISTANCE = 12.0f;
 constexpr float PLANET_FADE_HEIGHT = 0.4f / PLANET_DISTANCE;
+/// How far under the horizon the glow of the sun is gone, a little before the sun is where it stays all night, 100 degrees from the top.
+constexpr float LOWEST_SUN = 0.16f;
 /// One step of a picture of 8 bits a colour.
 constexpr float DITHER = 1.0f / 255.0f;
 
@@ -49,6 +50,7 @@ struct ViewSky {
     /// Those of SkyInputs::boxes.
     std::array<DayNight::DNOverrideSky*, ModernPrograms::MAX_SKY_BOXES> boxes = {};
     std::array<ModernPrograms::SkyCloudRing, ModernPrograms::SKY_MOST_CLOUD_ROWS> cloudRings = {};
+    std::array<ModernPrograms::Vector3, DayNight::DOME_LIT_RINGS * SHAPE.domeSegments> ringColours = {};
 };
 
 ViewSky s_view;
@@ -61,8 +63,9 @@ SkyRenderer* Renderer() {
     return g_theGxDevicePtr ? g_theGxDevicePtr->Sky() : nullptr;
 }
 
+/// For a player without the programs the settings of this sky mean nothing.
 bool IsWanted() {
-    return s_modernSky && s_modernSky->m_intValue && CMap::DrawsNewer() && Renderer();
+    return s_modernSky && s_modernSky->m_intValue && CMap::DrawsNewer() && Renderer() && Renderer()->HasPrograms();
 }
 
 ModernPrograms::SkySettings ReadSettings() {
@@ -119,17 +122,20 @@ ModernPrograms::SkyColours FindColours(const DayNight::DNInfo& info) {
  * What the newer rows alone say: the colour of the band of fog and the glow of the sun, each a mean of what the lights over the place
  * give by the part each has in the light. A light that leaves one out has no part in it: its 0 is no colour, and the glow it does not have
  * makes that of the others weaker. A light of a liquid, or one a script puts in the place of the light, says nothing of either.
+ *
+ * @return the part of the lights with a glow of their own, 0 to 1
  */
-void ReadCovers(const DayNight::LightState& state, ModernPrograms::SkyLight& light) {
+float ReadCovers(const DayNight::LightState& state, ModernPrograms::SkyLight& light) {
     namespace Column = DayNight::LightColumn;
     light.bandColour = light.colours.fog;
 
     if (state.liquidLight || state.overrideLight) {
-        return;
+        return 0.0f;
     }
 
     float ofBand = 0.0f;
     float ofGlow = 0.0f;
+    float withGlow = 0.0f;
     float start = 0.0f;
     ModernPrograms::Vector3 glow;
 
@@ -150,6 +156,7 @@ void ReadCovers(const DayNight::LightState& state, ModernPrograms::SkyLight& lig
         const float strength = cover.share * cover.data.sunFogStrength;
 
         if ((cover.given & Column::SUN_FOG) && std::isfinite(angle) && angle < 1.0f && std::isfinite(strength) && strength > 0.0f) {
+            withGlow += cover.share;
             ofGlow += strength;
             Mix(glow, Colour(cover.data.sunFog), strength / ofGlow);
             start += (angle - start) * strength / ofGlow;
@@ -161,6 +168,41 @@ void ReadCovers(const DayNight::LightState& state, ModernPrograms::SkyLight& lig
         light.glowColour = glow;
         light.glowStrength = light.glowStrengthBelow = std::min(ofGlow, 1.0f);
     }
+
+    return std::min(withGlow, 1.0f);
+}
+
+/**
+ * Dawn and dusk light one side of the sky of the older rows. A light with a glow of its own says there what they do: for its part the rings
+ * have the colours of its row all around.
+ */
+void LightRings(ViewSky& view, float withGlow) {
+    const ModernPrograms::SkyColours& colours = view.picture.inputs.light.colours;
+    const std::array<ModernPrograms::Vector3, DayNight::DOME_LIT_RINGS> plain = { colours.middle, colours.upperBand, colours.lowerBand, colours.smog };
+    const std::span<const CImVector> lit = DayNight::DomeColours();
+
+    if (lit.size() != view.ringColours.size()) {
+        return;
+    }
+
+    for (size_t i = 0; i < lit.size(); i++) {
+        view.ringColours[i] = Values(lit[i]);
+        Mix(view.ringColours[i], plain[i / SHAPE.domeSegments], withGlow);
+    }
+
+    view.picture.ringColours = view.ringColours;
+}
+
+/**
+ * The glow is around the sun that is seen, not where the light of the world comes from, which never rises as high. It goes as the sun
+ * sinks under the horizon, and is gone where that one waits for the morning.
+ */
+void PlaceGlow(ModernPrograms::SkyLight& light) {
+    const C3Vector way = DayNight::g_planets.m_sun.m_pos - DayNight::g_dnInfo.cameraPos;
+    light.towardSun = { way.x / PLANET_DISTANCE, way.y / PLANET_DISTANCE, way.z / PLANET_DISTANCE };
+    const float left = std::clamp(1.0f + light.towardSun.z / LOWEST_SUN, 0.0f, 1.0f);
+    light.glowStrength *= left;
+    light.glowStrengthBelow *= left;
 }
 
 /// The picture of a texture, null while it is loading.
@@ -190,7 +232,7 @@ void AddPlanet(const DayNight::DNPlanet& planet, const C3Vector& eye, SkyPicture
 void AddBox(DayNight::DNOverrideSky* sky, float weight, ViewSky& view) {
     ModernPrograms::SkyInputs& inputs = view.picture.inputs;
 
-    if (!sky || !sky->m_model || !sky->m_model->IsDrawable(0, 0) || weight <= 0.0f) {
+    if (weight <= 0.0f) {
         return;
     }
 
@@ -203,7 +245,14 @@ void AddBox(DayNight::DNOverrideSky* sky, float weight, ViewSky& view) {
         return;
     }
 
-    if (inputs.boxCount < ModernPrograms::MAX_SKY_BOXES) {
+    if (inputs.boxCount == ModernPrograms::MAX_SKY_BOXES) {
+        return;
+    }
+
+    // A box that is alone has nothing drawn behind it: one that would not be drawn is none.
+    const ModelFilePrograms::SkyScope scope(view.picture.view, std::min(weight, 1.0f));
+
+    if (DayNight::CanDrawSky(sky)) {
         view.boxes[inputs.boxCount] = sky;
         inputs.boxes[inputs.boxCount++] = { sky->m_flags, std::min(weight, 1.0f), true, false };
     }
@@ -216,9 +265,10 @@ void FillInputs(ViewSky& view) {
     ModernPrograms::SkyInputs& inputs = picture.inputs;
     ModernPrograms::SkyLight& light = inputs.light;
     light.colours = FindColours(info);
-    light.towardSun = { -state.sunDirection.x, -state.sunDirection.y, -state.sunDirection.z };
-    ReadCovers(state, light);
+    LightRings(view, ReadCovers(state, light));
+    PlaceGlow(light);
     light.dither = DITHER;
+
 
     const DayNight::SkyParts shown = DayNight::ShownInSky();
     light.stars = shown.stars ? DayNight::g_stars.Shown() : 0.0f;
@@ -279,6 +329,10 @@ std::optional<CImVector> SkyDraw::PlainColour() {
     return colour;
 }
 
+bool SkyDraw::HasPlanets() {
+    return !IsWanted() || (s_planets->m_intValue && s_sky->m_intValue && !s_domeOnly->m_intValue);
+}
+
 bool SkyDraw::Open() {
     if (!IsWanted()) {
         return false;
@@ -287,11 +341,11 @@ bool SkyDraw::Open() {
     s_view = {};
     SkyPicture& picture = s_view.picture;
     picture.settings = ReadSettings();
-    FillInputs(s_view);
-    ModernPrograms::PlanSky(picture.settings, picture.inputs, picture.plan);
     const CGxMatrixStack& toView = g_theGxDevicePtr->m_xforms[GxXform_View];
     picture.view.groundToView = Values(toView.m_mtx[toView.m_level]);
     picture.view.viewToClip = Values(g_theGxDevicePtr->m_projNative);
+    FillInputs(s_view);
+    ModernPrograms::PlanSky(picture.settings, picture.inputs, picture.plan);
     picture.view.depth = picture.plan.depth;
     picture.meshes.shape = SHAPE;
     std::ranges::copy(DayNight::DomeHeights(), picture.meshes.domeHeights.begin());

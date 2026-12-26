@@ -1059,6 +1059,11 @@ bool ModelFilePrograms::Decide(const CM2Scene& scene, CM2Model& model) {
     return true;
 }
 
+bool ModelFilePrograms::CanDraw(const CM2Scene& scene, CM2Model& model) {
+    // A formula of the groups is not enough: it does not draw a batch that fades.
+    return Decide(scene, model) || std::ranges::none_of(model.m_shared->GetDraws().effects, [](const CShaderEffect* effect) { return !effect; });
+}
+
 bool ModelFilePrograms::IsTaken(const CM2Model& model) {
     return model.m_fileProgramsFrame == g_theGxDevicePtr->m_frameCount;
 }

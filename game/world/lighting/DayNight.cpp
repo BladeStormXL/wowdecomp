@@ -2,6 +2,7 @@
 #include "game/world/lighting/DayNight__DNInfo.h"
 #include "game/entities/units/Types.h"
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <new>
 #include <typeinfo>
@@ -19,6 +20,7 @@
 #include "engine/models/M2Cache.h"
 #include "engine/models/M2Model.h"
 #include "engine/models/M2Scene.h"
+#include "engine/models/ModelFilePrograms.h"
 #include "engine/platform/TimeManager.h"
 #include "engine/graphics/textures/Texture.h"
 #include "engine/storm/storm.h"
@@ -1729,6 +1731,10 @@ void DayNight::DNSky::SetColors() {
     *colors = fog;
 }
 
+bool DayNight::CanDrawSky(const DNOverrideSky* sky) {
+    return sky && sky->m_model && sky->m_model->IsDrawable(0, 0) && ModelFilePrograms::CanDraw(*sky->m_model->m_scene, *sky->m_model);
+}
+
 void DayNight::DrawSky(DNOverrideSky* sky, float weight) {
     if (!sky || !sky->m_model || !sky->m_model->IsDrawable(0, 0) || weight <= 0.0f) {
         return;
@@ -1783,8 +1789,30 @@ DayNight::SkyParts DayNight::ShownInSky() {
     return shown;
 }
 
+/// The dome was made with the approximations CMath::cos_ and CMath::sin_, up to 1.6 degrees from the true ones: the heights are those at
+/// which true ones put the rings in the same directions from the eye.
+static std::array<float, SKY_NUMBANDS> FindDomeHeights() {
+    const float eye = cosf(0.78539819f);
+    std::array<float, SKY_NUMBANDS> heights = {};
+    heights.back() = 1.0f;
+
+    for (uint32_t row = 1; row + 1 < heights.size(); row++) {
+        const float theta = s_skyThetaTable[row] * PI;
+        const float elevation = atan2f(CMath::cos_(theta) - eye, CMath::sin_(theta));
+        heights[row] = (acosf(eye * cosf(elevation)) - elevation) / PI;
+    }
+
+    return heights;
+}
+
 std::span<const float> DayNight::DomeHeights() {
-    return s_skyThetaTable;
+    static const std::array<float, SKY_NUMBANDS> s_heights = FindDomeHeights();
+    return s_heights;
+}
+
+std::span<const CImVector> DayNight::DomeColours() {
+    // The top is a vertex of its own.
+    return { DayNight::g_sky.m_clrVerts.m_data + 1, DOME_LIT_RINGS * DayNight::g_sky.m_sphThetaTess };
 }
 
 std::span<const float> DayNight::CloudHeights() {
@@ -1820,14 +1848,12 @@ static void RenderGameSky() {
     DNInfo& info = DayNight::g_dnInfo;
     bool drawObjects = true;
 
-    if (info.skybox && info.skybox->m_model && info.skybox->m_model->IsDrawable(0, 0) && info.skyboxWeight > 0.99f) {
+    if (info.skyboxWeight > 0.99f && CanDrawSky(info.skybox)) {
         drawObjects = false;
     }
 
     for (int32_t i = 0; i < 3; i++) {
-        DNOverrideSky* sky = info.blendSkybox[i];
-
-        if (sky && sky->m_model && sky->m_model->IsDrawable(0, 0) && info.blendSkyboxWeight[i] > 0.99f && !info.blendSkyboxFlags[i]) {
+        if (info.blendSkyboxWeight[i] > 0.99f && !info.blendSkyboxFlags[i] && CanDrawSky(info.blendSkybox[i])) {
             drawObjects = false;
         }
     }
@@ -3066,8 +3092,8 @@ void DayNight::DNGlare::Update(float deltaSec) {
 
     float target = (1.0f - skyboxWeight) * this->m_fadeTarget;
 
-    // The glare of a sun or of a moon the set hides fades out as it does behind a cloud.
-    if (const SkyParts shown = DayNight::ShownInSky(); !(this->m_planet == &DayNight::g_planets.m_sun ? shown.sun : shown.moons)) {
+    // The glare of a sun or of a moon that is not drawn fades out as it does behind a cloud.
+    if (const SkyParts shown = DayNight::ShownInSky(); !SkyDraw::HasPlanets() || !(this->m_planet == &DayNight::g_planets.m_sun ? shown.sun : shown.moons)) {
         target = 0.0f;
     }
 

@@ -13,6 +13,7 @@ class SkyRendererVulkan final : public SkyRenderer {
     void Create();
     void Destroy() { this->m_sky.Destroy(); }
 
+    bool HasPrograms() override;
     bool Prepare(const SkyPicture& picture) override;
     void Draw(uint32_t step) override;
 

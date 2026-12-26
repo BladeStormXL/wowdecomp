@@ -55,6 +55,7 @@ void Sky::Destroy() {
     this->m_set = VK_NULL_HANDLE;
     this->m_patternSlot = this->m_repeatSampler = this->m_clampSampler = 0;
     this->m_made.clear();
+    this->m_domePrograms = { FoundPrograms::State::Later };
     this->m_cloudHeights.clear();
     this->m_drawn = {};
     this->m_submission = 0;
@@ -293,6 +294,14 @@ bool Sky::MakePattern() {
     return this->m_patternSlot != 0;
 }
 
+bool Sky::HasPrograms() {
+    if (this->m_context && this->m_programs && this->m_domePrograms.state == FoundPrograms::State::Later) {
+        this->m_domePrograms = FindPlayerPrograms(*this->m_programs, this->m_maker, Modern::SkyPrograms(Modern::SkyPart::Dome, false));
+    }
+
+    return this->m_domePrograms.state == FoundPrograms::State::Ready;
+}
+
 bool Sky::Prepare(const SkyPass& pass, const TargetFormats& targets) {
     this->m_drawn = {};
 
@@ -428,6 +437,12 @@ bool Sky::FillStep(const SkyPass& pass, const Modern::SkyStep& step, const Moder
         isFilled = Modern::FillSkyBandColours(shape, light, step.alpha, to);
     } else {
         isFilled = Modern::FillSkyDomeColours(shape, light, to);
+        const size_t count = isFilled ? std::min<size_t>(picture.ringColours.size(), Modern::SKY_DOME_RINGS * shape.domeSegments) : 0;
+
+        // The first vertex is the top. The opacity stays.
+        for (size_t i = 0; i < count; i++) {
+            std::memcpy(to.data() + (1 + i) * Modern::SKY_COLOUR_BYTES, &picture.ringColours[i], sizeof(Modern::Vector3));
+        }
     }
 
     if (!isFilled || !Modern::FillSkyPixelRecord(step.part, slots, blocks, isPlanet ? &planet : nullptr, pixelRecord) || !Modern::FillSkyVertexRecord(step.part, blocks.view, blocks.zeros, vertexRecord)) {

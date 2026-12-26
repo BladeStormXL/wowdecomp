@@ -25,6 +25,9 @@ struct SkyPicture {
     /// With the clip space of the game: the renderer turns it for its device.
     ModernPrograms::SkyView view;
     SkyMeshes meshes;
+    /// Of the vertices of the dome under its top, ring after ring from the highest, each from the second axis toward the first and
+    /// SkyShape::domeSegments long. The rings that are not there, or all, have the colours of the light, the same all around.
+    std::span<const ModernPrograms::Vector3> ringColours;
     /// One layer each, in the order of the inputs.
     std::array<CGxTex*, ModernPrograms::MAX_SKY_PLANETS> planets = {};
     CGxTex* clouds = nullptr;
@@ -41,6 +44,8 @@ struct SkyPicture {
  */
 class SkyRenderer {
     public:
+    /// Whether the player's files have the programs of a sky: those of the dome, which no sky does without. False until they are ready.
+    virtual bool HasPrograms() = 0;
     /**
      * Makes the steps of a view ready, before any of them is drawn. It asks for what is missing.
      *

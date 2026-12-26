@@ -109,6 +109,7 @@
 #include "game/world/weather/MapWeather.h"
 #include "game/world/liquid/Particulate.h"
 #include "game/world/shadows/ShadowQuery.h"
+#include "game/world/visibility/ScreenPassDraw.h"
 #include "game/world/visibility/SortTable.h"
 #include "game/world/map/Types.h"
 #include "game/world/WorldParam.h"
@@ -3396,8 +3397,8 @@ void CWorldScene::Render(const C3Vector& cameraPos, float time
     CShaderEffect::UpdateProjMatrix();
     CWorldScene::ApplyFogState();
 
-    // The prepass of a newer map draws the models before RenderEntitys looks at them.
-    if (CMap::s_map.filesByNumber) {
+    // The prepass of the passes over the screen draws the models before RenderEntitys looks at them.
+    if (ScreenPassDraw::AsksForModels()) {
         CWorldScene::CullEntityModels();
     }
 

@@ -41,6 +41,8 @@ class Sky {
     /// The card is done with everything.
     void Destroy();
 
+    /// Whether the programs of the dome are ready. It asks for them.
+    bool HasPrograms();
     bool Prepare(const SkyPass& pass, const TargetFormats& targets);
     /// Whether a step of the last Prepare can be drawn, in the submission it was called in.
     bool CanDraw(uint32_t step) const;
@@ -94,6 +96,8 @@ class Sky {
     /// Its own thread, so that the sky does not wait for what the world asks for.
     GroundPipelines m_maker;
     std::vector<Made> m_made;
+    /// Those of the dome, for HasPrograms.
+    FoundPrograms m_domePrograms = { FoundPrograms::State::Later };
 
     /// The places, then the indices, of all meshes, and what they were made with.
     Buffer m_kept;

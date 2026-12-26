@@ -22,6 +22,9 @@ void Register();
 /// The colour the picture is cleared to when the player wants no sky at all; nothing where a sky is drawn.
 std::optional<CImVector> PlainColour();
 
+/// Whether the settings of the player leave the sun and the moons in the sky. The sky of the game always has them.
+bool HasPlanets();
+
 /**
  * Plans the sky of the view that is drawn now and makes it ready, once the light of the frame is worked out and the view is set.
  *
