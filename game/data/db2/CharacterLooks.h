@@ -206,14 +206,16 @@ uint32_t StockDisplayOf(const CharacterModelRow& model);
 /**
  * The model of character a body is of.
  *
- * @return    null for any other model, and for every row of the 3.3.5 file, also one whose file has the path of a newer
- *            body: a creature of the 3.3.5 file is drawn by the 3.3.5 rules
+ * The file of a body decides, whichever row names it: the meshes and the textures of a newer body are those of its
+ * choices, and the 3.3.5 files know nothing of them. A 3.3.5 row that names such a file is drawn by the newer rules,
+ * also when the data has the same file at the path of the 3.3.5 model of the race.
+ *
+ * @return    null for any other model
  */
 const CharacterModelRow* OfBody(const CreatureModelRow* body);
 
 /**
- * Whether a file is the one of a newer body, whatever row names it: for what the file itself decides, as the order of its
- * cameras. The rules of a character follow the row, see OfBody.
+ * Whether a file is the one of a newer body, as OfBody, for who has the model and not its row.
  *
  * @param path    of a loaded model, whatever its extension
  */
@@ -245,7 +247,19 @@ std::vector<GivenChoice> Judge(const CharacterModelRow& model, const CharacterVa
  */
 const CreatureModelRow* BodyOf(const CharacterModelRow& model, const CharacterValues& values, std::span<const GivenChoice> given);
 
-/** What a model shows for a creature dressed like a character, of the newer file. */
+/**
+ * Whether the newer files have a list of choices for a creature dressed like a character. They have one for creatures of
+ * the 3.3.5 file too: a creature has one number in both files, and a list says more of a newer body than the five numbers.
+ */
+bool HasOwnChoices(const CreatureExtraRow& extra);
+
+/**
+ * Whether a creature can be dressed by the race and the sex of its row. The 3.3.5 rules have them as indexes into their
+ * tables, and need a race of the 3.3.5 files. A newer body needs one of the newer files, which have races of their own.
+ */
+bool CanDress(const CreatureExtraRow& extra, const CreatureModelRow* body);
+
+/** What a model shows for a creature dressed like a character, from its own list of choices. */
 CharacterLook ChooseCreature(const CharacterModelRow& model, const CreatureExtraRow& extra);
 
 /** The skin of such a creature, with what it wears painted on it. False when it has none that an archive holds. */
