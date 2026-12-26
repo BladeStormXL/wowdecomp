@@ -10,6 +10,7 @@
 class C3Vector;
 class CM2Cache;
 class CM2Lighting;
+struct M2DepthFog;
 class CM2Model;
 class CM2Scene;
 class CM2Shared;
@@ -80,7 +81,10 @@ class CM2SceneRender {
     void DrawRibbon();
     void RenderBatchedParticle(CParticleEmitter2* emitter, CGxBuf* buf, EGxVertexBufferFormat format, uint32_t vertexCount, uint32_t indexCount);
     void SetupBillboardView(const C3Vector& position);
-    void SetupLighting();
+    /// @param placeFog  takes the place of the fog of the light setting; null for that one
+    void SetupLighting(const M2DepthFog* placeFog = nullptr);
+    /// SetupLighting for an emitter: with the fogs of the world at its place, where the scene has them.
+    void SetupLightingOf(const CParticleEmitter2& emitter);
     void SetupMaterial();
     void SetupTextures();
 };

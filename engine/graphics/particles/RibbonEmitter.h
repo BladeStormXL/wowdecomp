@@ -90,6 +90,9 @@ class CRibbonEmitter {
         return this->m_worldBounds;
     }
 
+    /// Where its newest edge is, in its frame of reference.
+    const C3Vector& GetPos() const { return this->m_currPos; }
+
     CRibbonEmitter();
     ~CRibbonEmitter();
     void ChangeFrameOfReference(const C44Matrix* matrix);

@@ -54,6 +54,7 @@ class ScreenFogPass {
     /// What Frame::fogGrid and SceneFrame::fogGridFar are for the readers of a view that is ready.
     uint32_t GridSlot() const { return this->m_grid.slot; }
     float FarEnd() const { return this->m_view.values.farEnd; }
+    ScreenFogGrid ForReaders() const { return { this->m_grid.slot, this->m_linearClamp, this->m_view.values.farEnd }; }
 
     /**
      * Outside of a pass, after the maps of the sun, the lists of the lamps and the depth of the view. The compute pipeline, its sets behind
@@ -146,6 +147,7 @@ class ScreenFogPass {
     bool m_isClear = false;
     DitherPicture m_dither;
     uint32_t m_nearestRepeat = 0;
+    uint32_t m_linearClamp = 0;
     Buffer m_records;
 
     /// Of the last Prepare: its spans are empty, the bodies are in m_bodies.

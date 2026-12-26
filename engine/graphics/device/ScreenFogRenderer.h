@@ -22,6 +22,17 @@ struct ScreenFogView {
     bool startAgain = false;
 };
 
+/** Where a program of our own reads the fog between the eye and a place, once it is worked out. */
+struct ScreenFogGrid {
+    /// In the shared image array, a picture of three dimensions: across and down the screen, then the cube root of the depth over farEnd.
+    /// Red, green and blue are what the fog adds, alpha what it takes of what is behind it.
+    uint32_t slot = 0;
+    /// In the shared sampler array.
+    uint32_t sampler = 0;
+    /// 0 without a fog.
+    float farEnd = 0.0f;
+};
+
 /** For the tools: what the fog takes and what the last view had. */
 struct ScreenFogUse {
     uint64_t bytes = 0;
@@ -60,6 +71,8 @@ class ScreenFogRenderer {
     virtual bool Fill() = 0;
     /// Lays the grid of the last Fill over what is drawn. Nothing when that one filled none.
     virtual void Draw() = 0;
+    /// That of the last Fill of this view.
+    virtual ScreenFogGrid Grid() const = 0;
     /// Gives the pictures back now.
     virtual void Leave() = 0;
     virtual ScreenFogUse Use() const = 0;

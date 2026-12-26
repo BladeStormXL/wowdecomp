@@ -106,7 +106,11 @@ struct ViewGpu {
     float3x4 toView;
     float3 eye;
     float time;
-    float4 spare;
+    /// The grid of the lit fog, for what blends (ScreenFogGrid): its slot, that of its sampler, and the distance of its end, 0 for none.
+    uint fogGrid;
+    uint fogSampler;
+    float fogFarEnd;
+    float spare;
 };
 
 /// What a surface looks its shadow up in: the map of what moves, then the three bands of what does not.

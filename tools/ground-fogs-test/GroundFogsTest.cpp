@@ -22,6 +22,7 @@
 #include "game/world/lighting/LightState.h"
 #include "game/world/terrain/GroundFogs.h"
 #include "game/world/terrain/GroundPlants.h"
+#include "game/world/terrain/SeenFogs.h"
 
 namespace {
 
@@ -933,6 +934,72 @@ void CheckRoom() {
     }
 }
 
+/// The fogs worked out on the processor, against the rule of the programs in numbers.
+void CheckSeen() {
+    const GroundVector3 noSun, near = { 0.2f, 0.4f, 0.6f }, far = { 1.0f, 0.0f, 0.2f }, sun = { 1.0f, 1.0f, 0.0f };
+    Expect(!SeenFogs().Hides() && SeenFogs().At({ 100.0f, 0.0f, 0.0f }, 0.0f).left == 1.0f, "without a fog all is seen");
+    GroundFogList list;
+    list.count = 1;
+    Expect(!SeenFogs(list, noSun).Hides(), "a fog of defaults hides nothing");
+
+    // A line, as the maps of the older files have it.
+    list.fogs[0] = Room(near);
+    SeenFog seen = SeenFogs(list, noSun).At({ 0.0f, 35.0f, 0.0f }, 0.0f);
+    Expect(Near(seen.left, std::pow(0.5f, 1.5f)) && Near(seen.change, -1.5f * std::sqrt(0.5f) / 50.0f) && Near(seen.colour, near), "a line between two distances, with its power");
+    Expect(SeenFogs(list, noSun).At({ 5.0f, 0.0f, 0.0f }, 0.0f).left == 1.0f && SeenFogs(list, noSun).At({ 80.0f, 0.0f, 0.0f }, 0.0f).left == 0.0f, "before the line and after it");
+
+    // A density, another one over a plane, and the way of the colour.
+    GroundFog fog;
+    fog.density = 0.004f;
+    fog.heightDensity = 0.001f;
+    fog.height = 50.0f;
+    fog.heightRange = 1.0f / 100.0f;
+    fog.nearColour = near;
+    fog.farColour = far;
+    fog.lowNearColour = far;
+    fog.lowFarColour = near;
+    fog.colourDistance = 1000.0f;
+    list.fogs[0] = fog;
+    seen = SeenFogs(list, noSun).At({ 300.0f, 0.0f, 400.0f }, 0.0f);
+    Expect(Near(seen.left, std::exp(-2.0f)) && Near(seen.change, -0.004f * std::exp(-2.0f)) && Near(seen.colour, Between(near, far, 0.125f)), "under the plane: the first density, the far colour by the cube of the way");
+    seen = SeenFogs(list, noSun).At({ 300.0f, 0.0f, 400.0f }, 150.0f);
+    Expect(Near(seen.left, std::exp(-0.5f)) && Near(seen.colour, Between(far, near, 0.5f)), "over the band: the second density and the low colours, by the way itself");
+
+    // Held under a line by its end.
+    list.fogs[0].end = 1000.0f;
+    seen = SeenFogs(list, noSun).At({ 900.0f, 0.0f, 0.0f }, 150.0f);
+    Expect(Near(seen.left, 0.1f / 0.7f) && Near(seen.change, -1.0f / 700.0f), "near its end a fog follows a line");
+
+    // The sun shows where one looks at it.
+    list.fogs[0].sunColour = sun;
+    list.fogs[0].sunStrength = 0.5f;
+    list.fogs[0].sunCone = 0.5f;
+    const SeenFogs sunny(list, { -1.0f, 0.0f, 0.0f });
+    Expect(Near(sunny.At({ 1000.0f, 0.0f, 0.0f }, 0.0f).colour, Between(far, sun, 0.5f)) && Near(sunny.At({ -1000.0f, 0.0f, 0.0f }, 0.0f).colour, far), "the colour of the sun is around the sun");
+
+    // Two by their shares, with the colours of the first.
+    list = {};
+    list.count = 2;
+    list.fogs[0] = fog;
+    list.fogs[1] = Room(sun);
+    list.fogs[0].weight = 1.0f;
+    list.fogs[1].weight = 3.0f;
+    seen = SeenFogs(list, noSun).At({ 500.0f, 0.0f, 0.0f }, 0.0f);
+    Expect(Near(seen.left, 0.25f * std::exp(-2.0f)) && !Near(seen.colour, sun, 0.1f), "two fogs by their shares");
+
+    // The slope is that of the curve.
+    const SeenFogs both(list, noSun);
+    constexpr float STEP = 0.25f;
+    bool right = true;
+
+    for (float distance = 1.0f; distance < 700.0f; distance += 7.3f) {
+        const float slope = (both.At({ distance + STEP, 0.0f, 0.0f }, 60.0f).left - both.At({ distance - STEP, 0.0f, 0.0f }, 60.0f).left) / (2.0f * STEP);
+        right = right && (Near(slope, both.At({ distance, 0.0f, 0.0f }, 60.0f).change, 2.0e-4f) || std::fabs(distance - 10.0f) < STEP * 2.0f || std::fabs(distance - 60.0f) < STEP * 2.0f);
+    }
+
+    Expect(right, "the change for a yard is that of what is left");
+}
+
 void CheckRandomSweeps() {
     std::mt19937 random(863);
     const auto below = [&](uint32_t count) { return static_cast<uint32_t>(random() % count); };
@@ -1013,6 +1080,9 @@ void CheckAnyState() {
 
         const GroundFogList list = FogsOf(state, number(3000.0f));
         unsound += !IsSound(list) || !BlockIsFinite(list);
+        const SeenFog seen = SeenFogs(list, { 0.0f, 0.6f, -0.8f }).At({ 120.0f, -300.0f, 40.0f }, 90.0f);
+        const float numbers[] = { seen.change, seen.colour.x, seen.colour.y, seen.colour.z };
+        unsound += !(seen.left >= 0.0f && seen.left <= 1.0001f) || !std::ranges::all_of(numbers, [](float number) { return std::isfinite(number); });
         covered += !list.fogs[0].older;
         mixed += list.count == 4;
     }
@@ -1068,6 +1138,7 @@ int main() {
     CheckOlderBesideCovers();
     CheckNoDensity();
     CheckMoreThanFour();
+    CheckSeen();
     CheckOlderAlone();
     CheckTimes();
     CheckFarClip();

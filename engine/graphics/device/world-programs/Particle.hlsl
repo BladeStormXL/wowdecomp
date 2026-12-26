@@ -12,6 +12,9 @@
 
 [[vk::constant_id(GXVK_WORLD_CONSTANT_ALPHA_TEST)]] const uint kAlphaTest = 0;
 
+/// Those of g_images that have three dimensions.
+[[vk::binding(0, 0)]] Texture3D g_volumes[];
+
 struct Varyings {
     float4 position : SV_Position;
     /// At the centroid, as the game's: at the middle of a pixel that a quad only touches, the light would be one from outside of it.
@@ -36,6 +39,17 @@ float3 GetFogColor(uint kind, LightGpu light) {
     }
 }
 
+/// What the lit fog between the eye and a place adds, and in alpha what it takes of what is there. Nothing without one.
+float4 GetLitFog(ViewGpu view, float3 place) {
+    if (view.fogFarEnd <= 0.0 || place.z <= 0.0) {
+        return float4(0.0, 0.0, 0.0, 0.0);
+    }
+
+    const float4 onScreen = mul(float4(place, 1.0), view.viewProjection);
+    const float2 across = onScreen.xy / onScreen.w * float2(0.5, -0.5) + 0.5;
+    return g_volumes[view.fogGrid].SampleLevel(g_samplers[view.fogSampler], float3(across, pow(saturate(place.z / view.fogFarEnd), 1.0 / 3.0)), 0.0);
+}
+
 Varyings ParticleVs(uint vertex : SV_VertexID, uint instance : SV_InstanceID) {
     const ParticleEmitterGpu emitter = GetParticleEmitter(instance);
     const ParticleCorner corner = GetParticleCorner(emitter, vertex);
@@ -50,7 +64,23 @@ Varyings ParticleVs(uint vertex : SV_VertexID, uint instance : SV_InstanceID) {
     output.texcoord = corner.texcoord;
     output.fog = fog != GXVK_PARTICLES_FOG_NONE ? FogFactor(light, corner.position.z) : 1.0;
     output.texture0 = GetTextureSlots(emitter.texture);
-    output.fogColorAlphaTest = PackColor(float4(GetFogColor(fog, light), 0.0)) | emitter.alphaTest << 24;
+    float3 fogColor = GetFogColor(fog, light);
+
+    if (fog != GXVK_PARTICLES_FOG_NONE) {
+        // Both fogs as one: what is left of the colour, and one colour for all that lies over it. A blend that has no colour of the fog
+        // takes none of the lit one either. The same for the whole particle, for its triangles to have one colour.
+        const float4 lit = GetLitFog(view, corner.middle);
+        const float left = output.fog * (1.0 - lit.a);
+
+        if (fog == GXVK_PARTICLES_FOG_LIGHT && lit.a > 0.0) {
+            const float before = FogFactor(light, corner.middle.z);
+            fogColor = (fogColor * (1.0 - before) * (1.0 - lit.a) + lit.rgb) / max(1.0 - before * (1.0 - lit.a), 1e-4);
+        }
+
+        output.fog = left;
+    }
+
+    output.fogColorAlphaTest = PackColor(float4(fogColor, 0.0)) | emitter.alphaTest << 24;
     output.hides = (emitter.flags & GXVK_PARTICLES_ADDS) != 0 ? 0.0 : 1.0;
 
     if ((emitter.flags & GXVK_PARTICLES_LIT) != 0) {

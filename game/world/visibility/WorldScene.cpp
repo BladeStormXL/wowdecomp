@@ -2,6 +2,7 @@
 #include "engine/base/Profile.h"
 #include "game/ecs/Ecs.h"
 #include "game/world/visibility/WorldScene.h"
+#include <bit>
 #include <new>
 #include "engine/base/Handle.h"
 #include "engine/graphics/util/GxuScene.h"
@@ -110,6 +111,7 @@
 #include "game/world/weather/MapWeather.h"
 #include "game/world/liquid/Particulate.h"
 #include "game/world/shadows/ShadowQuery.h"
+#include "game/world/visibility/PlaceFogDraw.h"
 #include "game/world/visibility/ScreenPassDraw.h"
 #include "game/world/visibility/SortTable.h"
 #include "game/world/map/Types.h"
@@ -1917,7 +1919,18 @@ void CWorldScene::RenderHorizon() {
         GxRsSet(GxRs_Fog, 1);
         GxRsSet(GxRs_Lighting, 0);
         int32_t white = -1;
-        CMapObj::RenderMapObjGroupsColor(groups, groupListCount, matrices, &world, &white);
+
+        if (PlaceFogDraw::IsOpen()) {
+            // Each in the colour of the fogs at its middle, as the ground around it.
+            for (uint32_t i = 0; i < groupListCount; i++) {
+                const CAaBox& box = groups[i]->bbox;
+                const CImVector color = PlaceFogDraw::FarColour(C3Vector((box.b.x + box.t.x) * 0.5f, (box.b.y + box.t.y) * 0.5f, (box.b.z + box.t.z) * 0.5f) * *matrices[i]);
+                GxRsSet(GxRs_FogColor, std::bit_cast<int32_t>(color));
+                CMapObj::RenderMapObjGroupsColor(&groups[i], 1, &matrices[i], &world, &white);
+            }
+        } else {
+            CMapObj::RenderMapObjGroupsColor(groups, groupListCount, matrices, &world, &white);
+        }
     }
 
     GxXformPop(GxXform_World);
@@ -3396,6 +3409,7 @@ void CWorldScene::Render(const C3Vector& cameraPos, float time
     }
     CShaderEffect::UpdateProjMatrix();
     CWorldScene::ApplyFogState();
+    PlaceFogDraw::Open();
 
     // The prepass of the passes over the screen draws the models before RenderEntitys looks at them.
     if (ScreenPassDraw::AsksForModels()) {

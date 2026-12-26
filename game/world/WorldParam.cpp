@@ -16,6 +16,7 @@
 #include "game/world/map/Types.h"
 #include "game/world/World.h"
 #include "game/world/lighting/SkyDraw.h"
+#include "game/world/visibility/PlaceFogDraw.h"
 #include "game/world/visibility/ScreenFogDraw.h"
 #include "game/world/visibility/ScreenPassDraw.h"
 #include "engine/console/IConsole.h"
@@ -708,6 +709,7 @@ void CWorldParam::Initialize() {
     CWorldParam::cvar_modernGroundLightScale = CVar::Register("modernGroundLightScale", "The size of the pictures that give the programs of the newer client the shadows and the lamps, to that of the screen (0.25-1)", CVAR_FLAGS::CVAR_ARCHIVE, "1", nullptr, CATEGORY_GRAPHICS, false, nullptr, false);
     ScreenPassDraw::Register();
     ScreenFogDraw::Register();
+    PlaceFogDraw::Register();
     SkyDraw::Register();
     CWorldParam::cvar_modernModels = CVar::Register("modernModels", "Shows the models that the newer maps and buildings name by number, from the next map loaded on", CVAR_FLAGS::CVAR_ARCHIVE, "1", nullptr, CATEGORY_GRAPHICS, false, nullptr, false);
     CWorldParam::cvar_modernPlayerLamp = CVar::Register("modernPlayerLamp", "Where the programs of the newer client draw the map, the character of the player carries a light, as in that client (0-1). There is none with MaxLights 1", CVAR_FLAGS::CVAR_ARCHIVE, "1", nullptr, CATEGORY_GRAPHICS, false, nullptr, false);

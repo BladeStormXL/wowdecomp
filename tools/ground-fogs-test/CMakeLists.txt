@@ -5,6 +5,7 @@ add_executable(GroundFogsTest EXCLUDE_FROM_ALL
     GroundFogsTest.cpp
     ${CMAKE_SOURCE_DIR}/game/world/terrain/GroundFogs.cpp
     ${CMAKE_SOURCE_DIR}/game/world/terrain/GroundPlants.cpp
+    ${CMAKE_SOURCE_DIR}/game/world/terrain/SeenFogs.cpp
     ${CMAKE_SOURCE_DIR}/engine/math/C2Vector.cpp
     ${CMAKE_SOURCE_DIR}/engine/math/C3Vector.cpp
     ${CMAKE_SOURCE_DIR}/engine/math/cmath.cpp

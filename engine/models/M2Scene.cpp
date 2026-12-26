@@ -2175,7 +2175,24 @@ int32_t CM2SceneRender::LightingColorsMatch(const CM2Lighting* a, const CM2Light
     return fabsf(a->m_sunAmbient.x - b->m_sunAmbient.x) < ONE_OVER_255 && fabsf(a->m_sunAmbient.y - b->m_sunAmbient.y) < ONE_OVER_255 && fabsf(a->m_sunAmbient.z - b->m_sunAmbient.z) < ONE_OVER_255 && fabsf(a->m_sunDiffuse.x - b->m_sunDiffuse.x) < ONE_OVER_255 && fequalz(a->m_sunDiffuse.y, b->m_sunDiffuse.y, ONE_OVER_255) && fequalz(a->m_sunDiffuse.z, b->m_sunDiffuse.z, ONE_OVER_255);
 }
 
-void CM2SceneRender::SetupLighting() {
+std::optional<M2DepthFog> CM2Scene::PlaceFogAt(const C3Vector& place, const C44Matrix* frameOfReference, const CM2Lighting& lighting) const {
+    if (!this->m_placeFogs) {
+        return std::nullopt;
+    }
+
+    const C3Vector inWorld = frameOfReference ? place * *frameOfReference : place;
+    const C3Vector eye(this->m_viewInv.d0, this->m_viewInv.d1, this->m_viewInv.d2);
+    const C3Vector fromEye = inWorld - eye;
+    const float depth = fromEye.x * this->m_view.a2 + fromEye.y * this->m_view.b2 + fromEye.z * this->m_view.c2;
+    return this->m_placeFogs->At(inWorld, eye, depth, lighting.m_hasRoomFog);
+}
+
+void CM2SceneRender::SetupLightingOf(const CParticleEmitter2& emitter) {
+    const std::optional<M2DepthFog> fog = this->m_scene->PlaceFogAt(emitter.GetPlace(), emitter.IsInWorld() ? nullptr : this->m_curModel->m_frameOfReference, *this->m_curLighting);
+    this->SetupLighting(fog ? &*fog : nullptr);
+}
+
+void CM2SceneRender::SetupLighting(const M2DepthFog* placeFog) {
     const ModelFileMaterial* material = this->m_curMaterial;
     BOOL localLighting = !(material->flags & ModelFileMaterial::F_UNLIT) && s_localLighting[material->blend];
     uint32_t shadow = this->m_curElement->m_shadowValue;
@@ -2199,7 +2216,7 @@ void CM2SceneRender::SetupLighting() {
 
         switch (fogMode) {
             case FOG_LIGHTING_COLOR: {
-                const C3Vector& fogColor = this->m_curLighting->m_fogColor;
+                const C3Vector& fogColor = placeFog ? placeFog->color : this->m_curLighting->m_fogColor;
                 uint8_t b = fogColor.z > 0.0f ? static_cast<uint8_t>(fogColor.z < 1.0f ? fogColor.z * 255.0f + 0.5f : 255.0f) : 0;
                 uint8_t g = fogColor.y > 0.0f ? static_cast<uint8_t>(1.0f > fogColor.y ? fogColor.y * 255.0f + 0.5f : 255.0f) : 0;
                 uint8_t r = 0.0f < fogColor.x ? static_cast<uint8_t>(1.0f > fogColor.x ? 255.0f * fogColor.x + 0.5f : 255.0f) : 0;
@@ -2219,7 +2236,9 @@ void CM2SceneRender::SetupLighting() {
                 break;
         }
 
-        CShaderEffect::SetFogParams(this->m_curLighting->m_fogStart, this->m_curLighting->m_fogEnd, this->m_curLighting->m_fogDensity, *reinterpret_cast<CImVector*>(&color));
+        const M2DepthFog ofLight = { this->m_curLighting->m_fogColor, this->m_curLighting->m_fogStart, this->m_curLighting->m_fogEnd };
+        const M2DepthFog& fog = placeFog ? *placeFog : ofLight;
+        CShaderEffect::SetFogParams(fog.start, fog.end, placeFog ? 1.0f : this->m_curLighting->m_fogDensity, *reinterpret_cast<CImVector*>(&color));
         CShaderEffect::SetFogEnabled(1);
     } else {
         CShaderEffect::SetFogEnabled(0);
@@ -2522,7 +2541,8 @@ void CM2SceneRender::DrawRibbon() {
     STORM_ASSERT(pEffect != nullptr);
     pEffect->SetCurrent();
     this->SetupTextures();
-    this->SetupLighting();
+    const std::optional<M2DepthFog> fog = this->m_scene->PlaceFogAt(this->m_curModel->m_ribbonEmitters[this->m_curElement->index]->GetPos(), this->m_curModel->m_frameOfReference, *this->m_curLighting);
+    this->SetupLighting(fog ? &*fog : nullptr);
     this->SetupMaterial();
     this->SetupBillboardView(C3Vector(0.0f, 0.0f, 0.0f));
     CShaderEffect::SetTexMtx_Identity(0);
@@ -2538,7 +2558,7 @@ void CM2SceneRender::RenderBatchedParticle(CParticleEmitter2* emitter, CGxBuf* b
     g_theGxDevicePtr->RsSet(GxRs_Texture0, TextureGetGxTex(emitter->m_texture, 0, nullptr));
     GxRsSet(GxRs_Texture1, nullptr);
     effect->SetCurrent();
-    this->SetupLighting();
+    this->SetupLightingOf(*this->m_curElement->emitter);
     this->SetupMaterial();
     CParticleEmitter2::RenderParticleVertices(buf, format, vertexCount, indexCount);
 }
@@ -2743,7 +2763,7 @@ uint32_t CM2SceneRender::DrawParticle(uint32_t index, M2Element* elements, uint3
     g_theGxDevicePtr->RsSet(GxRs_Texture0, gxTex);
     GxRsSet(GxRs_Texture1, nullptr);
     effect->SetCurrent();
-    this->SetupLighting();
+    this->SetupLightingOf(*emitter);
     this->SetupMaterial();
     this->SetupBillboardView(*reinterpret_cast<const C3Vector*>(&this->m_scene->m_viewInv.d0));
     emitter->Render(this->m_curModel->m_frameOfReference, nullptr, 1);

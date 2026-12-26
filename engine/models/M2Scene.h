@@ -2,8 +2,10 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <span>
 #include <vector>
+#include "engine/models/M2PlaceFogs.h"
 #include "engine/models/Types.h"
 #include "engine/math/C3Vector.h"
 #include "engine/math/C44Matrix.h"
@@ -137,6 +139,8 @@ class CM2Scene {
     uint32_t m_liquidTypeId;
     uint32_t m_passMask;
     TSGrowableArray<CM2Model*> m_animateRoots; // The models of m_animateList attached to no other, only valid inside Animate.
+    /// The fogs of the world the particles and the ribbons have, null for that of their light setting. The owner of the scene sets it.
+    const M2PlaceFogs* m_placeFogs = nullptr;
 
     static uint32_t s_optFlags;
 
@@ -190,6 +194,14 @@ class CM2Scene {
     void MakeModelElements(CM2Model* model, M2ElementWriter& writer);
     /** Makes the elements of the particles of a model. For any thread. */
     void MakeParticleElements(CM2Model* model, M2ElementWriter& writer);
+    /**
+     * The fog of a particle emitter or a ribbon, by where it is. For any thread, between Animate and the end of the frame.
+     *
+     * @param place             in the frame of reference
+     * @param frameOfReference  null for the world
+     * @return none where the scene has no fogs of the world
+     */
+    std::optional<M2DepthFog> PlaceFogAt(const C3Vector& place, const C44Matrix* frameOfReference, const CM2Lighting& lighting) const;
     void PurgeModelCache();
     void Release();
     void SelectLights(CM2Lighting* lighting);

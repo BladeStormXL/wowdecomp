@@ -101,7 +101,7 @@ void ScreenFogPass::Destroy() {
     this->m_writtenSets = {};
     this->m_screenSet = VK_NULL_HANDLE;
     this->m_records = {};
-    this->m_nearestRepeat = 0;
+    this->m_nearestRepeat = this->m_linearClamp = 0;
     this->m_screenNames = {};
     this->m_screenPrograms = { FoundPrograms::State::Later };
     this->m_screenPipeline = VK_NULL_HANDLE;
@@ -510,6 +510,9 @@ bool ScreenFogPass::Prepare(const ScreenFogView& view, const TargetFormats& targ
         sampler.mag = sampler.min = VK_FILTER_NEAREST;
         sampler.wrapU = sampler.wrapV = VK_SAMPLER_ADDRESS_MODE_REPEAT;
         this->m_nearestRepeat = this->m_bindless->Sampler(sampler);
+        sampler.mag = sampler.min = VK_FILTER_LINEAR;
+        sampler.wrapU = sampler.wrapV = VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE;
+        this->m_linearClamp = this->m_bindless->Sampler(sampler);
     }
 
     this->m_preparedIn = this->m_frames->Current();

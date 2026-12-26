@@ -22,6 +22,7 @@
 #include "game/ui/framework/WorldFrame.h"
 #include "game/world/buildings/CPortalView.h"
 #include "game/world/visibility/CWorldOcclusion.h"
+#include "game/world/visibility/PlaceFogDraw.h"
 #include "game/world/lighting/DayNight.h"
 #include "game/world/lighting/DayNight__DNInfo.h"
 #include "game/world/doodads/DetailDoodad.h"
@@ -46,6 +47,8 @@ void CMap::BuildLowDetailGridVertices(CMapAreaLow* area, CGxBuf* buf) {
     CGxVertexPC* vertex = reinterpret_cast<CGxVertexPC*>(g_theGxDevicePtr->BufLock(buf));
     uint32_t index = 0;
     float x = area->topLeft.x;
+    const bool isFogged = PlaceFogDraw::IsOpen();
+    const auto colorOf = [isFogged](const C3Vector& place) { return isFogged ? PlaceFogDraw::FarColour(place) : CImVector(COLOR_WHITE_BGRA); };
 
     for (int32_t row = 0; row < LOW_DETAIL_OUTER_VERTICES_PER_AXIS; row++) {
         float y = area->topLeft.y;
@@ -54,7 +57,7 @@ void CMap::BuildLowDetailGridVertices(CMapAreaLow* area, CGxBuf* buf) {
             vertex->p.x = x;
             vertex->p.y = y;
             vertex->p.z = area->heights[index++];
-            vertex->c = CImVector(COLOR_WHITE_BGRA);
+            vertex->c = colorOf(vertex->p);
             vertex++;
             y -= 33.333332f;
         }
@@ -71,7 +74,7 @@ void CMap::BuildLowDetailGridVertices(CMapAreaLow* area, CGxBuf* buf) {
             vertex->p.x = x;
             vertex->p.y = y;
             vertex->p.z = area->heights[index++];
-            vertex->c = CImVector(COLOR_WHITE_BGRA);
+            vertex->c = colorOf(vertex->p);
             vertex++;
             y -= 33.333332f;
         }
@@ -335,8 +338,10 @@ void CMap::RenderLowDetail(CMapAreaLow* area) {
         return;
     }
 
+    // The colours then are those of the view, and no buffer is kept for them.
+    const bool isFogged = PlaceFogDraw::IsOpen();
     g_theGxDevicePtr->RsPush();
-    GxRsSet(GxRs_Fog, 1);
+    GxRsSet(GxRs_Fog, isFogged ? 0 : 1);
     GxRsSet(GxRs_DepthTest, 3);
 
     DayNight::DNInfo* info = DayNight::GetInfo();
@@ -346,11 +351,11 @@ void CMap::RenderLowDetail(CMapAreaLow* area) {
     GxRsSet(GxRs_FogColor, *reinterpret_cast<int32_t*>(&color));
     GxRsSet(GxRs_Lighting, 0);
 
-    if (!area->block) {
+    if (!area->block && !isFogged) {
         CMap::s_vbbList.AcquireBlock(&area->block);
     }
 
-    if (area->block) {
+    if (area->block && !isFogged) {
         CGxBuf* buf = area->block->m_buf;
 
         if (!buf->m_hasData || !buf->m_valid) {

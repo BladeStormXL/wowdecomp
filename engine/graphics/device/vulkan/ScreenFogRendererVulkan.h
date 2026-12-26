@@ -25,6 +25,7 @@ class ScreenFogRendererVulkan final : public ScreenFogRenderer {
     bool Prepare(const ScreenFogView& view) override;
     bool Fill() override;
     void Draw() override;
+    ScreenFogGrid Grid() const override { return this->m_fog.CanDraw() ? this->m_fog.ForReaders() : ScreenFogGrid(); }
     void Leave() override { this->m_fog.Leave(); }
     ScreenFogUse Use() const override { return this->m_fog.Use(); }
 
