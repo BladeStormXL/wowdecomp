@@ -48,6 +48,7 @@
 #include "game/world/buildings/MapObjDef.h"
 #include "game/world/lighting/DayNight.h"
 #include "game/world/lighting/DayNight__DNInfo.h"
+#include "game/world/post-effects/SmoothEdges.h"
 #include "game/world/shadows/ProjectTex.h"
 #include "game/world/shadows/ShadowMaps.h"
 #include "game/world/time/FrameTime.h"
@@ -822,6 +823,7 @@ static void RenderWorld(CGCamera* camera, float elapsedSec) {
     g_theGxDevicePtr->RsPop();
     GxXformSetViewport(minX, maxX, minY, maxY, minZ, maxZ);
     FFX::Finish();
+    SmoothEdges::Draw();
 }
 
 void WorldDrawFrame(float elapsedSec, const std::function<void()>& after) {

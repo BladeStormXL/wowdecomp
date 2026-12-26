@@ -42,6 +42,7 @@
 #include "game/data/records/ScreenEffectRec.h"
 #include "game/data/records/SpellRec.h"
 #include "game/world/post-effects/FFXEffects.h"
+#include "game/world/post-effects/SmoothEdges.h"
 #include "game/world/post-effects/PassFogSeed.h"
 #include "game/ui/world-overlay/PlayerName.h"
 #include "game/world/shadows/ProjectTex.h"
@@ -1805,6 +1806,10 @@ void CGWorldFrame::OnWorldRender() {
     {
         PROFILE_ZONE_N("FFX finish");
         FFX::Finish();
+    }
+    {
+        PROFILE_ZONE_N("Edges smoothed");
+        SmoothEdges::Draw();
     }
     CVehiclePassenger_C::PostRenderUpdateAll();
 }
