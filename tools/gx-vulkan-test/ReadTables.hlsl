@@ -63,6 +63,9 @@ void PutView(ViewGpu view) {
     Put(view.toView);
     Put(view.eye);
     Put(view.time);
+    Put(view.fogGrid);
+    Put(view.fogSampler);
+    Put(view.fogFarEnd);
     Put(view.spare);
 }
 
