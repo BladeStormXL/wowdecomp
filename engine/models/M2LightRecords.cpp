@@ -2,6 +2,7 @@
 #include <algorithm>
 #include "engine/graphics/shader-effects/CShaderEffect.h"
 #include "engine/models/M2Light.h"
+#include "engine/models/M2PlaceFogs.h"
 
 static void Set(GxVk::float3& target, const C3Vector& value) {
     target[0] = value.x;
@@ -15,7 +16,7 @@ static float RoundToByte(float value) {
     return value > 0.0f ? static_cast<float>(static_cast<uint8_t>(std::min(value, 1.0f) * 255.0f + 0.5f)) / 255.0f : 0.0f;
 }
 
-M2LightRecord MakeLightRecord(const CM2Lighting& lighting) {
+M2LightRecord MakeLightRecord(const CM2Lighting& lighting, const M2DepthFog* placeFog) {
     M2LightRecord record;
     GxVk::LightGpu& light = record.light;
     C3Vector direction = lighting.m_sunDir;
@@ -32,11 +33,13 @@ M2LightRecord MakeLightRecord(const CM2Lighting& lighting) {
     }
 
     const bool fog = lighting.m_fogScale > 0.0f;
-    const float range = lighting.m_fogEnd - lighting.m_fogStart;
-    Set(light.fogColor, C3Vector(RoundToByte(lighting.m_fogColor.x), RoundToByte(lighting.m_fogColor.y), RoundToByte(lighting.m_fogColor.z)));
-    light.fogDensity = fog ? lighting.m_fogDensity : 1.0f;
+    const M2DepthFog own = { lighting.m_fogColor, lighting.m_fogStart, lighting.m_fogEnd };
+    const M2DepthFog& line = fog && placeFog ? *placeFog : own;
+    const float range = line.end - line.start;
+    Set(light.fogColor, C3Vector(RoundToByte(line.color.x), RoundToByte(line.color.y), RoundToByte(line.color.z)));
+    light.fogDensity = fog && !placeFog ? lighting.m_fogDensity : 1.0f;
     light.fogScale = fog ? -CShaderEffect::s_fogMul / range : 0.0f;
-    light.fogOffset = fog ? lighting.m_fogEnd / range : 1.0f;
+    light.fogOffset = fog ? line.end / range : 1.0f;
 
     for (uint32_t i = 0; i < lighting.m_lightCount; i++) {
         const CM2Light& from = *lighting.m_lights[i];

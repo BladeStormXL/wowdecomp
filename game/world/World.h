@@ -330,6 +330,8 @@ class CWorldScene {
     static bool InsideFrustumRect(CiRect* rect);
     static C3Vector* GetCamTarget();
     static void ApplyFogState();
+    /// After the solid things, the sky and the plants, before the first thing that is seen through (ScreenFogDraw::Draw).
+    static void RenderLitFog();
     static void RenderLiquidPass();
     static void CullLiquid(CSortEntry* entry);
     static void UpdateOcclusion(CSortEntry* entry);

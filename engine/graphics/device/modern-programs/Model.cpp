@@ -817,7 +817,8 @@ bool FillModelSurface(const SceneFrame& frame, const ModelMaterial& material, co
         block.fogShare.y = std::max(material.depthFade.power, SMALLEST_POWER);
     }
 
-    block.grid.w = !IsOnScreen(material.blend, material.writesDepth) && quality.fogGrid ? SWITCH_ON : 0.0f;
+    const bool isUnderScreenFog = IsOnScreen(material.blend, material.writesDepth) && !state.afterScreenFog;
+    block.grid.w = !isUnderScreenFog && quality.fogGrid ? SWITCH_ON : 0.0f;
     // The fogs of the groups act on a state that names them, and on no other.
     const bool hasFogs = !frame.frame.fogs.empty() || (state.fogCount != 0 && !frame.groupFogs.empty());
     UseFogs(material.blend, share > 0.0f && hasFogs, block);

@@ -609,6 +609,30 @@ void CheckSurface() {
         ExpectOf(FloatAt(Surface(grouped, material, one), 1, 3) == 1.0f, "none of a fog of a group", number);
     }
 
+    // A solid batch drawn after the fog over the screen: the grid is switched on, and nothing else of the block moves.
+    for (const ModelBlend blend : BLENDS) {
+        const uint32_t number = static_cast<uint32_t>(blend);
+        const bool solid = blend <= ModelBlend::CutOut;
+
+        for (const float drawnShare : { 1.0f, 0.75f }) {
+            material = SomeMaterial(0x4011, 2, blend);
+            ModelState before;
+            before.drawnShare = drawnShare;
+            ModelState after = before;
+            after.afterScreenFog = true;
+            const Bytes under = Surface(frame, material, before);
+            const Bytes over = Surface(frame, material, after);
+            ExpectOf(!solid || FloatAt(under, 1, 3) == 0.0f, "a solid batch leaves the grid to the fog over the screen, fading or not", number);
+            ExpectOf(!solid || FloatAt(over, 1, 3) == 1.0f, "a solid batch drawn after the fog over the screen reads the grid", number);
+            ExpectOf(solid ? RowsThatDiffer(under, over) == std::set<size_t>{ 1 } : under == over, "what else a batch after the fog over the screen changes", number);
+            ModelQuality none;
+            none.fogGrid = false;
+            ExpectOf(FloatAt(Surface(frame, material, after, none), 1, 3) == 0.0f, "the grid switched off, after the fog over the screen", number);
+            material.writesDepth = false;
+            ExpectOf(Surface(frame, material, after) == Surface(frame, material, before) && (!solid || Surface(frame, material, before) == over), "it is the block of a batch without a depth", number);
+        }
+    }
+
     material = SomeMaterial(0x4011);
     material.writesDepth = false;
     Expect(FloatAt(Surface(frame, material), 1, 3) == 1.0f, "a batch without a depth reads the grid");

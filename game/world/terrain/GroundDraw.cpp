@@ -30,6 +30,7 @@
 #include "game/world/terrain/CMapChunk.h"
 #include "game/world/terrain/MapRenderChunk.h"
 #include "game/world/terrain/TerrainChunkNotices.h"
+#include "game/world/visibility/ScreenFogDraw.h"
 #include "game/world/visibility/ScreenPassDraw.h"
 
 static_assert(TERRAIN_NOTICE_HEIGHTS == GROUND_HEIGHTS);
@@ -402,6 +403,11 @@ std::span<CMapChunk* const> GroundDraw::Draw() {
     GroundView view;
     // Before the view: the device may make pictures, and the ground is told which ones it reads.
     const bool passes = renderer && ScreenPassDraw::Open();
+
+    if (passes) {
+        ScreenFogDraw::Open();
+    }
+
     const bool hasView = !s_kept.empty() && renderer && MakeView(view);
     bool drawn = false;
     s_waits = false;

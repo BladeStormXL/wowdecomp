@@ -1624,6 +1624,7 @@ void CWorld::Initialize() {
     CWorld::bShowSimpleDoodads = 0;
     CWorld::bLoadSimpleDoodads = 0;
     World::s_m2Scene = M2CreateScene();
+    World::s_m2Scene->m_isWorld = true;
     ModelScene::Register();
     World::texTime = 0.0;
 

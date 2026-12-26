@@ -37,6 +37,7 @@
 #include "game/world/map/CMap.h"
 #include "game/world/map/Types.h"
 #include "game/world/terrain/GroundDraw.h"
+#include "game/world/visibility/ScreenFogDraw.h"
 #include "game/world/visibility/ScreenPassDraw.h"
 
 namespace {
@@ -1014,6 +1015,7 @@ std::span<CMapObjDefGroup* const> BuildingDraw::End() {
             }
 
             ScreenPassDraw::End(s_frame.scene);
+            ScreenFogDraw::Fill();
         }
 
         // The colours of the ground waited for the passes.

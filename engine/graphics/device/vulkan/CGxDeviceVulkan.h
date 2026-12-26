@@ -19,7 +19,9 @@ class ModelRendererVulkan;
 class FileParticleRendererVulkan;
 class GroundRendererVulkan;
 class ScreenPassRendererVulkan;
+class ScreenFogRendererVulkan;
 class SkyRendererVulkan;
+class GrassRendererVulkan;
 class WaterRendererVulkan;
 class WorldRendererVulkan;
 
@@ -172,6 +174,12 @@ class CGxDeviceVulkan : public CGxDevice {
     void IPrepassClose();
     /// What the pipelines of the prepass are made for, with the targets of now.
     GxVk::TargetFormats IPrepassFormats(const GxVk::ScreenPasses& passes) const;
+    /// Not null: IPassBegin gives the pass of the targets the distance along the view of these passes as its second picture.
+    GxVk::ScreenPasses* m_depthBeside = nullptr;
+    /// Until IDepthBesideClose what is drawn writes the distance along the view too, over what the prepass left there: with pipelines that
+    /// have its format as their second one. The targets have the size of the passes and one sample.
+    void IDepthBesideOpen(GxVk::ScreenPasses& passes);
+    void IDepthBesideClose();
 
     CGxDeviceVulkan();
     ~CGxDeviceVulkan() override;
@@ -473,10 +481,12 @@ class CGxDeviceVulkan : public CGxDevice {
     GroundRenderer* Ground() override;
     BuildingRenderer* Buildings() override;
     ScreenPassRenderer* ScreenPasses() override;
+    ScreenFogRenderer* ScreenFog() override;
     EdgeSmoothingRenderer* EdgeSmoothing() override;
     ModelRenderer* Models() override;
     FileParticleRenderer* FileParticles() override;
     SkyRenderer* Sky() override;
+    GrassRenderer* Grass() override;
     WaterRenderer* Water() override;
     void WorldFilterSet(EGxTexFilter filter, uint32_t maxAnisotropy) override;
 
@@ -521,10 +531,12 @@ class CGxDeviceVulkan : public CGxDevice {
     std::unique_ptr<GroundRendererVulkan> m_ground;
     std::unique_ptr<BuildingRendererVulkan> m_buildings;
     std::unique_ptr<ScreenPassRendererVulkan> m_screenPasses;
+    std::unique_ptr<ScreenFogRendererVulkan> m_screenFog;
     std::unique_ptr<EdgeSmoothingRendererVulkan> m_smoothing;
     std::unique_ptr<ModelRendererVulkan> m_models;
     std::unique_ptr<FileParticleRendererVulkan> m_fileParticles;
     std::unique_ptr<SkyRendererVulkan> m_sky;
+    std::unique_ptr<GrassRendererVulkan> m_grass;
     std::unique_ptr<WaterRendererVulkan> m_water;
 
     // Each subject's state is made after the device exists and destroyed before it goes, GPU idle.

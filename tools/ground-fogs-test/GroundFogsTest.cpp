@@ -19,9 +19,19 @@
 #include <source_location>
 #include <span>
 #include <vector>
+#include "engine/graphics/device/ScreenFogLevel.h"
+#include "game/world/buildings/BuildingChunks.h"
 #include "game/world/lighting/LightState.h"
+#include "game/world/lighting/MapFogs.h"
+#include "game/world/terrain/GrassRoom.h"
 #include "game/world/terrain/GroundFogs.h"
 #include "game/world/terrain/GroundPlants.h"
+#include "game/world/terrain/SeenFogs.h"
+
+// Macros of the headers of Windows.
+#undef near
+#undef far
+#undef INFINITE
 
 namespace {
 
@@ -933,6 +943,293 @@ void CheckRoom() {
     }
 }
 
+/// The fogs worked out on the processor, against the rule of the programs in numbers.
+void CheckSeen() {
+    const GroundVector3 noSun, near = { 0.2f, 0.4f, 0.6f }, far = { 1.0f, 0.0f, 0.2f }, sun = { 1.0f, 1.0f, 0.0f };
+    Expect(!SeenFogs().Hides() && SeenFogs().At({ 100.0f, 0.0f, 0.0f }, 0.0f).left == 1.0f, "without a fog all is seen");
+    GroundFogList list;
+    list.count = 1;
+    Expect(!SeenFogs(list, noSun).Hides(), "a fog of defaults hides nothing");
+
+    // A line, as the maps of the older files have it.
+    list.fogs[0] = Room(near);
+    SeenFog seen = SeenFogs(list, noSun).At({ 0.0f, 35.0f, 0.0f }, 0.0f);
+    Expect(Near(seen.left, std::pow(0.5f, 1.5f)) && Near(seen.change, -1.5f * std::sqrt(0.5f) / 50.0f) && Near(seen.colour, near), "a line between two distances, with its power");
+    Expect(SeenFogs(list, noSun).At({ 5.0f, 0.0f, 0.0f }, 0.0f).left == 1.0f && SeenFogs(list, noSun).At({ 80.0f, 0.0f, 0.0f }, 0.0f).left == 0.0f, "before the line and after it");
+
+    // A density, another one over a plane, and the way of the colour.
+    GroundFog fog;
+    fog.density = 0.004f;
+    fog.heightDensity = 0.001f;
+    fog.height = 50.0f;
+    fog.heightRange = 1.0f / 100.0f;
+    fog.nearColour = near;
+    fog.farColour = far;
+    fog.lowNearColour = far;
+    fog.lowFarColour = near;
+    fog.colourDistance = 1000.0f;
+    list.fogs[0] = fog;
+    seen = SeenFogs(list, noSun).At({ 300.0f, 0.0f, 400.0f }, 0.0f);
+    Expect(Near(seen.left, std::exp(-2.0f)) && Near(seen.change, -0.004f * std::exp(-2.0f)) && Near(seen.colour, Between(near, far, 0.125f)), "under the plane: the first density, the far colour by the cube of the way");
+    seen = SeenFogs(list, noSun).At({ 300.0f, 0.0f, 400.0f }, 150.0f);
+    Expect(Near(seen.left, std::exp(-0.5f)) && Near(seen.colour, Between(far, near, 0.5f)), "over the band: the second density and the low colours, by the way itself");
+
+    // Held under a line by its end.
+    list.fogs[0].end = 1000.0f;
+    seen = SeenFogs(list, noSun).At({ 900.0f, 0.0f, 0.0f }, 150.0f);
+    Expect(Near(seen.left, 0.1f / 0.7f) && Near(seen.change, -1.0f / 700.0f), "near its end a fog follows a line");
+
+    // The sun shows where one looks at it.
+    list.fogs[0].sunColour = sun;
+    list.fogs[0].sunStrength = 0.5f;
+    list.fogs[0].sunCone = 0.5f;
+    const SeenFogs sunny(list, { -1.0f, 0.0f, 0.0f });
+    Expect(Near(sunny.At({ 1000.0f, 0.0f, 0.0f }, 0.0f).colour, Between(far, sun, 0.5f)) && Near(sunny.At({ -1000.0f, 0.0f, 0.0f }, 0.0f).colour, far), "the colour of the sun is around the sun");
+
+    // Two by their shares, with the colours of the first.
+    list = {};
+    list.count = 2;
+    list.fogs[0] = fog;
+    list.fogs[1] = Room(sun);
+    list.fogs[0].weight = 1.0f;
+    list.fogs[1].weight = 3.0f;
+    seen = SeenFogs(list, noSun).At({ 500.0f, 0.0f, 0.0f }, 0.0f);
+    Expect(Near(seen.left, 0.25f * std::exp(-2.0f)) && !Near(seen.colour, sun, 0.1f), "two fogs by their shares");
+
+    // The slope is that of the curve.
+    const SeenFogs both(list, noSun);
+    constexpr float STEP = 0.25f;
+    bool right = true;
+
+    for (float distance = 1.0f; distance < 700.0f; distance += 7.3f) {
+        const float slope = (both.At({ distance + STEP, 0.0f, 0.0f }, 60.0f).left - both.At({ distance - STEP, 0.0f, 0.0f }, 60.0f).left) / (2.0f * STEP);
+        right = right && (Near(slope, both.At({ distance, 0.0f, 0.0f }, 60.0f).change, 2.0e-4f) || std::fabs(distance - 10.0f) < STEP * 2.0f || std::fabs(distance - 60.0f) < STEP * 2.0f);
+    }
+
+    Expect(right, "the change for a yard is that of what is left");
+}
+
+/// The line for what stands at one place, against the fogs themselves: in the view, at its side and behind the eye.
+void CheckLine() {
+    constexpr float CORNER = 1.4f;
+    constexpr float EYE_HEIGHT = 20.0f;
+    GroundFog fog;
+    fog.density = 0.004f;
+    GroundFogList list;
+    list.count = 1;
+    list.fogs[0] = fog;
+    const SeenFogs fogs(list, {});
+    const auto left = [](const FogLine& line, float depth) { return Part((line.end - depth) / (line.end - line.start)); };
+    // An angle from the axis, and the distance.
+    const auto lineAt = [&](float degrees, float distance) {
+        const float angle = degrees * 3.14159265f / 180.0f;
+        return fogs.LineAt({ distance * std::cos(angle), distance * std::sin(angle), 0.0f }, EYE_HEIGHT, distance * std::cos(angle), CORNER);
+    };
+
+    FogLine line = lineAt(30.0f, 100.0f);
+    const float depth = 100.0f * std::cos(3.14159265f / 6.0f);
+    Expect(Near(left(line, depth), std::exp(-0.4f), 1.0e-4f) && Near(left(line, depth + 1.0f), std::exp(-0.004f * (depth + 1.0f) * 100.0f / depth), 1.0e-4f), "in the view the line is the fog of the place, and its slope");
+
+    // At 80 degrees a yard of depth is 5.8 of the way, more than anything that is seen.
+    line = lineAt(80.0f, 100.0f);
+    const float edge = 100.0f * std::cos(80.0f * 3.14159265f / 180.0f);
+    Expect(Near(left(line, edge), std::exp(-0.004f * CORNER * edge), 1.0e-4f) && Near(left(line, edge + 10.0f), std::exp(-0.004f * CORNER * (edge + 10.0f)), 2.0e-3f), "beside the view it is the fog of the edge of the view");
+
+    line = lineAt(150.0f, 100.0f);
+    Expect(Near(left(line, 0.0f), 1.0f, 1.0e-3f) && Near(left(line, 10.0f), std::exp(-0.004f * CORNER * 10.0f), 2.0e-3f), "behind the eye it is the fog at the eye");
+
+    float jump = 0.0f;
+
+    for (float degrees = 0.0f; degrees < 180.0f; degrees += 0.1f) {
+        for (const float at : { 1.0f, 20.0f, 100.0f }) {
+            jump = std::max(jump, std::fabs(left(lineAt(degrees, 100.0f), at) - left(lineAt(degrees + 0.1f, 100.0f), at)));
+        }
+    }
+
+    Expect(jump < 1.0f / 255.0f, "a view that turns: no jump");
+}
+
+/// Far ground keeps its colours while nothing changes at a few of its places. On an even slope the narrow band of a fog moves between them.
+void CheckFogHeights() {
+    constexpr float LOWEST = 0.0f;
+    constexpr float HIGHEST = 400.0f;
+    constexpr float FAR_AWAY = 4000.0f;
+    const auto fogsAt = [](float height, float thickness) {
+        GroundFog fog;
+        fog.density = fog.heightDensity = 0.01f;
+        fog.height = height;
+        fog.heightRange = 1.0f / thickness;
+        fog.nearColour = fog.farColour = { 0.2f, 0.3f, 0.4f };
+        fog.lowNearColour = fog.lowFarColour = { 0.5f, 0.35f, 0.4f };
+        GroundFogList list;
+        list.count = 1;
+        list.fogs[0] = fog;
+        return SeenFogs(list, {});
+    };
+    const auto apart = [](const SeenFogs& a, const SeenFogs& b, float height) { return std::fabs(a.At({ FAR_AWAY, 0.0f, 0.0f }, height).colour.x - b.At({ FAR_AWAY, 0.0f, 0.0f }, height).colour.x); };
+    const SeenFogs made = fogsAt(110.0f, 10.0f);
+    float least = 1.0f;
+    float most = 0.0f;
+
+    for (const float to : { 110.2f, 111.0f, 115.0f, 130.0f, 180.0f }) {
+        const SeenFogs now = fogsAt(to, 10.0f);
+        float worst = 0.0f;
+
+        for (float height = LOWEST; height <= HIGHEST; height += 0.25f) {
+            worst = std::max(worst, apart(made, now, height));
+        }
+
+        // The corners, the middles of the sides and the middle of the slope.
+        Expect(apart(made, now, 0.0f) + apart(made, now, 100.0f) + apart(made, now, 200.0f) + apart(made, now, 300.0f) + apart(made, now, 400.0f) == 0.0f, "nothing of the band is seen at the places that are looked at");
+        const float change = HeightChange(made.Heights(), now.Heights(), LOWEST, HIGHEST);
+        least = std::min(least, change - worst);
+        most = std::max(most, change - worst);
+    }
+
+    Expect(least > -0.25f / 255.0f && most < 0.25f / 255.0f, "what changes on the slope between them is known from the band");
+    Expect(HeightChange(made.Heights(), fogsAt(110.0f, 60.0f).Heights(), LOWEST, HIGHEST) > 0.1f, "a band that grows as well");
+    Expect(HeightChange(made.Heights(), fogsAt(110.0f, 10.0f).Heights(), LOWEST, HIGHEST) == 0.0f && HeightChange(made.Heights(), fogsAt(180.0f, 10.0f).Heights(), 200.0f, HIGHEST) == 0.0f,
+        "the same fogs change nothing, nor does a band the slope does not reach");
+}
+
+void Put(std::vector<std::byte>& bytes, size_t at, float value) {
+    std::memcpy(bytes.data() + at, &value, sizeof(value));
+}
+
+void PutChunk(std::vector<std::byte>& file, uint32_t tag, const std::vector<std::byte>& bytes) {
+    const std::array<uint32_t, 2> header = { tag, static_cast<uint32_t>(bytes.size()) };
+    const auto head = std::as_bytes(std::span(header));
+    file.insert(file.end(), head.begin(), head.end());
+    file.insert(file.end(), bytes.begin(), bytes.end());
+}
+
+/// Files of fogs that are not whole.
+void CheckFogFiles() {
+    // Two balls at 100 and 200 yards, whose numbers are 0 and 0x3F800000.
+    std::vector<std::byte> records(2 * ModernPrograms::FOG_FILE_BODY_BYTES);
+
+    for (size_t i = 0; i < 2; i++) {
+        const size_t at = i * ModernPrograms::FOG_FILE_BODY_BYTES;
+        const std::array<std::pair<size_t, float>, 7> numbers = { { { 12, 1.0f }, { 28, 100.0f * static_cast<float>(i + 1) }, { 44 + 12, 1.0f }, { 60, 50.0f }, { 64, 50.0f }, { 0, 1.0f }, { 100, static_cast<float>(i) } } };
+
+        for (const auto& [place, value] : numbers) {
+            Put(records, at + place, value);
+        }
+    }
+
+    const auto fileOf = [](const std::vector<std::byte>& bodies) {
+        std::vector<std::byte> file;
+        PutChunk(file, ChunkTag("MVER"), std::vector<std::byte>(4));
+        PutChunk(file, ChunkTag("VFOG"), bodies);
+        return file;
+    };
+    std::vector<std::byte> file = fileOf(records);
+    ReadReport report;
+    Expect(MapFogs::Read(file, report).size() == 2 && !report.reason, "a file with two bodies");
+
+    bool refused = true;
+
+    for (size_t size = 13; size < file.size(); size++) {
+        refused = refused && MapFogs::Read(Bytes(file).first(size), report).empty() && report.reason;
+    }
+
+    Expect(refused, "a file that ends inside a chunk is refused, wherever it ends");
+    Expect(MapFogs::Read(fileOf(std::vector<std::byte>(records.begin(), records.end() - 4)), report).empty() && report.reason, "bodies of another size are refused");
+
+    // The second part of the first body, whole and one byte short.
+    std::vector<std::byte> second(ModernPrograms::FOG_FILE_SECOND_BYTES);
+    Put(second, 6 * sizeof(float), 0.25f);
+    std::vector<std::byte> withSecond = file, withShort = file;
+    PutChunk(withSecond, ChunkTag("VFE2"), second);
+    second.pop_back();
+    PutChunk(withShort, ChunkTag("VFE2"), second);
+    const std::vector<ModernPrograms::FogBody> whole = MapFogs::Read(withSecond, report);
+    const std::vector<ModernPrograms::FogBody> shorter = MapFogs::Read(withShort, report);
+    Expect(whole.size() == 2 && whole[0].shadeDensity == 0.25f && whole[1].shadeDensity == ModernPrograms::FogBody().shadeDensity, "a second part goes to the body it names");
+    Expect(shorter.size() == 2 && shorter[0].shadeDensity == ModernPrograms::FogBody().shadeDensity, "one that is too short goes to none");
+
+    // A body with a number that is none is read, and no plan takes it.
+    ModernPrograms::SceneFrame frame;
+    frame.frame.width = 1280;
+    frame.frame.height = 720;
+    // Along the first axis of the world, with y up.
+    frame.frame.groundToView = { { 0.0f, 0.0f, 1.0f, 0.0f, -1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f } };
+    const auto planned = [&](const std::vector<ModernPrograms::FogBody>& bodies) {
+        ModernPrograms::FogInputs inputs;
+        inputs.bodies = bodies;
+        return ModernPrograms::PlanFog({}, frame, { 1.0f, 1.0f }, {}, inputs, {}).bodyCount;
+    };
+    Expect(planned(MapFogs::Read(file, report)) == 2, "both bodies are in the plan of a view of them");
+
+    for (const size_t place : { 12, 28, 44, 60 }) {
+        std::vector<std::byte> broken = records;
+        Put(broken, place, NOT_A_NUMBER);
+        Expect(planned(MapFogs::Read(fileOf(broken), report)) == 1, "a body with a number that is none is left out of it, the other one is not");
+    }
+}
+
+/// The level of the lit fog on a card with little memory.
+void CheckFogLevels() {
+    using Level = ScreenFogLevel;
+    constexpr uint64_t MB = 1 << 20;
+    constexpr uint64_t BUDGET = 1000 * MB;
+    Level::Time now;
+    ModernPrograms::FogSettings wished;
+    wished.blend = ModernPrograms::FogBlend::Plain;
+    Level level;
+    level.Ask(wished, 1920, 1080);
+    const auto bytesOf = [](const Level& of) { return ModernPrograms::FogPictureBytes(of.Settings(), 1920, 1080); };
+    const uint64_t most = bytesOf(level);
+    Expect(level.Fitting({ 700 * MB, BUDGET, 0 }) == 4 && !level.IsLess() && most > 140 * MB, "with room for it the level is that of the setting");
+
+    // 10 MB are left under what the client keeps free.
+    level.Take(level.Fitting({ 890 * MB, BUDGET, 0 }), now);
+    ModernPrograms::FogSettings settings = level.Settings();
+    Expect(level.Level() == 1 && ModernPrograms::FogSlices(settings) == 64 && settings.gridWidth == 160 && settings.gridHeight == 90 && settings.blend == ModernPrograms::FogBlend::Off
+            && settings.screenFilter == ModernPrograms::FogScreenFilter::Linear && !settings.bodyShadows && bytesOf(level) < 8 * MB,
+        "with 10 MB the lowest level fits, with all that goes with it");
+    level.Forget();
+    level.Take(level.Fitting({ 900 * MB, BUDGET, 0 }), now);
+    Expect(level.Level() == 0 && !ModernPrograms::HasFog(level.Settings()), "without any there is no fog");
+
+    // From 4 to 3 the pictures of 4 go first.
+    level.Forget();
+    wished.graphicsComputeEffects = 3;
+    level.Ask(wished, 1920, 1080);
+    Expect(level.Fitting({ 890 * MB, BUDGET, most }) == 3 && level.Fitting({ 890 * MB, BUDGET, 0 }) == 1, "the pictures that go are not counted with those that come");
+
+    // It looks again after a while, longer each time, and comes back.
+    level.Take(0, now);
+    uint32_t looks = 0;
+
+    for (uint32_t frame = 0; frame < 60 * 60; frame++) {
+        now += std::chrono::milliseconds(1000 / 60);
+
+        if (level.IsTime(now)) {
+            looks++;
+            level.Take(level.Higher({ 900 * MB, BUDGET, 0 }), now);
+        }
+    }
+
+    Expect(looks == 5, "in a minute without room it looks five times");
+    now += Level::LONGEST_WAIT;
+    Expect(level.IsTime(now), "it still looks after that");
+
+    // The client is short from 90 % of the budget on, until it is back at 80 %.
+    const uint64_t third = ModernPrograms::FogPictureBytes(level.SettingsAt(3), 1920, 1080);
+    Expect(level.Higher({ 500 * MB, BUDGET, 0, true }) == 0 && level.Fitting({ 500 * MB, BUDGET, 0, true }) == 3, "while the client gives memory back the fog does not go up");
+    Expect(level.Higher({ 800 * MB - third, BUDGET, 0 }) == 3 && level.Higher({ 801 * MB - third, BUDGET, 0 }) == 2 && level.Fitting({ 801 * MB - third, BUDGET, 0 }) == 3,
+        "it goes up as far as leaves free what ends a shortage, a first choice further");
+    level.Take(2, now);
+    Expect(level.Higher({ 850 * MB, BUDGET, 0 }) == 2, "and never down");
+    level.Take(level.Higher({ 500 * MB, BUDGET, 0 }), now);
+    Expect(level.Level() == 3 && !level.IsLess() && !level.IsTime(now + Level::LONGEST_WAIT), "with room again it is what the setting asks for, and looks no more");
+    level.Refuse(now);
+    Expect(level.Level() == 2 && level.Fitting({ 0, BUDGET, 0 }) == 2, "what the card refused is not asked for again");
+    level.Forget();
+    Expect(level.Level() == 3, "until it is forgotten");
+}
+
 void CheckRandomSweeps() {
     std::mt19937 random(863);
     const auto below = [&](uint32_t count) { return static_cast<uint32_t>(random() % count); };
@@ -1013,6 +1310,9 @@ void CheckAnyState() {
 
         const GroundFogList list = FogsOf(state, number(3000.0f));
         unsound += !IsSound(list) || !BlockIsFinite(list);
+        const SeenFog seen = SeenFogs(list, { 0.0f, 0.6f, -0.8f }).At({ 120.0f, -300.0f, 40.0f }, 90.0f);
+        const float numbers[] = { seen.change, seen.colour.x, seen.colour.y, seen.colour.z };
+        unsound += !(seen.left >= 0.0f && seen.left <= 1.0001f) || !std::ranges::all_of(numbers, [](float number) { return std::isfinite(number); });
         covered += !list.fogs[0].older;
         mixed += list.count == 4;
     }
@@ -1056,6 +1356,90 @@ void CheckPlants() {
     }
 
     Expect(plants.size() == 1972 && hash == 0x974C6DEC09AB1D32, "the plants of a chunk are where they were");
+
+    std::vector<ModernPrograms::GrassPlant> first;
+    SetGroundPlants(chunk, cover, 256, first, 64);
+    const auto isSame = [](const ModernPrograms::GrassPlant& a, const ModernPrograms::GrassPlant& b) { return a.density == b.density && a.down == b.down && a.across == b.across && a.turn == b.turn && a.size == b.size; };
+    Expect(!first.empty() && first.size() < plants.size() && plants[first.size()].density >= 64 && std::equal(first.begin(), first.end(), plants.begin(), isSame), "the first of them alone are the same ones");
+}
+
+/// One place of the stored shadow is set, in files of all four sizes.
+void CheckStoredShadow() {
+    for (uint32_t shift = 0; shift < 4; shift++) {
+        const uint32_t side = 64u >> shift;
+        const float step = ModernPrograms::GRASS_CHUNK_SIDE / static_cast<float>(side);
+        const uint32_t row = side - 1;
+        const uint32_t column = side / 2 + 1;
+        std::vector<uint8_t> shadow(side * side / 8);
+        shadow[(row * side + column) / 8] = static_cast<uint8_t>(1u << (column % 8));
+        const float down = (static_cast<float>(row) + 0.5f) * step;
+        const float across = (static_cast<float>(column) + 0.5f) * step;
+        Expect(IsInStoredShadow(shadow.data(), shift, down, across), "a plant finds the shadow of its place, whatever the size of the file's");
+        Expect(!IsInStoredShadow(shadow.data(), shift, across, down) && !IsInStoredShadow(shadow.data(), shift, down, across + step) && !IsInStoredShadow(shadow.data(), shift, down - step, across),
+            "and none beside it");
+        Expect(IsInStoredShadow(shadow.data(), shift, 1000.0f, across) && !IsInStoredShadow(shadow.data(), shift, -1.0f, -1.0f), "a place outside of the chunk is held inside");
+    }
+
+    Expect(!IsInStoredShadow(nullptr, 0, 1.0f, 1.0f), "without one nothing is in it");
+}
+
+/// The grass when the card refuses it its memory. The clock starts again at 0 during the first hold.
+void CheckGrassRoom() {
+    constexpr uint32_t START = 0xFFFFFF00;
+    constexpr uint32_t SHORT = GrassRoom::SHORT_HOLD;
+    constexpr uint32_t LONG = GrassRoom::FIRST_HOLD;
+
+    // How long a hold that starts now lasts.
+    const auto measure = [](GrassRoom room, uint32_t now) {
+        uint32_t time = 0;
+
+        while (time <= GrassRoom::LONGEST_HOLD && room.IsHeld(now + time)) {
+            time += SHORT / 2;
+        }
+
+        return time;
+    };
+
+    GrassRoom room;
+    Expect(!room.IsHeld(START) && room.MostPlants(1000) == GrassRoom::MOST_PLANTS, "nothing is held and all is kept as long as nothing is refused");
+    room.RefusePlants(START, 1000, false);
+    Expect(measure(room, START) == SHORT, "the card is soon asked again after a first refusal");
+    room.RefusePlants(START, 1000, true);
+    Expect(measure(room, START) == SHORT, "or once plants went");
+    room.RefusePlants(START, 1000, false);
+    Expect(measure(room, START) == LONG, "and much later when none could");
+    room.RefusePlants(START, 1000, false);
+    Expect(measure(room, START) == 2 * LONG, "twice as long the next time");
+
+    room.Shorten(START);
+    room.Shorten(START + SHORT / 2);
+    Expect(measure(room, START) == SHORT, "plants that go end a long hold soon, and do not put off a short one");
+    room.RefusePlants(START, 1000, false);
+    room.Accept(START, false);
+    Expect(measure(room, START) == 4 * LONG, "a view that lacks some changes nothing for the others");
+    room.Accept(START, true);
+    Expect(measure(room, START) == SHORT, "one with all of them ends the hold soon");
+    room.RefusePlants(START, 1000, false);
+    Expect(measure(room, START) == SHORT, "and the next refusal is a first one");
+    room.RefusePlants(START, 1000, false);
+    Expect(measure(room, START) == LONG, "with the first of the long holds after it");
+
+    Expect(room.MostPlants(100) == 750 && room.MostPlants(900) == 950 && room.MostPlants(1200) == 1200, "a refusal says how many are kept, never fewer than the view has");
+    room.RefusePlants(START, 0, false);
+    Expect(room.MostPlants(100) == 750, "an empty card says nothing about it");
+    room.ForgetLimit();
+    Expect(room.MostPlants(100) == GrassRoom::MOST_PLANTS, "it is void with the memory");
+
+    GrassRoom view;
+    view.RefuseView(START);
+    Expect(view.IsHeld(START) && view.IsViewHeld() && measure(view, START) == SHORT, "a view that is refused is soon asked for again");
+    view.IsHeld(START + SHORT);
+    Expect(!view.IsViewHeld(), "and is not held any longer");
+    view.RefuseView(START);
+    Expect(measure(view, START) == LONG, "refused again it waits long");
+    view.Accept(START, false);
+    view.RefuseView(START);
+    Expect(measure(view, START) == SHORT, "but not when one was drawn between the two");
 }
 
 } // namespace
@@ -1068,6 +1452,11 @@ int main() {
     CheckOlderBesideCovers();
     CheckNoDensity();
     CheckMoreThanFour();
+    CheckSeen();
+    CheckLine();
+    CheckFogHeights();
+    CheckFogFiles();
+    CheckFogLevels();
     CheckOlderAlone();
     CheckTimes();
     CheckFarClip();
@@ -1076,6 +1465,8 @@ int main() {
     CheckRandomSweeps();
     CheckAnyState();
     CheckPlants();
+    CheckStoredShadow();
+    CheckGrassRoom();
     printf("%u checks, %u failed\n", s_checks, s_failed);
     return s_failed ? 1 : 0;
 }

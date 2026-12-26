@@ -126,6 +126,10 @@ ScreenPassRenderer* CGxDevice::ScreenPasses() {
     return nullptr;
 }
 
+ScreenFogRenderer* CGxDevice::ScreenFog() {
+    return nullptr;
+}
+
 EdgeSmoothingRenderer* CGxDevice::EdgeSmoothing() {
     return nullptr;
 }
@@ -135,6 +139,10 @@ ModelRenderer* CGxDevice::Models() {
 }
 
 SkyRenderer* CGxDevice::Sky() {
+    return nullptr;
+}
+
+GrassRenderer* CGxDevice::Grass() {
     return nullptr;
 }
 

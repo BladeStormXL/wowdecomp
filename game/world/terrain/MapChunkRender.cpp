@@ -68,6 +68,7 @@ static float s_layerChannel[4][4] = { { 0.0f, 0.0f, 0.0f, 1.0f }, { 1.0f, 0.0f, 
 #include "game/world/doodads/MapDoodadDef.h"
 #include "game/world/buildings/MapObjDef.h"
 #include "game/world/buildings/MapObjGroup.h"
+#include "game/world/terrain/GrassDraw.h"
 #include "game/world/terrain/GroundDraw.h"
 #include "game/world/terrain/MapRenderChunk.h"
 #include "game/world/lighting/DayNight.h"
@@ -1380,7 +1381,7 @@ void CMapChunk::PrepareBatch() {
 }
 
 void CMapChunk::PrepareDetailDoodads() {
-    if ((CWorld::enables & Enables::Enable_DetailDoodads) && CWorld::detailDoodadDist > this->distToCamera) {
+    if ((CWorld::enables & Enables::Enable_DetailDoodads) && CWorld::detailDoodadDist > this->distToCamera && !GrassDraw::Keep(*this)) {
         if (!this->detailDoodadInst) {
             this->CreateDetailDoodads();
         }

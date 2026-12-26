@@ -991,7 +991,7 @@ Image Context::CreateImage(const ImageDesc& desc) {
 
     info.imageType = desc.volume ? VK_IMAGE_TYPE_3D : VK_IMAGE_TYPE_2D;
     info.format = desc.format;
-    info.extent = { desc.width, desc.height, 1 };
+    info.extent = { desc.width, desc.height, desc.volume ? desc.depth : 1 };
     info.mipLevels = desc.mips;
     info.arrayLayers = image.layers;
     info.samples = desc.samples;

@@ -111,7 +111,7 @@ static Layouts ReadLayouts(std::span<const uint32_t> spirv) {
 #define PLACE(type, member) { #member, static_cast<uint32_t>(offsetof(type, member)) }
 
 static const Layouts s_layouts = {
-    { "ViewGpu", { { PLACE(ViewGpu, viewProjection), PLACE(ViewGpu, toView), PLACE(ViewGpu, eye), PLACE(ViewGpu, time), PLACE(ViewGpu, spare) }, sizeof(ViewGpu) } },
+    { "ViewGpu", { { PLACE(ViewGpu, viewProjection), PLACE(ViewGpu, toView), PLACE(ViewGpu, eye), PLACE(ViewGpu, time), PLACE(ViewGpu, fogGrid), PLACE(ViewGpu, fogSampler), PLACE(ViewGpu, fogFarEnd), PLACE(ViewGpu, spare) }, sizeof(ViewGpu) } },
     { "ShadowGpu", { { PLACE(ShadowGpu, toMap), PLACE(ShadowGpu, maps), PLACE(ShadowGpu, cutoff), PLACE(ShadowGpu, mapDirection), PLACE(ShadowGpu, texelSize), PLACE(ShadowGpu, rule),
         PLACE(ShadowGpu, fitted), PLACE(ShadowGpu, softRadius), PLACE(ShadowGpu, spare) }, sizeof(ShadowGpu) } },
     { "LightGpu", { { PLACE(LightGpu, sunDirection), PLACE(LightGpu, rule), PLACE(LightGpu, sunColor), PLACE(LightGpu, shadow), PLACE(LightGpu, ambient), PLACE(LightGpu, inside), PLACE(LightGpu, ambientBelow), PLACE(LightGpu, specular),

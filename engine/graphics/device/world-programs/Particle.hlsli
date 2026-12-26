@@ -14,6 +14,8 @@ static const float SMALLEST_SIZE = 0.0001;
 struct ParticleCorner {
     /// In the space of the view.
     float3 position;
+    /// That of the particle itself, the same for all of its corners.
+    float3 middle;
     float4 color;
     float2 texcoord;
 };
@@ -390,6 +392,7 @@ ParticleCorner GetParticleCorner(ParticleEmitterGpu emitter, uint vertex) {
     }
 
     result.position = ToViewPosition(emitter.toView, particle.position);
+    result.middle = result.position;
 
     // Hidden: a quad without a surface.
     if (style.twinkleOn < 1.0 && style.twinkleOn < twinkle) {

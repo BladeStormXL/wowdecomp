@@ -41,8 +41,10 @@ class ModelRenderer;
 class FileParticleRenderer;
 class GroundRenderer;
 class ScreenPassRenderer;
+class ScreenFogRenderer;
 class EdgeSmoothingRenderer;
 class SkyRenderer;
+class GrassRenderer;
 class WaterRenderer;
 class WorldRenderer;
 
@@ -286,6 +288,8 @@ class CGxDevice {
     virtual BuildingRenderer* Buildings();
     /// What draws the passes over the screen that these programs read (ScreenPassRenderer.h), as World.
     virtual ScreenPassRenderer* ScreenPasses();
+    /// What draws the lit fog with the programs of the player's files (ScreenFogRenderer.h), as World.
+    virtual ScreenFogRenderer* ScreenFog();
     /// What smooths the edges of the back buffer with these programs (EdgeSmoothingRenderer.h), as World.
     virtual EdgeSmoothingRenderer* EdgeSmoothing();
     /// What draws the newer models with the programs of the player's files (ModelRenderer.h), as World.
@@ -294,6 +298,8 @@ class CGxDevice {
     virtual FileParticleRenderer* FileParticles();
     /// What draws the sky with the programs of the player's files (SkyRenderer.h), as World.
     virtual SkyRenderer* Sky();
+    /// What draws the plants of the ground with the programs of the player's files (GrassRenderer.h), as World.
+    virtual GrassRenderer* Grass();
     /// What draws the water with the programs of the player's files (WaterRenderer.h), as World.
     virtual WaterRenderer* Water();
     /**

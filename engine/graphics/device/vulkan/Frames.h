@@ -81,6 +81,7 @@ class Frames {
 
     /// Video memory is short: fewer upload blocks wait for the next peak.
     void SetShort(bool isShort) { this->m_isShort = isShort; }
+    bool IsShort() const { return this->m_isShort; }
 
     /// Called at the start of each draws' command buffer (the bindless set and other state that has to be bound again).
     void (*m_onBegin)(VkCommandBuffer commands, void* param) = nullptr;

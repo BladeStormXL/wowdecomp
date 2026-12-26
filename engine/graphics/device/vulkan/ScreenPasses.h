@@ -87,6 +87,10 @@ class ScreenPasses {
     /// opened again (again: what it holds is kept), and after the last one.
     void PrepassBecomesTarget(VkCommandBuffer commands, bool again);
     void PrepassBecomesRead(VkCommandBuffer commands);
+    /// Around solid things that are drawn after the prepass and write the distance along the view beside their colour: it keeps what it
+    /// holds. Outside of a pass.
+    void DepthBecomesTarget(VkCommandBuffer commands);
+    void DepthBecomesRead(VkCommandBuffer commands);
     /// What the pipelines of the prepass are made for.
     TargetFormats PrepassFormats() const;
     /// What the prepass leaves where nothing is drawn.

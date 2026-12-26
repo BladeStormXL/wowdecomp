@@ -6,6 +6,7 @@
 #include "engine/graphics/device/BuildingFormulas.h"
 #include "engine/graphics/device/GxPerf.h"
 #include "engine/graphics/device/vulkan/DrawState.h"
+#include "engine/graphics/device/vulkan/ScreenFogRendererVulkan.h"
 #include "engine/graphics/device/vulkan/ScreenPassRendererVulkan.h"
 #include "engine/graphics/device/vulkan/WorldRendererVulkan.h"
 #include "engine/math/CImVector.h"
@@ -134,6 +135,7 @@ uint32_t BuildingRendererVulkan::Prepare(const BuildingView& view) {
         // Nothing draws a second picture of lights.
         picture.frame.frame.light1 = GxVk::Bindless::BLACK_SLOT;
         this->m_depthEqual = view.depthEqual && !passes.HasOwnDepth();
+        this->m_device.m_screenFog->Give(picture.frame, picture.quality);
     }
 
     this->m_targets = world.CurrentFormats();

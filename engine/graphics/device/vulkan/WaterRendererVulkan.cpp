@@ -8,6 +8,7 @@
 #include "engine/graphics/device/vulkan/Bindless.h"
 #include "engine/graphics/device/vulkan/DrawState.h"
 #include "engine/graphics/device/vulkan/GroundMemory.h"
+#include "engine/graphics/device/vulkan/ScreenFogRendererVulkan.h"
 #include "engine/graphics/device/vulkan/ScreenPassRendererVulkan.h"
 #include "engine/graphics/device/vulkan/WorldRendererVulkan.h"
 #include "engine/graphics/device/world-programs/GroundRecords.h"
@@ -378,6 +379,15 @@ uint32_t WaterRendererVulkan::Prepare(const WaterPicture& picture) {
     this->m_frame.frame.layerSampler = world.MaterialSampler(true, true);
     this->m_frame.frame.clampSampler = world.GroundSampler(false);
     this->m_frame.frame.fogGrid = this->m_blackSlot;
+    this->m_hasLitFog = false;
+
+    if (picture.hasLitFog) {
+        Modern::BuildingQuality reads;
+        reads.fogGrid = false;
+        this->m_device.m_screenFog->Give(this->m_frame, reads);
+        this->m_hasLitFog = reads.fogGrid;
+    }
+
     this->m_frame.black = this->m_blackSlot;
     this->m_frame.viewDepth = depth.picture;
     this->m_frame.nearestSampler = depth.picture ? depth.sampler : this->m_frame.frame.clampSampler;
@@ -479,7 +489,7 @@ bool WaterRendererVulkan::Fill(const WaterPicture& picture, const std::array<Mod
     bool isFilled = Modern::FillBuildingScene(this->m_frame, to.first(Modern::BUILDING_SCENE_BYTES)) && Modern::FillScreen(this->m_frame, to.subspan(SCREEN_AT, Modern::SCREEN_BYTES));
     Modern::WaterView view = picture.view;
     view.clipUpIsPictureTop = false;
-    view.fogGrid = false;
+    view.fogGrid = this->m_hasLitFog;
 
     for (size_t i = 0; i < vertexBlocks.size(); i++) {
         if (vertexBlocks[i] != NONE) {

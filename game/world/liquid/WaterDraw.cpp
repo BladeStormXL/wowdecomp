@@ -437,6 +437,21 @@ struct Seen {
     bool under = false;
 };
 
+/// Those of the last MakeReady.
+std::vector<Seen> s_seen;
+/// How many of them could be drawn then.
+uint32_t s_readyCount = 0;
+/// The frame CopyBeforeFog made them ready in, -1 for none.
+int32_t s_copiedIn = -1;
+
+/**
+ * Finds the liquids of the queue these programs may draw, and has the renderer make them ready.
+ *
+ * @param hasLitFog  they read the grid of the lit fog
+ * @return whether one can be drawn
+ */
+bool MakeReady(Liquid::CRenderer& renderer, bool hasLitFog);
+
 } // namespace
 
 void WaterDraw::Register() {
@@ -466,14 +481,10 @@ Liquid::ISheet* WaterDraw::MakeSheet(uint32_t type, const Liquid::CMeshGeomFacto
     return look.isWater ? new BuildingWater(look, surface, place) : nullptr;
 }
 
-void WaterDraw::Draw(Liquid::CRenderer& renderer) {
+namespace {
+
+bool MakeReady(Liquid::CRenderer& renderer, bool hasLitFog) {
     TSGrowableArray<Liquid::CInstance*>& queued = renderer.Blended();
-
-    if (!queued.Count() || !IsWanted()) {
-        return;
-    }
-
-    static std::vector<Seen> s_seen;
     static std::vector<const Look*> s_looksSeen;
     static std::vector<WaterLook> s_looksDrawn;
     static std::vector<C44Matrix> s_worldPlaces;
@@ -505,7 +516,7 @@ void WaterDraw::Draw(Liquid::CRenderer& renderer) {
     }
 
     if (s_seen.empty()) {
-        return;
+        return false;
     }
 
     std::ranges::stable_sort(s_seen, [](const Seen& a, const Seen& b) { return a.distance > b.distance; });
@@ -544,10 +555,51 @@ void WaterDraw::Draw(Liquid::CRenderer& renderer) {
     picture.looks = s_looksDrawn;
     picture.places = s_places;
     picture.parts = s_parts;
+    picture.hasLitFog = hasLitFog;
+    s_readyCount = Renderer()->Prepare(picture);
+    return s_readyCount != 0;
+}
+
+/// Whether those the last MakeReady could draw still can: what they are drawn with is of one submission and one kind of target.
+bool AreStillReady() {
+    uint32_t count = 0;
+
+    for (uint32_t i = 0; i < s_seen.size(); i++) {
+        count += Renderer()->CanDraw(i);
+    }
+
+    return count && count == s_readyCount;
+}
+
+} // namespace
+
+void WaterDraw::CopyBeforeFog(Liquid::CRenderer& renderer) {
+    s_copiedIn = -1;
+
+    if (renderer.Blended().Count() && IsWanted() && MakeReady(renderer, true)) {
+        Renderer()->CopyScene();
+        s_copiedIn = g_theGxDevicePtr->m_frameCount;
+    }
+}
+
+void WaterDraw::Draw(Liquid::CRenderer& renderer) {
+    TSGrowableArray<Liquid::CInstance*>& queued = renderer.Blended();
+    const bool wasCopied = s_copiedIn >= 0 && s_copiedIn == g_theGxDevicePtr->m_frameCount;
+    s_copiedIn = -1;
+
+    if (!queued.Count() || !IsWanted()) {
+        return;
+    }
+
     WaterRenderer& water = *Renderer();
 
-    if (!water.Prepare(picture)) {
-        return;
+    if (!wasCopied || !AreStillReady()) {
+        // What is seen through them has a lit fog already: the surface alone goes without.
+        if (!MakeReady(renderer, false)) {
+            return;
+        }
+
+        water.CopyScene();
     }
 
     for (uint32_t i = 0; i < s_seen.size(); i++) {
@@ -566,7 +618,6 @@ void WaterDraw::Draw(Liquid::CRenderer& renderer) {
     }
 
     queued.SetCount(left);
-    water.CopyScene();
     water.Draw();
 }
 

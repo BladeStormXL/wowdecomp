@@ -805,6 +805,7 @@ static void RenderWorld(CGCamera* camera, float elapsedSec) {
     GxuSortDrawList(GxuCat_0, GxuSort_VtxStream, *World::GetCamPos());
     GxuFlushDrawList(GxuCat_0, *World::GetCamPos());
     CWorldScene::RenderDetailDoodads();
+    CWorldScene::RenderLitFog();
 
     if (World::SceneCamLiquidStatus(nullptr)) {
         BuildingDraw::DrawSeenThrough();

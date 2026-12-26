@@ -1727,6 +1727,7 @@ void CGWorldFrame::OnWorldRender() {
         GxuFlushDrawList(GxuCat_0, *World::GetCamPos());
     }
     CWorldScene::RenderDetailDoodads();
+    CWorldScene::RenderLitFog();
 
     // The walls that are seen through are on the camera's side of the liquid, as most of what is seen through.
     if (World::SceneCamLiquidStatus(nullptr)) {

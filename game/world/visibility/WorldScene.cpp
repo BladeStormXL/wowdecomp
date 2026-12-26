@@ -2,6 +2,7 @@
 #include "engine/base/Profile.h"
 #include "game/ecs/Ecs.h"
 #include "game/world/visibility/WorldScene.h"
+#include <bit>
 #include <new>
 #include "engine/base/Handle.h"
 #include "engine/graphics/util/GxuScene.h"
@@ -100,9 +101,11 @@
 #include "game/world/map/MapEntity.h"
 #include "game/world/lighting/MapLight.h"
 #include "game/world/lighting/SkyDraw.h"
+#include "game/world/terrain/GrassDraw.h"
 #include "game/world/map/MapLoad.h"
 #include "game/world/terrain/MapLowDetail.h"
 #include "game/world/buildings/MapObjGroup.h"
+#include "game/world/terrain/FarGround.h"
 #include "game/world/terrain/MapRenderChunk.h"
 #include "game/world/terrain/GroundDraw.h"
 #include "game/world/terrain/TerrainChunkNumbers.h"
@@ -110,6 +113,8 @@
 #include "game/world/liquid/Particulate.h"
 #include "game/world/liquid/WaterDraw.h"
 #include "game/world/shadows/ShadowQuery.h"
+#include "game/world/visibility/PlaceFogDraw.h"
+#include "game/world/visibility/ScreenFogDraw.h"
 #include "game/world/visibility/ScreenPassDraw.h"
 #include "game/world/visibility/SortTable.h"
 #include "game/world/map/Types.h"
@@ -297,6 +302,16 @@ void CWorldScene::UpdateViewerLiquid() {
     }
 
     Liquid::InvalidateProceduralTextures();
+}
+
+void CWorldScene::RenderLitFog() {
+    // The water shows a copy of the scene and has this fog at its own depth: with a copy from after the draw, what is seen through it
+    // would have the fog twice.
+    if (ScreenFogDraw::WillDraw() && (CWorld::enables & Enables::Enable_Water) && CWorldScene::s_liquidRenderer) {
+        WaterDraw::CopyBeforeFog(*CWorldScene::s_liquidRenderer);
+    }
+
+    ScreenFogDraw::Draw();
 }
 
 void CWorldScene::RenderLiquidPass() {
@@ -1880,6 +1895,17 @@ void CWorldScene::RenderHorizon() {
     world.Translate(C3Vector(-CWorldScene::s_activeWorldView.x, -CWorldScene::s_activeWorldView.y, -CWorldScene::s_activeWorldView.z));
     g_theGxDevicePtr->XformPushAndSet(GxXform_World, world);
 
+    if (PlaceFogDraw::IsOpen()) {
+        static std::vector<CMapAreaLow*> s_areas;
+        s_areas.clear();
+
+        for (CMapAreaLow* area = CWorldScene::sortTable.visLowDetailAreaList.Head(); area; area = CWorldScene::sortTable.visLowDetailAreaList.Next(area)) {
+            s_areas.push_back(area);
+        }
+
+        FarGround::Update(s_areas);
+    }
+
     CMapAreaLow* nextArea;
 
     for (CMapAreaLow* area = CWorldScene::sortTable.visLowDetailAreaList.Head(); area; area = nextArea) {
@@ -1923,7 +1949,18 @@ void CWorldScene::RenderHorizon() {
         GxRsSet(GxRs_Fog, 1);
         GxRsSet(GxRs_Lighting, 0);
         int32_t white = -1;
-        CMapObj::RenderMapObjGroupsColor(groups, groupListCount, matrices, &world, &white);
+
+        if (PlaceFogDraw::IsOpen()) {
+            // Each in the colour of the fogs at its middle, as the ground around it.
+            for (uint32_t i = 0; i < groupListCount; i++) {
+                const CAaBox& box = groups[i]->bbox;
+                const CImVector color = PlaceFogDraw::FarColour(C3Vector((box.b.x + box.t.x) * 0.5f, (box.b.y + box.t.y) * 0.5f, (box.b.z + box.t.z) * 0.5f) * *matrices[i]);
+                GxRsSet(GxRs_FogColor, std::bit_cast<int32_t>(color));
+                CMapObj::RenderMapObjGroupsColor(&groups[i], 1, &matrices[i], &world, &white);
+            }
+        } else {
+            CMapObj::RenderMapObjGroupsColor(groups, groupListCount, matrices, &world, &white);
+        }
     }
 
     GxXformPop(GxXform_World);
@@ -2523,11 +2560,13 @@ CWFrustum* CWorldScene::AllocFrustum() {
 
 void CWorldScene::RenderDetailDoodads() {
     PROFILE_ZONE_N("Detail doodads");
+    // The newer programs draw all of the view, or nothing of it.
+    const bool isDrawn = GrassDraw::Draw();
     g_theGxDevicePtr->RsPush();
     g_theGxDevicePtr->XformPush(GxXform_World);
     g_theGxDevicePtr->XformPush(GxXform_Tex1);
 
-    int32_t shaders = CDetailDoodad::InitializeRenderState();
+    int32_t shaders = isDrawn ? 0 : CDetailDoodad::InitializeRenderState();
     C44Matrix world;
 
     CDetailDoodadInst* next;
@@ -2536,6 +2575,12 @@ void CWorldScene::RenderDetailDoodads() {
         next = CWorldScene::sortTable.visDetailDoodadList.Next(inst);
         CMapChunk* chunk = inst->chunk;
         inst->age = 0;
+
+        if (isDrawn) {
+            inst->link.Unlink();
+            CMap::mapDetailDoodadUpdateList.LinkToTail(inst);
+            continue;
+        }
 
         CM2Lighting lighting(chunk->sphere);
         World::s_m2Scene->SelectLights(&lighting);
@@ -3255,6 +3300,7 @@ void CWorldScene::Render(const C3Vector& cameraPos, float time
     CWorldScene::s_chunksRendered = 0;
     TerrainChunkNumbers::StartView();
     GroundDraw::StartView();
+    GrassDraw::StartView();
     CWorldScene::nDoodadsRendered = 0;
     CWorldScene::s_unused_CD8624 = 0;
     CWorldScene::frustumStack[CWorldScene::frustumIndex].CalcPlanesFromCorners(CWorldScene::s_frustumCorners);
@@ -3403,6 +3449,7 @@ void CWorldScene::Render(const C3Vector& cameraPos, float time
     }
     CShaderEffect::UpdateProjMatrix();
     CWorldScene::ApplyFogState();
+    PlaceFogDraw::Open();
 
     // The prepass of the passes over the screen draws the models before RenderEntitys looks at them.
     if (ScreenPassDraw::AsksForModels()) {

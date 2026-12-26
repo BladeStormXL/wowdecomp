@@ -16,8 +16,6 @@ constexpr uint32_t MOST_RECORDS = 64;
 constexpr VkDeviceSize RECORDS_OF_STAGE = MOST_RECORDS * Modern::RECORD_BYTES;
 /// Blocks and streams start at multiples of this.
 constexpr VkDeviceSize BLOCK_ALIGNMENT = 64;
-/// How wide and how high the pattern of the dither is.
-constexpr uint32_t PATTERN_SIZE = 128;
 
 static_assert(Modern::RECORDS_SET == GXVK_RECORDS_SET && Modern::RECORDS_BINDING == GXVK_PIXEL_RECORDS_BINDING && Modern::VERTEX_RECORDS_BINDING == GXVK_VERTEX_RECORDS_BINDING);
 // The largest alignment a device may ask of the offset of a storage buffer.
@@ -50,10 +48,10 @@ void Sky::Destroy() {
     vkDestroyDescriptorPool(this->m_context->m_device, this->m_pool, nullptr);
     this->m_context->DestroyBuffer(this->m_kept);
     this->m_context->DestroyBuffer(this->m_records);
-    this->m_context->DestroyImage(this->m_pattern);
+    this->m_pattern.Destroy(*this->m_context);
     this->m_pool = VK_NULL_HANDLE;
     this->m_set = VK_NULL_HANDLE;
-    this->m_patternSlot = this->m_repeatSampler = this->m_clampSampler = 0;
+    this->m_repeatSampler = this->m_clampSampler = 0;
     this->m_made.clear();
     this->m_domePrograms = { FoundPrograms::State::Later };
     this->m_cloudHeights.clear();
@@ -247,53 +245,6 @@ bool Sky::MakeRecords() {
     return true;
 }
 
-bool Sky::MakePattern() {
-    if (this->m_patternSlot) {
-        return true;
-    }
-
-    if (!this->m_pattern.handle) {
-        ImageDesc desc;
-        desc.format = VK_FORMAT_R8G8B8A8_UNORM;
-        desc.width = desc.height = PATTERN_SIZE;
-        desc.usage = VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT;
-        desc.name = "Sky dither";
-        this->m_pattern = this->m_context->CreateImage(desc);
-    }
-
-    const Slice slice = this->m_pattern.handle ? this->m_frames->Upload(PATTERN_SIZE * PATTERN_SIZE * 4, 16) : Slice();
-
-    if (!slice.data) {
-        return false;
-    }
-
-    // Steps by two numbers without a common measure: the values are spread evenly in every small square of texels, and no row or
-    // column of a table shows.
-    constexpr double ACROSS = 0.7548776662466927;
-    constexpr double DOWN = 0.5698402909980532;
-
-    for (uint32_t y = 0; y < PATTERN_SIZE; y++) {
-        for (uint32_t x = 0; x < PATTERN_SIZE; x++) {
-            const double sum = x * ACROSS + y * DOWN;
-            const double part = sum - static_cast<double>(static_cast<uint32_t>(sum));
-            const uint8_t value = static_cast<uint8_t>(part * 255.0 + 0.5);
-            const uint8_t texel[4] = { value, value, value, 255 };
-            memcpy(slice.data + (y * PATTERN_SIZE + x) * sizeof(texel), texel, sizeof(texel));
-        }
-    }
-
-    const VkCommandBuffer uploads = this->m_frames->Uploads();
-    VkBufferImageCopy region = {};
-    region.bufferOffset = slice.offset;
-    region.imageSubresource = { VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1 };
-    region.imageExtent = { PATTERN_SIZE, PATTERN_SIZE, 1 };
-    Transition(uploads, this->m_pattern, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, VK_PIPELINE_STAGE_2_ALL_TRANSFER_BIT, VK_ACCESS_2_TRANSFER_WRITE_BIT);
-    vkCmdCopyBufferToImage(uploads, slice.buffer, this->m_pattern.handle, this->m_pattern.layout, 1, &region);
-    Transition(uploads, this->m_pattern, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL, VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT, VK_ACCESS_2_SHADER_SAMPLED_READ_BIT);
-    this->m_patternSlot = this->m_bindless->AddImage(this->m_pattern.view);
-    return this->m_patternSlot != 0;
-}
-
 bool Sky::HasPrograms() {
     if (this->m_context && this->m_programs && this->m_domePrograms.state == FoundPrograms::State::Later) {
         this->m_domePrograms = FindPlayerPrograms(*this->m_programs, this->m_maker, Modern::SkyPrograms(Modern::SkyPart::Dome, false));
@@ -334,7 +285,7 @@ bool Sky::Prepare(const SkyPass& pass, const TargetFormats& targets) {
         return true;
     }
 
-    isReady = isReady && this->m_nextRecord + wanted <= MOST_RECORDS && this->MakeMeshes(pass.picture.meshes) && this->MakeRecords() && this->MakePattern();
+    isReady = isReady && this->m_nextRecord + wanted <= MOST_RECORDS && this->MakeMeshes(pass.picture.meshes) && this->MakeRecords() && this->m_pattern.Make(*this->m_context, *this->m_frames, *this->m_bindless);
 
     if (!isReady) {
         this->m_drawn = {};
@@ -350,7 +301,7 @@ bool Sky::Prepare(const SkyPass& pass, const TargetFormats& targets) {
 
     Modern::SkySlots slots;
     slots.black = Bindless::BLACK_SLOT;
-    slots.dither = this->m_patternSlot;
+    slots.dither = this->m_pattern.Slot();
     slots.clouds = pass.clouds;
     slots.repeatSampler = this->m_repeatSampler;
     slots.clampSampler = this->m_clampSampler;

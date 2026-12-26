@@ -63,10 +63,12 @@
 #include "game/world/terrain/CMapArea.h"
 #include "game/world/map/MapBaseObj.h"
 #include "game/world/terrain/CMapChunk.h"
+#include "game/world/terrain/GrassDraw.h"
 #include "game/world/terrain/GroundDraw.h"
 #include "game/world/liquid/MapChunkLiquid.h"
 #include "game/world/doodads/MapDoodadDef.h"
 #include "game/world/map/MapEntity.h"
+#include "game/world/lighting/MapFogs.h"
 #include "game/world/lighting/MapLight.h"
 #include "game/world/map/MapLoad.h"
 #include "game/world/terrain/MapLowDetail.h"
@@ -89,6 +91,8 @@ void CMap::Unload() {
     CWorldScene::ResetEntitySets();
     CMap::PurgeMaps();
     GroundDraw::Unload();
+    MapFogs::Unload();
+    GrassDraw::Unload();
     CMap::s_lowDetail.Unload();
 
     for (CMapBaseObjLink* link = CMap::mapObjDefLinkList.Head(); link;) {

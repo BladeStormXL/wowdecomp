@@ -62,15 +62,15 @@ bool IsSame(const Modern::PictureDescription& a, const Modern::PictureDescriptio
     return a.picture == b.picture && a.format == b.format && a.width == b.width && a.height == b.height && a.levels == b.levels && a.layers == b.layers;
 }
 
-/// A level and a layer of a picture become a target: what they held is lost unless it is kept, and whoever read them is waited for.
-void BecomeTarget(VkCommandBuffer commands, VkImage image, uint32_t level, uint32_t layer, bool keeps = false) {
+/// A level and a layer of a picture become a target: what they held is lost unless their layout until now is said, and whoever read them is
+/// waited for.
+void BecomeTarget(VkCommandBuffer commands, VkImage image, uint32_t level, uint32_t layer, VkImageLayout from = VK_IMAGE_LAYOUT_UNDEFINED) {
     VkImageMemoryBarrier2 barrier = { VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER_2 };
     barrier.srcStageMask = VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT | VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT;
     barrier.srcAccessMask = VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT;
     barrier.dstStageMask = VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT;
     barrier.dstAccessMask = VK_ACCESS_2_COLOR_ATTACHMENT_READ_BIT | VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT;
-    // A target that is drawn into again was one already.
-    barrier.oldLayout = keeps ? VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL : VK_IMAGE_LAYOUT_UNDEFINED;
+    barrier.oldLayout = from;
     barrier.newLayout = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
     barrier.srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
     barrier.dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
@@ -811,13 +811,23 @@ void ScreenPasses::Hold() {
 }
 
 void ScreenPasses::PrepassBecomesTarget(VkCommandBuffer commands, bool again) {
-    BecomeTarget(commands, this->LinearDepth().handle, 0, 0, again);
-    BecomeTarget(commands, this->Normals().handle, 0, 0, again);
+    // A target that is drawn into again was one already.
+    const VkImageLayout from = again ? VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL : VK_IMAGE_LAYOUT_UNDEFINED;
+    BecomeTarget(commands, this->LinearDepth().handle, 0, 0, from);
+    BecomeTarget(commands, this->Normals().handle, 0, 0, from);
 }
 
 void ScreenPasses::PrepassBecomesRead(VkCommandBuffer commands) {
     BecomeRead(commands, this->LinearDepth().handle, 0, 0);
     BecomeRead(commands, this->Normals().handle, 0, 0);
+}
+
+void ScreenPasses::DepthBecomesTarget(VkCommandBuffer commands) {
+    BecomeTarget(commands, this->LinearDepth().handle, 0, 0, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
+}
+
+void ScreenPasses::DepthBecomesRead(VkCommandBuffer commands) {
+    BecomeRead(commands, this->LinearDepth().handle, 0, 0);
 }
 
 ScreenPasses::Target ScreenPasses::TargetOf(const Modern::PictureTarget& target) {

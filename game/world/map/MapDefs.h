@@ -79,6 +79,8 @@ static const int LOW_DETAIL_OUTER_VERTICES_PER_AXIS = LOW_DETAIL_CELLS_PER_AXIS 
 static const int LOW_DETAIL_OUTER_VERTEX_COUNT = LOW_DETAIL_OUTER_VERTICES_PER_AXIS * LOW_DETAIL_OUTER_VERTICES_PER_AXIS;
 // 289 outer + 16 x 16 inner = 545 vertices (MARE heights).
 static const int LOW_DETAIL_VERTEX_COUNT = LOW_DETAIL_OUTER_VERTEX_COUNT + LOW_DETAIL_CELLS_PER_AXIS * LOW_DETAIL_CELLS_PER_AXIS;
+// The areas past the far clip whose vertices are kept, the ones shown last. 9 KB each.
+static const int FAR_AREA_BUFFERS = 128;
 // CMap::BuildLowDetailGridIndices emits four triangles (12 indices) per cell.
 static const int LOW_DETAIL_INDICES_PER_CELL = 12;
 // 16 x 16 cells x 12 indices = 3072 for an area without holes.

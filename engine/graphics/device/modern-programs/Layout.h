@@ -17,9 +17,9 @@ constexpr uint32_t RECORDS_SET = 1;
 constexpr uint32_t RECORDS_BINDING = 0;
 /// The vertex stage has its own records, so that both stages of a draw bind theirs in the same set.
 constexpr uint32_t VERTEX_RECORDS_BINDING = 200;
+/// Where the buffers start, for a program that is not told otherwise (TranslateOptions::buffersFirstBinding). They end before
+/// the records of the vertex stage: registers t0 to t198 from here.
 constexpr uint32_t BUFFERS_FIRST_BINDING = 1;
-/// The buffers end before the records of the vertex stage: registers t0 to t198.
-constexpr uint32_t BUFFER_REGISTERS = VERTEX_RECORDS_BINDING - BUFFERS_FIRST_BINDING;
 
 /// Set 3: what a program writes, one binding a register of space 0; the counter of a buffer that has one is this much further.
 constexpr uint32_t WRITTEN_SET = 3;

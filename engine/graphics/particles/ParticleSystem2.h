@@ -295,6 +295,10 @@ class CParticleEmitter2 {
     CParticleEmitter2();
     CParticleEmitter2(const CParticleEmitter2& source, int32_t copyParticles);
     CParticleEmitter2* AddRef();
+    /// Where it is: in the world, or in the frame of reference of its particles (IsInWorld).
+    C3Vector GetPlace() const { return C3Vector(this->m_xform.d0, this->m_xform.d1, this->m_xform.d2); }
+    /// Whether its own matrix goes to the world, whatever the frame of reference.
+    bool IsInWorld() const { return (this->m_flags & CParticleEmitter2::RUNTIME_FLAGS::LOCAL_SPACE) != 0; }
     bool BeginRender(uint32_t first);
     void BuildParticleVertices(ParticleVertex& vertex, uint32_t count, const ParticleXform& xform, CSortableParticleRecord* records, ParticleSource* sources = nullptr);
     int32_t BuildVertex(const CParticle2& particle, const ParticleXform& xform, ParticleVertex& vertex);

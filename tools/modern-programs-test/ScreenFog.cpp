@@ -713,7 +713,8 @@ void CheckBlocks() {
         FogPlannedBody planned;
         planned.firstCell = { 5, 6, 7 };
         planned.cells = { 9, 9, 9 };
-        const FogValues scale;
+        FogValues scale;
+        scale.densityScale = 0.1f;
         const FogMoment later = { 12.5, 3 };
         const Bytes block = Filled(FOG_BODY_BYTES, [&](std::span<std::byte> to) { return FillFogBody(frame, planned, body, scale, later, to); }, "the block of a body");
         // The middle of the box is 50 ahead: 0 in the box. Its sides are 10 along the depth, 20 across, 30 up.
@@ -721,7 +722,7 @@ void CheckBlocks() {
         Expect(RowIs(block, 12, 10.0f, 20.0f, 30.0f, 0.0f) && RowIs(block, 14, 0.7f, 0.8f, 0.9f, 0.0f) && RowIs(block, 15, 0.1f, 0.2f, 0.3f, 0.0f) && RowIs(block, 16, 0.4f, 0.5f, 0.6f, 0.0f),
             "the size and the colours of a body");
         Expect(RowIsNear(block, 17, 0.05f, 0.0f, 0.0f, 0.75f) && RowIs(block, 18, 1.0f, 1.0f, 1.0f, 0.0f), "how thick a body is");
-        Expect(RowsAreZero(block, 19, 20) && RowIs(block, 21, 0.0f, 0.0f, 0.2f, 0.25f), "a body without noise, and its edge");
+        Expect(RowsAreZero(block, 19, 20) && RowIs(block, 21, 0.0f, 0.0f, 0.2f, 4.0f), "a body without noise, and its edge");
         Expect(RowIs(block, 22, 2.5f, 6.5f, 1.25f, 0.0f) && RowIs(block, 23, 7.0f, 8.0f, 0.125f, 0.0f) && RowIs(block, 24, 90.0f, 30.0f, 0.5f, 0.0f) && RowIs(block, 25, 0.35f, 1.5f, 0.0f, 0.0f),
             "the fades of a body and its share of the sun");
         Expect(WordsAre(block, 26, 5, 6, 7, 0) && RowsAreZero(block, 0, 3) && RowsAreZero(block, 7, 11) && RowsAreZero(block, 13, 13), "the first cell of a body, and zeros elsewhere");
@@ -730,7 +731,7 @@ void CheckBlocks() {
         Bytes noisy(FOG_BODY_BYTES);
         // The drifts times the time, 12.5: how far each read has gone.
         Expect(FillFogBody(frame, planned, body, scale, later, noisy) && RowsThatDiffer(block, noisy) == std::set<size_t>{ 19, 20, 21 } && RowIs(noisy, 19, 12.5f, 25.0f, 37.5f, 1.75f)
-            && RowIs(noisy, 20, 50.0f, 62.5f, 75.0f, 1.75f) && RowIs(noisy, 21, 1.5f, 0.5f, 0.2f, 0.25f), "the noise of a body");
+            && RowIs(noisy, 20, 50.0f, 62.5f, 75.0f, 1.75f) && RowIs(noisy, 21, 1.5f, 0.5f, 0.2f, 4.0f), "the noise of a body");
         // The noise repeats every 175 for this body: after a thousand million seconds and a quarter each drift is given
         // from its last whole repeat, to the bit, where a float of that time would have lost the quarter.
         Expect(FillFogBody(frame, planned, body, scale, { 1.0e9 + 0.25, 0 }, noisy) && RowIs(noisy, 19, 125.25f, 75.5f, 25.75f, 1.75f) && RowIs(noisy, 20, 151.0f, 101.25f, 51.5f, 1.75f),
@@ -757,7 +758,7 @@ void CheckBlocks() {
             wild.sunColour = { 3.0e38f, 0.25f, -0.0f };
             Bytes held(FOG_BODY_BYTES);
             Expect(FillFogBody(frame, planned, wild, scale, later, held) && RowIs(held, 25, 0.99f, 16.0f, 0.0f, 0.0f) && RowIs(held, 22, 2.5f, 6.5f, 1.0f / 64.0f, 0.0f)
-                && FloatAt(held, 21, 3) == 64.0f && RowIs(held, 17, 10.0f, 0.0f, 0.0f, 1.0f), "the lobe, the powers and the density of a body are held");
+                && FloatAt(held, 21, 3) == 1.0f / 64.0f && RowIs(held, 17, 10.0f, 0.0f, 0.0f, 1.0f), "the lobe, the powers and the density of a body are held");
             Expect(RowIs(held, 15, 1024.0f, 0.0f, 0.5f, 0.0f) && RowIs(held, 16, 0.0f, 1024.0f, 2.0f, 0.0f) && RowIs(held, 14, 1024.0f, 0.25f, 0.0f, 0.0f), "the colours of a body are held");
             // A colour as the files have them goes through as it is.
             wild = body;
@@ -770,12 +771,12 @@ void CheckBlocks() {
             wild.topPower = -3.0f;
             wild.edgePower = -1.0f;
             wild.shadeDensity = -1.0f;
-            Expect(FillFogBody(frame, planned, wild, scale, later, held) && RowIs(held, 25, 0.0f, 0.0f, 0.0f, 0.0f) && FloatAt(held, 22, 2) == 1.0f / 64.0f && FloatAt(held, 21, 3) == 64.0f
+            Expect(FillFogBody(frame, planned, wild, scale, later, held) && RowIs(held, 25, 0.0f, 0.0f, 0.0f, 0.0f) && FloatAt(held, 22, 2) == 1.0f / 64.0f && FloatAt(held, 21, 3) == 1.0f / 64.0f
                 && FloatAt(held, 17, 3) == 0.0f, "numbers of a body under 0 are held");
             wild = body;
             wild.topPower = 1000.0f;
             wild.edgePower = 1000.0f;
-            Expect(FillFogBody(frame, planned, wild, scale, later, held) && FloatAt(held, 22, 2) == 64.0f && FloatAt(held, 21, 3) == 1.0f / 64.0f, "the powers of a body are held from above");
+            Expect(FillFogBody(frame, planned, wild, scale, later, held) && FloatAt(held, 22, 2) == 64.0f && FloatAt(held, 21, 3) == 64.0f, "the powers of a body are held from above");
         }
 
         planned.entry = 1;
@@ -978,8 +979,27 @@ void CheckFile() {
         "the part of more of a body");
     Expect(is(body.sunColour, 3000.0f, 3001.0f, 3002.0f) && body.sunLobe == 3003.0f && body.sunStrength == 3004.0f && body.shadeDensity == 3006.0f && body.noiseContrast == 3007.0f
         && is(body.shadeColour, 3011.0f, 3012.0f, 3013.0f), "the light of the second part of a body");
-    Expect(body.topFrom == 3014.0f && body.topTo == 3015.0f && body.topPower == 3016.0f && body.edgeShare == 3017.0f && body.edgePower == 3018.0f && body.nearDistance == 3020.0f
+    Expect(body.topFrom == 3014.0f && body.topTo == 3015.0f && body.topPower == 3016.0f && body.edgeShare == 3017.0f && body.edgePower == FOG_BALL_EDGE_POWER && body.nearDistance == 3020.0f
         && body.nearLength == 3021.0f && body.nearFloor == 3022.0f && body.farDistance == 3024.0f && body.farLength == 3025.0f && body.farFactor == 3026.0f, "the fades of the second part of a body");
+
+    // The power of the edge comes from the shape, whatever the number behind the share: the block has it with the density scale
+    // measured with it.
+    {
+        const SceneFrame frame = SomeFrame();
+        FogPlannedBody planned;
+        Bytes block(FOG_BODY_BYTES);
+
+        for (const float value : { 0.3f, 5.0f, 12.0f }) {
+            Bytes other = second;
+            std::memcpy(other.data() + 18 * 4, &value, sizeof(value));
+            Bytes box = first;
+            word(box, 88, 0x3);
+            Expect(ReadFogBody(first, more, other, origin, body) && body.edgePower == FOG_BALL_EDGE_POWER, "the edge of a ball");
+            Expect(ReadFogBody(box, more, other, origin, body) && body.edgePower == FOG_BOX_EDGE_POWER, "the edge of a box");
+            body.density = 0.5f;
+            Expect(FillFogBody(frame, planned, body, {}, {}, block) && FloatAt(block, 21, 3) == 2.5f && FloatAt(block, 17, 0) == 0.5f * 0.07f, "the edge and the density of a box in its block");
+        }
+    }
 
     // The first part alone: its radii for a size, the defaults for the rest.
     const FogBody defaults;

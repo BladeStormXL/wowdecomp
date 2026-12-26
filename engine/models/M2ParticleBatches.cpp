@@ -2,6 +2,7 @@
 #include <cstdint>
 #include <cstring>
 #include <iterator>
+#include <optional>
 #include <span>
 #include <vector>
 #include "engine/base/Jobs.h"
@@ -12,6 +13,7 @@
 #include "engine/graphics/device/CGxDevice.h"
 #include "engine/graphics/device/gpu-resources/CGxPool.h"
 #include "engine/graphics/device/Gx.h"
+#include "engine/graphics/device/ScreenFogRenderer.h"
 #include "engine/graphics/device/WorldRenderer.h"
 #include "engine/models/CM2SceneRender.h"
 #include "engine/models/M2Cache.h"
@@ -52,6 +54,8 @@ namespace {
      */
     struct RecordedLight {
         const CM2Lighting* lighting;
+        /// That of the place of one emitter, none for the one of the setting.
+        std::optional<M2DepthFog> fog;
         uint32_t number;
     };
 
@@ -118,13 +122,21 @@ namespace {
     /**
      * The view of the particles of a pass: their records take them to its space, so its first matrix is the projection alone.
      */
-    uint32_t AddView(WorldRenderer& renderer, const C44Matrix& view) {
+    uint32_t AddView(WorldRenderer& renderer, const CM2Scene& scene, const C44Matrix& view) {
         C44Matrix projection;
         GxXformProjNative(projection);
 
         GxVk::ViewGpu record = {};
         std::copy_n(&projection.a0, std::size(record.viewProjection), record.viewProjection);
         SetRows(record.toView, view);
+
+        // The lit fog is in the view of the world alone.
+        if (const ScreenFogRenderer* const fog = scene.m_isWorld ? g_theGxDevicePtr->ScreenFog() : nullptr) {
+            const ScreenFogGrid grid = fog->Grid();
+            record.fogGrid = grid.slot;
+            record.fogSampler = grid.sampler;
+            record.fogFarEnd = grid.farEnd;
+        }
 
         return renderer.AddView(record);
     }
@@ -165,7 +177,7 @@ namespace {
      * @param vertices  gets those of the batch
      * @return false when one of them cannot be there: then none is
      */
-    bool Record(WorldRenderer& renderer, M2Element* elements, const uint32_t* indices, uint32_t batched, CGxTex* texture, uint32_t& particles, uint32_t& vertices, uint32_t& records) {
+    bool Record(WorldRenderer& renderer, const CM2Scene& scene, M2Element* elements, const uint32_t* indices, uint32_t batched, CGxTex* texture, uint32_t& particles, uint32_t& vertices, uint32_t& records) {
         const M2Element& first = elements[indices[0]];
         const size_t before = s_recorded.size();
         uint32_t batchParticles = 0;
@@ -195,8 +207,14 @@ namespace {
             uint32_t light = NO_LIGHT;
 
             if (emitter->m_particle.material.flags & (CParticleMat::FLAGS::LIT | CParticleMat::FLAGS::FOGGED)) {
-                if (s_lights.empty() || s_lights.back().lighting != lighting) {
-                    s_lights.push_back({ lighting, 0 });
+                std::optional<M2DepthFog> fog;
+
+                if (setting.fog && (emitter->m_particle.material.flags & CParticleMat::FLAGS::FOGGED)) {
+                    fog = scene.PlaceFogAt(emitter->GetPlace(), emitter->IsInWorld() ? nullptr : first.m_model->m_frameOfReference, *lighting);
+                }
+
+                if (s_lights.empty() || s_lights.back().lighting != lighting || fog || s_lights.back().fog) {
+                    s_lights.push_back({ lighting, fog, 0 });
                 }
 
                 light = static_cast<uint32_t>(s_lights.size()) - 1;
@@ -215,8 +233,8 @@ namespace {
         return true;
     }
 
-    uint32_t AddLight(WorldRenderer& renderer, const CM2Lighting& lighting) {
-        const M2LightRecord record = MakeLightRecord(lighting);
+    uint32_t AddLight(WorldRenderer& renderer, const RecordedLight& light) {
+        const M2LightRecord record = MakeLightRecord(*light.lighting, light.fog ? &*light.fog : nullptr);
         return renderer.NumberInRecord(renderer.AddLight(record.light, record.Locals()));
     }
 
@@ -242,7 +260,7 @@ namespace {
     void WriteLights(WorldRenderer& renderer) {
         Jobs::For(static_cast<uint32_t>(s_lights.size()), LIGHT_BLOCK, [&renderer](uint32_t begin, uint32_t end) {
             for (uint32_t i = begin; i < end; i++) {
-                s_lights[i].number = AddLight(renderer, *s_lights[i].lighting);
+                s_lights[i].number = AddLight(renderer, s_lights[i]);
             }
         });
 
@@ -253,7 +271,7 @@ namespace {
             RecordedLight& light = s_lights[i];
 
             if (!light.number) {
-                light.number = AddLight(renderer, *light.lighting);
+                light.number = AddLight(renderer, light);
             }
 
             light.number = IsRefused("WOW_PARTICLES_NO_LIGHT", i) ? 0 : light.number;
@@ -318,7 +336,7 @@ uint32_t CM2ParticleBatches::Write(CM2Scene* scene, M2Element* elements, const u
 
         uint32_t recordedVertices = 0;
 
-        if (renderer && !IsRefused("WOW_PARTICLES_NO_RECORD", s_batches.m_count) && Record(*renderer, elements, indices + i, batched, texture, particles, recordedVertices, records)) {
+        if (renderer && !IsRefused("WOW_PARTICLES_NO_RECORD", s_batches.m_count) && Record(*renderer, *scene, elements, indices + i, batched, texture, particles, recordedVertices, records)) {
             s_batches.New({ i, firstRecorded, batched, nullptr, texture, WrapsOf(*texture), recordedVertices, false });
             i += batched - 1;
             continue;
@@ -360,7 +378,7 @@ uint32_t CM2ParticleBatches::Write(CM2Scene* scene, M2Element* elements, const u
     view.Translate(*reinterpret_cast<const C3Vector*>(&scene->m_viewInv.d0));
 
     if (!s_recorded.empty()) {
-        s_view = AddView(*renderer, view);
+        s_view = AddView(*renderer, *scene, view);
 
         if (s_view && !IsRefused("WOW_PARTICLES_NO_ROOM", s_pass) && renderer->AddParticles(s_room, particles, static_cast<uint32_t>(s_recorded.size()))) {
             WriteLights(*renderer);
