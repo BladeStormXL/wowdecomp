@@ -44,8 +44,12 @@ bool IsLit() {
 }
 
 CM2Model* FindBody() {
-    const CGPlayer_C* const player = IsLit() ? ClntObjMgrGetActivePlayerObj() : nullptr;
-    return player ? player->GetObjectModel() : IsLit() ? s_body : nullptr;
+    if (!IsLit()) {
+        return nullptr;
+    }
+
+    Player const player = ClntObjMgrGetActivePlayerObj();
+    return player ? player->GetObjectModel() : s_body;
 }
 
 /// Widens a ball so that it holds what is drawn of a model and of all that hangs from it. The first one with bounds sets its middle.
