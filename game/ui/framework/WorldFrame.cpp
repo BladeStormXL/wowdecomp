@@ -1728,6 +1728,8 @@ void CGWorldFrame::OnWorldRender() {
         GxuFlushDrawList(GxuCat_0, *World::GetCamPos());
     }
     CWorldScene::RenderDetailDoodads();
+    // A surface that shows a copy of the scene and reads the grid of this fog at its own depth takes that copy before this draw: what is
+    // seen through it would have the fog in front of it twice.
     ScreenFogDraw::Draw();
 
     // The walls that are seen through are on the camera's side of the liquid, as most of what is seen through.
