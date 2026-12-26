@@ -23,8 +23,9 @@ constexpr uint32_t GROUP_RUNS = 256;
 /// The buffers and the images one program is given beside the shared set. Vulkan promises four of each.
 constexpr uint32_t STORAGE_BUFFERS = Modern::SMOOTHING_PARTS - 2 + 1;
 constexpr uint32_t STORAGE_IMAGES = 2;
-/// Memory that was refused is asked for again this many submissions later.
+/// Memory that was refused is asked for again this many submissions later, twice as many after each refusal, up to the last number.
 constexpr uint64_t REFUSED_SUBMISSIONS = 60;
+constexpr uint64_t MOST_REFUSED_SUBMISSIONS = 60 * 64;
 
 constexpr size_t At(SmoothingPart part) {
     return static_cast<size_t>(part);
@@ -317,7 +318,7 @@ bool SmoothingPass::MakeParts(const Image& picture) {
     }
 
     // The sets are written again: not after a use of them in the submission being recorded.
-    if (this->m_drawnIn == this->m_frames->Current() || (this->m_refusedIn && this->m_frames->Current() < this->m_refusedIn + REFUSED_SUBMISSIONS)) {
+    if (this->m_drawnIn == this->m_frames->Current() || (this->m_refusedIn && this->m_frames->Current() < this->m_refusedIn + this->m_refusedFor)) {
         return false;
     }
 
@@ -367,6 +368,7 @@ bool SmoothingPass::MakeParts(const Image& picture) {
 
     if (!isMade || record.empty()) {
         this->Leave();
+        this->m_refusedFor = this->m_refusedIn ? std::min(this->m_refusedFor * 2, MOST_REFUSED_SUBMISSIONS) : REFUSED_SUBMISSIONS;
         this->m_refusedIn = this->m_frames->Current();
         return false;
     }
@@ -417,8 +419,13 @@ bool SmoothingPass::Prepare(const Modern::SmoothingSettings& settings, const Ima
         return false;
     }
 
+    if (!this->MakeParts(picture)) {
+        return false;
+    }
+
+    // Only now: parts that are made anew forget when the former ones were asked for.
     this->m_asked = true;
-    return this->MakeParts(picture);
+    return true;
 }
 
 void SmoothingPass::Draw(VkCommandBuffer commands, Image& picture) {

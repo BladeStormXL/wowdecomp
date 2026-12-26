@@ -112,8 +112,6 @@ struct ComputeOptions {
     /// Its program may write behind the end of a buffer, and nothing outside of that buffer changes: Features::boundedPipelines, or
     /// Features::boundedBuffers for all of them.
     bool isBounded = false;
-
-    bool operator==(const ComputeOptions&) const = default;
 };
 
 /// What a pipeline can be linked from, each made alone (Features::pipelineParts).

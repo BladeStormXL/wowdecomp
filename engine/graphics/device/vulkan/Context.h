@@ -48,7 +48,8 @@ struct Features {
     bool storageWithoutFormat = false;
     /// VK_EXT_pipeline_robustness: a pipeline can ask that nothing it writes behind the end of a buffer lands outside of that buffer.
     bool boundedPipelines = false;
-    /// robustBufferAccess: every pipeline has that. Asked for only where a pipeline cannot ask for itself.
+    /// robustBufferAccess: every pipeline has that, whatever the settings say, as a device cannot change it later. Asked for only
+    /// where a pipeline cannot ask for itself and where storageWithoutFormat lets the programs run that need it.
     bool boundedBuffers = false;
 };
 

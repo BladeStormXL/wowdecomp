@@ -70,7 +70,7 @@ class SmoothingPass {
     uint32_t Waiting() const { return this->m_maker.Waiting() + (this->m_isPending ? 1 : 0); }
 
     private:
-    /// The step of a frame, with its pipeline.
+    /// A program, with its pipeline.
     struct Made {
         ModernPrograms::ProgramName name;
         VkPipeline pipeline = VK_NULL_HANDLE;
@@ -119,6 +119,8 @@ class SmoothingPass {
 
     /// The submission memory was refused in, 0 for none.
     uint64_t m_refusedIn = 0;
+    /// How many submissions it is not asked for again.
+    uint64_t m_refusedFor = 0;
     /// The last one that uses the parts.
     uint64_t m_drawnIn = 0;
     std::optional<std::chrono::steady_clock::time_point> m_lastAsked;

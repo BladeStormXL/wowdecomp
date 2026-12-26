@@ -292,6 +292,11 @@ void CheckMadePrograms(Test& test, const Files& files) {
     const bool isKept = smoothed.m_pass.Bytes() != 0;
     smoothed.m_pass.Update(now + SmoothingPass::KEPT_FOR * 2);
     Expect(isKept && !smoothed.m_pass.Bytes(), "it goes some seconds after the last picture");
+    test.frames.Submit();
+    const bool isMade = smoothed.m_pass.Prepare({}, smoothed.m_picture) && smoothed.m_pass.Bytes();
+    smoothed.m_pass.Update(now);
+    smoothed.m_pass.Update(now + SmoothingPass::KEPT_FOR * 2);
+    Expect(isMade && !smoothed.m_pass.Bytes(), "also when the only picture was the one it was made for");
 }
 
 /// White above a line that climbs slowly, black below: the stairs of the line get grays, and the rest stays.

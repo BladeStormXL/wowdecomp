@@ -437,7 +437,7 @@ static bool Select(const Candidate& candidate, bool surfaceQueries, Selection& s
     enabled.core.features.shaderStorageImageReadWithoutFormat = features.storageWithoutFormat;
     enabled.core.features.shaderStorageImageWriteWithoutFormat = features.storageWithoutFormat;
     features.boundedPipelines = hasBounds && offered.bounds.pipelineRobustness;
-    features.boundedBuffers = !features.boundedPipelines && offered.core.features.robustBufferAccess && without.find("robustBufferAccess") == std::string::npos;
+    features.boundedBuffers = !features.boundedPipelines && features.storageWithoutFormat && offered.core.features.robustBufferAccess && without.find("robustBufferAccess") == std::string::npos;
     enabled.core.features.robustBufferAccess = features.boundedBuffers;
     features.drawIndirectCount = offered.v12.drawIndirectCount;
     features.cacheControl = offered.v13.pipelineCreationCacheControl && without.find("CacheControl") == std::string::npos;
