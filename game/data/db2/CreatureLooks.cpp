@@ -6,6 +6,7 @@
 #include <deque>
 #include <functional>
 #include <string_view>
+#include <unordered_map>
 #include <utility>
 #include "engine/blizzard-core/files/SFile2-Core.h"
 #include "engine/console/IConsole.h"
@@ -215,6 +216,34 @@ void FinishDisplays(const Formats::FileNames& names) {
     }
 }
 
+/// What the creatures of the newer file wear, into their rows. The table has the creatures of the whole newer game, and
+/// goes once those the client knows have theirs.
+void DressExtras() {
+    std::unordered_map<uint32_t, CreatureExtraRow*> extras;
+    uint32_t dressed = 0;
+
+    for (CreatureExtraRow& row : g_creatureExtraTable.Finish()) {
+        if (g_creatureExtraTable.KindOf(row) == SourceKind::Modern) {
+            extras.emplace(row.id, &row);
+        }
+    }
+
+    for (const CreatureItemRow& item : g_creatureItemTable.Rows()) {
+        const auto extra = item.slot < CreatureExtraRow::ITEMS ? extras.find(item.extraId) : extras.end();
+
+        if (extra != extras.end()) {
+            extra->second->items[item.slot] = item.itemDisplayId;
+            dressed++;
+        }
+    }
+
+    if (dressed) {
+        ConsoleWriteA("Creatures: the %u looks of the newer file made like characters wear %u items", DEFAULT_COLOR, static_cast<uint32_t>(extras.size()), dressed);
+    }
+
+    g_creatureItemTable = {};
+}
+
 void ListGeosets() {
     const std::span<const CreatureDisplayGeosetRow> rows = g_creatureDisplayGeosetTable.Rows();
     s_geosets.clear();
@@ -238,6 +267,7 @@ void CreatureLooks::Load() {
     s_damaged.clear();
     ForgetMap();
     ListGeosets();
+    DressExtras();
 
     uint32_t newerModels = 0, newerDisplays = 0;
 

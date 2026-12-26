@@ -506,6 +506,28 @@ struct CreatureChoiceRow {
     }
 };
 
+/** One thing a creature dressed like a character wears. */
+struct CreatureItemRow {
+    static constexpr Formats::TableLayout LAYOUT = { "NPCModelItemSlotDisplayInfo", 0xC2057F5B };
+
+    /// The CreatureDisplayInfoExtra row of the creature.
+    uint32_t extraId = 0;
+    /// An ItemDisplayInfo row.
+    int32_t itemDisplayId = 0;
+    /// The slots of CreatureExtraRow::items, in the same order. A few rows have a slot past them, which nothing shows.
+    uint32_t slot = 0;
+
+    static std::span<const Formats::RowColumn> Columns() {
+        using enum Formats::ColumnKind;
+        static constexpr Formats::RowColumn COLUMNS[] = {
+            { offsetof(CreatureItemRow, extraId), Formats::COLUMN_PARENT, 1, U32 },
+            { offsetof(CreatureItemRow, itemDisplayId), 0, 1, I32 },
+            { offsetof(CreatureItemRow, slot), 1, 1, U32 },
+        };
+        return COLUMNS;
+    }
+};
+
 /**
  * A creature made like the character of a player. The 3.3.5 file gives the five values of its look, what it wears and
  * the name of its skin; the newer one gives its skin by number, and its look by choices (CreatureChoiceRow).
@@ -532,7 +554,8 @@ struct CreatureExtraRow {
     uint32_t hairStyleId = 0;
     uint32_t hairColorId = 0;
     uint32_t facialHairId = 0;
-    /// The ItemDisplayInfo rows of what it wears, by ITEM_SLOT, in a 3.3.5 file.
+    /// The ItemDisplayInfo rows of what it wears, by ITEM_SLOT. A 3.3.5 file has them in the row; those of a newer row
+    /// are rows of their own (CreatureItemRow), put here once the tables are read.
     int32_t items[ITEMS] = {};
     /// Its skin with what it wears painted on it: the name of a file in a 3.3.5 row, its materials in a newer one. The
     /// second is for the model of today, the first for the one before; most rows have one of them.
