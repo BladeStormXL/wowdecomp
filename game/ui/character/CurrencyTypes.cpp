@@ -9,7 +9,10 @@
 #include "game/data/cache/DBCacheInstances.h"
 #include "game/data/records/CurrencyTypesRec.h"
 #include "game/data/cache/ItemStats.h"
-#include "game/entities/players/Player_C.h"
+#include <windows.h>
+#include "game/entities/appearance/Types.h"
+#include "game/entities/objects/WGUID.h"
+#include "game/entities/players/PlayerFieldChanges.h"
 #include "game/entities/players/Player.h"
 #include "game/entities/manager/ObjectMgrClient.h"
 #include "game/ui/framework/GameUI.h"
@@ -157,13 +160,13 @@ int32_t CGCurrencyTypes::DisplayListSortCallback(const void* a, const void* b) {
 void CGCurrencyTypes::BuildDisplayList() {
     CGCurrencyTypes::m_listSize = 0;
     memset(CGCurrencyTypes::m_list, 0, sizeof(CGCurrencyTypes::m_list));
-    CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
+    Player player = ClntObjMgrGetActivePlayerObj();
 
     if (!player) {
         return;
     }
 
-    uint64_t knownCurrencies = static_cast<CGPlayerLocalData*>(player->m_player)->m_playerFieldKnownCurrencies.m_guid;
+    uint64_t knownCurrencies = static_cast<CGPlayerLocalData*>(&player.PlayerData())->m_playerFieldKnownCurrencies.m_guid;
     uint32_t known1 = static_cast<uint32_t>(knownCurrencies);
     uint32_t known2 = static_cast<uint32_t>(knownCurrencies >> 32);
     uint32_t unused1 = g_currencyTokensUnused1CVar->m_intValue;
@@ -262,14 +265,14 @@ CurrencyTypesRec* CGCurrencyTypes::GetBackpackCurrencyInfo(int32_t index) {
         return nullptr;
     }
 
-    CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
+    Player player = ClntObjMgrGetActivePlayerObj();
 
     if (!player) {
         return nullptr;
     }
 
-    uint32_t known1 = static_cast<uint32_t>(player->m_player->m_playerFieldKnownCurrencies.m_guid);
-    uint32_t known2 = static_cast<uint32_t>(player->m_player->m_playerFieldKnownCurrencies.m_guid >> 32);
+    uint32_t known1 = static_cast<uint32_t>(player.PlayerData().m_playerFieldKnownCurrencies.m_guid);
+    uint32_t known2 = static_cast<uint32_t>(player.PlayerData().m_playerFieldKnownCurrencies.m_guid >> 32);
     int32_t found = 0;
 
     for (int32_t i = 0; i < g_currencyTypesDB.GetNumRecords(); i++) {
@@ -474,7 +477,7 @@ static int32_t Script_GetBackpackCurrencyInfo(lua_State* L) {
         lua_pushnil(L);
     }
 
-    CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
+    Player player = ClntObjMgrGetActivePlayerObj();
 
     if (!player) {
         lua_pushnumber(L, 0.0);
@@ -484,10 +487,10 @@ static int32_t Script_GetBackpackCurrencyInfo(lua_State* L) {
         int32_t extraCurrencyType = EXTRA_CURRENCY_NONE;
 
         if (currency->m_itemID == ARENA_POINTS_ITEM_ID) {
-            count = player->m_player->m_playerFieldArenaCurrency;
+            count = player.PlayerData().m_playerFieldArenaCurrency;
             extraCurrencyType = EXTRA_CURRENCY_ARENA_POINTS;
         } else if (currency->m_itemID == HONOR_POINTS_ITEM_ID) {
-            count = player->m_player->m_playerFieldHonorCurrency;
+            count = player.PlayerData().m_playerFieldHonorCurrency;
             extraCurrencyType = EXTRA_CURRENCY_HONOR_POINTS;
         } else {
             CGBag_C* bag = player->GetBag();
@@ -550,17 +553,17 @@ int32_t Script_GetCurrencyListInfo(lua_State* L) {
     lua_pushboolean(L, entry->m_isExpanded);
     lua_pushboolean(L, CGCurrencyTypes::IsCurrencyShown(index));
     lua_pushboolean(L, entry->m_isWatched);
-    CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
+    Player player = ClntObjMgrGetActivePlayerObj();
 
     if (player) {
         uint32_t count = 0;
         int32_t extraCurrencyType = EXTRA_CURRENCY_NONE;
 
         if (entry->m_itemID == ARENA_POINTS_ITEM_ID) {
-            count = player->m_player->m_playerFieldArenaCurrency;
+            count = player.PlayerData().m_playerFieldArenaCurrency;
             extraCurrencyType = EXTRA_CURRENCY_ARENA_POINTS;
         } else if (entry->m_itemID == HONOR_POINTS_ITEM_ID) {
-            count = player->m_player->m_playerFieldHonorCurrency;
+            count = player.PlayerData().m_playerFieldHonorCurrency;
             extraCurrencyType = EXTRA_CURRENCY_HONOR_POINTS;
         } else {
             CGBag_C* bag = player->GetBag();

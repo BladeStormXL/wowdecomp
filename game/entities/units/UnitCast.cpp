@@ -29,7 +29,7 @@
 #include "game/entities/objects/Object_C.h"
 #include "game/entities/objects/Types.h"
 #include "game/entities/objects/WGUID.h"
-#include "game/entities/players/Player_C.h"
+#include "game/entities/players/PlayerSpells.h"
 #include "game/entities/units/Types.h"
 #include "game/entities/units/Unit.h"
 #include "game/entities/units/UnitAnimation.h"
@@ -772,7 +772,7 @@ void Units::ClearCastingSpell(Unit unit, int32_t spellId, bool clearChannel, boo
                 float facing = CalculateFacingTo(&position, &targetPosition);
                 C3Vector none = C3Vector();
                 WOWGUID guid = WOWGUID();
-                static_cast<CGPlayer_C*>(unit.Object())->ClickToMove(TRACKTYPE_FACE, &guid, &none, facing);
+                Units::ClickToMove(unit, TRACKTYPE_FACE, &guid, &none, facing);
             }
         }
 

@@ -17,7 +17,12 @@
 #include "engine/console/ConsoleVar.h"
 #include "engine/storm/storm.h"
 #include "game/data/names/NameCache.h"
-#include "game/entities/players/Player_C.h"
+#include <cstdint>
+#include "engine/storm/stpl.h"
+#include "game/entities/objects/WGUID.h"
+#include "game/entities/players/Player.h"
+#include "game/entities/players/PlayerLoot.h"
+#include "game/entities/players/PlayerState.h"
 #include "game/entities/manager/ObjectMgrClient.h"
 #include "game/ui/tooltips/Tooltip.h"
 #include "game/ui/chat/ChatFrame.h"
@@ -233,8 +238,8 @@ int32_t LootRollMasterList(CDataStore* msg) {
 
 static void LootRollCalculateReasons(PendingLootRoll* roll, const ItemStats_C* stats) {
     roll->unknown_0051 = 0;
-    CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
-    bool invalid = !player || !player->m_bag.ItemCountValid(roll->m_itemId, stats, roll->m_count, false);
+    Player player = ClntObjMgrGetActivePlayerObj();
+    bool invalid = !player || !player.State().m_items.m_bag.ItemCountValid(roll->m_itemId, stats, roll->m_count, false);
     uint8_t mask = roll->m_voteMask;
 
     if (mask & (1 << LOOT_ROLL_NEED)) {
@@ -538,7 +543,7 @@ int32_t LootRollAllPassed(CDataStore* msg) {
         AllPassedStats(roll, stats);
     }
 
-    CGPlayer_C::ClearLootItemSlotType(lootGuid, slot);
+    Players::ClearLootItemSlotType(lootGuid, slot);
     return 1;
 }
 
@@ -677,6 +682,6 @@ int32_t LootRollWon(CDataStore* msg) {
         }
     }
 
-    CGPlayer_C::ClearLootItemSlotType(lootGuid, slot);
+    Players::ClearLootItemSlotType(lootGuid, slot);
     return 1;
 }

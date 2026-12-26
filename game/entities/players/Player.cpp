@@ -1,8 +1,11 @@
 #include "game/entities/players/Player.h"
+#include <cstdint>
+#include "game/entities/manager/ObjectMgrClient.h"
+#include "game/entities/objects/WGUID.h"
 #include "game/entities/objects/MirrorCheck.h"
 #include "game/entities/units/Unit.h"
 
-const uint32_t CGPlayer::s_mirrorFields[CGPlayer::NUM_REMOTE_MIRROR_FIELDS] = {
+const uint32_t PlayerFields::s_savedFields[PlayerFields::NUM_SAVED_FIELDS] = {
     CGPlayerLocalData::FIELD_ID::PLAYER_FLAGS,
     CGPlayerLocalData::FIELD_ID::PLAYER_GUILDID,
     CGPlayerLocalData::FIELD_ID::PLAYER_GUILDRANK,
@@ -178,7 +181,7 @@ const uint32_t CGPlayer::s_mirrorFields[CGPlayer::NUM_REMOTE_MIRROR_FIELDS] = {
     CGPlayerLocalData::FIELD_ID::PLAYER_FAKE_INEBRIATION,
 };
 
-const uint32_t CGPlayer::s_localMirrorFields[CGPlayer::NUM_LOCAL_MIRROR_FIELDS] = {
+const uint32_t PlayerFields::s_savedLocalFields[PlayerFields::NUM_SAVED_LOCAL_FIELDS] = {
     CGPlayerLocalData::FIELD_ID::PLAYER_FIELD_INV_SLOT_HEAD,
     CGPlayerLocalData::FIELD_ID::PLAYER_FIELD_INV_SLOT_HEAD + 1,
     CGPlayerLocalData::FIELD_ID::PLAYER_FIELD_INV_SLOT_HEAD + 2,
@@ -1051,13 +1054,13 @@ const uint32_t CGPlayer::s_localMirrorFields[CGPlayer::NUM_LOCAL_MIRROR_FIELDS] 
     CGPlayerLocalData::FIELD_ID::PLAYER_END,
 };
 
-uint32_t CGPlayer::DescriptorToMirrorOffset(uint32_t offset, uint32_t size, int32_t local, uint32_t base) {
+uint32_t PlayerFields::DescriptorToMirrorOffset(uint32_t offset, uint32_t size, int32_t local, uint32_t base) {
     int32_t total = UnitFields::TotalFieldsSaved();
 
-    return (offset & 3) + 4 * (total + CGPlayer::GetSavedIndexFromDataIndex((offset - base) >> 2, (size + 3) >> 2, local));
+    return (offset & 3) + 4 * (total + PlayerFields::GetSavedIndexFromDataIndex((offset - base) >> 2, (size + 3) >> 2, local));
 }
 
-uint32_t CGPlayer::GetSavedIndexFromDataIndex(uint32_t index, uint32_t count, int32_t local) {
+uint32_t PlayerFields::GetSavedIndexFromDataIndex(uint32_t index, uint32_t count, int32_t local) {
 #if defined(WOWDECOMP_ASSERTIONS)
     // Assertion builds only: the playermirror.h checks, see MirrorCheck.h. 12213 checks the local list the same way.
     const uint32_t base = (sizeof(CGObjectData) + sizeof(CGUnitData)) / sizeof(uint32_t);
@@ -1065,22 +1068,22 @@ uint32_t CGPlayer::GetSavedIndexFromDataIndex(uint32_t index, uint32_t count, in
     const uint32_t numNames = ARRSIZE(s_playerDescriptors) - base;
 #endif
 
-    for (uint32_t i = 0; i < ARRSIZE(CGPlayer::s_mirrorFields); i++) {
-        if (CGPlayer::s_mirrorFields[i] == index) {
+    for (uint32_t i = 0; i < ARRSIZE(PlayerFields::s_savedFields); i++) {
+        if (PlayerFields::s_savedFields[i] == index) {
 #if defined(WOWDECOMP_ASSERTIONS)
-            MirrorCheckSavedRange(CGPlayer::s_mirrorFields, ARRSIZE(CGPlayer::s_mirrorFields), i, index, count, "playermirror.h", names, numNames, __FILE__, __LINE__);
+            MirrorCheckSavedRange(PlayerFields::s_savedFields, ARRSIZE(PlayerFields::s_savedFields), i, index, count, "playermirror.h", names, numNames, __FILE__, __LINE__);
 #endif
             return i;
         }
     }
 
     if (local) {
-        for (uint32_t i = 0; i < ARRSIZE(CGPlayer::s_localMirrorFields); i++) {
-            if (CGPlayer::s_localMirrorFields[i] == index) {
+        for (uint32_t i = 0; i < ARRSIZE(PlayerFields::s_savedLocalFields); i++) {
+            if (PlayerFields::s_savedLocalFields[i] == index) {
 #if defined(WOWDECOMP_ASSERTIONS)
-                MirrorCheckSavedRange(CGPlayer::s_localMirrorFields, ARRSIZE(CGPlayer::s_localMirrorFields), i, index, count, "playermirror.h", names, numNames, __FILE__, __LINE__);
+                MirrorCheckSavedRange(PlayerFields::s_savedLocalFields, ARRSIZE(PlayerFields::s_savedLocalFields), i, index, count, "playermirror.h", names, numNames, __FILE__, __LINE__);
 #endif
-                return i + ARRSIZE(CGPlayer::s_mirrorFields);
+                return i + ARRSIZE(PlayerFields::s_savedFields);
             }
         }
     }
@@ -1089,61 +1092,17 @@ uint32_t CGPlayer::GetSavedIndexFromDataIndex(uint32_t index, uint32_t count, in
     MirrorReportUnmarked("playermirror.h", names, numNames, index, __FILE__, __LINE__);
 #endif
     (void)count;
-    return CGPlayer::MIRROR_INDEX_NOT_FOUND;
+    return PlayerFields::NOT_SAVED;
 }
 
-float CGPlayer::GetDrunknessTurnValue() {
-    int32_t drunk = this->m_player->inebriation;
-    int32_t fakeDrunk = this->m_player->playerFakeInebriation;
-    int32_t value = drunk > fakeDrunk ? drunk : fakeDrunk;
-
-    if (value >= 100) {
-        value = 100;
-    }
-
-    return static_cast<uint8_t>(value) * 0.01f;
+int32_t PlayerFields::TotalFieldsSaved() {
+    return UnitFields::TotalFieldsSaved() + (PlayerFields::NUM_SAVED_FIELDS + PlayerFields::NUM_SAVED_LOCAL_FIELDS);
 }
 
-BOOL CGPlayer::HasZoneExplored(int32_t zone) {
-    if (static_cast<uint32_t>(zone / 8) >= sizeof(this->m_player->m_playerExploredZones1)) {
-        return 1;
-    }
-
-    return this->m_player->m_playerExploredZones1[zone / 8] & (1 << (zone % 8));
+int32_t PlayerFields::TotalRemoteFieldsSaved() {
+    return UnitFields::TotalFieldsSaved() + sizeof(PlayerFields::s_savedFields) / sizeof(PlayerFields::s_savedFields[0]);
 }
 
-int32_t CGPlayer::TotalFieldsSaved() {
-    return UnitFields::TotalFieldsSaved() + (CGPlayer::NUM_REMOTE_MIRROR_FIELDS + CGPlayer::NUM_LOCAL_MIRROR_FIELDS);
-}
-
-int32_t CGPlayer::TotalRemoteFieldsSaved() {
-    return UnitFields::TotalFieldsSaved() + sizeof(CGPlayer::s_mirrorFields) / sizeof(CGPlayer::s_mirrorFields[0]);
-}
-
-bool CGPlayer::IsDrunk() {
-    return this->m_player->inebriation || this->m_player->playerFakeInebriation;
-}
-
-uint32_t CGPlayer::GetBuybackPrice(uint32_t slot) {
-    if (slot < 12) {
-        return this->m_player->m_playerFieldBuybackPrice1[slot];
-    }
-
-    return 0;
-}
-
-bool CGPlayer::HasPvpMedal(uint32_t medal) {
-    return (this->m_player->m_playerFieldPvpMedals & (1 << (medal - 1))) != 0;
-}
-
-bool CGPlayer::HasAuraVision(uint8_t vision) {
-    return (this->m_player->m_auraVision & (1 << (vision - 1))) != 0;
-}
-
-PlayerQuestLogEntry* CGPlayer::GetQuestLogEntry(uint32_t slot) {
-    if (slot > MAX_QUESTLOG_QUESTS) {
-        return nullptr;
-    }
-
-    return &this->m_player->playerQuestLog[slot];
+Player Player::Find(WOWGUID guid) {
+    return Player::From(ClntObjMgrObjectPtr(guid, TYPE_PLAYER, __FILE__, __LINE__));
 }

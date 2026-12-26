@@ -3,7 +3,10 @@
 #include "game/network/client-services/ClientServices.h"
 #include "engine/base/CDataStore.h"
 #include "game/entities/manager/ObjectMgrClient.h"
-#include "game/entities/players/Player_C.h"
+#include "game/entities/objects/WGUID.h"
+#include "game/entities/players/Player.h"
+#include "game/entities/players/PlayerStance.h"
+#include "game/entities/players/PlayerState.h"
 #include "engine/console/IConsole.h"
 #include "game/network/connection/WDataStore.h"
 #include "engine/storm/storm.h"
@@ -131,23 +134,23 @@ static bool IsDanceMoveAvailable(const DanceMovesRec* move, uint8_t race) {
 int32_t Packet_SMSG_STOP_DANCE(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg) {
     WOWGUID guid;
     msg->Get(guid.m_guid);
-    CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(guid, TYPE_PLAYER, __FILE__, __LINE__));
+    Player player = Player::Find(guid);
 
     if (player) {
-        player->StopDance();
+        Players::StopDance(player);
     }
 
     return 1;
 }
 
 void CGDanceStudio::PlayDance(DanceCache* record, DANCE_REQUEST* request) {
-    CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(request->m_guid, TYPE_PLAYER, __FILE__, __LINE__));
+    Player player = Player::Find(request->m_guid);
 
     if (!player) {
         return;
     }
 
-    if (player->m_dance) {
+    if (player.State().m_dancing.m_dance) {
         ConsoleWrite("WARNING! Cannot start a new dance while one is in progress", ERROR_COLOR);
         return;
     }
@@ -175,7 +178,7 @@ void CGDanceStudio::PlayDance(DanceCache* record, DANCE_REQUEST* request) {
 
     dance->m_count = count;
     dance->m_start = request->m_start;
-    player->StartDance(dance);
+    Players::StartDance(player, dance);
 }
 
 static void DanceSequenceCallBack(int32_t id, const WOWGUID& guid, void* param, bool success) {
@@ -282,13 +285,13 @@ void CGDanceStudio::LoadDance(int32_t danceId) {
 }
 
 void PlayDance(const char* name) {
-    CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
+    Player player = ClntObjMgrGetActivePlayerObj();
 
     if (!player) {
         return;
     }
 
-    if (player->m_dance) {
+    if (player.State().m_dancing.m_dance) {
         ConsoleWrite("WARNING! Cannot start a new dance while one is in progress", ERROR_COLOR);
         return;
     }

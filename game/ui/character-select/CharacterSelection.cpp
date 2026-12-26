@@ -35,7 +35,10 @@
 #include "game/ui/character-select/ComponentData.h"
 #include "game/ui/login/RealmList.h"
 #include "game/app/LoadingScreen.h"
-#include "game/entities/players/Player_C.h"
+#include "game/entities/appearance/Types.h"
+#include "game/entities/objects/WGUID.h"
+#include "game/entities/players/PlayerLook.h"
+#include "game/entities/players/Players.h"
 #include "game/ui/framework/AddOns.h"
 #include "game/world/lighting/DayNight__DNInfo.h"
 #include "game/world/lighting/LightFromData.h"
@@ -104,7 +107,7 @@ void CCharacterSelection::Shutdown() {
         CCharacterComponent::RemoveVisuals(model);
         model->AttachToSceneRecursive(World::s_m2Scene);
         CCharacterComponent::m_activePlayerComponent = CCharacterSelection::s_characterList[i].m_component;
-        CGPlayer_C::s_displayId = GetDisplayIdFromRaceAndGender(CCharacterSelection::s_characterList[i].m_characterInfo.raceID, CCharacterSelection::s_characterList[i].m_characterInfo.sexID);
+        Players::s_displayId = GetDisplayIdFromRaceAndGender(CCharacterSelection::s_characterList[i].m_characterInfo.raceID, CCharacterSelection::s_characterList[i].m_characterInfo.sexID);
         CCharacterSelection::s_characterList[i].m_component = nullptr;
     }
 

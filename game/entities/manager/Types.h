@@ -5,7 +5,7 @@
 #include "game/entities/objects/WGUID.h"
 
 class CGObject_C;
-class CGPlayer_C;
+class Player;
 class Unit;
 class ObjectMgr;
 

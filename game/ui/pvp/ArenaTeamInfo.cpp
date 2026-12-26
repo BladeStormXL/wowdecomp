@@ -4,7 +4,7 @@
 #include "game/ui/framework/Types.h"
 #include "game/network/client-services/ClientServices.h"
 #include "game/network/Types.h"
-#include "game/entities/players/Player_C.h"
+#include "game/entities/objects/WGUID.h"
 #include "game/entities/players/Player.h"
 #include "game/entities/manager/ObjectMgrClient.h"
 #include "game/data/cache/DBCacheInstances.h"
@@ -302,14 +302,14 @@ void CGArenaTeamInfo::InitializeGame() {
 }
 
 bool CGArenaTeamInfo::CheckPersonalAndTeamRating(uint32_t rating, int32_t bracket) {
-    CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
+    Player player = ClntObjMgrGetActivePlayerObj();
 
     if (!player) {
         return false;
     }
 
     for (uint32_t i = 0; i < MAX_ARENA_TEAMS; i++) {
-        uint32_t* info = &player->m_player->m_playerFieldArenaTeamInfo11[i * NUM_ARENA_TEAM_INFO_FIELDS];
+        uint32_t* info = &player.PlayerData().m_playerFieldArenaTeamInfo11[i * NUM_ARENA_TEAM_INFO_FIELDS];
 
         if (!info) {
             continue;
@@ -405,13 +405,13 @@ int32_t CGArenaTeamInfo::GetSelectedMemberIndex(uint32_t team) {
 }
 
 void CGArenaTeamInfo::QueryRoster(uint32_t index) {
-    CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
+    Player player = ClntObjMgrGetActivePlayerObj();
 
     if (!player || index >= MAX_ARENA_TEAMS) {
         return;
     }
 
-    uint32_t* info = &player->m_player->m_playerFieldArenaTeamInfo11[index * NUM_ARENA_TEAM_INFO_FIELDS];
+    uint32_t* info = &player.PlayerData().m_playerFieldArenaTeamInfo11[index * NUM_ARENA_TEAM_INFO_FIELDS];
 
     if (!info || !*info) {
         return;
@@ -432,14 +432,14 @@ void CGArenaTeamInfo::QueryRoster(uint32_t index) {
 }
 
 void CGArenaTeamInfo::UpdateTeams(int32_t signal) {
-    CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
+    Player player = ClntObjMgrGetActivePlayerObj();
 
     if (!player) {
         return;
     }
 
     for (uint32_t i = 0; i < MAX_ARENA_TEAMS; i++) {
-        uint32_t* info = i < MAX_ARENA_TEAMS ? &player->m_player->m_playerFieldArenaTeamInfo11[i * NUM_ARENA_TEAM_INFO_FIELDS] : nullptr;
+        uint32_t* info = i < MAX_ARENA_TEAMS ? &player.PlayerData().m_playerFieldArenaTeamInfo11[i * NUM_ARENA_TEAM_INFO_FIELDS] : nullptr;
 
         if (!info) {
             continue;
@@ -541,8 +541,8 @@ static int32_t Script_GetArenaTeam(lua_State* L) {
 
     lua_checkstack(L, 22);
     uint32_t index = static_cast<uint32_t>(static_cast<int64_t>(lua_tonumber(L, 1)) - 1);
-    CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
-    uint32_t* info = player && index < MAX_ARENA_TEAMS ? &player->m_player->m_playerFieldArenaTeamInfo11[index * NUM_ARENA_TEAM_INFO_FIELDS] : nullptr;
+    Player player = ClntObjMgrGetActivePlayerObj();
+    uint32_t* info = player && index < MAX_ARENA_TEAMS ? &player.PlayerData().m_playerFieldArenaTeamInfo11[index * NUM_ARENA_TEAM_INFO_FIELDS] : nullptr;
     ArenaTeam* team = index < MAX_ARENA_TEAMS ? &CGArenaTeamInfo::m_arenaTeams[index] : nullptr;
     ArenaTeamCache* cache = nullptr;
 

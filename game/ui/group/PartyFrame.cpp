@@ -10,7 +10,10 @@
 #include "game/data/records/LfgDungeonsRec.h"
 #include "game/ui/group/LFGInfo.h"
 #include "engine/ui/script/FrameScript.h"
-#include "game/entities/players/Player_C.h"
+#include "game/entities/objects/WGUID.h"
+#include "game/entities/players/Player.h"
+#include "game/entities/players/PlayerGroup.h"
+#include "game/entities/players/PlayerLoot.h"
 #include "game/network/client-services/ClientServices.h"
 #include "engine/console/ConsoleCommand.h"
 #include "game/entities/units/Unit.h"
@@ -432,10 +435,10 @@ BOOL CGPartyInfo::IsMemberPet(const WOWGUID& guid, int32_t* index) {
         return 0;
     }
 
-    CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
+    Player player = ClntObjMgrGetActivePlayerObj();
 
     if (player) {
-        const WOWGUID& pet = player->Fields().unitFieldCharm ? player->Fields().unitFieldCharm : player->Fields().unitFieldSummon;
+        const WOWGUID& pet = player.Fields().unitFieldCharm ? player.Fields().unitFieldCharm : player.Fields().unitFieldSummon;
 
         if (pet == guid) {
             if (index) {
@@ -451,11 +454,11 @@ BOOL CGPartyInfo::IsMemberPet(const WOWGUID& guid, int32_t* index) {
             continue;
         }
 
-        CGPlayer_C* member = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(CGPartyInfo::m_members[i], TYPE_PLAYER, __FILE__, __LINE__));
+        Player member = Player::Find(CGPartyInfo::m_members[i]);
         bool match;
 
         if (member) {
-            const WOWGUID& pet = member->Fields().unitFieldCharm ? member->Fields().unitFieldCharm : member->Fields().unitFieldSummon;
+            const WOWGUID& pet = member.Fields().unitFieldCharm ? member.Fields().unitFieldCharm : member.Fields().unitFieldSummon;
             match = pet == guid;
         } else {
             match = (CGPartyInfo::m_remoteStats[i].m_flags & CGPartyMemberState::MEMBER_FLAG_CONNECTED) && CGPartyInfo::m_remoteStats[i].m_pet.m_guid == guid;
@@ -537,10 +540,10 @@ BOOL CGPartyInfo::IsPlayerOrPetInParty(const WOWGUID& guid) {
             return 1;
         }
 
-        CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(i < CGPartyInfo::MAX_PARTY_MEMBERS ? CGPartyInfo::m_members[i] : WOWGUID(), TYPE_PLAYER, __FILE__, __LINE__));
+        Player player = Player::Find(i < CGPartyInfo::MAX_PARTY_MEMBERS ? CGPartyInfo::m_members[i] : WOWGUID());
 
         if (player) {
-            CGUnitData* unit = &player->Fields();
+            CGUnitData* unit = &player.Fields();
             const WOWGUID& pet = unit->unitFieldCharm ? unit->unitFieldCharm : unit->unitFieldSummon;
 
             if (pet == guid) {
@@ -807,7 +810,7 @@ void CGPartyInfo::ClearRecruitAFriend(WOWGUID guid) {
     }
 }
 
-void CGPartyInfo::EnableMember(CGPlayer_C* player, BOOL enable) {
+void CGPartyInfo::EnableMember(Player player, BOOL enable) {
     WOWGUID guid = player->m_obj->m_guid;
     uint32_t index;
 
@@ -826,7 +829,7 @@ void CGPartyInfo::EnableMember(CGPlayer_C* player, BOOL enable) {
         return;
     }
 
-    player->FillPartyMemberState(&CGPartyInfo::m_remoteStats[index]);
+    Players::FillPartyMemberState(player, &CGPartyInfo::m_remoteStats[index]);
 
     CDataStore msg;
     msg.Put(static_cast<uint32_t>(CMSG_REQUEST_PARTY_MEMBER_STATS));
@@ -932,7 +935,7 @@ int32_t CCommand_SetDifficulty(const char* command, const char* arguments) {
 
 void CGPartyInfo::LeaveWorld() {
     if (ClntObjMgrGetActivePlayerObj()) {
-        CGPlayer_C::DeclineGroup();
+        Players::DeclineGroup();
     }
 }
 
@@ -958,7 +961,7 @@ static int32_t Script_GetLootThreshold(lua_State* L) {
 
 static int32_t Script_LeaveParty(lua_State* L) {
     if (ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__)) {
-        CGPlayer_C::LeaveGroup();
+        Players::LeaveGroup();
     }
 
     return 0;
@@ -1050,7 +1053,7 @@ static int32_t Script_SetLootThreshold(lua_State* L) {
     }
 
     if (ClntObjMgrGetActivePlayerObj()) {
-        CGPlayer_C::SetLootMethod(CGPartyInfo::m_lootMethod, CGPartyInfo::m_lootMaster, threshold);
+        Players::SetLootMethod(CGPartyInfo::m_lootMethod, CGPartyInfo::m_lootMaster, threshold);
     }
 
     return 0;
@@ -1169,7 +1172,7 @@ static int32_t Script_SilenceMember(lua_State* L) {
         return 0;
     }
 
-    CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
+    Player player = ClntObjMgrGetActivePlayerObj();
 
     if (!player) {
         return 0;
@@ -1179,11 +1182,11 @@ static int32_t Script_SilenceMember(lua_State* L) {
         WOWGUID playerGuid = player->m_obj->m_guid;
 
         if (CGRaidInfo::IsPlayerRaidOfficer(playerGuid)) {
-            CGPlayer_C::SilencePlayer(guid, CGRaidInfo::IsPVPRaid());
+            Players::SilencePlayer(guid, CGRaidInfo::IsPVPRaid());
             return 0;
         }
     } else if (CGPartyInfo::m_leader == player->m_obj->m_guid) {
-        CGPlayer_C::SilencePlayer(guid, CGRaidInfo::IsPVPRaid());
+        Players::SilencePlayer(guid, CGRaidInfo::IsPVPRaid());
     }
 
     return 0;
@@ -1202,7 +1205,7 @@ static int32_t Script_UnSilenceMember(lua_State* L) {
         return 0;
     }
 
-    CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
+    Player player = ClntObjMgrGetActivePlayerObj();
 
     if (!player) {
         return 0;
@@ -1212,11 +1215,11 @@ static int32_t Script_UnSilenceMember(lua_State* L) {
         WOWGUID playerGuid = player->m_obj->m_guid;
 
         if (CGRaidInfo::IsPlayerRaidOfficer(playerGuid)) {
-            CGPlayer_C::UnSilencePlayer(guid, CGRaidInfo::IsPVPRaid());
+            Players::UnSilencePlayer(guid, CGRaidInfo::IsPVPRaid());
             return 0;
         }
     } else if (CGPartyInfo::m_leader == player->m_obj->m_guid) {
-        CGPlayer_C::UnSilencePlayer(guid, CGRaidInfo::IsPVPRaid());
+        Players::UnSilencePlayer(guid, CGRaidInfo::IsPVPRaid());
     }
 
     return 0;
@@ -1281,7 +1284,7 @@ static int32_t Script_SetLootMethod(lua_State* L) {
     }
 
     if (ClntObjMgrGetActivePlayerObj()) {
-        CGPlayer_C::SetLootMethod(lootMethod, master, CGPartyInfo::m_lootThreshold);
+        Players::SetLootMethod(lootMethod, master, CGPartyInfo::m_lootThreshold);
     }
 
     return 0;
@@ -1353,11 +1356,11 @@ static int32_t SetOrClearAssignment(lua_State* L, bool set) {
         CGPartyInfo::m_lastAssignmentTime = OsGetAsyncTimeMs();
 
         if (set) {
-            CGPlayer_C::SetPartyAssignment(assignment, guid);
+            Players::SetPartyAssignment(assignment, guid);
             return 0;
         }
 
-        CGPlayer_C::ClearPartyAssignment(assignment, guid);
+        Players::ClearPartyAssignment(assignment, guid);
     }
 
     return 0;
