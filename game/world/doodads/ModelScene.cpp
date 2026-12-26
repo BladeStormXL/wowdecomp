@@ -6,6 +6,7 @@
 #include "engine/math/C44Matrix.h"
 #include "engine/models/M2Model.h"
 #include "engine/models/ModelFilePrograms.h"
+#include "game/entities/game-objects/GameObjects.h"
 #include "game/world/World.h"
 #include "game/world/WorldParam.h"
 #include "game/world/buildings/BuildingDraw.h"
@@ -13,6 +14,7 @@
 #include "game/world/lighting/PlayerLamp.h"
 #include "game/world/lighting/ViewFrame.h"
 #include "game/world/map/CMap.h"
+#include "game/world/map/MapEntity.h"
 #include "game/world/map/MapLoad.h"
 #include "game/world/visibility/ScreenPassDraw.h"
 
@@ -85,7 +87,21 @@ ModelFilePrograms::DecalUse FindDecalUse() {
     return ScreenPassDraw::ExpectsDepth() ? ModelFilePrograms::DecalUse::Drawn : ModelFilePrograms::DecalUse::Kept;
 }
 
-/// The models of the map and of its buildings are a part of the place. Those of the server, the characters and what they hold stand on it.
+/// What the server puts in a place and leaves there, as a bridge or a crate: no ship, no lift, and nothing that rides on one. A door that turns
+/// on its hinges stands still.
+bool StandsStill(WOWGUID guid) {
+    const GameObject object = GameObject::Find(guid);
+
+    if (!object) {
+        return false;
+    }
+
+    const int8_t type = object.Fields().m_typeID;
+    return type != TYPE_TRANSPORT && type != TYPE_MO_TRANSPORT && !object.Object()->IsTransport() && !object.Object()->GetTransportGUID();
+}
+
+/// The models of the map and of its buildings are a part of the place, and so are the objects that stand still in it: a sheet laid under or over
+/// them lies on them. Characters, what they hold, effects, and what moves pass over it.
 bool TakesDecals(const CM2Model& model) {
     const CM2Model* root = &model;
 
@@ -97,7 +113,14 @@ bool TakesDecals(const CM2Model& model) {
         return false;
     }
 
-    return (static_cast<const CMapStaticEntity*>(root->m_lightingArg)->GetType() & CMapBaseObj::Type_DoodadDef) != 0;
+    const CMapStaticEntity* const place = static_cast<const CMapStaticEntity*>(root->m_lightingArg);
+
+    if (place->GetType() & CMapBaseObj::Type_DoodadDef) {
+        return true;
+    }
+
+    const uint64_t guid = place->GetType() & CMapBaseObj::Type_Entity ? static_cast<const CMapEntity*>(place)->funcParam64 : 0;
+    return guid && StandsStill(WOWGUID{ guid });
 }
 
 } // namespace
