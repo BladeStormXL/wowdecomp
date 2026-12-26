@@ -278,6 +278,8 @@ class CMapObjGroup {
     std::vector<std::unique_ptr<CMapObjGroup>> levels;
     /// Of a lower level: the group it belongs to. Else null.
     const CMapObjGroup* whole = nullptr;
+    /// Of a lower level: all its textures were there once, and it can be drawn. It holds them from then on.
+    bool hasTextures = false;
 
     CMapObjGroup();
     ~CMapObjGroup();

@@ -198,8 +198,12 @@ class CMapObj : public CMapObjIndex, public TSHashObject<CMapObj, HASHKEY_NONE> 
     void RenderGroupCollidable(CMapObjGroup* group, uint32_t index);
     void Init();
     void ReadGroup(uint32_t index);
-    /// Has the file of a group read into it. The file is closed with the read.
-    void StartRead(CMapObjGroup& group, SFileImpl* file);
+    /**
+     * Has the file of a group read into it. The file is closed with the read.
+     *
+     * @param level  of detail; for a lower one, group.whole is the group it belongs to
+     */
+    void StartRead(CMapObjGroup& group, SFileImpl* file, uint8_t level);
     /**
      * Chooses the level of detail of a group that is loaded, 0 for the whole one, and has it read when it is first wanted. On the main
      * thread.
@@ -208,7 +212,7 @@ class CMapObj : public CMapObjIndex, public TSHashObject<CMapObj, HASHKEY_NONE> 
      * @return       a level that can be drawn: `wanted`, or a finer one
      */
     uint32_t AskGroupLevel(uint32_t index, uint32_t wanted, uint32_t shown);
-    /// What is drawn of a group that is loaded: its level, or the group itself when that one is not there.
+    /// What is drawn of a group that is loaded: its level, or the group itself when that one is not there with all its textures.
     CMapObjGroup* GetGroupLevel(CMapObjGroup* group, uint32_t level) const;
     /// Those of a group that was read, for a newer building.
     void AddLamps(const BuildingGroup& group);

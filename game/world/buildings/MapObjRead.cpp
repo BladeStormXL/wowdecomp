@@ -720,17 +720,23 @@ void CMapObj::ReadGroup(uint32_t index) {
     }
 
     group->parent = this;
-    this->StartRead(*group, file);
+    this->StartRead(*group, file, 0);
     CMapObj::s_loadedGroups.LinkToTail(group);
 }
 
-void CMapObj::StartRead(CMapObjGroup& group, SFileImpl* file) {
+void CMapObj::StartRead(CMapObjGroup& group, SFileImpl* file, uint8_t level) {
     group.load = new BuildingGroupLoad();
     group.load->size = SFileGetFileSize(file, nullptr);
     group.load->file = std::make_unique_for_overwrite<std::byte[]>(group.load->size);
     group.load->facts = BuildingRootFacts(*this->root);
     group.load->rootLights.assign(this->root->newLights.begin(), this->root->newLights.end());
+    group.load->level = level;
 
+    if (group.whole) {
+        group.load->wholeLights.assign(group.whole->data->newLights.begin(), group.whole->data->newLights.end());
+    }
+
+    // From here on another thread may read the file: the load is whole.
     CAsyncObject* asyncObject = AsyncFileReadAllocObject();
     STORM_ASSERT(asyncObject);
     asyncObject->file = file;
@@ -744,11 +750,13 @@ void CMapObj::StartRead(CMapObjGroup& group, SFileImpl* file) {
     AsyncFileReadObject(asyncObject, 0);
 }
 
-/// Whether the first texture of each of its batches is there: a level has textures of its own, and is not shown without them.
+/// Whether all the textures its batches are drawn with are there: a level has textures of its own, and is not shown without them.
 static bool HasTextures(const BuildingRoot& root, const CMapObjGroup& group) {
     return std::ranges::all_of(group.data->batches, [&root](const BuildingBatch& batch) {
-        const HTEXTURE texture = root.materials[batch.material].textures[BuildingMaterial::MAPID_DIFFUSE];
-        return !texture || TextureGetGxTex(texture, 0, nullptr);
+        const BuildingMaterial& material = root.materials[batch.material];
+        return std::all_of(std::begin(material.textures) + material.FirstTexture(), std::end(material.textures), [](HTEXTURE texture) {
+            return !texture || TextureGetGxTex(texture, 0, nullptr);
+        });
     });
 }
 
@@ -780,21 +788,22 @@ uint32_t CMapObj::AskGroupLevel(uint32_t index, uint32_t wanted, uint32_t shown)
             level->parent = this;
 
             if (SFileOpenFile(fileName, &file)) {
-                this->StartRead(*level, file);
-                level->load->level = static_cast<uint8_t>(number);
-                level->load->wholeLights.assign(group->data->newLights.begin(), group->data->newLights.end());
+                this->StartRead(*level, file, static_cast<uint8_t>(number));
             } else {
                 level->AttachLevel(nullptr);
             }
         }
 
-        if (level->asyncObject || (number != shown && level->VertexCount() && !HasTextures(*this->root, *level))) {
-            return this->GetGroupLevel(group, shown) != group ? shown : 0;
+        if (!level->asyncObject && !level->VertexCount()) {
+            continue;
         }
 
-        if (level->VertexCount()) {
-            return number;
+        if (!level->asyncObject && !level->hasTextures) {
+            level->hasTextures = HasTextures(*this->root, *level);
         }
+
+        // The level it is shown at may be gone too: a group that was freed and read again has none.
+        return level->hasTextures ? number : this->GetGroupLevel(group, shown) != group ? shown : 0;
     }
 
     return 0;
@@ -806,5 +815,5 @@ CMapObjGroup* CMapObj::GetGroupLevel(CMapObjGroup* group, uint32_t level) const 
     }
 
     CMapObjGroup* const lower = group->levels[level - 1].get();
-    return lower && lower->IsLoaded() && lower->VertexCount() ? lower : group;
+    return lower && lower->hasTextures ? lower : group;
 }
