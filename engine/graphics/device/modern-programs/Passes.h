@@ -252,12 +252,13 @@ uint32_t ScaledSize(uint32_t screen, PictureScale scale);
 // The programs come from the choices of the three kinds, asked with their prepass:
 //
 //     ground                        GroundKind::prepass (Ground.h); the vertices at other locations than for the colours
+//     ground seen from far          FarGroundKind::prepass (FarGround.h)
 //     buildings, opaque, cut out    BuildingKind::prepass (Building.h)
 //     models, opaque, cut out       ModelKind::prepass (Model.h), still or with bones as for their colours
 //
 // They read nothing but what the colours of the same batch read: the two records of its colour draw serve as they are,
 // vertex and pixel, with the same blocks. A cut out batch takes the pixel container of its colours, chosen with the same
-// quality: only its kind with prepass set names the right one.
+// quality: only its kind with prepass set names the right one. The ground seen from far has a pixel record for each pass.
 //
 // Targets: the depth buffer, cleared to its far end and written; Picture::LinearDepth at 0 and Picture::Normals at 1, both
 // cleared to their neutral value; no blending. Faces are culled as for the colours. Nothing reads green, blue and alpha of

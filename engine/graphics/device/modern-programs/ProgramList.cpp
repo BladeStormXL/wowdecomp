@@ -11,6 +11,7 @@
 #include "engine/graphics/device/modern-programs/Building.h"
 #include "engine/graphics/device/modern-programs/Decal.h"
 #include "engine/graphics/device/modern-programs/EdgeSmoothing.h"
+#include "engine/graphics/device/modern-programs/FarGround.h"
 #include "engine/graphics/device/modern-programs/Grass.h"
 #include "engine/graphics/device/modern-programs/Ground.h"
 #include "engine/graphics/device/modern-programs/Model.h"
@@ -194,7 +195,7 @@ constexpr size_t FieldCount() {
     }
 }
 
-static_assert(FieldCount<GroundKind>() == 6);
+static_assert(FieldCount<GroundKind>() == 6 && FieldCount<FarGroundKind>() == 2);
 static_assert(FieldCount<BuildingKind>() == 7 && FieldCount<BuildingQuality>() == 9);
 static_assert(FieldCount<ModelKind>() == 12 && FieldCount<ModelQuality>() == 10);
 static_assert(FieldCount<DecalKind>() == 6);
@@ -349,6 +350,13 @@ void WalkGround(Gathering& to) {
                 }
             }
         }
+    }
+}
+
+void WalkFarGround(Gathering& to) {
+    for (const bool shadowMask : { true, false }) {
+        to.Add(ChooseFarGroundPrograms({ shadowMask, false }), Bones::None);
+        to.AddPrepass(ChooseFarGroundPrograms({ shadowMask, true }), Bones::None);
     }
 }
 
@@ -790,6 +798,7 @@ class Lists {
     public:
     Lists() {
         WalkGround(this->m_gathering);
+        WalkFarGround(this->m_gathering);
         WalkBuildings(this->m_gathering);
         WalkModels(this->m_gathering);
         WalkDecals(this->m_gathering);

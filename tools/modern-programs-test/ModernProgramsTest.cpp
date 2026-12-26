@@ -544,6 +544,12 @@ int main(int argc, char** argv) {
     }
 
     {
+        const uint32_t failed = RunFarGroundChecks();
+        printf("checks on the far ground: %u wrong\n", failed);
+        wrong += failed;
+    }
+
+    {
         const uint32_t failed = RunBuildingChecks();
         printf("checks on the buildings: %u wrong\n", failed);
         wrong += failed;
@@ -613,6 +619,9 @@ int main(int argc, char** argv) {
             const uint32_t failedGround = RunGroundFolderChecks(arguments.folder, Validator(arguments.validatorDll));
             printf("checks on the ground's programs of the folder: %u wrong\n", failedGround);
             wrong += failedGround;
+            const uint32_t failedFar = RunFarGroundFolderChecks(arguments.folder, Validator(arguments.validatorDll));
+            printf("checks on the far ground's programs of the folder: %u wrong\n", failedFar);
+            wrong += failedFar;
             const uint32_t failedBuildings = RunBuildingFolderChecks(arguments.folder, Validator(arguments.validatorDll));
             printf("checks on the buildings' programs of the folder: %u wrong\n", failedBuildings);
             wrong += failedBuildings;

@@ -104,6 +104,22 @@ uint32_t RunGroundChecks();
 uint32_t RunGroundFolderChecks(const std::filesystem::path& folder, const Validator& validator);
 
 /**
+ * The checks of the ground seen from far: the choice of programs, the sizes and the places of what the blocks hold, where a
+ * vertex falls beside the near ground, the axes of the light, and the records of both passes.
+ *
+ * @return the number of failed checks, each printed
+ */
+uint32_t RunFarGroundChecks();
+
+/**
+ * With a player's files: the programs of the far ground are in the folder, translate, are valid, and read exactly what their
+ * records name.
+ *
+ * @return the number of failed checks, each printed
+ */
+uint32_t RunFarGroundFolderChecks(const std::filesystem::path& folder, const Validator& validator);
+
+/**
  * The checks of the buildings: the choice of programs for every shader, blend, quality and way, the sizes and the places of
  * what the blocks hold, what stands for a picture that is missing or switched off, and fills from several threads.
  *

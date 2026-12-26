@@ -12,6 +12,7 @@ add_executable(ModernProgramsTest EXCLUDE_FROM_ALL
     Damaged.cpp
     Decal.cpp
     EdgeSmoothing.cpp
+    FarGround.cpp
     Grass.cpp
     Ground.cpp
     Made.cpp
