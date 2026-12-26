@@ -354,7 +354,7 @@ void ScreenFogPass::TellLevel() {
 
 ScreenFogMemory ScreenFogPass::Memory() const {
     const VideoMemoryUse use = this->m_context->VideoMemoryInUse();
-    ScreenFogMemory memory = { use.used, use.budget };
+    ScreenFogMemory memory = { use.used, use.budget, 0, this->m_frames->IsShort() };
 
     for (uint32_t i = 0; i < this->m_pictures; i++) {
         memory.held += this->m_descriptions[i].bytes;
@@ -392,7 +392,7 @@ void ScreenFogPass::ChooseLevel(const TargetFormats& targets) {
         return;
     }
 
-    const uint32_t fitting = this->m_level.Fitting(this->Memory());
+    const uint32_t fitting = this->m_level.Higher(this->Memory());
 
     if (fitting > level) {
         this->Plan(this->m_level.SettingsAt(fitting), this->m_view.sunMaps);

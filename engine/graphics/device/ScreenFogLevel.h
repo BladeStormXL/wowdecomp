@@ -19,11 +19,14 @@ struct ScreenFogMemory {
     uint64_t budget = 0;
     /// What the pictures of now take of `used`: they go before others come.
     uint64_t held = 0;
+    /// The client gives memory back until a good part of the budget is free again.
+    bool isShort = false;
 };
 
 /**
  * Chooses the level the lit fog is drawn at: the one that is asked for, or the highest below it whose pictures have room. With less than
  * what is asked for it looks again after a while, each time after a longer one, and never goes down by itself once the pictures are there.
+ * It does not go up into the memory others are giving back.
  */
 class ScreenFogLevel {
     public:
@@ -44,7 +47,9 @@ class ScreenFogLevel {
     uint32_t Level() const { return this->m_level; }
     bool IsLess() const { return this->m_level < this->m_wished.graphicsComputeEffects; }
     /// The highest level up to the one that is wished for whose pictures have room, 0 for none.
-    uint32_t Fitting(const ScreenFogMemory& memory) const;
+    uint32_t Fitting(const ScreenFogMemory& memory) const { return this->HighestWithin(memory, 90); }
+    /// The same for who goes up: the level of now while the memory is short, or where a higher one would leave less free than ends a shortage.
+    uint32_t Higher(const ScreenFogMemory& memory) const;
     /// Whether to look for a higher level again.
     bool IsTime(Time now) const { return this->IsLess() && now >= this->m_next; }
     /// Takes a level. Below the one that is wished for the wait starts, longer than the one before.
@@ -53,6 +58,9 @@ class ScreenFogLevel {
     void Refuse(Time now);
 
     private:
+    /// With the pictures of the level no more than this part of the budget is in use.
+    uint32_t HighestWithin(const ScreenFogMemory& memory, uint32_t percent) const;
+
     ModernPrograms::FogSettings m_wished;
     uint32_t m_width = 0;
     uint32_t m_height = 0;

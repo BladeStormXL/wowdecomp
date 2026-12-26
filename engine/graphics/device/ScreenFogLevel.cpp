@@ -55,16 +55,19 @@ void ScreenFogLevel::Forget() {
     this->m_wait = {};
 }
 
-uint32_t ScreenFogLevel::Fitting(const ScreenFogMemory& memory) const {
+uint32_t ScreenFogLevel::HighestWithin(const ScreenFogMemory& memory, uint32_t percent) const {
     const uint64_t others = memory.used - std::min(memory.used, memory.held);
     uint32_t level = this->m_most;
 
-    // As much is left as the client wants free before it calls the memory short.
-    while (level > 0 && memory.budget && others + Modern::FogPictureBytes(this->SettingsAt(level), this->m_width, this->m_height) > memory.budget / 10 * 9) {
+    while (level > 0 && memory.budget && others + Modern::FogPictureBytes(this->SettingsAt(level), this->m_width, this->m_height) > memory.budget / 100 * percent) {
         level--;
     }
 
     return level;
+}
+
+uint32_t ScreenFogLevel::Higher(const ScreenFogMemory& memory) const {
+    return memory.isShort ? this->m_level : std::max(this->m_level, this->HighestWithin(memory, 80));
 }
 
 void ScreenFogLevel::Take(uint32_t level, Time now) {
