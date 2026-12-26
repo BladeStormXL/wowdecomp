@@ -5,6 +5,7 @@
 #include "engine/math/C3Vector.h"
 #include "game/entities/objects/WGUID.h"
 
+class CM2Model;
 struct SpellVisualEventRow;
 struct SpellVisualKitModelAttachRow;
 struct SpellVisualMissileRow;
@@ -21,7 +22,7 @@ struct RunningNewerVisuals {
     struct Later {
         uint32_t due = 0; ///< on the clock of the frames, in milliseconds
         bool end = false;
-        const SpellVisualRow* visual = nullptr;
+        const SpellVisualRow* visual = nullptr; ///< null: the kit of an emote, on the unit itself
         const SpellVisualEventRow* event = nullptr;
         const SpellVisualKitModelAttachRow* attach = nullptr; ///< this model alone, null: the whole kit
         uint32_t spellId = 0;
@@ -63,11 +64,27 @@ struct RunningNewerVisuals {
         WOWGUID target{};
     };
 
+    /// What the emotes of this unit show: a kit for the emote it holds, one for the emote it plays once.
+    struct Emotes {
+        uint32_t held = 0; ///< a SpellVisualKit row, 0: none
+        uint32_t once = 0;
+        uint32_t onceAnim = 0;           ///< the animation it is shown with, and ends with
+        uint32_t onceUntil = 0;          ///< on the clock of the frames: it ends then at the latest
+        uint32_t next = 0;               ///< the kit of an emote whose animation is asked for and does not play yet
+        uint32_t nextAnim = 0;
+        uint32_t nextUntil = 0;          ///< not playing by then, the animation was not let through
+        const CM2Model* model = nullptr; ///< the model of the unit they were started on
+
+        bool Nothing() const { return !this->held && !this->once && !this->next; }
+        bool Shows(uint32_t kitId) const { return kitId && (this->held == kitId || this->once == kitId); }
+    };
+
     std::vector<Later> later;
     std::vector<Flight> flights;
     std::vector<Channel> channels;
+    Emotes emotes;
 
     bool HoldsNone() const {
-        return this->later.empty() && this->flights.empty() && this->channels.empty();
+        return this->later.empty() && this->flights.empty() && this->channels.empty() && this->emotes.Nothing();
     }
 };

@@ -68,4 +68,8 @@ namespace Units {
     uint32_t ChooseAnimation(Unit unit, uint32_t selectionMask, uint32_t* playbackFlags, BOOL* usedDefault);
     void PlayBaseAnimation(Unit unit, uint32_t animId, int32_t playbackFlags);
     void CacheEmoteRecords();
+    /** Shows what the emote played now names with it, for as long as it plays. Once its animation is started. */
+    void ShowEmoteKitOnce(Unit unit, const EmoteRow& emote);
+    /** Once a frame: starts and takes off what the emotes of the unit show. */
+    void UpdateEmoteKit(Unit unit);
 }

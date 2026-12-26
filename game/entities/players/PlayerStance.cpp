@@ -181,6 +181,7 @@ void Players::SendTextEmote(Player player, const EmotesTextRec* emote, WOWGUID t
         Players::ChangeStandState(player, static_cast<UNITSTANDSTATE>(rec->specProcParam));
     } else if (Emotes::AnimationOf(*rec) && Units::CanPlayEmoteAnim(player)) {
         Units::PlayBaseAnimation(player, Emotes::AnimationOf(*rec), ANIM_PLAY_FLAGS::PLAY_NONE);
+        Units::ShowEmoteKitOnce(player, *rec);
     }
 
     CDataStore msg;

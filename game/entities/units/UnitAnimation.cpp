@@ -11,6 +11,7 @@
 #include "engine/platform/TimeManager.h"
 #include "engine/storm/storm.h"
 #include "game/data/db2/Animations.h"
+#include "game/data/db2/ClientTables.h"
 #include "game/data/dbc/DBClient.h"
 #include "game/data/records/EmotesRec.h"
 #include "game/data/records/SpellRec.h"
@@ -110,6 +111,7 @@ void Units::ProcessEmoteQueue(Unit unit) {
     const EmoteRow* emote = Emotes::Find(unit.State().m_animation.m_emoteQueue[index].emoteID);
     const int32_t anim = Emotes::AnimationOf(*emote);
     Units::PlayBaseAnimation(unit, anim, ANIM_PLAY_FLAGS::PLAY_NONE);
+    Units::ShowEmoteKitOnce(unit, *emote);
     unit.State().m_animation.m_emoteQueue[index].emoteID = 0;
 
     if (index < 3 && unit.State().m_animation.m_emoteQueue[index + 1].emoteID) {
@@ -1079,9 +1081,77 @@ BOOL Units::ChooseEmoteAnim(Unit unit, uint32_t selectionMask, uint32_t* anim) {
 
     if (selectionMask & ANIM_SELECTION_FLAGS::EMOTE) {
         *anim = Emotes::AnimationOf(*emote);
+        uint32_t ofKit;
+
+        // The kit may name the animation that goes with what it puts in the hands, for the models that have it.
+        if (emote->visualKitId && NewerVisuals::KitAnim(emote->visualKitId, &ofKit) && unit->m_worldModel && unit->m_worldModel->IsLoaded(0, 0) && unit->m_worldModel->HasSequence(ofKit)) {
+            *anim = ofKit;
+        }
     }
 
     return TRUE;
+}
+
+/// Whether the unit can show what an emote names: an emote is over for who dies or fights.
+static bool CanShowEmoteKit(Unit unit) {
+    return unit->m_worldModel && unit->m_worldModel->IsLoaded(0, 0) && !Units::IsDeadOrAttachmentDying(unit) && !Units::IsInCombat(unit)
+        && !(unit.Fields().unitFieldFlags & UNIT_FLAGS::UNIT_FLAG_IN_COMBAT);
+}
+
+void Units::ShowEmoteKitOnce(Unit unit, const EmoteRow& emote) {
+    if (!emote.visualKitId || g_spellVisualKitTable.Rows().empty() || !CanShowEmoteKit(unit)) {
+        return;
+    }
+
+    // A model may take the animation up a few frames later, and the unit may have refused it: UpdateEmoteKit sees it play.
+    constexpr uint32_t TAKEN_UP_MS = 500;
+    RunningNewerVisuals::Emotes shown = NewerVisuals::EmotesOf(unit);
+    shown.next = emote.visualKitId;
+    shown.nextAnim = Units::ResolveAnimForModel(unit, Emotes::AnimationOf(emote), nullptr);
+    shown.nextUntil = OsGetAsyncTimeMs() + TAKEN_UP_MS;
+    shown.model = unit->m_worldModel;
+    NewerVisuals::ShowEmotes(unit, shown);
+}
+
+void Units::UpdateEmoteKit(Unit unit) {
+    if (g_spellVisualKitTable.Rows().empty()) {
+        return;
+    }
+
+    RunningNewerVisuals::Emotes shown = NewerVisuals::EmotesOf(unit);
+    const uint32_t state = unit.Fields().unitNpcEmotestate;
+
+    if (!state && shown.Nothing()) {
+        return;
+    }
+
+    const bool can = CanShowEmoteKit(unit);
+    const EmoteRow* emote = can && state ? Emotes::Find(state) : nullptr;
+    shown.held = emote ? emote->visualKitId : 0;
+
+    const uint32_t playing = Units::GetCurrentTorsoAnimId(unit);
+    const uint32_t now = OsGetAsyncTimeMs();
+
+    if (!can || (shown.next && playing != shown.nextAnim && static_cast<int32_t>(now - shown.nextUntil) >= 0)) {
+        shown.next = 0;
+    }
+
+    if (shown.next && playing == shown.nextAnim) {
+        M2SequenceInfo info;
+        info.Clear();
+        unit->m_worldModel->GetSequenceInfo(playing, 0, info);
+        shown.once = shown.next;
+        shown.onceAnim = playing;
+        shown.onceUntil = now + info.m_duration;
+        shown.next = 0;
+    } else if (!can || (shown.once != shown.next && (playing != shown.onceAnim || static_cast<int32_t>(now - shown.onceUntil) >= 0))) {
+        // It is over with its animation. One that stands for an animation the model lacks may go on for ever: its own
+        // length ends it. The next emote with the same kit takes it over as it is.
+        shown.once = 0;
+    }
+
+    shown.model = unit->m_worldModel;
+    NewerVisuals::ShowEmotes(unit, shown);
 }
 
 int32_t Units::FindDefaultAnimForTier(Unit unit, int32_t tier, uint32_t* anim) {
@@ -1383,6 +1453,7 @@ void Units::PlayEmoteAnimation(Unit unit, uint32_t emote) {
     }
 
     Units::PlayBaseAnimation(unit, anim, ANIM_PLAY_FLAGS::PLAY_NONE);
+    Units::ShowEmoteKitOnce(unit, *rec);
 }
 
 void Units::RequestTalkEmote(Unit unit, TALKANIMATION talkAnim) {
