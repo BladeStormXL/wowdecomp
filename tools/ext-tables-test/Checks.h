@@ -20,6 +20,8 @@ void ProgressCases();
 void ShaderCases();
 /// The table "looks", while the tables serve. It leaves the rows of a few choices in the tables of the client.
 void LooksCases();
+/// The rows of the animations and of the emotes, and what the game asks of them. It leaves both tables empty.
+void EmoteCases();
 /// A character shows its first look: the function of set_shown is called when there is one.
 void ShowLook();
 /// The table "xml", while the tables serve: the archive of the test is open, and the script context in place. The

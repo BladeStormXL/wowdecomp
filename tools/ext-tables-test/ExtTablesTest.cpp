@@ -3182,6 +3182,7 @@ int wmain(int argc, wchar_t** argv) {
     ProgressCases();
     ShaderCases();
     XmlCases();
+    EmoteCases();
     LooksCases();
     CHECK(ProgressWindows() == 1);
 
