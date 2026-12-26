@@ -9,8 +9,8 @@
 // So it holds nothing they cannot give.
 //
 // The first call of any function here asks them once, about 5 ms on a fast processor, and other threads that call meanwhile
-// wait for it; the answer is kept and every later call only reads it. A client asks for the list once when it starts, so
-// that this time never falls in its first draw.
+// wait for it. The first call with a set of choices then makes its list; both are kept, and every later call only looks its
+// list up. A client asks for the list once when it starts, so that this time never falls in its first draw.
 
 #include <array>
 #include <cstdint>
@@ -18,6 +18,7 @@
 #include <string_view>
 #include <vector>
 #include "engine/graphics/device/modern-programs/Frame.h"
+#include "engine/graphics/device/modern-programs/Grass.h"
 #include "engine/graphics/device/modern-programs/Translate.h"
 
 namespace ModernPrograms {
@@ -30,6 +31,10 @@ struct ListChoices {
     RecordForm form = RecordForm::NumberedByDraw;
     /// The vertex programs that read bones read them apart (TranslateOptions::bonesApart).
     bool bonesApart = false;
+    /// Where the second step of the lamps of the grass finds the lamps in set 1, the cells being at the next binding: for a
+    /// caller whose set has something else at the usual two, 22 to have them where the colours read them (Scene.h). From
+    /// GRASS_LAMPS_BINDING to VERTEX_RECORDS_BINDING - 2: with another, Translate refuses that program.
+    uint32_t grassLampsBinding = GRASS_LAMPS_BINDING;
 
     bool operator==(const ListChoices&) const = default;
 };

@@ -523,7 +523,8 @@ constexpr size_t GRASS_LAMP_RECTANGLE_BYTES = GRASS_LAMP_RECTANGLE_VERTICES * GR
 constexpr uint32_t GRASS_LAMP_RECTANGLE_PLACE_LOCATION = 0;
 constexpr uint32_t GRASS_LAMP_RECTANGLE_SQUARE_LOCATION = 1;
 constexpr uint32_t GRASS_LAMP_RECTANGLE_TEXEL_LOCATION = 2;
-/// Where the second step reads the lists of the lamps, in set 1.
+/// Where the second step reads the lists of the lamps, in set 1, for a caller that does not choose another place
+/// (ListChoices::grassLampsBinding).
 constexpr uint32_t GRASS_LAMPS_BINDING = 3;
 constexpr uint32_t GRASS_LAMP_CELLS_BINDING = 4;
 
@@ -535,7 +536,7 @@ struct GrassLampDraw {
     /// The draw needs the depth buffer.
     bool depth = false;
     /// The pixel program reads the two lists of the lamps (Scene.h), and not where the colours read them: the lamps at
-    /// GRASS_LAMPS_BINDING and the cells at GRASS_LAMP_CELLS_BINDING of set 1.
+    /// GRASS_LAMPS_BINDING and the cells at GRASS_LAMP_CELLS_BINDING of set 1, or where ListChoices::grassLampsBinding has them.
     bool readsLampLists = false;
     /// How many texels it covers at most: what its cost follows. The second step reads up to LAMPS_IN_A_CELL lamps for
     /// each of them.

@@ -637,6 +637,34 @@ void CheckAgainst(const Names& names, const ListChoices& choices, bool print) {
     }
 }
 
+/// Lamps of the grass at another binding: one line of the list has other options, and a draw and a file are told the same.
+void CheckGrassLamps() {
+    const ListChoices choices = { RecordForm::NumberedByDraw, true, 22 };
+    const std::span<const ContainerUse> usual = ListContainers({ RecordForm::NumberedByDraw, true });
+    const std::span<const ContainerUse> moved = ListContainers(choices);
+    uint32_t different = 0;
+    Expect(moved.size() == usual.size() && ListContainers(choices).data() == moved.data() && moved.data() != usual.data(), "the lamps of the grass elsewhere: a list of its own, as long");
+
+    for (size_t i = 0; i < std::min(moved.size(), usual.size()); i++) {
+        if (moved[i] == usual[i]) {
+            continue;
+        }
+
+        different++;
+        ContainerUse back = moved[i];
+        back.options.buffersFirstBinding = BUFFERS_FIRST_BINDING;
+        Expect(back == usual[i] && moved[i].container == "TerrainLightMap" && moved[i].stage == Stage::Pixel && moved[i].options.buffersFirstBinding == 20
+            && moved[i].options.Key() != usual[i].options.Key(), "only the buffers of the second step of the lamps are elsewhere", Text(moved[i]));
+    }
+
+    Expect(different == 1, "the lamps of the grass elsewhere change one line");
+
+    TranslateOptions options;
+    std::array<TranslateOptions, MAX_OPTIONS_OF_A_CONTAINER> several;
+    Expect(OptionsOf(choices, { "TerrainLightMap", 0, Stage::Pixel }, options) && options.buffersFirstBinding == 20, "the draw of the lamps is told where its buffers are");
+    Expect(ListOptions(choices, "terrainlightmap", Stage::Pixel, several) == 1 && several[0] == options, "the file of the lamps is told where its buffers are");
+}
+
 void CheckStrangers() {
     const ListChoices choices = { RecordForm::NumberedByDraw, true };
     const std::span<const ContainerUse> uses = ListContainers(choices);
@@ -976,6 +1004,7 @@ uint32_t RunListChecks() {
         }
     }
 
+    CheckGrassLamps();
     CheckStrangers();
     g_linesBefore = ListContainers({ RecordForm::NumberedByDraw, true }).size();
     g_lettersBefore = LettersOf(ListContainers({ RecordForm::NumberedByDraw, true }));

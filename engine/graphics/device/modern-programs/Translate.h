@@ -6,6 +6,7 @@
 #include <span>
 #include <string>
 #include <vector>
+#include "engine/graphics/device/modern-programs/Layout.h"
 #include "engine/graphics/device/modern-programs/Program.h"
 #include "engine/graphics/device/modern-programs/SpirvRecords.h"
 
@@ -24,11 +25,17 @@ struct TranslateOptions {
     /// With bonesApart: the program is one that draws into the maps of the sun, whose block of the places starts otherwise
     /// (Layout.h). It reads the bones of this frame alone.
     bool sunCaster = false;
+    /// The buffer of register t is at this binding plus t in the set of the records (Layout.h), for a caller whose set has
+    /// something else at the usual places. From BUFFERS_FIRST_BINDING to VERTEX_RECORDS_BINDING - 1; every program is refused
+    /// with another, and a program that names a register which would then come to the records of the vertex stage or past them.
+    uint32_t buffersFirstBinding = BUFFERS_FIRST_BINDING;
 
     bool operator==(const TranslateOptions&) const = default;
 
     /// All the options in one number.
-    uint32_t Key() const { return static_cast<uint32_t>(this->form) | (this->bonesApart ? 0x100u : 0u) | (this->sunCaster ? 0x200u : 0u); }
+    uint32_t Key() const {
+        return static_cast<uint32_t>(this->form) | (this->bonesApart ? 0x100u : 0u) | (this->sunCaster ? 0x200u : 0u) | (this->buffersFirstBinding - BUFFERS_FIRST_BINDING) << 16;
+    }
 };
 
 /**

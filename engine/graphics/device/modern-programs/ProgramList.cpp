@@ -2,6 +2,9 @@
 
 #include <algorithm>
 #include <array>
+#include <map>
+#include <mutex>
+#include <tuple>
 #include <unordered_set>
 #include <vector>
 #include "engine/graphics/device/modern-programs/Building.h"
@@ -23,7 +26,8 @@ namespace {
 // What is gathered
 // ---------------------------------------------------------------------------------------------------------------
 
-/// The bones a vertex program reads: all that the options of a program depend on beside the caller's choices.
+/// The bones a vertex program reads. With whether a program reads the lamps of the grass, all that the options of a program
+/// depend on beside the caller's choices.
 enum class Bones : uint8_t {
     None,
     OfModel,
@@ -32,13 +36,20 @@ enum class Bones : uint8_t {
 };
 
 /// The options of a program, for the list and for a draw alike.
-TranslateOptions OptionsFor(const ListChoices& choices, Stage stage, Bones bones) {
+TranslateOptions OptionsFor(const ListChoices& choices, Stage stage, Bones bones, bool readsGrassLamps) {
     const bool byDraw = stage == Stage::Vertex || stage == Stage::Pixel;
     TranslateOptions options;
 
     options.form = !byDraw && choices.form == RecordForm::NumberedByDraw ? RecordForm::Numbered : choices.form;
     options.bonesApart = choices.bonesApart && bones != Bones::None;
     options.sunCaster = options.bonesApart && bones == Bones::OfCaster;
+
+    if (readsGrassLamps) {
+        // The cells are in the register after the lamps.
+        static_assert(GRASS_LAMP_CELLS_BINDING == GRASS_LAMPS_BINDING + 1);
+        options.buffersFirstBinding = choices.grassLampsBinding - (GRASS_LAMPS_BINDING - BUFFERS_FIRST_BINDING);
+    }
+
     return options;
 }
 
@@ -85,13 +96,14 @@ struct Found {
     std::string_view container;
     Stage stage = Stage::Unknown;
     Bones bones = Bones::None;
+    bool readsGrassLamps = false;
     Entries entries;
 };
 
 /// The names the functions that choose give, in the order they first come.
 class Gathering {
     public:
-    void Add(const ProgramName& name, Bones bones) {
+    void Add(const ProgramName& name, Bones bones, bool readsGrassLamps = false) {
         if (name.container.empty()) {
             return;
         }
@@ -99,8 +111,8 @@ class Gathering {
         // The same name comes many times in a row, and by the same letters in memory.
         Slot& slot = this->m_slots[(std::hash<const char*>()(name.container.data()) + static_cast<size_t>(name.stage) * 5 + static_cast<size_t>(bones) * 11) % SLOTS];
 
-        if (slot.data != name.container.data() || slot.size != name.container.size() || slot.stage != name.stage || slot.bones != bones) {
-            slot = { name.container.data(), name.container.size(), name.stage, bones, this->Find(name, bones) };
+        if (slot.data != name.container.data() || slot.size != name.container.size() || slot.stage != name.stage || slot.bones != bones || slot.readsGrassLamps != readsGrassLamps) {
+            slot = { name.container.data(), name.container.size(), name.stage, bones, readsGrassLamps, this->Find(name, bones, readsGrassLamps) };
         }
 
         this->m_found[slot.found].entries.Add(name.entry);
@@ -133,18 +145,21 @@ class Gathering {
         size_t size = 0;
         Stage stage = Stage::Unknown;
         Bones bones = Bones::None;
+        bool readsGrassLamps = false;
         size_t found = 0;
     };
 
-    size_t Find(const ProgramName& name, Bones bones) {
-        const auto same = [&](const Found& found) { return found.stage == name.stage && found.bones == bones && SameContainer(found.container, name.container); };
+    size_t Find(const ProgramName& name, Bones bones, bool readsGrassLamps) {
+        const auto same = [&](const Found& found) {
+            return found.stage == name.stage && found.bones == bones && found.readsGrassLamps == readsGrassLamps && SameContainer(found.container, name.container);
+        };
         const auto found = std::ranges::find_if(this->m_found, same);
 
         if (found != this->m_found.end()) {
             return static_cast<size_t>(found - this->m_found.begin());
         }
 
-        this->m_found.push_back({ name.container, name.stage, bones, {} });
+        this->m_found.push_back({ name.container, name.stage, bones, readsGrassLamps, {} });
         return this->m_found.size() - 1;
     }
 
@@ -662,7 +677,8 @@ void WalkGrass(Gathering& to) {
     const GrassLampPlan plan = PlanGrassLamps({}, {}, {}, inputs, {});
 
     for (uint32_t i = 0; i < plan.drawCount; i++) {
-        to.Add(plan.draws[i].programs, Bones::None);
+        to.Add(plan.draws[i].programs.vertex, Bones::None);
+        to.Add(plan.draws[i].programs.pixel, Bones::None, plan.draws[i].readsLampLists);
     }
 }
 
@@ -713,7 +729,7 @@ List MakeList(const std::vector<Found>& all, const ListChoices& choices) {
     List list;
 
     for (const Found& found : all) {
-        const ContainerUse use = { found.container, found.stage, OptionsFor(choices, found.stage, found.bones) };
+        const ContainerUse use = { found.container, found.stage, OptionsFor(choices, found.stage, found.bones, found.readsGrassLamps) };
         const auto same = [&](const ContainerUse& other) { return other.stage == use.stage && other.options == use.options && SameContainer(other.container, use.container); };
         const auto listed = std::ranges::find_if(list.uses, same);
 
@@ -730,38 +746,45 @@ List MakeList(const std::vector<Found>& all, const ListChoices& choices) {
     return list;
 }
 
-/// A list for each form, without and with the bones apart.
-struct Lists {
-    std::array<List, std::size(FORMS) * 2> lists;
-
+/// The list of each set of choices asked for so far.
+class Lists {
+    public:
     Lists() {
-        Gathering gathering;
-
-        WalkGround(gathering);
-        WalkBuildings(gathering);
-        WalkModels(gathering);
-        WalkSunCasters(gathering);
-        WalkPasses(gathering);
-        WalkFog(gathering);
-        WalkSky(gathering);
-        WalkGrass(gathering);
-        WalkWater(gathering);
-        WalkSmoothing(gathering);
-
-        for (size_t form = 0; form < std::size(FORMS); form++) {
-            for (const bool bonesApart : { false, true }) {
-                this->lists[form * 2 + (bonesApart ? 1 : 0)] = MakeList(gathering.All(), { FORMS[form], bonesApart });
-            }
-        }
+        WalkGround(this->m_gathering);
+        WalkBuildings(this->m_gathering);
+        WalkModels(this->m_gathering);
+        WalkSunCasters(this->m_gathering);
+        WalkPasses(this->m_gathering);
+        WalkFog(this->m_gathering);
+        WalkSky(this->m_gathering);
+        WalkGrass(this->m_gathering);
+        WalkWater(this->m_gathering);
+        WalkSmoothing(this->m_gathering);
     }
+
+    /// It stays where it is and as it is.
+    const List& Of(const ListChoices& choices) {
+        const std::tuple key(choices.form, choices.bonesApart, choices.grassLampsBinding);
+        const std::lock_guard lock(this->m_mutex);
+        auto made = this->m_lists.find(key);
+
+        if (made == this->m_lists.end()) {
+            made = this->m_lists.emplace(key, MakeList(this->m_gathering.All(), choices)).first;
+        }
+
+        return made->second;
+    }
+
+    private:
+    Gathering m_gathering;
+    std::mutex m_mutex;
+    std::map<std::tuple<RecordForm, bool, uint32_t>, List> m_lists;
 };
 
 const List* ListOf(const ListChoices& choices) {
     // Never destroyed: a thread that outlives the end of the program may still read it.
-    static const Lists& lists = *new Lists();
-
-    const auto form = std::ranges::find(FORMS, choices.form);
-    return form == std::end(FORMS) ? nullptr : &lists.lists[static_cast<size_t>(form - FORMS) * 2 + (choices.bonesApart ? 1 : 0)];
+    static Lists& lists = *new Lists();
+    return std::ranges::find(FORMS, choices.form) == std::end(FORMS) ? nullptr : &lists.Of(choices);
 }
 
 /// Gives every set of options of a file to @p take: those of its lines in the list, or the choices alone for a file without a line.
@@ -780,7 +803,7 @@ void ForEachOptions(const ListChoices& choices, std::string_view container, Stag
     }
 
     if (!listed) {
-        take(OptionsFor(choices, stage, Bones::None));
+        take(OptionsFor(choices, stage, Bones::None, false));
     }
 }
 
@@ -810,7 +833,7 @@ std::vector<TranslateOptions> ContainerOptions(const ListChoices& choices, std::
 }
 
 bool OptionsOf(const ListChoices& choices, const ProgramName& program, TranslateOptions& options) {
-    options = OptionsFor(choices, program.stage, Bones::None);
+    options = OptionsFor(choices, program.stage, Bones::None, false);
 
     const List* const list = ListOf(choices);
 

@@ -13,8 +13,10 @@
 #include <span>
 #include <thread>
 #include <vector>
+#include <spirv/unified1/spirv.hpp11>
 #include "engine/graphics/device/modern-programs/Container.h"
 #include "engine/graphics/device/modern-programs/Grass.h"
+#include "engine/graphics/device/modern-programs/ProgramList.h"
 #include "engine/graphics/device/modern-programs/Translate.h"
 #include "tools/modern-programs-test/Blocks.h"
 #include "tools/modern-programs-test/Test.h"
@@ -840,6 +842,35 @@ bool SameName(std::string_view a, const std::string& b) {
     return std::ranges::equal(a, b, [](char x, char y) { return std::tolower(static_cast<unsigned char>(x)) == std::tolower(static_cast<unsigned char>(y)); });
 }
 
+/// The lists of the lamps at the places the colours read them: the program is the same but for the two numbers, and is
+/// refused where its cells would come to the records of the vertex stage.
+void CheckLampsElsewhere(const Wanted& one, std::span<const std::byte> program, const Translation& usual, const Validator& validator) {
+    TranslateOptions options;
+    Translation moved;
+    std::string message;
+    OptionsOf({ RecordForm::NumberedByDraw, false, 22 }, one.program, options);
+    Expect(Translate(program, options, moved, &message) && (!validator.Available() || validator.Validate(moved.spirv, message)), "a program of the grass translates with the lamps elsewhere, and is valid");
+
+    bool same = moved.spirv.size() == usual.spirv.size();
+    std::set<uint32_t> places;
+
+    for (size_t i = 0; same && i < usual.spirv.size(); i++) {
+        if (moved.spirv[i] != usual.spirv[i]) {
+            same = i >= 3 && usual.spirv[i - 1] == static_cast<uint32_t>(spv::Decoration::Binding) && moved.spirv[i] == usual.spirv[i] + (22 - GRASS_LAMPS_BINDING);
+            places.insert(moved.spirv[i]);
+        }
+    }
+
+    Expect(same && places == (one.lamps ? std::set<uint32_t>{ 22, 23 } : std::set<uint32_t>()), "with the lamps elsewhere only the places of the two lists change");
+
+    if (one.lamps) {
+        OptionsOf({ RecordForm::NumberedByDraw, false, VERTEX_RECORDS_BINDING - 1 }, one.program, options);
+        Expect(!Translate(program, options, moved, &message) && moved.spirv.empty(), "no list of the lamps at the records of the vertex stage");
+        options.buffersFirstBinding = BUFFERS_FIRST_BINDING - 1;
+        Expect(!Translate(program, options, moved, &message) && moved.spirv.empty(), "no buffer at the records of the pixel stage");
+    }
+}
+
 /// The registers a record names beside the unread block and the black picture, with every sampler.
 std::set<uint32_t> Named(const Bytes& record, uint32_t black) {
     std::set<uint32_t> named;
@@ -997,6 +1028,7 @@ uint32_t RunGrassFolderChecks(const std::filesystem::path& folder, const Validat
             }
 
             Expect(one.lamps == (reads.bindings.count(GRASS_LAMPS_BINDING) && reads.bindings.count(GRASS_LAMP_CELLS_BINDING)), "the lists of the lamps are read by the second draw alone");
+            CheckLampsElsewhere(one, program, translation, validator);
             capabilities.insert(reads.capabilities.begin(), reads.capabilities.end());
             checked++;
         }
