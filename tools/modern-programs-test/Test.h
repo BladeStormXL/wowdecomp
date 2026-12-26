@@ -257,6 +257,22 @@ uint32_t RunGrassChecks();
 uint32_t RunGrassFolderChecks(const std::filesystem::path& folder, const Validator& validator);
 
 /**
+ * The checks of the decals: the shape of a sheet, the choice of programs, where a place of the screen falls in the box and on
+ * the textures, and the records.
+ *
+ * @return the number of failed checks, each printed
+ */
+uint32_t RunDecalChecks();
+
+/**
+ * With a player's files: every program the decals name is in the folder, translates for its stage, is valid, reads what its
+ * record gives and no other register.
+ *
+ * @return the number of failed checks, each printed
+ */
+uint32_t RunDecalFolderChecks(const std::filesystem::path& folder, const Validator& validator);
+
+/**
  * The checks of the water: the surface of a sheet, the choice of programs by setting, the steps of a frame, the places of
  * what the blocks hold and the records.
  *
