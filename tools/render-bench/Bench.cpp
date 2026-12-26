@@ -667,11 +667,13 @@ static void WriteResults(const Scene& scene) {
     // Of all frames measured.
     uint32_t bareFrames = 0;
     uint32_t formerFrames = 0;
+    uint32_t grassChanges = 0;
     GrassDraw::Counts mostGrass;
 
     for (const Frame& frame : s_frames) {
         const GrassDraw::Counts& grass = frame.grass;
         formerFrames += grass.isFormer;
+        grassChanges += grass.isFormer != (&frame == &s_frames.front() ? grass : (&frame)[-1].grass).isFormer;
 
         if (!grass.isFormer) {
             bareFrames += grass.waiting != 0;
@@ -684,7 +686,7 @@ static void WriteResults(const Scene& scene) {
     }
 
     if (mostGrass.chunks) {
-        printf("; grass over all frames: %u drawn as before, %u with chunks that lack it, %u chunks at most and %u faded ones, of %u; %u plants set in a frame at most", formerFrames, bareFrames, mostGrass.waiting,
+        printf("; grass over all frames: %u drawn as before, %u changes between the two, %u with chunks that lack it, %u chunks at most and %u faded ones, of %u; %u plants set in a frame at most", formerFrames, grassChanges, bareFrames, mostGrass.waiting,
             mostGrass.fadedWaiting, mostGrass.chunks, mostGrass.set);
     }
 
