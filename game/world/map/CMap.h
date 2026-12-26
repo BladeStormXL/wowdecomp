@@ -15,6 +15,7 @@
 #include "engine/math/C2Vector.h"
 #include "game/world/map/CMapBaseObjLink.h"
 #include "game/world/terrain/MapLowDetail.h"
+#include "game/world/terrain/FarGround.h"
 #include "game/world/terrain/MapRenderChunk.h"
 #include "game/world/map/Types.h"
 #include "game/entities/objects/WGUID.h"
@@ -277,8 +278,8 @@ class CMap {
     static void NewFootprint(int32_t textureId, const float* size, const C3Vector* position, float facing, int32_t left, int32_t terrainType, int32_t activePlayer);
     static void FreeAreaLow(CMapAreaLow* areaLow);
     static void RenderLowDetail(CMapAreaLow* area);
-    /// White ones, or where PlaceFogDraw::IsOpen each in the colour of the fogs at its place.
-    static void BuildLowDetailGridVertices(CMapAreaLow* area, CGxBuf* buf);
+    /// @param colours  null for white
+    static void BuildLowDetailGridVertices(CMapAreaLow* area, CGxBuf* buf, const FarGround::Colours* colours);
     static void BuildLowDetailGridIndices(const uint16_t* holes, int32_t pass, CGxBuf* buf);
     static void FreeArea(CMapArea* area);
     static void FreeAreaMed(CMapAreaMed* areaMed);

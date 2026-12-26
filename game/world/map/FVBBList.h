@@ -1,8 +1,10 @@
 #pragma once
 
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include "engine/graphics/device/Types.h"
+#include "engine/math/C3Vector.h"
 #include "engine/storm/stpl.h"
 
 struct CGxBuf;
@@ -15,6 +17,12 @@ class FVBBList {
         uint32_t m_lastUsedFrame;
         CGxBuf* m_buf;
         Block** m_owner;
+        /// What FarGround made of it: whether its colours are those of the fogs, those of a few of its places, and the lowest and the highest
+        /// of its vertices, whose colours come last.
+        bool m_isFogged;
+        std::array<C3Vector, 11> m_looks;
+        uint32_t m_lowest;
+        uint32_t m_highest;
     };
 
     CGxPool* m_pool;

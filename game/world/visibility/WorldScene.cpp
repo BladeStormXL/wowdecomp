@@ -104,6 +104,7 @@
 #include "game/world/map/MapLoad.h"
 #include "game/world/terrain/MapLowDetail.h"
 #include "game/world/buildings/MapObjGroup.h"
+#include "game/world/terrain/FarGround.h"
 #include "game/world/terrain/MapRenderChunk.h"
 #include "game/world/terrain/GroundDraw.h"
 #include "game/world/terrain/TerrainChunkNumbers.h"
@@ -1892,6 +1893,17 @@ void CWorldScene::RenderHorizon() {
     C44Matrix world;
     world.Translate(C3Vector(-CWorldScene::s_activeWorldView.x, -CWorldScene::s_activeWorldView.y, -CWorldScene::s_activeWorldView.z));
     g_theGxDevicePtr->XformPushAndSet(GxXform_World, world);
+
+    if (PlaceFogDraw::IsOpen()) {
+        static std::vector<CMapAreaLow*> s_areas;
+        s_areas.clear();
+
+        for (CMapAreaLow* area = CWorldScene::sortTable.visLowDetailAreaList.Head(); area; area = CWorldScene::sortTable.visLowDetailAreaList.Next(area)) {
+            s_areas.push_back(area);
+        }
+
+        FarGround::Update(s_areas);
+    }
 
     CMapAreaLow* nextArea;
 

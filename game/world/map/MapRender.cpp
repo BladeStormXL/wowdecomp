@@ -43,12 +43,16 @@
 #include "engine/math/Color.h"
 #include "engine/graphics/device/gpu-resources/CGxVertexPC.h"
 
-void CMap::BuildLowDetailGridVertices(CMapAreaLow* area, CGxBuf* buf) {
+void CMap::BuildLowDetailGridVertices(CMapAreaLow* area, CGxBuf* buf, const FarGround::Colours* colours) {
     CGxVertexPC* vertex = reinterpret_cast<CGxVertexPC*>(g_theGxDevicePtr->BufLock(buf));
     uint32_t index = 0;
     float x = area->topLeft.x;
-    const bool isFogged = PlaceFogDraw::IsOpen();
-    const auto colorOf = [isFogged](const C3Vector& place) { return isFogged ? PlaceFogDraw::FarColour(place) : CImVector(COLOR_WHITE_BGRA); };
+    const auto next = [&] {
+        vertex->p.z = area->heights[index];
+        vertex->c = colours ? (*colours)[index] : CImVector(COLOR_WHITE_BGRA);
+        vertex++;
+        index++;
+    };
 
     for (int32_t row = 0; row < LOW_DETAIL_OUTER_VERTICES_PER_AXIS; row++) {
         float y = area->topLeft.y;
@@ -56,9 +60,7 @@ void CMap::BuildLowDetailGridVertices(CMapAreaLow* area, CGxBuf* buf) {
         for (int32_t col = 0; col < LOW_DETAIL_OUTER_VERTICES_PER_AXIS; col++) {
             vertex->p.x = x;
             vertex->p.y = y;
-            vertex->p.z = area->heights[index++];
-            vertex->c = colorOf(vertex->p);
-            vertex++;
+            next();
             y -= 33.333332f;
         }
 
@@ -73,9 +75,7 @@ void CMap::BuildLowDetailGridVertices(CMapAreaLow* area, CGxBuf* buf) {
         for (int32_t col = 0; col < LOW_DETAIL_CELLS_PER_AXIS; col++) {
             vertex->p.x = x;
             vertex->p.y = y;
-            vertex->p.z = area->heights[index++];
-            vertex->c = colorOf(vertex->p);
-            vertex++;
+            next();
             y -= 33.333332f;
         }
 
@@ -338,7 +338,6 @@ void CMap::RenderLowDetail(CMapAreaLow* area) {
         return;
     }
 
-    // The colours then are those of the view, and no buffer is kept for them.
     const bool isFogged = PlaceFogDraw::IsOpen();
     g_theGxDevicePtr->RsPush();
     GxRsSet(GxRs_Fog, isFogged ? 0 : 1);
@@ -351,22 +350,30 @@ void CMap::RenderLowDetail(CMapAreaLow* area) {
     GxRsSet(GxRs_FogColor, *reinterpret_cast<int32_t*>(&color));
     GxRsSet(GxRs_Lighting, 0);
 
+    // With the fogs FarGround::Update has done this.
     if (!area->block && !isFogged) {
         CMap::s_vbbList.AcquireBlock(&area->block);
     }
 
-    if (area->block && !isFogged) {
+    if (area->block) {
         CGxBuf* buf = area->block->m_buf;
 
-        if (!buf->m_hasData || !buf->m_valid) {
-            CMap::BuildLowDetailGridVertices(area, buf);
+        if (!isFogged && (area->block->m_isFogged || !buf->m_hasData || !buf->m_valid)) {
+            CMap::BuildLowDetailGridVertices(area, buf, nullptr);
+            area->block->m_isFogged = false;
         }
 
         area->block->m_lastUsedFrame = CWorld::frameCnt;
         GxPrimVertexPtr(area->block->m_buf, GxVBF_PC);
     } else {
         CGxBuf* buf = g_theGxDevicePtr->BufStream(GxPoolTarget_Vertex, 16, LOW_DETAIL_VERTEX_COUNT);
-        CMap::BuildLowDetailGridVertices(area, buf);
+        FarGround::Colours colours;
+
+        if (isFogged) {
+            FarGround::FindColours(*area, colours);
+        }
+
+        CMap::BuildLowDetailGridVertices(area, buf, isFogged ? &colours : nullptr);
         GxPrimVertexPtr(buf, GxVBF_PC);
     }
 
