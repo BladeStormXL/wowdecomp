@@ -2,6 +2,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <span>
 #include <windows.h>
 #include "engine/base/Handle.h"
 #include "engine/graphics/device/Types.h"
@@ -275,6 +276,8 @@ class DNStars {
     void Initialize();
     void Render();
     void Update();
+    /// How much of them is seen at this hour, from 0 to 1.
+    float Shown() const { return this->m_color.a < 2 ? 0.0f : this->m_color.a / 255.0f; }
 };
 }
 
@@ -343,6 +346,11 @@ namespace DayNight {
     void AddLightOverride(int32_t lightId, int32_t overrideId, uint32_t duration);
     void RemoveLightOverride(int32_t lightId, uint32_t duration);
     void RenderSky(CPortalView* view);
+    /// The heights of the rings of the sky and of those of the clouds, in half turns from the top down to the bottom at 1, the top
+    /// first, and how much of the clouds is seen at each of theirs, from 0 to 1. The horizon is at a quarter.
+    std::span<const float> DomeHeights();
+    std::span<const float> CloudHeights();
+    std::span<const float> CloudAlphas();
 }
 
 struct SMOFog {

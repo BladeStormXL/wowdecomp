@@ -5,6 +5,7 @@
 #include "engine/graphics/device/modern-programs/Building.h"
 #include "engine/graphics/device/modern-programs/Model.h"
 #include "engine/graphics/device/modern-programs/Scene.h"
+#include "engine/graphics/device/modern-programs/Sky.h"
 
 class C44Matrix;
 class CM2Model;
@@ -89,6 +90,22 @@ namespace ModelFilePrograms {
     };
 
     void SetSource(const Source& source);
+
+    /**
+     * As long as it is there, all that is drawn are the models of a sky, those of the stock files as well: by the rules of
+     * modern-programs/Sky.h, one batch after the other as their priorities and the file have them. One at a time, on the main thread.
+     */
+    class SkyScope {
+        public:
+        /// @param alpha  how much of the models is seen, which is in their fade already: CM2Model::SetFadeAlpha
+        SkyScope(const ModernPrograms::SkyView& view, float alpha);
+        ~SkyScope();
+        SkyScope(const SkyScope&) = delete;
+        SkyScope& operator=(const SkyScope&) = delete;
+    };
+
+    /// Whether there is a SkyScope now. From any thread, while none begins or ends.
+    bool IsSky();
     /**
      * What can draw a model in a scene, as things are now: it changes with the map, the settings and the files of the player. The
      * programs are judged for the picture of the world as it was last drawn, whatever is drawn at the time of the call. Asking keeps

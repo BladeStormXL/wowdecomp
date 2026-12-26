@@ -29,6 +29,7 @@
 #include "game/data/records/LiquidTypeRec.h"
 #include "game/world/lighting/LightFromData.h"
 #include "game/world/lighting/LightState.h"
+#include "game/world/lighting/SkyDraw.h"
 #include "game/world/time/GameTime.h"
 #include "game/world/buildings/CPortalView.h"
 #include "game/world/World.h"
@@ -215,7 +216,7 @@ static const uint32_t s_cloudLodShift[5] = { 7, 8, 9, 10, 11 };
 
 static const float s_cloudThetaTable[12] = { 0.0f, 0.025f, 0.05f, 0.075f, 0.1f, 0.125f, 0.15f, 0.175f, 0.205f, 0.23f, 0.245f, 0.25f };
 
-static const uint8_t s_cloudAlphaTable[12] = { 255, 255, 255, 255, 255, 255, 255, 255, 255, 128, 0, 0 };
+static const float s_cloudAlphaTable[12] = { 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 128 / 255.0f, 0.0f, 0.0f };
 
 static C2Vector s_cloudLightCurve[8] = { C2Vector(0.16666667f, 1.0f), C2Vector(0.19444445f, 1.0f), C2Vector(0.2013889f, 1.0f), C2Vector(0.22916667f, 1.0f), C2Vector(0.89583331f, 1.0f), C2Vector(0.9236111f, 1.0f), C2Vector(0.88888890f, 1.0f), C2Vector(0.91666669f, 1.0f) };
 
@@ -1782,36 +1783,41 @@ DayNight::SkyParts DayNight::ShownInSky() {
     return shown;
 }
 
-void DayNight::RenderSky(CPortalView* view) {
+std::span<const float> DayNight::DomeHeights() {
+    return s_skyThetaTable;
+}
+
+std::span<const float> DayNight::CloudHeights() {
+    return s_cloudThetaTable;
+}
+
+std::span<const float> DayNight::CloudAlphas() {
+    return s_cloudAlphaTable;
+}
+
+/** Moves the models of the sky on to the time of now. False when there is none. */
+static bool AdvanceSkyModels() {
+    if (!s_skyScene) {
+        return false;
+    }
+
+    const uint32_t elapsed = OsGetAsyncTimeMs() - s_skySceneTimeMs;
+    s_skyScene->AdvanceTime(elapsed);
+    s_skySceneTimeMs += elapsed;
+    const int32_t minutes = g_clientGameTime.GetHourAndMinutes();
+
+    for (DayNight::DNOverrideSky* const sky : DayNight::g_dnInfo.blendSkybox) {
+        DayNight::SyncSkyAnimWithTime(sky, minutes);
+    }
+
+    DayNight::SyncSkyAnimWithTime(DayNight::g_dnInfo.skybox, minutes);
+    return true;
+}
+
+/** The sky of the 3.3.5 client, with its own programs. */
+static void RenderGameSky() {
+    using namespace DayNight;
     DNInfo& info = DayNight::g_dnInfo;
-
-    if (!info.showSky) {
-        return;
-    }
-
-    float minX = g_theGxDevicePtr->m_viewport.x.l;
-    float maxX = g_theGxDevicePtr->m_viewport.x.h;
-    float minY = g_theGxDevicePtr->m_viewport.y.l;
-    float maxY = g_theGxDevicePtr->m_viewport.y.h;
-    float minZ = g_theGxDevicePtr->m_viewport.z.l;
-    float maxZ = g_theGxDevicePtr->m_viewport.z.h;
-
-    CRect screen;
-    screen.minY = minY;
-    screen.minX = minX;
-    screen.maxY = maxY;
-    screen.maxX = maxX;
-
-    CRect rect = view->m_rect & screen;
-
-    if (rect.maxY <= rect.minY || rect.maxX <= rect.minX) {
-        return;
-    }
-
-    GxXformSetViewport(minX, maxX, minY, maxY, s_skyMinZ, s_skyMaxZ);
-    GxRsSet(GxRs_ScissorTest, 1);
-    g_theGxDevicePtr->SetScissor(rect);
-
     bool drawObjects = true;
 
     if (info.skybox && info.skybox->m_model && info.skybox->m_model->IsDrawable(0, 0) && info.skyboxWeight > 0.99f) {
@@ -1846,19 +1852,7 @@ void DayNight::RenderSky(CPortalView* view) {
         DayNight::g_clouds.Render();
     }
 
-    if (s_skyScene) {
-        uint32_t elapsed = OsGetAsyncTimeMs() - s_skySceneTimeMs;
-        s_skyScene->AdvanceTime(elapsed);
-        s_skySceneTimeMs += elapsed;
-
-        int32_t minutes = g_clientGameTime.GetHourAndMinutes();
-
-        for (int32_t i = 0; i < 3; i++) {
-            DayNight::SyncSkyAnimWithTime(info.blendSkybox[i], minutes);
-        }
-
-        DayNight::SyncSkyAnimWithTime(info.skybox, minutes);
-
+    if (AdvanceSkyModels()) {
         if (!info.skybox || info.skyboxWeight < 1.0f) {
             for (int32_t i = 0; i < 3; i++) {
                 DayNight::DrawSky(info.blendSkybox[i], info.blendSkyboxWeight[i]);
@@ -1868,6 +1862,44 @@ void DayNight::RenderSky(CPortalView* view) {
         if (info.skybox && info.skyboxWeight > 0.0f) {
             DayNight::DrawSky(info.skybox, info.skyboxWeight);
         }
+    }
+}
+
+void DayNight::RenderSky(CPortalView* view) {
+    DNInfo& info = DayNight::g_dnInfo;
+
+    if (!info.showSky) {
+        return;
+    }
+
+    float minX = g_theGxDevicePtr->m_viewport.x.l;
+    float maxX = g_theGxDevicePtr->m_viewport.x.h;
+    float minY = g_theGxDevicePtr->m_viewport.y.l;
+    float maxY = g_theGxDevicePtr->m_viewport.y.h;
+    float minZ = g_theGxDevicePtr->m_viewport.z.l;
+    float maxZ = g_theGxDevicePtr->m_viewport.z.h;
+
+    CRect screen;
+    screen.minY = minY;
+    screen.minX = minX;
+    screen.maxY = maxY;
+    screen.maxX = maxX;
+
+    CRect rect = view->m_rect & screen;
+
+    if (rect.maxY <= rect.minY || rect.maxX <= rect.minX) {
+        return;
+    }
+
+    GxXformSetViewport(minX, maxX, minY, maxY, s_skyMinZ, s_skyMaxZ);
+    GxRsSet(GxRs_ScissorTest, 1);
+    g_theGxDevicePtr->SetScissor(rect);
+
+    if (SkyDraw::Open()) {
+        AdvanceSkyModels();
+        SkyDraw::Draw();
+    } else {
+        RenderGameSky();
     }
 
     GxRsSet(GxRs_ScissorTest, 0);
@@ -2402,7 +2434,7 @@ void DayNight::DNClouds::GenSphere(float radius) {
             verts->z = z;
             verts++;
 
-            color.a = s_cloudAlphaTable[row];
+            color.a = static_cast<uint8_t>(s_cloudAlphaTable[row] * 255.0f + 0.5f);
             *colors++ = color;
 
             texCoords->x = sinPhi * texRadius + 0.5f;

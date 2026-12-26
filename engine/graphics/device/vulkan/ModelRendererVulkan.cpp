@@ -32,6 +32,17 @@ void ModelRendererVulkan::SetQuality(const ModernPrograms::BuildingQuality& qual
     this->m_models.SetQuality(quality, ways, this->m_device.m_screenPasses->ExpectsViewDepth());
 }
 
+void ModelRendererVulkan::SetSky(const ModernPrograms::SkyView* view) {
+    this->m_sky.reset();
+
+    if (view) {
+        this->m_sky = *view;
+        this->m_sky->viewToClip = TurnOver(view->viewToClip);
+    }
+
+    this->m_models.SetSky(view != nullptr);
+}
+
 bool ModelRendererVulkan::HasPrograms() {
     return this->m_device.m_context && this->m_models.HasPrograms(this->m_device.m_frames.Current());
 }
@@ -110,11 +121,12 @@ uint32_t ModelRendererVulkan::Prepare(const ModelView& view) {
         WorldPipeline& states = this->m_states.emplace_back();
         states.culling = part.culling;
         states.depthTest = part.depthTest;
-        states.depthWrite = material.writesDepth && material.blend <= ModernPrograms::ModelBlend::CutOut;
+        states.depthWrite = !this->m_sky && material.writesDepth && material.blend <= ModernPrograms::ModelBlend::CutOut;
     }
 
     ModelPass pass;
     pass.scene = this->m_device.m_buildings->Buildings().Scene();
+    pass.sky = this->m_sky ? &*this->m_sky : nullptr;
     pass.fogs = view.frame.frame.fogs;
     pass.groupFogs = view.frame.groupFogs;
     pass.materials = this->m_materials;
