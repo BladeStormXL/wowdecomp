@@ -323,6 +323,7 @@ void CheckVertexBlock() {
     WaterValues values;
     values.firstSpeed = 0.125f;
     values.secondSpeed = 0.25f;
+    values.foamRate = 0.5f;
     const WaterMoment moment = { 9.0 };
 
     const Bytes block = Filled(WATER_VERTEX_BLOCK_BYTES, [&](std::span<std::byte> to) { return FillWaterVertex(frame, view, place, liquid, values, moment, to); }, "the vertex block of the water");
@@ -337,8 +338,8 @@ void CheckVertexBlock() {
     Expect(RowIsNear(block, 21, 0, size, 0, 0) && RowIsNear(block, 22, -size, 0, 0, 0) && RowIs(block, 24, 0, 0, 0, 1), "the second wide layer");
     Expect(RowIs(block, 25, 1, 0, 0, 0) && RowIs(block, 26, 0, liquid.numbers[2], 0, 0) && RowIs(block, 28, 0, 0, 0, 1), "the depth pair");
     Expect(RowIs(block, 29, 2, 0, 0, 0) && RowIs(block, 30, -0.0f, 2, 0, 0) && RowIs(block, 32, 0, 0, 0, 1), "the third matrix");
-    // 9 seconds: the foam after two whole periods of pi; shifts of 1.125 and 2.25, brought back to a repeat of one half.
-    Expect(Near(FloatAt(block, 33, 0), static_cast<float>(9.0 - 2 * std::numbers::pi)) && Near(FloatAt(block, 33, 1), 0.125f) && Near(FloatAt(block, 33, 2), 0.25f) && FloatAt(block, 33, 3) == 2.0f, "the time of the foam and the two shifts");
+    // 9 seconds: the foam at half its rate, after a whole period of pi; shifts of 1.125 and 2.25, brought back to a repeat of one half.
+    Expect(Near(FloatAt(block, 33, 0), static_cast<float>(4.5 - std::numbers::pi)) && Near(FloatAt(block, 33, 1), 0.125f) && Near(FloatAt(block, 33, 2), 0.25f) && FloatAt(block, 33, 3) == 2.0f, "the time of the foam and the two shifts");
     Expect(RowsAreZero(block, 34, 35), "the rows of the ripples are not written");
 
     // A long time changes nothing of what a short one gives at the same place of the period.
@@ -403,35 +404,56 @@ void CheckVertexBlock() {
     Expect(RowIsNear(standing, 0, 0, 1, 0, 0) && RowIsNear(standing, 1, -1, 0, 0, 0) && RowIs(standing, 2, 0, 0, 1, 0) && RowIs(standing, 3, -10, -20, -30, 1), "a turned building around the eye");
     Expect(RowIsNear(standing, 4, -1, 0, 0, 0) && RowIsNear(standing, 5, 0, 0, -1, 0) && RowIsNear(standing, 6, 0, 1, 0, 0), "a turned building to the view");
 
-    // A size for each layer. What the program makes of the block: a place, through the matrix of the layer, moved, through the third.
+    // The waves of the row. What the program makes of the block: a place, through the matrix of its layer, moved, through the third.
     WaterLiquid sea = liquid;
-    sea.numbers[0] = 1.0f;
-    sea.numbers[1] = 0.0f;
+    sea.numbers[0] = 3.0f;
+    sea.numbers[1] = 30.0f;
     sea.numbers[3] = 1.0f;
     sea.numbers[4] = 2.5f;
     sea.numbers[5] = 90.0f;
+    sea.numbers[7] = 1.0f;
     sea.numbers[8] = 0.25f;
-    WaterValues two;
-    two.twoSizes = true;
-    two.firstSpeed = two.secondSpeed = WAVE_SPEED;
+    WaterValues ofRow;
+    ofRow.wavesOfRow = true;
+    ofRow.firstSpeed = 0.75f;
     Bytes waves(WATER_VERTEX_BLOCK_BYTES);
-    const auto wavesAt = [&](double time) { FillWaterVertex(frame, view, place, sea, two, { time }, waves); };
-    // Repeats of the wave picture for the whole side of a tile, and those a second, of the fine waves.
-    const auto fineSize = [&](uint32_t layer) { return 32.0f * FloatAt(waves, 33, 3) * FloatAt(waves, layer, 0) * FloatAt(waves, 29, 0); };
+    const auto wavesAt = [&](double time) { FillWaterVertex(frame, view, place, sea, ofRow, { time }, waves); };
+    // Yards of one repeat of the fine waves of a layer, and their yards a second.
+    const auto fineYards = [&](uint32_t layer) { return 533.33333f / (32.0f * FloatAt(waves, 33, 3) * FloatAt(waves, layer, 1) * FloatAt(waves, 29, 0)); };
+    const auto yardsASecond = [&](uint32_t layer, uint32_t shift) { return 533.33333f * FloatAt(waves, 33, shift) / FloatAt(waves, layer, 1); };
     wavesAt(1.0);
-    Expect(Near(fineSize(17), 20.0f) && Near(fineSize(21), 8.0f), "a sea repeats its fine waves every 27 and 67 yards");
-    Expect(Near(FloatAt(waves, 17, 0), 1.0f), "and its foam keeps its size");
-    const float slide = 32.0f * FloatAt(waves, 33, 3) * FloatAt(waves, 29, 0) * FloatAt(waves, 33, 1);
-    Expect(Near(slide, 0.015f), "both slide by 0.015 repeat a second");
-    const float held = FloatAt(waves, 33, 1);
-    wavesAt(1.0 + 1.0e3 * 533.33333);
-    Expect(std::abs(FloatAt(waves, 33, 1) - held) < 2.0e-3f && FloatAt(waves, 33, 1) < 0.4f, "and come back after a whole number of repeats");
+    Expect(Near(fineYards(17), 66.66667f) && Near(fineYards(21), 26.66667f), "the waves of a sea repeat every 67 and 27 yards");
+    Expect(Near(yardsASecond(17, 1), 1.0f), "the wide ones slide by a yard a second");
+    // The program takes the second shift away from the ground read mirrored: what is left of a whole repeat goes the other way.
+    Expect(std::abs(533.33333f * (1.0f - FloatAt(waves, 33, 2)) / 2.5f - 0.4f) < 1.0e-3f, "and the others by 0.4, against them");
+    Expect(RowIsNear(waves, 17, 0, 1, 0, 0) && RowIsNear(waves, 18, -1, 0, 0, 0) && RowIsNear(waves, 29, 1, 0, 0, 0), "along the second axis of the ground, and the foam keeps its size");
+    Expect(Near(FloatAt(waves, 33, 0), 1.0f / 3.0f), "the foam sways at a third of the time");
+    // Where the fine waves are in their picture must be the same as without bringing the shift back, before and after each return.
+    const auto isSmooth = [&](double period) {
+        bool smooth = true;
+
+        for (const double time : { 0.4 * period, 0.6 * period, 1.3 * period, 2.7 * period, 5.6 * period, 90.2 * period }) {
+            wavesAt(time);
+            const double repeats = 32.0 * FloatAt(waves, 33, 3);
+            const double apart = repeats * (time * sea.numbers[7] / 533.33333 - FloatAt(waves, 33, 1));
+            smooth &= std::abs(apart - std::round(apart)) < 1.0e-3 && FloatAt(waves, 33, 1) <= 5.0f;
+        }
+
+        return smooth;
+    };
+    Expect(isSmooth(533.33333), "the waves of a sea never jump");
     sea.numbers[8] = 0.2f;
-    wavesAt(0.0);
-    Expect(Near(FloatAt(waves, 33, 3), 0.2f), "the share of the fine waves is that of the row");
+    Expect(isSmooth(533.33333), "nor those whose share is no whole part of a repeat");
+    sea.numbers[7] = 0.5f;
+    sea.numbers[8] = 0.5f;
+    wavesAt(1.0);
+    Expect(Near(fineYards(17), 33.33333f) && Near(fineYards(21), 13.33333f) && Near(yardsASecond(17, 1), 0.5f), "those of a pond have half the size and half the speed");
+    sea.numbers[7] = 0.0f;
+    wavesAt(100.0);
+    Expect(FloatAt(waves, 33, 1) == 0.0f && FloatAt(waves, 33, 2) == 0.0f, "a row without a speed stands still");
     sea.numbers[4] = 0.0f;
     wavesAt(1.0);
-    Expect(RowIsNear(waves, 29, 0, 1, 0, 0) && FloatAt(waves, 33, 3) == 1.0f, "without a second size both have one");
+    Expect(RowIsNear(waves, 29, 0, 1, 0, 0) && RowIsNear(waves, 17, 3 * std::cos(std::numbers::pi_v<float> / 6), 1.5f, 0, 0) && FloatAt(waves, 33, 3) == 1.0f && FloatAt(waves, 33, 1) == 0.75f, "a row without a second size keeps one size and the given speeds");
 
     // The third matrix turned a quarter.
     WaterLiquid quarter = liquid;
@@ -468,7 +490,7 @@ void CheckPixelBlock() {
     Expect(RowIs(block, 16, 0, 0, 1.25f, 1) && RowIs(block, 17, -1.5f, 0, 0, 0) && RowIs(block, 18, 0, 2.5f, 0, 0) && RowIs(block, 19, 0, 0, -0.5f, 0), "from the world around the eye to clip space");
     Expect(RowIs(block, 26, 0.5f, -0.5f, 0.5f, 0.5f) && RowIs(block, 31, 0.5f, 0.6f, 0.7f, 0), "to the pictures of the screen, and the colour mirrored");
     Expect(RowIs(block, 32, 0.11f, 0.12f, 0.13f, 0.45f) && RowIs(block, 33, 0.21f, 0.22f, 0.23f, 0.75f), "the colours of a river");
-    Expect(RowIs(block, 36, 0, liquid.numbers[10], 0, 0) && RowIs(block, 38, 0, liquid.numbers[13], 0, liquid.numbers[14]) && RowIs(block, 39, 0, 0, 0, 0.5f), "the foam and the waves of the liquid, and the glint");
+    Expect(RowIs(block, 36, 0, liquid.numbers[11], 0, 0) && RowIs(block, 38, 0, liquid.numbers[13], 0, liquid.numbers[14]) && RowIs(block, 39, 0, 0, 0, 0.5f), "the foam and the waves of the liquid, and the glint");
     Expect(RowsAreZero(block, 11, 15) && RowsAreZero(block, 20, 25) && RowsAreZero(block, 27, 30) && RowsAreZero(block, 34, 35) && RowIs(block, 37, 0, 0, 0, 0) && RowsAreZero(block, 40, 43), "the rows no program of the water reads");
 
     const auto filled = [&](const SceneFrame& of, const WaterView& from, const WaterChoice& choice, const WaterLiquid& with, const WaterLight& lit, const WaterValues& values = {}) {
@@ -518,7 +540,7 @@ void CheckPixelBlock() {
     dullGlint.glintStrength = NO_NUMBER;
     Expect(FloatAt(filled(frame, view, best, liquid, light, dullGlint), 5, 3) == 1.0f && FloatAt(filled(frame, view, best, liquid, light, dullGlint), 39, 3) == 0.0f, "a power and a strength that are no numbers");
     WaterLiquid broken = liquid;
-    broken.numbers[10] = NO_NUMBER;
+    broken.numbers[11] = NO_NUMBER;
     broken.numbers[14] = NO_NUMBER;
     const Bytes mended = filled(frame, view, best, broken, light);
     Expect(FloatAt(mended, 36, 1) == 0.0f && FloatAt(mended, 38, 3) == 1.0f, "a number of the liquid that is none takes its neutral value");

@@ -118,10 +118,9 @@ constexpr uint32_t LIQUID_NUMBERS = 18;
 /// A liquid, kept: its row of the liquid types, and the flow of its liquid object.
 struct WaterLiquid {
     LiquidKind kind = LiquidKind::River;
-    /// The first numbers of the row, as the table has them. Read: 0 and 1 the size and the turn in degrees of the two
-    /// wide layers of waves, 2 the size of the depth pair, 3 and 5 the size and the turn of the third matrix, or 3, 4 and 8
-    /// as WaterValues::twoSizes says, 10 the foam at the banks, 13 and 14 the strength of the waves. The others are not read: 16 is a speed
-    /// by the name of a row that has it.
+    /// The first numbers of the row, as the table has them. Read: 2 the size of the depth pair, 11 the foam at the
+    /// banks, 13 and 14 the strength of the waves, and those WaterValues::wavesOfRow names. The others are not read: 16 is a speed by the name
+    /// of a row that has it, and is above 0 on puddles, whose number 7 is 0.
     /// One that is no number is taken as its value here.
     std::array<float, LIQUID_NUMBERS> numbers = { 1.0f, 0.0f, 1.0f, 1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 1.0f, 0.0f, 0.0f, 0.0f };
     /// Of the liquid object of a sheet: degrees from the first axis of the ground toward the second, and a speed. A
@@ -130,21 +129,26 @@ struct WaterLiquid {
     float flowSpeed = 0.0f;
 };
 
-/// The speed of both layers with WaterValues::twoSizes: a yard a second for a size of 1.
+/// What number 7 of a row is multiplied by: a yard a second for a layer of size 1.
 constexpr float WAVE_SPEED = 1.0f / 533.33333f;
 
 /// What is chosen or guessed and is no setting. Each is marked.
 struct WaterValues {
     /// A guess: how fast the two wide layers of waves slide, each against the other when both are above 0, in repeats
-    /// of their picture a second for a size of 1 (a repeat is the side of a tile of the map). The programs take two shifts and nothing in them
-    /// or in the tables gives a speed. The fine layers are 32 times smaller and move with them: 0.001 is about half a
-    /// yard a second.
+    /// of their picture a second for a size of 1 (a repeat is the side of a tile of the map). The fine layers are 32 times smaller and move
+    /// with them: 0.001 is about half a yard a second. Not read for a row whose waves are taken, see wavesOfRow.
     float firstSpeed = 0.001f;
     float secondSpeed = 0.001f;
-    /// The two layers have each its size, numbers 4 and 3 of the row, and the fine waves are 32 times number 8 finer. Measured on a film of a
-    /// sea with WAVE_SPEED for both: repeats of 27 and 67 yards that slide against each other by 0.4 and by 1 yard a second. A guess for any
-    /// other liquid. Not set: both layers have the size of number 3, their fine waves too.
-    bool twoSizes = false;
+    /// The waves are those of the row: numbers 3 and 4 the sizes of the two layers, 5 the turn of both in degrees, 7 their speed times
+    /// WAVE_SPEED, 8 how much of 32 times finer the fine waves are. The first layer slides along the first axis of the ground turned by
+    /// 180 degrees less the turn, the second against it. Measured on films of a sea (repeats of 67 and 27 yards, 1 and 0.4 yard a second) and
+    /// of a pond (33 and 13 yards, a half and 0.2 yard a second), both with 1 and 0 for numbers 0 and 1; these are not read: as a size of all
+    /// the waves, 0 would make those of row 407 a sixth of a yard long.
+    /// A row where 3, 4 or 8 is not above 0, and any row when this is not set: 0 and 1 are of both layers, 3 and 5 of the third matrix, and
+    /// the fine waves have the size of 3.
+    bool wavesOfRow = false;
+    /// Measured on one film: how fast the foam sways. 1 for a sway along the first axis of its picture every 1.6 seconds.
+    float foamRate = 1.0f / 3.0f;
     /// A guess: tiles a second for a flow speed of 1: both layers, and the foam with them, glide along the flow direction.
     float flowScale = 1.0f / 533.33333f;
     /// Chosen: how strong the glint of the sun is, times WaterLight::glint. No number of the row fits it. At a half the water is as bright as that
