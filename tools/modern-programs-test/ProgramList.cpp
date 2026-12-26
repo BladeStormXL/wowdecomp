@@ -15,6 +15,7 @@
 #include <thread>
 #include <tuple>
 #include <unordered_set>
+#include "engine/graphics/device/modern-programs/Bending.h"
 #include "engine/graphics/device/modern-programs/Building.h"
 #include "engine/graphics/device/modern-programs/Container.h"
 #include "engine/graphics/device/modern-programs/EdgeSmoothing.h"
@@ -553,6 +554,18 @@ void AskSmoothing(Names& names) {
     }
 }
 
+/// The particles that bend: every setting, past its bounds too, against what a caller has.
+void AskBending(Names& names) {
+    for (uint32_t bits = 0; bits < 1u << 6; bits++) {
+        const BendChoice choice = ChooseBending({ bits >> 3 }, { Bit(bits, 0), Bit(bits, 1), Bit(bits, 2) });
+
+        if (choice.drawn) {
+            names.AddWithMotion(choice.heights, NO_BONES);
+            names.AddWithMotion(choice.apply, NO_BONES);
+        }
+    }
+}
+
 // ---------------------------------------------------------------------------------------------------------------
 // The names against the list
 // ---------------------------------------------------------------------------------------------------------------
@@ -996,6 +1009,7 @@ uint32_t RunListChecks() {
     AskGrass(g_names);
     AskWater(g_names);
     AskSmoothing(g_names);
+    AskBending(g_names);
     printf("list: %.0f million programs asked of the functions that choose, in %.0f ms\n", static_cast<double>(g_names.asked) / 1e6, Milliseconds(start));
 
     for (const RecordForm form : FORMS) {

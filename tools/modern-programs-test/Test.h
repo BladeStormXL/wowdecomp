@@ -273,6 +273,22 @@ uint32_t RunWaterChecks();
 uint32_t RunWaterFolderChecks(const std::filesystem::path& folder, const Validator& validator);
 
 /**
+ * The checks of the particles that bend what is behind them: which emitters, the programs by setting, the heights, the steps,
+ * the blocks, by what the program makes of them, and the records.
+ *
+ * @return the number of failed checks, each printed
+ */
+uint32_t RunBendingChecks();
+
+/**
+ * With a player's files: every program of the particles that bend is in the folder, translates for its stage, is valid, reads
+ * what its record gives and no other register.
+ *
+ * @return the number of failed checks, each printed
+ */
+uint32_t RunBendingFolderChecks(const std::filesystem::path& folder, const Validator& validator);
+
+/**
  * The checks on small programs written in the test and compiled when it runs: what the layout has no place for is
  * refused, and a translated program reads the record of its draw, at the bytes of the layout, from the binding of
  * its stage.

@@ -3,6 +3,7 @@
 # every program of a player's files as well. ModernProgramsTest.cpp lists the other arguments.
 add_executable(ModernProgramsTest EXCLUDE_FROM_ALL
     Allocations.cpp
+    Bending.cpp
     Blocks.cpp
     Bones.cpp
     Building.cpp
