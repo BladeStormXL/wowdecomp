@@ -228,7 +228,7 @@ int32_t Packet_SMSG_PLAY_DANCE(void* param, NETMESSAGE msgId, uint32_t time, CDa
 
 void CGDanceStudio::DisplayDance(DanceCache* record) {
     ConsoleWrite("Dance Loaded:", DEFAULT_COLOR);
-    CGUnit_C* player = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
+    Unit player = Unit::From(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
 
     if (!player) {
         return;
@@ -243,7 +243,7 @@ void CGDanceStudio::DisplayDance(DanceCache* record) {
             SStrPrintf(text, sizeof(text), "%d) Move: %s Chance: %d%%", i + 1, move->m_internalName, i < record->m_dataCount ? record->m_data[i].m_chance : 0);
             COLOR_T color = DEFAULT_COLOR;
 
-            if (!IsDanceMoveAvailable(move, player->Fields().raceID)) {
+            if (!IsDanceMoveAvailable(move, player.Fields().raceID)) {
                 color = ERROR_COLOR;
             }
 

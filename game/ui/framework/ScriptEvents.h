@@ -4,7 +4,7 @@
 #include "game/entities/objects/WGUID.h"
 #include "game/ui/framework/Types.h"
 
-class CGUnit_C;
+class Unit;
 class SpellRec;
 class VehicleSeatRec;
 struct lua_State;
@@ -25,9 +25,9 @@ struct ScriptAuraInfo {
 
 extern const char* g_scriptEvents[NUM_SCRIPT_EVENTS];
 
-CGUnit_C* GetUnitFromName(const char* token);
+Unit GetUnitFromName(const char* token);
 WOWGUID GetGuidByKeyword(const char* token);
-bool GetUnitByKeyword(const char* token, CGUnit_C** unit, bool defaultToTarget);
+bool GetUnitByKeyword(const char* token, Unit* unit, bool defaultToTarget);
 int32_t Script_GetUnitAuraInfo(lua_State* L, int32_t index, ScriptAuraInfo* info);
 int32_t PushUnitAura(lua_State* L, ScriptAuraInfo* info);
 const char* Script_GetAuraTokenFromGUID(const WOWGUID* guid);
@@ -50,8 +50,8 @@ void Script_SendUniqueSignalToAllUnits(int32_t signal);
 void Script_SendUniqueSignals();
 
 void Script_SendUnitSpellSignal(const WOWGUID& guid, uint8_t castCount, const SpellRec* spell, SCRIPT_EVENT signal);
-void ScriptEventsRegisterUnit(CGUnit_C* unit);
-void ScriptEventsUnregisterUnit(CGUnit_C* unit);
+void ScriptEventsRegisterUnit(Unit unit);
+void ScriptEventsUnregisterUnit(Unit unit);
 
 void ClearUniqueSignals();
 

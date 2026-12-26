@@ -1423,7 +1423,7 @@ void CWorldScene::RenderEntitys() {
         CM2Model* model = entity->model;
 
         if (model && model->IsLoaded(0, 0) && !(entity->staticFlags & MAP_STATIC_FLAGS::MAP_STATIC_FLAG_HIDDEN)) {
-            CGUnit_C* unit = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(WOWGUID{ entity->funcParam64 }, TYPE_UNIT, __FILE__, __LINE__));
+            Unit unit = Unit::Find(WOWGUID{ entity->funcParam64 });
 
             if (!unit) {
                 if (entity->staticFlags & MAP_STATIC_FLAGS::MAP_STATIC_FLAG_CAST_BLOB_SHADOW) {
@@ -1433,8 +1433,8 @@ void CWorldScene::RenderEntitys() {
                     CWorldScene::RequestModelStreaming(model, &info.m_bounds);
                 }
             } else {
-                if ((entity->staticFlags & MAP_STATIC_FLAGS::MAP_STATIC_FLAG_CAST_BLOB_SHADOW) && unit->Fields().standState != UNIT_SUBMERGED) {
-                    CAaBox standBox = unit->GetStandBox();
+                if ((entity->staticFlags & MAP_STATIC_FLAGS::MAP_STATIC_FLAG_CAST_BLOB_SHADOW) && unit.Fields().standState != UNIT_SUBMERGED) {
+                    CAaBox standBox = Units::GetStandBox(unit);
                     CWorldScene::RequestModelStreaming(model, &standBox);
                 }
 
@@ -3366,7 +3366,7 @@ void CWorldScene::Render(const C3Vector& cameraPos, float time
         scene->m_flags &= ~CM2Scene::SCENE_FLAGS::WORLD_ANIMATION_ACTIVE;
     }
 
-    CGUnit_C::UpdateMissileTrajectoryTargeting();
+    Units::UpdateMissileTrajectoryTargeting();
     {
         PROFILE_ZONE_N("Shadows");
         CShadowQuery::Update();

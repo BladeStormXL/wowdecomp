@@ -9,6 +9,7 @@
 #include "game/entities/objects/WGUID.h"
 #include "game/entities/units/Types.h"
 #include "game/entities/units/Combat.h"
+#include "game/entities/units/Unit.h"
 #include "game/spells/SpellEnums.h"
 
 class CGChatBubbleFrame;
@@ -195,3 +196,7 @@ struct UnitState : ObjectState {
     CVehiclePassenger_C* m_vehiclePassenger = nullptr; // what it is as a passenger, null when it rides nobody
     CVehicleCamera_C* m_vehicleCamera = nullptr;
 };
+
+inline UnitState& Unit::State() const {
+    return static_cast<UnitState&>(*this->m_object->m_state);
+}

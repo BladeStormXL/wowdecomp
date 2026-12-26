@@ -6,7 +6,7 @@
 #include "engine/storm/stpl.h"
 #include "game/entities/objects/WGUID.h"
 
-class CGUnit_C;
+class Unit;
 class NameCache;
 class SpellItemEnchantmentRec;
 class SpellRec;
@@ -26,7 +26,7 @@ struct MathFunction {
 extern TSGrowableArray<SpellVariables> s_spellVariables;
 
 void ParseCountDownTimerText(char* buffer, uint32_t size, int32_t time);
-bool QuestParserParseToken(char* buffer, uint32_t size, const NameCache* record, const char* name, int32_t achievement, WOWGUID guid, const CGUnit_C* unit, const char** cursor);
-void GenderConditional(char* buffer, uint32_t size, int32_t gender, const CGUnit_C* unit, const NameCache* name, const char** cursor);
+bool QuestParserParseToken(char* buffer, uint32_t size, const NameCache* record, const char* name, int32_t achievement, WOWGUID guid, Unit unit, const char** cursor);
+void GenderConditional(char* buffer, uint32_t size, int32_t gender, Unit unit, const NameCache* name, const char** cursor);
 int32_t SpellParserParseText(const SpellRec* spell, char* buffer, uint32_t size, int32_t parsePet, int32_t parseUnit, int32_t spellLevel, BOOL useAuraDescription, int32_t scale, int32_t noModifiers);
 int32_t SpellItemEnchantmentParseText(const SpellItemEnchantmentRec* enchant, char* buffer, uint32_t size, int32_t value);

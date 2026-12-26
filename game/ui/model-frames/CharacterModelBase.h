@@ -7,7 +7,7 @@
 #include "engine/ui/widgets/CSimpleModel.h"
 #include "game/entities/objects/WGUID.h"
 
-class CGUnit_C;
+class Unit;
 class CreatureStats_C;
 class CM2Model;
 class CSimpleFrame;
@@ -48,11 +48,11 @@ class CGCharacterModelBase : public CSimpleModel {
      * interface counts on: the face, then the body. The newer files have them either way round.
      */
     void SetCameraByIndex(uint32_t index) override;
-    virtual CM2Model* GetDuplicateUnitCharacterModel(CGUnit_C* unit);
+    virtual CM2Model* GetDuplicateUnitCharacterModel(Unit unit);
 
     CGCharacterModelBase(CSimpleFrame* parent);
     void RefreshUnit(WOWGUID guid);
-    void SetUpModel(CGUnit_C* unit);
+    void SetUpModel(Unit unit);
     void SetUpModel(const CreatureStats_C* stats);
     void SetCreature(const CreatureStats_C* stats);
     void RotateModel(float facing);

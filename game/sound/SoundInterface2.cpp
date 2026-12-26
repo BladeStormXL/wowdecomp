@@ -1230,7 +1230,7 @@ void SI2::PlaySpellFizzleSound(uint32_t spellId, const void* object) {
 }
 
 void SI2::ForceUpdateZoneSounds() {
-    CGObject_C* unit = ClntObjMgrObjectPtr(CGUnit_C::s_activeMover, TYPE_UNIT, __FILE__, __LINE__);
+    CGObject_C* unit = ClntObjMgrObjectPtr(Units::s_activeMover, TYPE_UNIT, __FILE__, __LINE__);
 
     if (!unit) {
         unit = ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__);

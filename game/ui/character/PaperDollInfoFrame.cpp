@@ -75,7 +75,7 @@ int32_t PlayerEquipmentChangedHandler(WOWGUID guid, uint32_t fieldOffset, uint32
     CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
 
     if (player) {
-        player->UpdateAmmoModel(player->GetEquippedAmmoDisplayId(), INVTYPE_AMMO);
+        Units::UpdateAmmoModel(player, player->GetEquippedAmmoDisplayId(), INVTYPE_AMMO);
         CGActionBar::UpdateUsable();
         FrameScript_SignalEvent(SCRIPT_EVENT_UNIT_INVENTORY_CHANGED, "%s", "player");
     }
@@ -88,8 +88,8 @@ int32_t PlayerCharacterPointsUpdateHandler(WOWGUID guid, uint32_t fieldOffset, u
 
     if (player) {
         const int32_t* oldPoints = static_cast<const int32_t*>(oldValue);
-        int32_t points2 = player->IsActivePlayer() ? player->m_player->m_playerCharacterPoints[1] : 0;
-        int32_t points1 = player->IsActivePlayer() ? player->m_player->m_playerCharacterPoints[0] : 0;
+        int32_t points2 = Units::IsActivePlayer(player) ? player->m_player->m_playerCharacterPoints[1] : 0;
+        int32_t points1 = Units::IsActivePlayer(player) ? player->m_player->m_playerCharacterPoints[0] : 0;
         FrameScript_SignalEvent(SCRIPT_EVENT_CHARACTER_POINTS_CHANGED, "%d%d", points1 - oldPoints[0], points2 - oldPoints[1]);
     }
 
@@ -152,7 +152,7 @@ BOOL CGCharacterInfo::CanInspect(const CGPlayer_C* unit) {
         return 0;
     }
 
-    return unit->IsActivePlayer() || unit->m_obj->m_guid == CGCharacterInfo::m_inspectTarget;
+    return Units::IsActivePlayer(unit) || unit->m_obj->m_guid == CGCharacterInfo::m_inspectTarget;
 }
 
 int32_t ResolveInventorySlotArg(lua_State* L, int32_t index, int32_t& slot) {
@@ -185,7 +185,7 @@ int32_t GetUnitAndSlotFromLua(lua_State* L, const char*& unit, int32_t& slot) {
 }
 
 int32_t CGCharacterInfo::GetActivePlayerAmmoID(const CGPlayer_C* player) {
-    if (player->IsActivePlayer()) {
+    if (Units::IsActivePlayer(player)) {
         return player->m_player->m_playerAmmoId;
     }
 
@@ -827,13 +827,13 @@ static int32_t Script_GetInventoryItemTexture(lua_State* L) {
         return 0;
     }
 
-    CGPlayer_C* unit = static_cast<CGPlayer_C*>(GetUnitFromName(token));
+    CGPlayer_C* unit = static_cast<CGPlayer_C*>(GetUnitFromName(token).Object());
 
     if (CGCharacterInfo::CanInspect(unit)) {
         int32_t displayId = 0;
 
         if (slot == INVSLOT_AMMO) {
-            if (unit->IsActivePlayer()) {
+            if (Units::IsActivePlayer(unit)) {
                 int32_t ammoId = CGCharacterInfo::GetActivePlayerAmmoID(unit);
 
                 if (ammoId && unit->GetBag()->GetItemTypeCount(ammoId, BAG_SEARCH_NONE)) {
@@ -1005,7 +1005,7 @@ static int32_t Script_GetInventoryItemCooldown(lua_State* L) {
     CGPlayer_C* unit;
     Item item;
 
-    if (slot != -1 && CGCharacterInfo::CanInspect(unit = static_cast<CGPlayer_C*>(GetUnitFromName(unitName))) && (item = unit->m_bag.GetItemPointer(slot)) && Items::GetEnchantmentSpell(item, SPELL_EFFECT_NONE) && (!Items::GetUsableSpellCharges(item) || Items::GetCurrentSpellCharges(item))) {
+    if (slot != -1 && CGCharacterInfo::CanInspect(unit = static_cast<CGPlayer_C*>(GetUnitFromName(unitName).Object())) && (item = unit->m_bag.GetItemPointer(slot)) && Items::GetEnchantmentSpell(item, SPELL_EFFECT_NONE) && (!Items::GetUsableSpellCharges(item) || Items::GetCurrentSpellCharges(item))) {
         uint32_t start = 0;
         uint32_t duration = 0;
         uint32_t enable = 0;
@@ -1030,7 +1030,7 @@ static int32_t Script_GetInventoryItemBroken(lua_State* L) {
         return 0;
     }
 
-    CGPlayer_C* unit = static_cast<CGPlayer_C*>(GetUnitFromName(unitName));
+    CGPlayer_C* unit = static_cast<CGPlayer_C*>(GetUnitFromName(unitName).Object());
     Item item;
 
     if (!CGCharacterInfo::CanInspect(unit) || slot == INVSLOT_AMMO || !(item = unit->m_bag.GetItemPointer(slot)) || (item.Fields().m_itemFieldFlags & ITEM_DYNAMIC_FLAGS::ITEM_DFLAG_WRAPPED) || !item.Fields().m_itemFieldMaxdurability || Items::GetDurability(item)) {
@@ -1050,7 +1050,7 @@ static int32_t Script_GetInventoryItemCount(lua_State* L) {
         return 0;
     }
 
-    CGPlayer_C* unit = static_cast<CGPlayer_C*>(GetUnitFromName(unitName));
+    CGPlayer_C* unit = static_cast<CGPlayer_C*>(GetUnitFromName(unitName).Object());
 
     if (!CGCharacterInfo::CanInspect(unit)) {
         lua_pushnumber(L, 1.0);
@@ -1058,7 +1058,7 @@ static int32_t Script_GetInventoryItemCount(lua_State* L) {
     }
 
     if (slot == INVSLOT_AMMO) {
-        if (unit->IsActivePlayer()) {
+        if (Units::IsActivePlayer(unit)) {
             int32_t ammo = CGCharacterInfo::GetActivePlayerAmmoID(unit);
 
             if (ammo) {
@@ -1192,10 +1192,10 @@ static int32_t Script_GetGuildInfo(lua_State* L) {
         return 0;
     }
 
-    CGUnit_C* unit = GetUnitFromName(lua_tolstring(L, 1, nullptr));
+    Unit unit = GetUnitFromName(lua_tolstring(L, 1, nullptr));
 
     if (unit && (unit->m_obj->m_type & TYPE_PLAYER)) {
-        CGPlayer_C* player = static_cast<CGPlayer_C*>(unit);
+        CGPlayer_C* player = static_cast<CGPlayer_C*>(unit.Object());
         int32_t guildId = player->m_player->playerGuildid;
 
         if (guildId) {
@@ -1464,7 +1464,7 @@ static int32_t Script_GetInventoryItemQuality(lua_State* L) {
         return 0;
     }
 
-    CGPlayer_C* unit = static_cast<CGPlayer_C*>(GetUnitFromName(token));
+    CGPlayer_C* unit = static_cast<CGPlayer_C*>(GetUnitFromName(token).Object());
 
     if (!CGCharacterInfo::CanInspect(unit)) {
         lua_pushnil(L);
@@ -1552,7 +1552,7 @@ static int32_t Script_GetInventoryItemLink(lua_State* L) {
         return 0;
     }
 
-    CGPlayer_C* unit = static_cast<CGPlayer_C*>(GetUnitFromName(token));
+    CGPlayer_C* unit = static_cast<CGPlayer_C*>(GetUnitFromName(token).Object());
 
     if (!CGCharacterInfo::CanInspect(unit)) {
         return 0;
@@ -1602,7 +1602,7 @@ static int32_t Script_GetInventoryItemID(lua_State* L) {
         return 0;
     }
 
-    CGPlayer_C* unit = static_cast<CGPlayer_C*>(GetUnitFromName(token));
+    CGPlayer_C* unit = static_cast<CGPlayer_C*>(GetUnitFromName(token).Object());
 
     if (!CGCharacterInfo::CanInspect(unit)) {
         return 0;
@@ -1756,13 +1756,13 @@ static int32_t Script_SetInventoryPortraitTexture(lua_State* L) {
         return 0;
     }
 
-    CGUnit_C* unit = GetUnitFromName(lua_tolstring(L, 2, nullptr));
+    Unit unit = GetUnitFromName(lua_tolstring(L, 2, nullptr));
 
     if (!unit || !(unit->m_obj->m_type & TYPE_PLAYER)) {
         return 0;
     }
 
-    CGPlayer_C* player = static_cast<CGPlayer_C*>(unit);
+    CGPlayer_C* player = static_cast<CGPlayer_C*>(unit.Object());
     Item item = slot == INVSLOT_AMMO ? player->m_bag.FindItemOfType(CGCharacterInfo::GetActivePlayerAmmoID(player), BAG_SEARCH_NONE) : player->m_bag.GetItemPointer(slot);
 
     if (item) {

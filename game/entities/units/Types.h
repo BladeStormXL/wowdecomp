@@ -3,7 +3,7 @@
 #include <cstddef>
 #include <cstdint>
 
-// CGUnit_C::m_clientFlags. Names describe verified client behavior; original symbols are unavailable.
+// Units::m_clientFlags. Names describe verified client behavior; original symbols are unavailable.
 enum UNIT_CLIENT_FLAGS : uint32_t {
     UNIT_CLIENT_FLAG_SCRIPTED_FACING = 0x00000001u,
     UNIT_CLIENT_FLAG_LOW_HEALTH_BLOOD_POOL = 0x00000002u,
@@ -43,7 +43,7 @@ enum UNIT_CLIENT_FLAGS : uint32_t {
     UNIT_CLIENT_FLAG_HAS_ANIM_EVENT_POSITION = 0x80000000u,
 };
 
-// CGUnit_C::m_clientFlags2; reconstructed flag names from 3.3.5 writers/readers.
+// Units::m_clientFlags2; reconstructed flag names from 3.3.5 writers/readers.
 enum UNIT_CLIENT_FLAGS2 : uint32_t {
     UNIT_CLIENT_FLAG2_NONE = 0x00000000u,
     UNIT_CLIENT_FLAG2_SMOOTH_SWIM_PITCH = 0x00000001u,
@@ -95,7 +95,7 @@ enum ANIM_PLAY_FLAGS : int32_t {
     PLAY_RAW_ANIMATION_ID_MASK = 0x6,
 };
 
-// CGUnit_C::m_animFlags; reconstructed flag names from 3.3.5 writers/readers.
+// Units::m_animFlags; reconstructed flag names from 3.3.5 writers/readers.
 enum UNIT_ANIM_FLAGS : uint32_t {
     // Turning keys or CameraCanTurnPlayer(); inhibits automatic untwisting.
     UNIT_ANIM_FLAG_TURNING_OR_CAMERA_CONTROL = 0x00000001u,
@@ -387,7 +387,7 @@ enum AI_REACTION : uint32_t {
     NUM_AI_REACTIONS = 5,
 };
 
-// CGUnit_C::OnAiReaction reaction, also kept as UnitSound::m_reactionPriority (a playing sound is only
+// Units::OnAiReaction reaction, also kept as UnitSound::m_reactionPriority (a playing sound is only
 // replaced by a higher value). Named after the CreatureSoundData field each one plays.
 enum AI_REACTION_SOUND : int32_t {
     AI_REACTION_SOUND_AGGRO = 0,

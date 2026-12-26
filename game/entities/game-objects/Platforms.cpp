@@ -79,7 +79,7 @@ namespace Platform {
                 CMovement_C* movement = static_cast<CMovement_C*>(passenger);
                 movement->ClearSplineEnabled();
 
-                if (*passenger->m_ownerGuid == CGUnit_C::s_activeMover) {
+                if (*passenger->m_ownerGuid == Units::s_activeMover) {
                     movement->OnFallLocal(time);
                 } else {
                     movement->TryStartFallingLocal();
@@ -121,7 +121,7 @@ namespace Platform {
             static_cast<CMovementShared*>(passenger)->SetSplineEnabled();
         }
 
-        if (*passenger->m_ownerGuid == CGUnit_C::s_activeMover) {
+        if (*passenger->m_ownerGuid == Units::s_activeMover) {
             MovementSetTransportUpdateTime(own.m_transportUpdateTime);
         }
     }
@@ -182,7 +182,7 @@ namespace Platform {
 
         bool cameraTargetCarried = false;
         WOWGUID cameraTarget = CGWorldFrame::GetActiveCamera()->m_targetGUID;
-        CGUnit_C* mover = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(CGUnit_C::s_activeMover, TYPE_UNIT, __FILE__, __LINE__));
+        Unit mover = Unit::Find(Units::s_activeMover);
 
         for (CPassenger* passenger = own.m_passengers.Head(); passenger; passenger = own.m_passengers.Next(passenger)) {
             WOWGUID guid = *passenger->m_ownerGuid;
@@ -206,14 +206,14 @@ namespace Platform {
             }
 
             if (guid.IsVehicle() || guid.IsPlayer()) {
-                CVehicle_C* vehicle = static_cast<CGUnit_C*>(carried)->State().m_vehicle;
+                CVehicle_C* vehicle = Unit::From(carried).State().m_vehicle;
 
                 if (vehicle && vehicle->m_vehicleRec) {
                     vehicle->BuildWorldMatrix(&matrix);
                 }
             }
 
-            carried->UpdateWorldObject(carried != mover && isWMO);
+            carried->UpdateWorldObject(carried != mover.Object() && isWMO);
             carried->SetFrameOfReference(&matrix);
         }
 
@@ -693,7 +693,7 @@ namespace Ship {
 
     // The character sees another part of the world at once: it is loaded behind the loading screen.
     static void LoadAroundCamera(GameObject object, uint32_t leg) {
-        CGUnit_C* target = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(CGWorldFrame::GetActiveCamera()->m_targetGUID, TYPE_UNIT, __FILE__, __LINE__));
+        Unit target = Unit::Find(CGWorldFrame::GetActiveCamera()->m_targetGUID);
         AsyncFileReadSetProgressCallback(LoadingScreenAsyncCallback, nullptr);
         World::SetLoadProgressCallback(LoadingScreenWorldCallback, nullptr);
         LoadingScreenEnableShipLeg(object.Entry(), leg);
@@ -720,7 +720,7 @@ namespace Ship {
         way.m_path.GetPosition(pathTime, elapsed, &mapId, &sequence, &position, &facing, &leg, &roll, &pitch, 0);
 
         if (mapId != static_cast<int32_t>(ClntObjMgrGetMapID())) {
-            CGUnit_C* mover = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(CGUnit_C::s_activeMover, TYPE_UNIT, __FILE__, __LINE__));
+            Unit mover = Unit::Find(Units::s_activeMover);
 
             if (mover && mover->GetTransportGUID() == object.Guid().m_guid) {
                 MovementSetTransportUpdateTime(own.m_transportUpdateTime);
@@ -867,7 +867,7 @@ namespace TrapDoor {
                 camera->MakeRelativeTo(WOWGUID());
             }
 
-            if (*passenger->m_ownerGuid == CGUnit_C::s_activeMover) {
+            if (*passenger->m_ownerGuid == Units::s_activeMover) {
                 CMovement_C* movement = static_cast<CMovement_C*>(passenger);
                 movement->OnFallLocal(OsGetAsyncTimeMs());
                 movement->ForceSetTransport(WOWGUID(), 255, 0);

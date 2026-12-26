@@ -156,8 +156,8 @@ uint32_t UnitFields::GetSavedIndexFromDataIndex(uint32_t fieldIndex, uint32_t co
     return UnitFields::NOT_SAVED;
 }
 
-bool CGUnit_C::CanSwim() const {
-    uint32_t flags = this->Fields().unitFieldFlags;
+bool Units::CanSwim(Unit unit) {
+    uint32_t flags = unit.Fields().unitFieldFlags;
 
     if (flags & UNIT_FLAGS::UNIT_FLAG_CANNOT_SWIM) {
         return false;
@@ -170,54 +170,54 @@ bool CGUnit_C::CanSwim() const {
     return flags & UNIT_FLAGS::UNIT_FLAG_CAN_SWIM;
 }
 
-BOOL CGUnit_C::CanPlayEmote(EMOTE_FLAGS emoteFlags, int32_t targeted, int32_t* standUp) const {
+BOOL Units::CanPlayEmote(Unit unit, EMOTE_FLAGS emoteFlags, int32_t targeted, int32_t* standUp) {
     *standUp = 0;
 
     if (targeted && (emoteFlags & EMOTE_FLAGS::EMOTE_FLAG_DISALLOW_TARGETED)) {
         return 0;
     }
 
-    if ((emoteFlags & EMOTE_FLAGS::EMOTE_FLAG_REQUIRES_STANDING) && (this->Fields().standState != UNIT_STANDING)) {
+    if ((emoteFlags & EMOTE_FLAGS::EMOTE_FLAG_REQUIRES_STANDING) && (unit.Fields().standState != UNIT_STANDING)) {
         return 0;
     }
 
-    if ((emoteFlags & EMOTE_FLAGS::EMOTE_FLAG_DISALLOW_SWIMMING) && (this->State().m_movement->m_flags & MOVEMENTFLAG_SWIMMING)) {
+    if ((emoteFlags & EMOTE_FLAGS::EMOTE_FLAG_DISALLOW_SWIMMING) && (unit.State().m_movement->m_flags & MOVEMENTFLAG_SWIMMING)) {
         return 0;
     }
 
     if (emoteFlags & EMOTE_FLAGS::EMOTE_FLAG_DISALLOW_FLYING) {
-        CMoveSpline* spline = this->State().m_movement->m_spline;
+        CMoveSpline* spline = unit.State().m_movement->m_spline;
 
         if (spline && !(spline->flags & SPLINEFLAG_NO_SPLINE) && (spline->flags & SPLINEFLAG_FLYING)) {
             return 0;
         }
 
-        if (this->State().m_movement->m_flags & MOVEMENTFLAG_FLYING) {
+        if (unit.State().m_movement->m_flags & MOVEMENTFLAG_FLYING) {
             return 0;
         }
     }
 
     if (!(emoteFlags & EMOTE_FLAGS::EMOTE_FLAG_ALLOW_SLEEPING_OR_DEAD)) {
-        uint8_t standState = this->Fields().standState;
+        uint8_t standState = unit.Fields().standState;
 
         if (standState == UNIT_SLEEPING || standState == UNIT_DEAD) {
             return 0;
         }
     }
 
-    if ((emoteFlags & EMOTE_FLAGS::EMOTE_FLAG_STAND_UP_ON_ACTIVE_MOVEMENT) && (this->State().m_movement->m_flags & MOVEMENTFLAG_ACTIVE_MASK)) {
+    if ((emoteFlags & EMOTE_FLAGS::EMOTE_FLAG_STAND_UP_ON_ACTIVE_MOVEMENT) && (unit.State().m_movement->m_flags & MOVEMENTFLAG_ACTIVE_MASK)) {
         *standUp = 1;
     }
 
     return 1;
 }
 
-void CGUnit_C::GetResistanceAndBuffs(int32_t school, int32_t* baseValue, int32_t* total, int32_t* effective, int32_t* positive, int32_t* negative) const {
-    int32_t resistance = this->Fields().unitFieldResistances[school];
+void Units::GetResistanceAndBuffs(Unit unit, int32_t school, int32_t* baseValue, int32_t* total, int32_t* effective, int32_t* positive, int32_t* negative) {
+    int32_t resistance = unit.Fields().unitFieldResistances[school];
     *effective = resistance;
     *total = resistance;
-    *positive = this->Fields().unitFieldResistancebuffmodspositive[school];
-    *negative = this->Fields().unitFieldResistancebuffmodsnegative[school];
+    *positive = unit.Fields().unitFieldResistancebuffmodspositive[school];
+    *negative = unit.Fields().unitFieldResistancebuffmodsnegative[school];
     *baseValue = *total - *positive - *negative;
 
     if (*total < 0) {
@@ -226,22 +226,22 @@ void CGUnit_C::GetResistanceAndBuffs(int32_t school, int32_t* baseValue, int32_t
     }
 }
 
-const WOWGUID* CGUnit_C::GetOwnerGUID() const {
-    CGUnitData* unit = &this->Fields();
+const WOWGUID* Units::GetOwnerGUID(Unit unit) {
+    CGUnitData* other = &unit.Fields();
 
-    if (unit->unitFieldCharmedby) {
-        return &unit->unitFieldCharmedby;
+    if (other->unitFieldCharmedby) {
+        return &other->unitFieldCharmedby;
     }
 
-    return &unit->unitFieldCreatedby;
+    return &other->unitFieldCreatedby;
 }
 
 // Melee range is both combat reaches plus a 4/3 yard bonus, never below 5 yards. Names inferred.
 static const float MELEE_RANGE_BONUS = 1.3333334f;
 static const float MIN_MELEE_RANGE = 5.0f;
 
-float CGUnit_C::GetMeleeRange(const CGUnit_C* target) const {
-    float range = target->Fields().unitFieldCombatreach + this->Fields().unitFieldCombatreach + MELEE_RANGE_BONUS;
+float Units::GetMeleeRange(Unit unit, Unit target) {
+    float range = target.Fields().unitFieldCombatreach + unit.Fields().unitFieldCombatreach + MELEE_RANGE_BONUS;
 
     if (range < MIN_MELEE_RANGE) {
         return MIN_MELEE_RANGE;
@@ -250,17 +250,17 @@ float CGUnit_C::GetMeleeRange(const CGUnit_C* target) const {
     return range;
 }
 
-int32_t CGUnit_C::GetEffectiveStat(int32_t statNumber) const {
-    STORM_ASSERT(static_cast<uint32_t>(statNumber) < ARRSIZE(this->Fields().unitFieldStat));
-    return this->Fields().unitFieldStat[statNumber] < 0 ? 0 : this->Fields().unitFieldStat[statNumber];
+int32_t Units::GetEffectiveStat(Unit unit, int32_t statNumber) {
+    STORM_ASSERT(static_cast<uint32_t>(statNumber) < ARRSIZE(unit.Fields().unitFieldStat));
+    return unit.Fields().unitFieldStat[statNumber] < 0 ? 0 : unit.Fields().unitFieldStat[statNumber];
 }
 
-BOOL CGUnit_C::HasAuraState(int32_t state) const {
-    return (this->Fields().unitFieldAurastate & (1 << (state - 1))) != 0;
+BOOL Units::HasAuraState(Unit unit, int32_t state) {
+    return (unit.Fields().unitFieldAurastate & (1 << (state - 1))) != 0;
 }
 
-BOOL CGUnit_C::IsOnFlyingSpline() const {
-    CMoveSpline* spline = this->State().m_movement->m_spline;
+BOOL Units::IsOnFlyingSpline(Unit unit) {
+    CMoveSpline* spline = unit.State().m_movement->m_spline;
 
     if (spline && !(spline->flags & SPLINEFLAG_NO_SPLINE) && (spline->flags & SPLINEFLAG_FLYING)) {
         return 1;
@@ -269,17 +269,17 @@ BOOL CGUnit_C::IsOnFlyingSpline() const {
     return 0;
 }
 
-BOOL CGUnit_C::IsOnSpline() const {
-    CMoveSpline* spline = this->State().m_movement->m_spline;
+BOOL Units::IsOnSpline(Unit unit) {
+    CMoveSpline* spline = unit.State().m_movement->m_spline;
     return spline && !(spline->flags & SPLINEFLAG_NO_SPLINE);
 }
 
-BOOL CGUnit_C::IsJumping() const {
-    return (this->State().m_movement->m_flags & MOVEMENTFLAG_FALLING) && 0.0f != this->State().m_movement->m_fallVelocity;
+BOOL Units::IsJumping(Unit unit) {
+    return (unit.State().m_movement->m_flags & MOVEMENTFLAG_FALLING) && 0.0f != unit.State().m_movement->m_fallVelocity;
 }
 
-BOOL CGUnit_C::CanMove() const {
-    return this->Fields().unitFieldHealth > 0 && !(this->State().m_movement->m_flags & (MOVEMENTFLAG_ONTRANSPORT | MOVEMENTFLAG_ROOT | MOVEMENTFLAG_PENDING_ROOT)) && this->Fields().standState != UNIT_DEAD;
+BOOL Units::CanMove(Unit unit) {
+    return unit.Fields().unitFieldHealth > 0 && !(unit.State().m_movement->m_flags & (MOVEMENTFLAG_ONTRANSPORT | MOVEMENTFLAG_ROOT | MOVEMENTFLAG_PENDING_ROOT)) && unit.Fields().standState != UNIT_DEAD;
 }
 
 uint32_t UnitFields::DescriptorToMirrorOffset(uint32_t offset, uint32_t size, uint32_t base) {
@@ -291,7 +291,7 @@ int32_t UnitFields::TotalFieldsSaved() {
     return CGObject::TotalFieldsSaved() + UnitFields::NUM_SAVED_FIELDS;
 }
 
-float __stdcall CGUnit_C::GetPowerRegenBase(POWER_TYPE powerType, uint8_t inCombat) {
+float Units::GetPowerRegenBase(POWER_TYPE powerType, uint8_t inCombat) {
     static float s_regen[7][2] = {
         { 0.0f, 0.0f },
         { -12.5f, 0.0f },
@@ -305,42 +305,42 @@ float __stdcall CGUnit_C::GetPowerRegenBase(POWER_TYPE powerType, uint8_t inComb
     return s_regen[powerType][inCombat];
 }
 
-float CGUnit_C::GetPowerRegen(POWER_TYPE powerType, bool inCombat) const {
+float Units::GetPowerRegen(Unit unit, POWER_TYPE powerType, bool inCombat) {
     if (inCombat) {
-        return CGUnit_C::GetPowerRegenBase(powerType, 1) + this->Fields().unitFieldPowerRegenInterruptedFlatModifier[powerType];
+        return Units::GetPowerRegenBase(powerType, 1) + unit.Fields().unitFieldPowerRegenInterruptedFlatModifier[powerType];
     }
 
-    return CGUnit_C::GetPowerRegenBase(powerType, 0) + this->Fields().unitFieldPowerRegenFlatModifier[powerType];
+    return Units::GetPowerRegenBase(powerType, 0) + unit.Fields().unitFieldPowerRegenFlatModifier[powerType];
 }
 
-bool CGUnit_C::IsPossessedBy(const WOWGUID& guid) const {
-    return (this->Fields().unitFieldFlags & UNIT_FLAGS::UNIT_FLAG_POSSESSED) && *this->GetOwnerGUID() == guid;
+bool Units::IsPossessedBy(Unit unit, const WOWGUID& guid) {
+    return (unit.Fields().unitFieldFlags & UNIT_FLAGS::UNIT_FLAG_POSSESSED) && *Units::GetOwnerGUID(unit) == guid;
 }
 
-bool CGUnit_C::HasCreator() const {
-    return this->Fields().unitFieldCreatedby.m_guid != 0;
+bool Units::HasCreator(Unit unit) {
+    return unit.Fields().unitFieldCreatedby.m_guid != 0;
 }
 
-bool CGUnit_C::HasSummoner() const {
-    return this->Fields().unitFieldSummonedby.m_guid != 0;
+bool Units::HasSummoner(Unit unit) {
+    return unit.Fields().unitFieldSummonedby.m_guid != 0;
 }
 
-bool CGUnit_C::IsGuildMaster() const {
-    uint32_t npcFlags = this->Fields().unitNpcFlags;
+bool Units::IsGuildMaster(Unit unit) {
+    uint32_t npcFlags = unit.Fields().unitNpcFlags;
     return (npcFlags & UNIT_NPC_FLAGS::UNIT_NPC_FLAG_PETITIONER) && (npcFlags & UNIT_NPC_FLAGS::UNIT_NPC_FLAG_TABARD_DESIGNER);
 }
 
-bool CGUnit_C::IsCharmed() const {
-    return this->Fields().unitFieldCharmedby != WOWGUID();
+bool Units::IsCharmed(Unit unit) {
+    return unit.Fields().unitFieldCharmedby != WOWGUID();
 }
 
-int32_t CGUnit_C::GetSpellCostModifier(int32_t schoolMask) const {
+int32_t Units::GetSpellCostModifier(Unit unit, int32_t schoolMask) {
     int32_t result = 0;
     bool found = false;
 
-    for (uint32_t i = 0; i < sizeof(this->Fields().unitFieldPowerCostModifier) / sizeof(this->Fields().unitFieldPowerCostModifier[0]); i++) {
-        if (((1 << i) & schoolMask) && (!found || this->Fields().unitFieldPowerCostModifier[i] < result)) {
-            result = this->Fields().unitFieldPowerCostModifier[i];
+    for (uint32_t i = 0; i < sizeof(unit.Fields().unitFieldPowerCostModifier) / sizeof(unit.Fields().unitFieldPowerCostModifier[0]); i++) {
+        if (((1 << i) & schoolMask) && (!found || unit.Fields().unitFieldPowerCostModifier[i] < result)) {
+            result = unit.Fields().unitFieldPowerCostModifier[i];
             found = true;
         }
     }
@@ -348,13 +348,13 @@ int32_t CGUnit_C::GetSpellCostModifier(int32_t schoolMask) const {
     return result;
 }
 
-float CGUnit_C::GetSpellCostMultiplier(int32_t schoolMask) const {
+float Units::GetSpellCostMultiplier(Unit unit, int32_t schoolMask) {
     float result = 0.0f;
     bool found = false;
 
-    for (uint32_t i = 0; i < sizeof(this->Fields().unitFieldPowerCostMultiplier) / sizeof(this->Fields().unitFieldPowerCostMultiplier[0]); i++) {
-        if (((1 << i) & schoolMask) && (!found || result > this->Fields().unitFieldPowerCostMultiplier[i])) {
-            result = this->Fields().unitFieldPowerCostMultiplier[i];
+    for (uint32_t i = 0; i < sizeof(unit.Fields().unitFieldPowerCostMultiplier) / sizeof(unit.Fields().unitFieldPowerCostMultiplier[0]); i++) {
+        if (((1 << i) & schoolMask) && (!found || result > unit.Fields().unitFieldPowerCostMultiplier[i])) {
+            result = unit.Fields().unitFieldPowerCostMultiplier[i];
             found = true;
         }
     }
@@ -362,30 +362,30 @@ float CGUnit_C::GetSpellCostMultiplier(int32_t schoolMask) const {
     return result + 1.0f;
 }
 
-int32_t CGUnit_C::GetQuestGreenRange() const {
+int32_t Units::GetQuestGreenRange(Unit unit) {
     static const int32_t s_questGreenRange[20] = { 4, 4, 5, 5, 6, 6, 7, 7, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8 };
-    uint32_t band = static_cast<int32_t>(this->Fields().unitFieldLevel) / 5;
+    uint32_t band = static_cast<int32_t>(unit.Fields().unitFieldLevel) / 5;
     return band < 20 ? s_questGreenRange[band] : 8;
 }
 
-bool CGUnit_C::IsSitting() const {
-    uint8_t standState = this->Fields().standState;
+bool Units::IsSitting(Unit unit) {
+    uint8_t standState = unit.Fields().standState;
     return standState == UNIT_SITTING || (standState >= UNIT_FIRSTCHAIRSIT && standState <= UNIT_FIRSTCHAIRSIT + UNIT_NUMCHAIRSTATES - 1);
 }
 
-C3Vector CGUnit_C::GetVelocity() const {
-    float speed = this->State().m_movement->m_currentSpeed;
-    return C3Vector(this->State().m_movement->m_moveDir.x * speed, this->State().m_movement->m_moveDir.y * speed, speed * this->State().m_movement->m_moveDir.z);
+C3Vector Units::GetVelocity(Unit unit) {
+    float speed = unit.State().m_movement->m_currentSpeed;
+    return C3Vector(unit.State().m_movement->m_moveDir.x * speed, unit.State().m_movement->m_moveDir.y * speed, speed * unit.State().m_movement->m_moveDir.z);
 }
 
-BOOL CGUnit_C::IsSplineMover() const {
-    return this->IsOnSpline();
+BOOL Units::IsSplineMover(Unit unit) {
+    return Units::IsOnSpline(unit);
 }
 
-bool CGUnit_C::IsStunned() const {
-    return (this->Fields().unitFieldFlags & UNIT_FLAGS::UNIT_FLAG_STUNNED) != 0;
+bool Units::IsStunned(Unit unit) {
+    return (unit.Fields().unitFieldFlags & UNIT_FLAGS::UNIT_FLAG_STUNNED) != 0;
 }
 
-uint32_t CGUnit_C::GetMaxHealth() const {
-    return this->Fields().unitFieldMaxhealth;
+uint32_t Units::GetMaxHealth(Unit unit) {
+    return unit.Fields().unitFieldMaxhealth;
 }

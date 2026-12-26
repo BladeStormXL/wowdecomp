@@ -40,12 +40,12 @@ int32_t CGCharacterModelBase::s_objectType;
 
 CDataAllocator CGCharacterModelBase::s_characterModelBaseHeap(sizeof(CGCharacterModelBase), 5);
 
-static BOOL IsUnitDrawable(CGUnit_C* unit) {
-    if (unit->State().m_clientFlags & UNIT_CLIENT_FLAGS::UNIT_CLIENT_FLAG_COMPONENT_INITIALIZATION_PENDING) {
+static BOOL IsUnitDrawable(Unit unit) {
+    if (unit.State().m_clientFlags & UNIT_CLIENT_FLAGS::UNIT_CLIENT_FLAG_COMPONENT_INITIALIZATION_PENDING) {
         return 0;
     }
 
-    if (unit->State().m_appearance->m_characterComponent && !unit->State().m_appearance->m_characterComponent->RenderPrep(0)) {
+    if (unit.State().m_appearance->m_characterComponent && !unit.State().m_appearance->m_characterComponent->RenderPrep(0)) {
         return 0;
     }
 
@@ -124,7 +124,7 @@ CGCharacterModelBase::CGCharacterModelBase(CSimpleFrame* parent) : CSimpleModel(
     this->m_light.SetVisible(1);
 }
 
-CM2Model* CGCharacterModelBase::GetDuplicateUnitCharacterModel(CGUnit_C* unit) {
+CM2Model* CGCharacterModelBase::GetDuplicateUnitCharacterModel(Unit unit) {
     if (!unit) {
         return nullptr;
     }
@@ -159,7 +159,7 @@ void CGCharacterModelBase::SetCreature(const CreatureStats_C* stats) {
 int32_t CGCharacterModelBase::ShowThis() {
     if (!this->IsVisible()) {
         if (this->m_unitGuid != WOWGUID()) {
-            CGUnit_C* unit = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(this->m_unitGuid, TYPE_UNIT, __FILE__, __LINE__));
+            Unit unit = Unit::Find(this->m_unitGuid);
 
             if (unit) {
                 this->SetUpModel(unit);
@@ -178,7 +178,7 @@ BOOL CGCharacterModelBase::IsDrawable() {
         return 0;
     }
 
-    CGUnit_C* unit = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(this->m_unitGuid, TYPE_UNIT, __FILE__, __LINE__));
+    Unit unit = Unit::Find(this->m_unitGuid);
 
     if (unit && !IsUnitDrawable(unit)) {
         return 0;
@@ -212,7 +212,7 @@ void CGCharacterModelBase::RefreshUnit(WOWGUID guid) {
     this->m_creatureStats = nullptr;
 
     if (this->IsVisible()) {
-        CGUnit_C* unit = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(guid, TYPE_UNIT, __FILE__, __LINE__));
+        Unit unit = Unit::Find(guid);
 
         if (unit) {
             this->SetUpModel(unit);
@@ -220,7 +220,7 @@ void CGCharacterModelBase::RefreshUnit(WOWGUID guid) {
     }
 }
 
-void CGCharacterModelBase::SetUpModel(CGUnit_C* unit) {
+void CGCharacterModelBase::SetUpModel(Unit unit) {
     if (!ReadyModelForUI(unit, UI_MODEL_UPDATE_ALL)) {
         return;
     }

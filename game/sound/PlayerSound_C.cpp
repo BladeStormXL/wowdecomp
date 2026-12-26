@@ -48,7 +48,7 @@ void PlayerBase::PlayUnitSound(CGObject_C& object, UNITSOUNDTYPE soundType, BOOL
         return;
     }
 
-    int32_t soundKitId = GetSoundID(player->GetSoundData(), soundType);
+    int32_t soundKitId = GetSoundID(Units::GetSoundData(player), soundType);
 
     if (!soundKitId) {
         return;
@@ -56,10 +56,10 @@ void PlayerBase::PlayUnitSound(CGObject_C& object, UNITSOUNDTYPE soundType, BOOL
 
     SI2_SOUND_GROUP group;
 
-    if ((soundType == UNITSOUNDTYPE_INJURY || soundType == UNITSOUNDTYPE_INJURYCRITICAL || soundType == UNITSOUNDTYPE_INJURYCRUSHINGBLOW) && player->IsActivePlayer()) {
+    if ((soundType == UNITSOUNDTYPE_INJURY || soundType == UNITSOUNDTYPE_INJURYCRITICAL || soundType == UNITSOUNDTYPE_INJURYCRUSHINGBLOW) && Units::IsActivePlayer(player)) {
         group = SI2_SOUND_GROUP_PLAYER_INJURY;
     } else {
-        group = player->GetUnitSoundKitIndex(soundType);
+        group = Units::GetUnitSoundKitIndex(player, soundType);
     }
 
     C3Vector position = player->GetPosition();
@@ -69,7 +69,7 @@ void PlayerBase::PlayUnitSound(CGObject_C& object, UNITSOUNDTYPE soundType, BOOL
     SE2SoundKitProperties properties;
     const C3Vector* soundPosition;
 
-    if (player->IsActivePlayer()) {
+    if (Units::IsActivePlayer(player)) {
         properties.ResetToDefaults();
         properties.m_group = group;
 
@@ -108,11 +108,11 @@ void PlayerBase::PlayFoleySound(CGObject_C& object) {
     static CVar* s_enableForSelf = CVar::Lookup("Sound_EnableArmorFoleySoundForSelf");
     static CVar* s_enableForOthers = CVar::Lookup("Sound_EnableArmorFoleySoundForOthers");
 
-    if ((player->IsActivePlayer() && s_enableForSelf && s_enableForSelf->m_intValue) || (player->m_obj->m_guid != ClntObjMgrGetActivePlayer() && s_enableForOthers && s_enableForOthers->m_intValue)) {
+    if ((Units::IsActivePlayer(player) && s_enableForSelf && s_enableForSelf->m_intValue) || (player->m_obj->m_guid != ClntObjMgrGetActivePlayer() && s_enableForOthers && s_enableForOthers->m_intValue)) {
         VisibleItem_C* chest = const_cast<VisibleItem_C*>(player->GetVisibleItem(4));
 
         if (chest) {
-            int32_t local = player->IsActivePlayer();
+            int32_t local = Units::IsActivePlayer(player);
             C3Vector position = player->GetPosition();
             SI2::PlayFoleySound(chest->GetMaterial(), &position, local);
         }

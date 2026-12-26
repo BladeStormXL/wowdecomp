@@ -41,7 +41,7 @@ static CFormula s_mathState;
 
 static int32_t SpellParserReplaceText(const SpellRec* spell, char* buffer, uint32_t size, int32_t parsePet, int32_t parseUnit, int32_t spellLevel, int32_t scale, int32_t noModifiers, const char** cursor);
 
-void GenderConditional(char* buffer, uint32_t size, int32_t gender, const CGUnit_C* unit, const NameCache* name, const char** cursor) {
+void GenderConditional(char* buffer, uint32_t size, int32_t gender, Unit unit, const NameCache* name, const char** cursor) {
     while (**cursor == ' ') {
         (*cursor)++;
     }
@@ -71,12 +71,12 @@ void GenderConditional(char* buffer, uint32_t size, int32_t gender, const CGUnit
             switch (selector[1]) {
                 case 'C':
                 case 'c':
-                    gender = CGUnit_C::GetDisplayClassGender(unit, name);
+                    gender = Units::GetDisplayClassGender(unit, name);
                     break;
 
                 case 'R':
                 case 'r':
-                    gender = CGUnit_C::GetDisplayRaceGender(unit, name);
+                    gender = Units::GetDisplayRaceGender(unit, name);
                     break;
             }
         }
@@ -312,7 +312,7 @@ void CFormula::GetVariableValue(uint32_t op, CFloatStack* stack, const SpellRec*
             case MATHOP_STAT_STAMINA:
             case MATHOP_STAT_INTELLECT:
             case MATHOP_STAT_SPIRIT:
-                value = static_cast<float>(player->GetEffectiveStat(op - MATHOP_STAT_STRENGTH));
+                value = static_cast<float>(Units::GetEffectiveStat(player, op - MATHOP_STAT_STRENGTH));
                 break;
 
             case MATHOP_BASE_STAT_STRENGTH:
@@ -377,12 +377,12 @@ void CFormula::GetVariableValue(uint32_t op, CFloatStack* stack, const SpellRec*
 
             case MATHOP_POWER_COST:
             case MATHOP_POWER_COST_UPPER: {
-                CGUnit_C* unit;
+                Unit unit;
 
                 if (parseUnit) {
-                    unit = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(CGCharacterInfo::m_inspectTarget, TYPE_UNIT, __FILE__, __LINE__));
+                    unit = Unit::Find(CGCharacterInfo::m_inspectTarget);
                 } else if (parsePet) {
-                    unit = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(CGPetInfo::GetPet(0), TYPE_UNIT, __FILE__, __LINE__));
+                    unit = Unit::Find(CGPetInfo::GetPet(0));
                 } else {
                     unit = player;
                 }
@@ -393,12 +393,12 @@ void CFormula::GetVariableValue(uint32_t op, CFloatStack* stack, const SpellRec*
 
             case MATHOP_POWER_COST_PER_SECOND:
             case MATHOP_POWER_COST_PER_SECOND_UPPER: {
-                CGUnit_C* unit;
+                Unit unit;
 
                 if (parseUnit) {
-                    unit = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(CGCharacterInfo::m_inspectTarget, TYPE_UNIT, __FILE__, __LINE__));
+                    unit = Unit::Find(CGCharacterInfo::m_inspectTarget);
                 } else if (parsePet) {
-                    unit = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(CGPetInfo::GetPet(0), TYPE_UNIT, __FILE__, __LINE__));
+                    unit = Unit::Find(CGPetInfo::GetPet(0));
                 } else {
                     unit = player;
                 }
@@ -616,7 +616,7 @@ void CFormula::GetVariableValue(uint32_t op, CFloatStack* stack, const SpellRec*
                 int32_t effective = 0;
                 int32_t positive = 0;
                 int32_t negative = 0;
-                player->GetResistanceAndBuffs(GetPhysicalDamageClassID(), &baseValue, &total, &effective, &positive, &negative);
+                Units::GetResistanceAndBuffs(player, GetPhysicalDamageClassID(), &baseValue, &total, &effective, &positive, &negative);
                 value = static_cast<float>(baseValue);
                 break;
             }
@@ -627,7 +627,7 @@ void CFormula::GetVariableValue(uint32_t op, CFloatStack* stack, const SpellRec*
                 int32_t effective = 0;
                 int32_t positive = 0;
                 int32_t negative = 0;
-                player->GetResistanceAndBuffs(GetPhysicalDamageClassID(), &baseValue, &total, &effective, &positive, &negative);
+                Units::GetResistanceAndBuffs(player, GetPhysicalDamageClassID(), &baseValue, &total, &effective, &positive, &negative);
                 value = static_cast<float>(effective);
                 break;
             }
@@ -654,7 +654,7 @@ void CFormula::GetVariableValue(uint32_t op, CFloatStack* stack, const SpellRec*
 
             case MATHOP_HANDS:
             case MATHOP_HANDS_UPPER:
-                value = CGUnit_C::IsTwoHanded(player->GetVirtualItem(VIRTUAL_MONSTER_SLOT_MAINHAND, false)) ? 2.0f : 1.0f;
+                value = Units::IsTwoHanded(Units::GetVirtualItem(player, VIRTUAL_MONSTER_SLOT_MAINHAND, false)) ? 2.0f : 1.0f;
                 break;
 
             case MATHOP_SPELL_POWER:
@@ -831,7 +831,7 @@ float CFormula::Evaluate(const SpellRec* spell, int32_t spellLevel, int32_t scal
 static bool SpellParserGetCondition(const char** cursor) {
     char type = **cursor;
     (*cursor)++;
-    CGUnit_C* player = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
+    Unit player = Unit::From(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
     int32_t count = 0;
 
     while ((*cursor)[count] >= '0' && (*cursor)[count] <= '9') {
@@ -852,11 +852,11 @@ static bool SpellParserGetCondition(const char** cursor) {
     switch (type) {
         case 'A':
         case 'a':
-            return player && player->HasAuraBySpellId(spellId);
+            return player && Units::HasAuraBySpellId(player, spellId);
 
         case 'S':
         case 's':
-            return player && player->IsSpellKnown(spellId);
+            return player && Units::IsSpellKnown(player, spellId);
     }
 
     return false;
@@ -1222,12 +1222,12 @@ static int32_t SpellParserReplaceText(const SpellRec* spell, char* buffer, uint3
 
         case 'C':
         case 'c': {
-            CGUnit_C* unit;
+            Unit unit;
 
             if (parseUnit) {
-                unit = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(CGCharacterInfo::m_inspectTarget, TYPE_UNIT, __FILE__, __LINE__));
+                unit = Unit::Find(CGCharacterInfo::m_inspectTarget);
             } else if (parsePet) {
-                unit = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(CGPetInfo::GetPet(0), TYPE_UNIT, __FILE__, __LINE__));
+                unit = Unit::Find(CGPetInfo::GetPet(0));
             } else {
                 unit = ClntObjMgrGetActivePlayerObj();
             }
@@ -1433,12 +1433,12 @@ static int32_t SpellParserReplaceText(const SpellRec* spell, char* buffer, uint3
 
         case 'P':
         case 'p': {
-            CGUnit_C* unit;
+            Unit unit;
 
             if (parseUnit) {
-                unit = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(CGCharacterInfo::m_inspectTarget, TYPE_UNIT, __FILE__, __LINE__));
+                unit = Unit::Find(CGCharacterInfo::m_inspectTarget);
             } else if (parsePet) {
-                unit = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(CGPetInfo::GetPet(0), TYPE_UNIT, __FILE__, __LINE__));
+                unit = Unit::Find(CGPetInfo::GetPet(0));
             } else {
                 unit = ClntObjMgrGetActivePlayerObj();
             }
@@ -1621,7 +1621,7 @@ int32_t QuestParserParseText(const char* text, char* buffer, uint32_t size, cons
     STORM_ASSERT(text);
 
     bool failed = false;
-    CGUnit_C* unit = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(guid, TYPE_UNIT, __FILE__, __LINE__));
+    Unit unit = Unit::Find(guid);
     NameCache* record;
 
     if (unit) {
@@ -1680,7 +1680,7 @@ void ParseCountDownTimerText(char* buffer, uint32_t size, int32_t time) {
     SStrPack(buffer, text, size);
 }
 
-bool QuestParserParseToken(char* buffer, uint32_t size, const NameCache* record, const char* name, int32_t achievement, WOWGUID guid, const CGUnit_C* unit, const char** cursor) {
+bool QuestParserParseToken(char* buffer, uint32_t size, const NameCache* record, const char* name, int32_t achievement, WOWGUID guid, Unit unit, const char** cursor) {
     char number[8] = "";
     uint32_t digits = 0;
 
@@ -1723,7 +1723,7 @@ bool QuestParserParseToken(char* buffer, uint32_t size, const NameCache* record,
 
         case 'C':
         case 'c': {
-            const char* className = CGUnit_C::GetDisplayClassName(unit, record);
+            const char* className = Units::GetDisplayClassName(unit, record);
 
             if (!className) {
                 return false;
@@ -1778,10 +1778,10 @@ bool QuestParserParseToken(char* buffer, uint32_t size, const NameCache* record,
                 (*cursor)++;
             }
 
-            int32_t gender = unit ? unit->Fields().sex : record->m_sex;
+            int32_t gender = unit ? unit.Fields().sex : record->m_sex;
 
-            if (gender == UNITSEX_NONE && unit && const_cast<CGUnit_C*>(unit)->IsActivePlayer()) {
-                gender = static_cast<const CGPlayer_C*>(unit)->m_player->sex;
+            if (gender == UNITSEX_NONE && unit && Units::IsActivePlayer(unit)) {
+                gender = static_cast<const CGPlayer_C*>(unit.Object())->m_player->sex;
             }
 
             GenderConditional(buffer, size, gender, unit, record, cursor);
@@ -1804,7 +1804,7 @@ bool QuestParserParseToken(char* buffer, uint32_t size, const NameCache* record,
             } else if (name) {
                 SStrPack(buffer, name, size);
             } else if (unit) {
-                SStrPack(buffer, const_cast<CGUnit_C*>(unit)->GetUnitName(nullptr, 1), size);
+                SStrPack(buffer, Units::GetUnitName(unit, nullptr, 1), size);
             } else {
                 SStrPack(buffer, record->m_name, size);
             }
@@ -1813,7 +1813,7 @@ bool QuestParserParseToken(char* buffer, uint32_t size, const NameCache* record,
 
         case 'R':
         case 'r': {
-            const char* raceName = CGUnit_C::GetDisplayRaceName(unit, record);
+            const char* raceName = Units::GetDisplayRaceName(unit, record);
 
             if (!raceName) {
                 return false;
@@ -1868,7 +1868,7 @@ bool QuestParserParseToken(char* buffer, uint32_t size, const NameCache* record,
 
             if (unit) {
                 if (unit->m_obj->m_type & TYPE_PLAYER) {
-                    const CGPlayer_C* player = static_cast<const CGPlayer_C*>(unit);
+                    const CGPlayer_C* player = static_cast<const CGPlayer_C*>(unit.Object());
                     uint8_t rank = player->m_player->m_maxPvpRank;
                     SStrPrintf(label, sizeof(label), "PVP_RANK_%d_%d", rank, player->GetPVPFactionIndex());
                     const char* rankName = FrameScript_GetText(label, -1, GENDER_NOT_APPLICABLE);
@@ -1888,7 +1888,7 @@ bool QuestParserParseToken(char* buffer, uint32_t size, const NameCache* record,
                     }
                 }
 
-                gender = unit->Fields().sex;
+                gender = unit.Fields().sex;
             } else {
                 gender = record->m_sex;
             }

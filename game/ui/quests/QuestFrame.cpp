@@ -711,7 +711,7 @@ void CGQuestInfo::DeclineQuest() {
         return;
     }
 
-    if ((object->m_obj->m_type & TYPE_UNIT) && (static_cast<CGUnit_C*>(object)->Fields().unitNpcFlags & UNIT_NPC_FLAGS::UNIT_NPC_FLAG_GOSSIP) && ClntObjMgrGetActivePlayerObj()) {
+    if ((object->m_obj->m_type & TYPE_UNIT) && (Unit::From(object).Fields().unitNpcFlags & UNIT_NPC_FLAGS::UNIT_NPC_FLAG_GOSSIP) && ClntObjMgrGetActivePlayerObj()) {
         CGPlayer_C::TalkToGossip(CGQuestInfo::m_npc);
         CGQuestInfo::m_responseSent = 1;
         return;
@@ -1357,7 +1357,7 @@ static int32_t Script_GetRewardTitle(lua_State* L) {
     }
 
     char text[256];
-    SStrPrintf(text, sizeof(text), format, player ? player->GetUnitName(nullptr, 1) : "");
+    SStrPrintf(text, sizeof(text), format, player ? Units::GetUnitName(player, nullptr, 1) : "");
     lua_pushstring(L, text);
     return 1;
 }

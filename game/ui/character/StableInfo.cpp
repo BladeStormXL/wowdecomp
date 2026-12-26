@@ -101,7 +101,7 @@ int32_t Packet_SMSG_STABLE_RESULT(void* param, NETMESSAGE msgId, uint32_t time, 
         case STABLE_RESULT_UNKNOWN_9: {
             CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
 
-            if (CGStableInfo::m_stableMaster || (player && player->HasAuraEffect(SPELL_AURA_OPEN_STABLE))) {
+            if (CGStableInfo::m_stableMaster || (player && Units::HasAuraEffect(player, SPELL_AURA_OPEN_STABLE))) {
                 CDataStore list;
                 list.Put(static_cast<uint32_t>(MSG_LIST_STABLED_PETS));
                 list.Put(CGStableInfo::m_stableMaster.m_guid);
@@ -322,10 +322,10 @@ static int32_t Script_SetPetStablePaperdoll(lua_State* L) {
     const CreatureStats_C* stats;
 
     if (selected == -1) {
-        CGUnit_C* pet = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(CGPetInfo::GetPet(0), TYPE_UNIT, __FILE__, __LINE__));
+        Unit pet = Unit::Find(CGPetInfo::GetPet(0));
 
-        if (pet && pet->CanGainXP() && pet->State().m_stats) {
-            stats = pet->State().m_stats;
+        if (pet && Units::CanGainXP(pet) && pet.State().m_stats) {
+            stats = pet.State().m_stats;
         } else {
             WOWGUID requester = ClntObjMgrGetActivePlayer();
             stats = g_creatureDBCache.GetRecord(CGStableInfo::m_pets[0].m_entry, requester, &CreatureStatsSelectCallback, nullptr, false);
@@ -405,7 +405,7 @@ static int32_t Script_ClosePetStables(lua_State* L) {
     CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
 
     if (player) {
-        player->CancelOpenStable();
+        Units::CancelOpenStable(player);
     }
 
     CGStableInfo::CloseStables(false);
@@ -415,7 +415,7 @@ static int32_t Script_ClosePetStables(lua_State* L) {
 static int32_t Script_StablePet(lua_State* L) {
     CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
 
-    if (CGStableInfo::m_stableMaster || (player && player->HasAuraEffect(SPELL_AURA_OPEN_STABLE))) {
+    if (CGStableInfo::m_stableMaster || (player && Units::HasAuraEffect(player, SPELL_AURA_OPEN_STABLE))) {
         WDataStore msg;
         msg.Put(static_cast<uint32_t>(CMSG_STABLE_PET));
         msg.Put(CGStableInfo::m_stableMaster.m_guid);

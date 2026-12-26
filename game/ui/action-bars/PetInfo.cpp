@@ -155,10 +155,10 @@ void CGPetInfo::UpdateCooldowns() {
 }
 
 WOWGUID CGPetInfo::GetTarget() {
-    CGUnit_C* pet = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(CGPetInfo::GetPet(0), TYPE_UNIT, __FILE__, __LINE__));
+    Unit pet = Unit::Find(CGPetInfo::GetPet(0));
 
     if (pet) {
-        return pet->Fields().unitFieldTarget;
+        return pet.Fields().unitFieldTarget;
     }
 
     return WOWGUID();
@@ -200,21 +200,21 @@ int32_t CGPetInfo::PetActionSlotUsable(const PetAction* action) {
     }
 
     for (uint32_t i = 0; i < count; i++) {
-        CGUnit_C* pet = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(CGPetInfo::GetPet(i), TYPE_UNIT, __FILE__, __LINE__));
+        Unit pet = Unit::Find(CGPetInfo::GetPet(i));
 
         if (!pet) {
             return 0;
         }
 
-        if (!(spell.m_attributesExE & SPELL_ATTR5::SPELL_ATTR5_ALLOW_WHILE_STUNNED) && (pet->Fields().unitFieldFlags & UNIT_FLAGS::UNIT_FLAG_STUNNED)) {
+        if (!(spell.m_attributesExE & SPELL_ATTR5::SPELL_ATTR5_ALLOW_WHILE_STUNNED) && (pet.Fields().unitFieldFlags & UNIT_FLAGS::UNIT_FLAG_STUNNED)) {
             stunned++;
-        } else if (!(spell.m_attributesExE & SPELL_ATTR5::SPELL_ATTR5_ALLOW_WHILE_FLEEING) && (pet->Fields().unitFieldFlags & UNIT_FLAGS::UNIT_FLAG_FLEEING)) {
+        } else if (!(spell.m_attributesExE & SPELL_ATTR5::SPELL_ATTR5_ALLOW_WHILE_FLEEING) && (pet.Fields().unitFieldFlags & UNIT_FLAGS::UNIT_FLAG_FLEEING)) {
             pacified++;
-        } else if (!(spell.m_attributesExE & SPELL_ATTR5::SPELL_ATTR5_ALLOW_WHILE_CONFUSED) && (pet->Fields().unitFieldFlags & UNIT_FLAGS::UNIT_FLAG_CONFUSED)) {
+        } else if (!(spell.m_attributesExE & SPELL_ATTR5::SPELL_ATTR5_ALLOW_WHILE_CONFUSED) && (pet.Fields().unitFieldFlags & UNIT_FLAGS::UNIT_FLAG_CONFUSED)) {
             silenced++;
         }
 
-        WOWGUID target = pet->Fields().unitFieldTarget;
+        WOWGUID target = pet.Fields().unitFieldTarget;
 
         if (!Spell_C_IsUsableAction(pet, &spell, target, nullptr, true)) {
             unusable++;
@@ -261,8 +261,8 @@ BOOL CGPetInfo::IsPetBarUsed() {
         return 0;
     }
 
-    CGUnit_C* pet = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(s_pets.m_data[0], TYPE_UNIT, __FILE__, __LINE__));
-    return !pet || (pet->IsPetBarUsed() && pet->Fields().unitFieldHealth > 0 && (!CGPetInfo::m_petBarState || CGPetInfo::m_possessSpell || pet->CanGainXP()));
+    Unit pet = Unit::Find(s_pets.m_data[0]);
+    return !pet || (Units::IsPetBarUsed(pet) && pet.Fields().unitFieldHealth > 0 && (!CGPetInfo::m_petBarState || CGPetInfo::m_possessSpell || Units::CanGainXP(pet)));
 }
 
 PetAction* CGPetInfo::FindSpellByID(int32_t spellId) {
@@ -570,15 +570,15 @@ bool CGPetInfo::PetActionsUsable(bool ignoreControl) {
     }
 
     for (uint32_t i = 0; i < s_pets.m_count; i++) {
-        CGUnit_C* pet = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(CGPetInfo::GetPet(i), TYPE_UNIT, __FILE__, __LINE__));
+        Unit pet = Unit::Find(CGPetInfo::GetPet(i));
 
         if (!pet) {
             continue;
         }
 
-        const WOWGUID& owner = pet->Fields().unitFieldCharmedby.m_guid ? pet->Fields().unitFieldCharmedby : pet->Fields().unitFieldSummonedby;
+        const WOWGUID& owner = pet.Fields().unitFieldCharmedby.m_guid ? pet.Fields().unitFieldCharmedby : pet.Fields().unitFieldSummonedby;
 
-        if (owner == ClntObjMgrGetActivePlayer() && (ignoreControl || pet->IsControllable())) {
+        if (owner == ClntObjMgrGetActivePlayer() && (ignoreControl || Units::IsControllable(pet))) {
             if (!(CGPetInfo::m_petMode & CGPetInfo::PET_MODE_FLAG_UNKNOWN_27)) {
                 return true;
             }
@@ -627,7 +627,7 @@ void CGPetInfo::SendPetAction(const PetAction& action, const WOWGUID& target, BO
                 return;
             }
 
-            CGUnit_C* pet = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(CGPetInfo::GetPet(0), TYPE_UNIT, __FILE__, __LINE__));
+            Unit pet = Unit::Find(CGPetInfo::GetPet(0));
 
             if (Spell_C_IsActiveSpell(&spell, pet)) {
                 if (!Spell_C_WasSpellRecentlyUsed(spell.m_ID, 1)) {
@@ -643,17 +643,17 @@ void CGPetInfo::SendPetAction(const PetAction& action, const WOWGUID& target, BO
 
             if (s_pets.m_count) {
                 for (uint32_t i = 0; i < s_pets.m_count; i++) {
-                    CGUnit_C* unit = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(CGPetInfo::GetPet(i), TYPE_UNIT, __FILE__, __LINE__));
+                    Unit unit = Unit::Find(CGPetInfo::GetPet(i));
 
                     if (!unit) {
                         return;
                     }
 
-                    if (!(spell.m_attributesExE & SPELL_ATTR5::SPELL_ATTR5_ALLOW_WHILE_STUNNED) && (unit->Fields().unitFieldFlags & UNIT_FLAGS::UNIT_FLAG_STUNNED)) {
+                    if (!(spell.m_attributesExE & SPELL_ATTR5::SPELL_ATTR5_ALLOW_WHILE_STUNNED) && (unit.Fields().unitFieldFlags & UNIT_FLAGS::UNIT_FLAG_STUNNED)) {
                         pacified++;
-                    } else if (!(spell.m_attributesExE & SPELL_ATTR5::SPELL_ATTR5_ALLOW_WHILE_FLEEING) && (unit->Fields().unitFieldFlags & UNIT_FLAGS::UNIT_FLAG_FLEEING)) {
+                    } else if (!(spell.m_attributesExE & SPELL_ATTR5::SPELL_ATTR5_ALLOW_WHILE_FLEEING) && (unit.Fields().unitFieldFlags & UNIT_FLAGS::UNIT_FLAG_FLEEING)) {
                         silenced++;
-                    } else if (!(spell.m_attributesExE & SPELL_ATTR5::SPELL_ATTR5_ALLOW_WHILE_CONFUSED) && (unit->Fields().unitFieldFlags & UNIT_FLAGS::UNIT_FLAG_CONFUSED)) {
+                    } else if (!(spell.m_attributesExE & SPELL_ATTR5::SPELL_ATTR5_ALLOW_WHILE_CONFUSED) && (unit.Fields().unitFieldFlags & UNIT_FLAGS::UNIT_FLAG_CONFUSED)) {
                         disarmed++;
                     }
                 }
@@ -697,9 +697,9 @@ void CGPetInfo::SendPetAction(const PetAction& action, const WOWGUID& target, BO
             }
 
             for (uint32_t i = 0; i < s_pets.m_count; i++) {
-                CGUnit_C* unit = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(CGPetInfo::GetPet(i), TYPE_UNIT, __FILE__, __LINE__));
+                Unit unit = Unit::Find(CGPetInfo::GetPet(i));
 
-                if (unit && unit->VerifyAttackIconPressed(&actionTarget, useGiven, 1, true, false)) {
+                if (unit && Units::VerifyAttackIconPressed(unit, &actionTarget, useGiven, 1, true, false)) {
                     CGPetInfo::m_attackingTarget = 1;
                 }
             }
@@ -770,8 +770,8 @@ void CGPetInfo::FindPossessedSpell() {
 
     SpellRec spell;
 
-    for (uint32_t i = 0; i < player->GetAuraCount(); i++) {
-        AuraData* aura = i < player->GetAuraCount() ? &player->State().m_auras->m_data[i] : nullptr;
+    for (uint32_t i = 0; i < Units::GetAuraCount(player); i++) {
+        AuraData* aura = i < Units::GetAuraCount(player) ? &player->State().m_auras->m_data[i] : nullptr;
 
         if ((aura->m_flags & AURA_FLAG_HARMFUL) || !g_spellDB.GetRecord(aura->m_spellId, &spell)) {
             continue;
@@ -899,21 +899,21 @@ void CGPetInfo::PetDismiss() {
 
     CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
 
-    if (CGPetInfo::GetPet(0) == CGUnit_C::s_activeMover && player && CGPetInfo::GetPet(0).m_guid == player->GetTransportGUID()) {
-        CGUnit_C* mover = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(CGUnit_C::s_activeMover, TYPE_UNIT, __FILE__, __LINE__));
+    if (CGPetInfo::GetPet(0) == Units::s_activeMover && player && CGPetInfo::GetPet(0).m_guid == player->GetTransportGUID()) {
+        Unit mover = Unit::Find(Units::s_activeMover);
 
         if (mover) {
             uint8_t seat = static_cast<uint8_t>(player->State().m_movement->m_transportSeat);
 
-            if (mover->State().m_vehicle) {
-                VehicleSeatRec* seatRec = mover->State().m_vehicle->GetVehicleSeatRec(seat);
+            if (mover.State().m_vehicle) {
+                VehicleSeatRec* seatRec = mover.State().m_vehicle->GetVehicleSeatRec(seat);
 
                 if (seatRec && (seatRec->m_flags & VEHICLE_SEAT_FLAGS::VEHICLE_SEAT_FLAG_CAN_EXIT)) {
                     if (player->State().m_vehiclePassenger) {
                         player->State().m_vehiclePassenger->StopMovement();
                     }
 
-                    mover->OnDismissControlledVehicleLocal(FrameTime::s_curTimeMs);
+                    Units::OnDismissControlledVehicleLocal(mover, FrameTime::s_curTimeMs);
                 }
             }
 
@@ -921,10 +921,10 @@ void CGPetInfo::PetDismiss() {
         }
     }
 
-    CGUnit_C* pet = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(CGPetInfo::GetPet(0), TYPE_UNIT, __FILE__, __LINE__));
+    Unit pet = Unit::Find(CGPetInfo::GetPet(0));
     SummonPropertiesRec* properties;
 
-    if (pet && (properties = pet->GetSummonProperties()) && (properties->m_flags & SUMMON_PROPERTIES_FLAG_CANNOT_DISMISS_PET)) {
+    if (pet && (properties = Units::GetSummonProperties(pet)) && (properties->m_flags & SUMMON_PROPERTIES_FLAG_CANNOT_DISMISS_PET)) {
         return;
     }
 
@@ -979,12 +979,12 @@ void CGPetInfo::UpdatePetTempBar() {
     CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
     int32_t active = 0;
 
-    if (player && player->IsActivePlayer() && player->m_player->m_playerFarsight.m_guid && player->GetFarSightGuid() == CGPetInfo::GetPet(0).m_guid && CGPetInfo::IsPetBarUsed()) {
+    if (player && Units::IsActivePlayer(player) && player->m_player->m_playerFarsight.m_guid && player->GetFarSightGuid() == CGPetInfo::GetPet(0).m_guid && CGPetInfo::IsPetBarUsed()) {
         active = 1;
         CVehicle_C* vehicle;
         VehicleSeatRec* seat;
 
-        if (!s_pets.m_count || !s_pets.m_data[0].m_guid || player->GetTransportGUID() != s_pets.m_data[0].m_guid || !(vehicle = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(CGPetInfo::GetPet(0), TYPE_UNIT, __FILE__, __LINE__))->State().m_vehicle) || !(seat = vehicle->GetVehicleSeatRec(static_cast<uint8_t>(player->State().m_movement->m_transportSeat))) || (active = seat->m_vehicleAbilityDisplay == 1) != 0) {
+        if (!s_pets.m_count || !s_pets.m_data[0].m_guid || player->GetTransportGUID() != s_pets.m_data[0].m_guid || !(vehicle = Unit::Find(CGPetInfo::GetPet(0)).State().m_vehicle) || !(seat = vehicle->GetVehicleSeatRec(static_cast<uint8_t>(player->State().m_movement->m_transportSeat))) || (active = seat->m_vehicleAbilityDisplay == 1) != 0) {
             CGActionBar::UpdateTemporaryActionBar(PetTempActionBarCallback, nullptr);
         }
     }
@@ -1052,12 +1052,12 @@ void CGPetInfo::SetPet(WOWGUID pet, uint32_t expiration, int32_t family) {
         CGPetInfo::m_attackingTarget = 0;
 
         if (s_pets.m_count && s_pets.m_data[0]) {
-            CGUnit_C* unit = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(s_pets.m_data[0], TYPE_UNIT, __FILE__, __LINE__));
+            Unit unit = Unit::Find(s_pets.m_data[0]);
 
             if (unit) {
-                CGPetInfo::m_attackingTarget = unit->IsInCombat() != 0;
+                CGPetInfo::m_attackingTarget = Units::IsInCombat(unit) != 0;
 
-                if (unit->CanGainXP()) {
+                if (Units::CanGainXP(unit)) {
                     FrameScript_SignalEvent(SCRIPT_EVENT_PET_UI_CLOSE, nullptr);
                 }
             }
@@ -1193,7 +1193,7 @@ static int32_t Script_GetPetActionInfo(lua_State* L) {
             if (found) {
                 lua_pushstring(L, spell.m_name_lang);
                 lua_pushstring(L, spell.m_nameSubtext_lang);
-                CGUnit_C* pet = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(CGPetInfo::GetPet(0), TYPE_UNIT, __FILE__, __LINE__));
+                Unit pet = Unit::Find(CGPetInfo::GetPet(0));
                 SpellIconRec* icon = g_spellIconDB.GetRecord(Spell_C_IsActiveSpell(&spell, pet) && spell.m_activeIconID ? spell.m_activeIconID : spell.m_spellIconID);
 
                 if (icon) {
@@ -1293,9 +1293,9 @@ static int32_t Script_GetPetTimeRemaining(lua_State* L) {
 }
 
 static int32_t Script_PetCanBeAbandoned(lua_State* L) {
-    CGUnit_C* pet = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(CGPetInfo::GetPet(0), TYPE_UNIT, __FILE__, __LINE__));
+    Unit pet = Unit::Find(CGPetInfo::GetPet(0));
 
-    if (pet && pet->Fields().unitFieldSummonedby == ClntObjMgrGetActivePlayer() && (pet->Fields().petFlags & UNIT_PET_FLAG_CAN_BE_ABANDONED)) {
+    if (pet && pet.Fields().unitFieldSummonedby == ClntObjMgrGetActivePlayer() && (pet.Fields().petFlags & UNIT_PET_FLAG_CAN_BE_ABANDONED)) {
         lua_pushnumber(L, 1.0);
     } else {
         lua_pushnil(L);
@@ -1305,10 +1305,10 @@ static int32_t Script_PetCanBeAbandoned(lua_State* L) {
 }
 
 static int32_t Script_PetCanBeDismissed(lua_State* L) {
-    CGUnit_C* pet = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(CGPetInfo::GetPet(0), TYPE_UNIT, __FILE__, __LINE__));
+    Unit pet = Unit::Find(CGPetInfo::GetPet(0));
     SummonPropertiesRec* properties;
 
-    if (pet && pet->Fields().unitFieldCreatedby == ClntObjMgrGetActivePlayer() && (properties = pet->GetSummonProperties()) && (properties->m_flags & SUMMON_PROPERTIES_FLAG_CANNOT_DISMISS_PET)) {
+    if (pet && pet.Fields().unitFieldCreatedby == ClntObjMgrGetActivePlayer() && (properties = Units::GetSummonProperties(pet)) && (properties->m_flags & SUMMON_PROPERTIES_FLAG_CANNOT_DISMISS_PET)) {
         lua_pushnil(L);
     } else {
         lua_pushnumber(L, 1.0);
@@ -1318,9 +1318,9 @@ static int32_t Script_PetCanBeDismissed(lua_State* L) {
 }
 
 static int32_t Script_PetCanBeRenamed(lua_State* L) {
-    CGUnit_C* pet = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(CGPetInfo::GetPet(0), TYPE_UNIT, __FILE__, __LINE__));
+    Unit pet = Unit::Find(CGPetInfo::GetPet(0));
 
-    if (pet && pet->Fields().unitFieldSummonedby == ClntObjMgrGetActivePlayer() && (pet->Fields().petFlags & UNIT_PET_FLAG_CAN_BE_RENAMED)) {
+    if (pet && pet.Fields().unitFieldSummonedby == ClntObjMgrGetActivePlayer() && (pet.Fields().petFlags & UNIT_PET_FLAG_CAN_BE_RENAMED)) {
         lua_pushnumber(L, 1.0);
     } else {
         lua_pushnil(L);
@@ -1330,10 +1330,10 @@ static int32_t Script_PetCanBeRenamed(lua_State* L) {
 }
 
 static int32_t Script_GetPetIcon(lua_State* L) {
-    CGUnit_C* pet = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(CGPetInfo::GetPet(0), TYPE_UNIT, __FILE__, __LINE__));
+    Unit pet = Unit::Find(CGPetInfo::GetPet(0));
     CreatureFamilyRec* family;
 
-    if (pet && pet->CanGainXP() && (family = g_creatureFamilyDB.GetRecord(pet->GetCreatureFamily()))) {
+    if (pet && Units::CanGainXP(pet) && (family = g_creatureFamilyDB.GetRecord(Units::GetCreatureFamily(pet)))) {
         lua_pushstring(L, family->m_iconFile);
     } else {
         lua_pushnil(L);
@@ -1343,12 +1343,12 @@ static int32_t Script_GetPetIcon(lua_State* L) {
 }
 
 static int32_t Script_HasPetUI(lua_State* L) {
-    CGUnit_C* pet = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(CGPetInfo::GetPet(0), TYPE_UNIT, __FILE__, __LINE__));
+    Unit pet = Unit::Find(CGPetInfo::GetPet(0));
 
-    if (pet && !(pet->m_obj->m_type & TYPE_PLAYER) && pet->Fields().unitFieldPetnumber) {
+    if (pet && !(pet->m_obj->m_type & TYPE_PLAYER) && pet.Fields().unitFieldPetnumber) {
         lua_pushnumber(L, 1.0);
 
-        if (pet->CanGainXP()) {
+        if (Units::CanGainXP(pet)) {
             lua_pushnumber(L, 1.0);
         } else {
             lua_pushnil(L);
@@ -1363,11 +1363,11 @@ static int32_t Script_HasPetUI(lua_State* L) {
 }
 
 static int32_t Script_GetPetExperience(lua_State* L) {
-    CGUnit_C* pet = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(CGPetInfo::GetPet(0), TYPE_UNIT, __FILE__, __LINE__));
+    Unit pet = Unit::Find(CGPetInfo::GetPet(0));
 
-    if (pet && pet->CanGainXP()) {
-        lua_pushnumber(L, pet->Fields().unitFieldPetexperience);
-        lua_pushnumber(L, pet->Fields().unitFieldPetnextlevelexp);
+    if (pet && Units::CanGainXP(pet)) {
+        lua_pushnumber(L, pet.Fields().unitFieldPetexperience);
+        lua_pushnumber(L, pet.Fields().unitFieldPetnextlevelexp);
     } else {
         lua_pushnumber(L, 0.0);
         lua_pushnumber(L, 0.0);
@@ -1478,11 +1478,11 @@ static int32_t Script_GetPossessInfo(lua_State* L) {
 }
 
 static int32_t Script_GetPetHappiness(lua_State* L) {
-    CGUnit_C* pet = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(CGPetInfo::GetPet(0), TYPE_UNIT, __FILE__, __LINE__));
+    Unit pet = Unit::Find(CGPetInfo::GetPet(0));
     PetPersonalityRec* personality;
 
-    if (pet && (personality = pet->GetPetPersonality())) {
-        uint32_t index = pet->GetHappinessIndex();
+    if (pet && (personality = Units::GetPetPersonality(pet))) {
+        uint32_t index = Units::GetHappinessIndex(pet);
         lua_pushnumber(L, static_cast<int32_t>(index + 1));
         lua_pushnumber(L, personality->m_happinessDamage[index] * 100.0);
         return 2;
@@ -1495,13 +1495,13 @@ static int32_t Script_GetPetHappiness(lua_State* L) {
 
 static int32_t Script_GetPetFoodTypes(lua_State* L) {
     int32_t count = 0;
-    CGUnit_C* pet = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(CGPetInfo::GetPet(0), TYPE_UNIT, __FILE__, __LINE__));
+    Unit pet = Unit::Find(CGPetInfo::GetPet(0));
 
-    if (!pet || !pet->CanGainXP()) {
+    if (!pet || !Units::CanGainXP(pet)) {
         return 0;
     }
 
-    CreatureFamilyRec* family = g_creatureFamilyDB.GetRecord(pet->GetCreatureFamily());
+    CreatureFamilyRec* family = g_creatureFamilyDB.GetRecord(Units::GetCreatureFamily(pet));
 
     if (!family) {
         return 0;
@@ -1521,10 +1521,10 @@ static int32_t Script_GetPetFoodTypes(lua_State* L) {
 }
 
 static int32_t Script_GetPetTalentTree(lua_State* L) {
-    CGUnit_C* pet = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(CGPetInfo::GetPet(0), TYPE_UNIT, __FILE__, __LINE__));
+    Unit pet = Unit::Find(CGPetInfo::GetPet(0));
     CreatureFamilyRec* family;
 
-    if (pet && pet->CanGainXP() && (family = g_creatureFamilyDB.GetRecord(pet->GetCreatureFamily())) && family->m_petTalentType >= 0) {
+    if (pet && Units::CanGainXP(pet) && (family = g_creatureFamilyDB.GetRecord(Units::GetCreatureFamily(pet))) && family->m_petTalentType >= 0) {
         for (int32_t i = 0; i < g_talentTabDB.GetNumRecords(); i++) {
             TalentTabRec* tab = g_talentTabDB.GetRecordByIndex(i);
 
@@ -1635,19 +1635,19 @@ static int32_t Script_PetDismiss(lua_State* L) {
 
 static int32_t Script_PetRename(lua_State* L) {
     const char* name = lua_tolstring(L, 1, nullptr);
-    CGUnit_C* pet = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(CGPetInfo::GetPet(0), TYPE_UNIT, __FILE__, __LINE__));
+    Unit pet = Unit::Find(CGPetInfo::GetPet(0));
 
     if (!pet) {
         CGGameUI::DisplayError(ERR_NO_PET);
         return 0;
     }
 
-    if (pet->Fields().unitFieldSummonedby != ClntObjMgrGetActivePlayer()) {
+    if (pet.Fields().unitFieldSummonedby != ClntObjMgrGetActivePlayer()) {
         CGGameUI::DisplayError(ERR_NOTYOURPET);
         return 0;
     }
 
-    if (!(pet->Fields().petFlags & UNIT_PET_FLAG_CAN_BE_RENAMED)) {
+    if (!(pet.Fields().petFlags & UNIT_PET_FLAG_CAN_BE_RENAMED)) {
         CGGameUI::DisplayError(ERR_PET_NOT_RENAMEABLE);
         return 0;
     }
@@ -1704,9 +1704,9 @@ static int32_t Script_PickupPetAction(lua_State* L) {
         return 0;
     }
 
-    CGUnit_C* pet = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(CGPetInfo::GetPet(0), TYPE_UNIT, __FILE__, __LINE__));
+    Unit pet = Unit::Find(CGPetInfo::GetPet(0));
 
-    if (!pet || (pet->Fields().unitFieldFlags & UNIT_FLAGS::UNIT_FLAG_POSSESSED)) {
+    if (!pet || (pet.Fields().unitFieldFlags & UNIT_FLAGS::UNIT_FLAG_POSSESSED)) {
         return 0;
     }
 
@@ -1771,9 +1771,9 @@ static int32_t Script_CastPetAction(lua_State* L) {
         return 0;
     }
 
-    CGUnit_C* pet = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(CGPetInfo::GetPet(0), TYPE_UNIT, __FILE__, __LINE__));
+    Unit pet = Unit::Find(CGPetInfo::GetPet(0));
 
-    if (pet && !(pet->Fields().unitFieldFlags & UNIT_FLAGS::UNIT_FLAG_POSSESSED)) {
+    if (pet && !(pet.Fields().unitFieldFlags & UNIT_FLAGS::UNIT_FLAG_POSSESSED)) {
         PetAction cursorAction = CGGameUI::m_cursorPetAction;
         CGGameUI::ClearCursor(1, 1);
 

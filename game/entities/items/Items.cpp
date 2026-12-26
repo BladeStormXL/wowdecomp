@@ -224,7 +224,7 @@ static int32_t OnUpdateDynamicFlags(WOWGUID guid, uint32_t fieldOffset, uint32_t
     if (item && ((*static_cast<const uint8_t*>(oldValue) ^ item.Fields().m_itemFieldFlags) & ITEM_DYNAMIC_FLAGS::ITEM_DFLAG_UNUSABLE)) {
         CGPlayer_C* owner = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(item.Fields().m_itemFieldOwner, TYPE_PLAYER, __FILE__, __LINE__));
 
-        if (owner && owner->IsActivePlayer() && static_cast<uint32_t>(owner->GetBag()->FindItemSlot(item.Guid())) <= 18) {
+        if (owner && Units::IsActivePlayer(owner) && static_cast<uint32_t>(owner->GetBag()->FindItemSlot(item.Guid())) <= 18) {
             CGCharacterInfo::UpdateInventoryAlerts();
         }
     }
@@ -648,9 +648,9 @@ int32_t Items::GetPrismaticSocketCount(Item item) {
 }
 
 void Items::OnRightClick(Item item) {
-    CGUnit_C* player = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
+    Unit player = Unit::From(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
 
-    if (player && !player->IsDeadOrGhost()) {
+    if (player && !Units::IsDeadOrGhost(player)) {
         CDataStore msg;
         msg.Put(static_cast<uint32_t>(CMSG_AUTOSTORE_GROUND_ITEM));
         msg.Put(item.Guid().m_guid);
@@ -1488,13 +1488,13 @@ int32_t Items::UseItem(Item item, const WOWGUID& target, bool confirmed) {
         }
     }
 
-    if (player->HasVehicleTransport() && !hasSpell) {
+    if (Units::HasVehicleTransport(player) && !hasSpell) {
         WOWGUID transport;
         transport.m_guid = player->GetTransportGUID();
-        CGUnit_C* vehicle = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(transport, TYPE_UNIT, __FILE__, __LINE__));
+        Unit vehicle = Unit::Find(transport);
 
         if (vehicle) {
-            VehicleSeatRec* seat = vehicle->GetVehicleSeatRec(player->State().m_movement->m_transportSeat);
+            VehicleSeatRec* seat = Units::GetVehicleSeatRec(vehicle, player->State().m_movement->m_transportSeat);
 
             if (seat && !(seat->m_flags & VEHICLE_SEAT_FLAGS::VEHICLE_SEAT_FLAG_CAN_ATTACK)) {
                 CGGameUI::DisplayError(ERR_CLIENT_LOCKED_OUT);
@@ -1580,7 +1580,7 @@ int32_t Items::UseItem(Item item, const WOWGUID& target, bool confirmed) {
             allowed = 1;
         }
 
-        int32_t charmAllowed = player->IsCharmed() && Spell_C_CancelsCharm(player, &spell, nullptr) ? 1 : allowed;
+        int32_t charmAllowed = Units::IsCharmed(player) && Spell_C_CancelsCharm(player, &spell, nullptr) ? 1 : allowed;
 
         if ((!(player->Fields().unitFieldFlags & UNIT_FLAGS::UNIT_FLAG_ON_TAXI) || !(spell.m_attributes & SPELL_ATTR0::SPELL_ATTR0_ALLOW_WHILE_MOUNTED)) && !charmAllowed) {
             CGGameUI::DisplayError(ERR_CLIENT_LOCKED_OUT);
@@ -1616,12 +1616,12 @@ int32_t Items::UseItem(Item item, const WOWGUID& target, bool confirmed) {
         int32_t slot = player->GetBag()->FindItemSlot(item.Guid());
 
         if (slot == INVSLOT_MAINHAND) {
-            if (player->IsDisarmed(0)) {
+            if (Units::IsDisarmed(player, 0)) {
                 CGGameUI::DisplayError(ERR_CANT_USE_DISARMED);
                 return 0;
             }
         } else if (slot == INVSLOT_OFFHAND) {
-            if (player->IsDisarmed(1)) {
+            if (Units::IsDisarmed(player, 1)) {
                 CGGameUI::DisplayError(ERR_CANT_USE_DISARMED);
                 return 0;
             }
@@ -1645,21 +1645,21 @@ int32_t Items::UseItem(Item item, const WOWGUID& target, bool confirmed) {
             return 0;
         }
 
-        if (SpellRec::HasAura(&spell, SPELL_AURA_MOUNTED) && !player->CanCurrentFormMount() && player->CanAutoUnshift()) {
-            player->CancelShapeshiftForMount();
+        if (SpellRec::HasAura(&spell, SPELL_AURA_MOUNTED) && !Units::CanCurrentFormMount(player) && Units::CanAutoUnshift(player)) {
+            Units::CancelShapeshiftForMount(player);
         }
     }
 
-    if (player->IsShapeShifted()) {
-        SpellShapeshiftFormRec* form = g_spellShapeshiftFormDB.GetRecord(player->GetShapeshiftForm());
+    if (Units::IsShapeShifted(player)) {
+        SpellShapeshiftFormRec* form = g_spellShapeshiftFormDB.GetRecord(Units::GetShapeshiftForm(player));
 
         if (form && !(form->m_flags & SPELL_SHAPESHIFT_FORM_FLAG_CAN_USE_ITEMS) && (!(form->m_flags & SPELL_SHAPESHIFT_FORM_FLAG_CAN_USE_EQUIPPED_ITEMS) || !GetInventoryType(item)) && !(stats->m_flags[0] & ITEM_STATIC_FLAGS::ITEM_FLAG_USE_WHEN_SHAPESHIFTED)) {
-            if (!player->CanAutoUnshift()) {
+            if (!Units::CanAutoUnshift(player)) {
                 CGGameUI::DisplayError(ERR_NO_ITEMS_WHILE_SHAPESHIFTED);
                 return 0;
             }
 
-            player->CancelShapeshift();
+            Units::CancelShapeshift(player);
         }
     }
 
@@ -1842,7 +1842,7 @@ void Items::UpdateEnchantments(Item item) {
         return;
     }
 
-    if (owner->IsActivePlayer()) {
+    if (Units::IsActivePlayer(owner)) {
         CGActionBar::UpdateItem(item.Entry());
         CGTradeInfo::UpdatePlayerItem(item.Guid());
         CGContainerInfo::UpdateItem(item.Guid());

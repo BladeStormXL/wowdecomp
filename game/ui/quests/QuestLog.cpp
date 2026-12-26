@@ -1468,11 +1468,11 @@ int32_t CGQuestLog::GetQuestLeaderBoardByID(int32_t questId, QuestLogLeaderBoard
         char needed[64];
         char current[64];
         SStrPrintf(buffer, sizeof(buffer), "FACTION_STANDING_LABEL%d", rank + 1);
-        SStrCopy(needed, player->GetFrameScriptText(buffer, -1), sizeof(needed));
+        SStrCopy(needed, Units::GetFrameScriptText(player, buffer, -1), sizeof(needed));
 
         if (showProgress) {
             SStrPrintf(buffer, sizeof(buffer), "FACTION_STANDING_LABEL%d", CGReputationInfo::GetFactionStandingReaction(quest->m_friendlyFactionId) + 1);
-            SStrCopy(current, player->GetFrameScriptText(buffer, -1), sizeof(current));
+            SStrCopy(current, Units::GetFrameScriptText(player, buffer, -1), sizeof(current));
             SStrPrintf(buffer, sizeof(buffer), FrameScript_GetFormat("QUEST_FACTION_NEEDED", -1, GENDER_NOT_APPLICABLE), faction->m_name_lang, current, needed);
             params->m_complete = GetRepListRepValue(quest->m_friendlyFactionId) >= amount;
         } else {
@@ -3840,7 +3840,7 @@ static int32_t Script_GetQuestLogRewardXP(lua_State* L) {
                 WOWGUID guid = GetPartyMemberGUID(i);
                 CGPlayer_C* member = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(guid, TYPE_PLAYER, __FILE__, __LINE__));
 
-                if (!member || !player->IsRAFPlayer(guid) || !(player->GetDistanceToPos(member->GetPosition()) < 10000.0f)) {
+                if (!member || !player->IsRAFPlayer(guid) || !(Units::GetDistanceToPos(player, member->GetPosition()) < 10000.0f)) {
                     continue;
                 }
 
@@ -3849,13 +3849,13 @@ static int32_t Script_GetQuestLogRewardXP(lua_State* L) {
                 if (questLevel != -1) {
                     int32_t playerLevel = player->Fields().unitFieldLevel;
 
-                    if (playerLevel > questLevel + player->GetQuestGreenRange()) {
+                    if (playerLevel > questLevel + Units::GetQuestGreenRange(player)) {
                         continue;
                     }
 
                     int32_t memberLevel = member->Fields().unitFieldLevel;
 
-                    if (memberLevel > questLevel + member->GetQuestGreenRange() || playerLevel < static_cast<int32_t>(quest->m_requiredLevel) || memberLevel < static_cast<int32_t>(quest->m_requiredLevel)) {
+                    if (memberLevel > questLevel + Units::GetQuestGreenRange(member) || playerLevel < static_cast<int32_t>(quest->m_requiredLevel) || memberLevel < static_cast<int32_t>(quest->m_requiredLevel)) {
                         continue;
                     }
                 }
@@ -3890,7 +3890,7 @@ static int32_t Script_GetQuestLogRewardTitle(lua_State* L) {
 
     if (player) {
         gender = player->m_player->sex;
-        name = player->GetUnitName(nullptr, 1);
+        name = Units::GetUnitName(player, nullptr, 1);
     } else {
         gender = UNITSEX_MALE;
         name = "";

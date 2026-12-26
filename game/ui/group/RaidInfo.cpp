@@ -185,17 +185,17 @@ BOOL CGRaidInfo::IsPlayerRaidOfficer(const WOWGUID& guid) {
 }
 
 void CGRaidInfo::SetRaidTarget(uint32_t index, const WOWGUID& guid) {
-    CGUnit_C* previous = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(CGRaidInfo::m_raidTargets[index], TYPE_UNIT, __FILE__, __LINE__));
+    Unit previous = Unit::Find(CGRaidInfo::m_raidTargets[index]);
     CGRaidInfo::m_raidTargets[index] = guid;
 
     if (previous) {
-        previous->NamePlateUpdateRaidTarget();
+        Units::NamePlateUpdateRaidTarget(previous);
     }
 
-    CGUnit_C* unit = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(guid, TYPE_UNIT, __FILE__, __LINE__));
+    Unit unit = Unit::Find(guid);
 
     if (unit) {
-        unit->NamePlateUpdateRaidTarget();
+        Units::NamePlateUpdateRaidTarget(unit);
     }
 }
 
@@ -349,10 +349,10 @@ int32_t Packet_MSG_RAID_TARGET_UPDATE(void* param, NETMESSAGE msgId, uint32_t ti
 
         for (uint32_t i = 0; i < CGRaidInfo::NUM_RAID_ICONS; i++) {
             if (previous[i]) {
-                CGUnit_C* unit = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(previous[i], TYPE_UNIT, __FILE__, __LINE__));
+                Unit unit = Unit::Find(previous[i]);
 
                 if (unit) {
-                    unit->NamePlateUpdateRaidTarget();
+                    Units::NamePlateUpdateRaidTarget(unit);
                 }
             }
         }
@@ -771,38 +771,38 @@ void CGRaidInfo::UpdateRoster(const WOWGUID* guids, const uint32_t* subgroups, c
     }
 
     for (uint32_t i = 0; i < removedCount; i++) {
-        CGUnit_C* unit = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(removed[i], TYPE_PLAYER, __FILE__, __LINE__));
+        Unit unit = Unit::From(ClntObjMgrObjectPtr(removed[i], TYPE_PLAYER, __FILE__, __LINE__));
 
         if (!unit) {
             CGGameUI::ClearTarget(removed[i], 1);
             continue;
         }
 
-        const WOWGUID& petGuid = unit->Fields().unitFieldCharm.m_guid ? unit->Fields().unitFieldCharm : unit->Fields().unitFieldSummon;
+        const WOWGUID& petGuid = unit.Fields().unitFieldCharm.m_guid ? unit.Fields().unitFieldCharm : unit.Fields().unitFieldSummon;
 
         if (petGuid) {
-            CGUnit_C* pet = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(petGuid, TYPE_UNIT, __FILE__, __LINE__));
+            Unit pet = Unit::Find(petGuid);
 
             if (pet) {
-                pet->UnregisterScript(CGUnit_C::SCRIPT_REGISTRATION_RAID_PET);
+                Units::UnregisterScript(pet, Units::SCRIPT_REGISTRATION_RAID_PET);
             } else {
                 CGGameUI::ClearTarget(petGuid, 1);
             }
         }
 
-        unit->UnregisterScript(CGUnit_C::SCRIPT_REGISTRATION_RAID);
+        Units::UnregisterScript(unit, Units::SCRIPT_REGISTRATION_RAID);
     }
 
     for (uint32_t i = 0; i < addedCount; i++) {
-        CGUnit_C* unit = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(added[i], TYPE_PLAYER, __FILE__, __LINE__));
+        Unit unit = Unit::From(ClntObjMgrObjectPtr(added[i], TYPE_PLAYER, __FILE__, __LINE__));
 
         if (unit) {
-            unit->RegisterScript(CGUnit_C::SCRIPT_REGISTRATION_RAID);
-            const WOWGUID& petGuid = unit->Fields().unitFieldCharm.m_guid ? unit->Fields().unitFieldCharm : unit->Fields().unitFieldSummon;
-            CGUnit_C* pet = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(petGuid, TYPE_UNIT, __FILE__, __LINE__));
+            Units::RegisterScript(unit, Units::SCRIPT_REGISTRATION_RAID);
+            const WOWGUID& petGuid = unit.Fields().unitFieldCharm.m_guid ? unit.Fields().unitFieldCharm : unit.Fields().unitFieldSummon;
+            Unit pet = Unit::Find(petGuid);
 
             if (pet) {
-                pet->RegisterScript(CGUnit_C::SCRIPT_REGISTRATION_RAID_PET);
+                Units::RegisterScript(pet, Units::SCRIPT_REGISTRATION_RAID_PET);
             }
         } else {
             CDataStore msg;
@@ -1029,10 +1029,10 @@ void CGRaidInfo::ClearRoster() {
             continue;
         }
 
-        CGUnit_C* unit = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(targets[i], TYPE_UNIT, __FILE__, __LINE__));
+        Unit unit = Unit::Find(targets[i]);
 
         if (unit) {
-            unit->NamePlateUpdateRaidTarget();
+            Units::NamePlateUpdateRaidTarget(unit);
         }
     }
 
@@ -1453,10 +1453,10 @@ static int32_t Script_GetRaidRosterInfo(lua_State* L) {
     lua_pushstring(L, name->FullName(fullName, 305));
     lua_pushnumber(L, member->m_rank);
     lua_pushnumber(L, member->m_subgroup + 1);
-    CGUnit_C* unit = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(member->m_guid, TYPE_UNIT, __FILE__, __LINE__));
+    Unit unit = Unit::Find(member->m_guid);
 
     if (unit) {
-        lua_pushnumber(L, static_cast<int32_t>(unit->Fields().unitFieldLevel));
+        lua_pushnumber(L, static_cast<int32_t>(unit.Fields().unitFieldLevel));
     } else if (member->m_stats.m_flags & CGPartyMemberState::MEMBER_FLAG_CONNECTED) {
         lua_pushnumber(L, member->m_stats.m_level);
     } else {
@@ -1464,7 +1464,7 @@ static int32_t Script_GetRaidRosterInfo(lua_State* L) {
     }
 
     ChrClassesRec* chrClass = g_chrClassesDB.GetRecord(name->m_class);
-    const char* className = CGUnit_C::GetDisplayClassName(nullptr, name);
+    const char* className = Units::GetDisplayClassName(nullptr, name);
 
     if (chrClass && className) {
         lua_pushstring(L, className);
@@ -1493,7 +1493,7 @@ static int32_t Script_GetRaidRosterInfo(lua_State* L) {
     bool dead;
 
     if (unit) {
-        dead = unit->Fields().unitFieldHealth <= 0;
+        dead = unit.Fields().unitFieldHealth <= 0;
     } else {
         dead = (member->m_stats.m_flags & CGPartyMemberState::MEMBER_FLAG_DEAD) && (member->m_stats.m_flags & CGPartyMemberState::MEMBER_FLAG_CONNECTED);
     }
@@ -1698,7 +1698,7 @@ static int32_t Script_SetRaidTarget(lua_State* L) {
 
     if (index < CGRaidInfo::NUM_RAID_ICONS) {
         if (guid && !CGRaidInfo::IsPlayerOrPetInRaid(guid) && !CGPartyInfo::IsPlayerOrPetInParty(guid)) {
-            CGUnit_C* unit = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(guid, TYPE_UNIT, __FILE__, __LINE__));
+            Unit unit = Unit::Find(guid);
 
             if (!unit) {
                 CGGameUI::DisplayError(ERR_GENERIC_NO_TARGET);
@@ -1707,7 +1707,7 @@ static int32_t Script_SetRaidTarget(lua_State* L) {
 
             CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
 
-            if (player && unit != player && (unit->m_obj->m_type & TYPE_PLAYER) && !player->CanCooperate(unit)) {
+            if (player && unit != player && (unit->m_obj->m_type & TYPE_PLAYER) && !Units::CanCooperate(player, unit)) {
                 CGGameUI::DisplayError(ERR_INVALID_RAID_TARGET);
                 return 0;
             }

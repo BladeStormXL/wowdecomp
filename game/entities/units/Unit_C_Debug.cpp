@@ -91,7 +91,7 @@ void UnitDebugCombatLogOnEnable(BOOL enable) {
 }
 
 // Debug feature: unit pathing display.
-// 0.5.3 reference: CGUnit_C::RenderDebugPathing (0x005FD3E0), fed by CGUnit_C::OnMonsterMove (0x005F8EF0). No later
+// 0.5.3 reference: Units::RenderDebugPathing (0x005FD3E0), fed by Units::OnMonsterMove (0x005F8EF0). No later
 // client keeps it: 3.3.5 retail strips it, and the 4.1 symbol build has no pathing display either.
 //
 // 0.5.3 kept the path of every SMSG_MONSTER_MOVE in the unit: m_serverLoc, the start position the message carries, and
@@ -106,7 +106,7 @@ void UnitDebugCombatLogOnEnable(BOOL enable) {
 //     they lie on the ground. No spheres and no line.
 //
 // 3.3.5 keeps no copy of the move, but the unit's movement spline (CMoveSpline, built from the same message by
-// CGUnit_C::OnMonsterMove) holds the same points and the same Catmull-Rom curve (C3Spline_CatmullRom in
+// Units::OnMonsterMove) holds the same points and the same Catmull-Rom curve (C3Spline_CatmullRom in
 // MODE_CATMULLROM for flying splines, MODE_LINEAR for ground ones). A ground spline is
 //   [lead-in extrapolated behind the start, start, path points..., end, end again],
 // so the server location is point 1. This draws from it: spheres and the sampled curve through the Gxu debug-draw
@@ -499,13 +499,13 @@ static const TSGrowableArray<C3Vector>& SampleDebugPathCurve(const WOWGUID& guid
     return curve.m_samples;
 }
 
-void CGUnit_C::RenderDebugPathing() {
-    const WOWGUID& guid = this->m_obj->m_guid;
-    CMoveSpline* spline = this->State().m_movement->m_spline;
+void Units::RenderDebugPathing(Unit unit) {
+    const WOWGUID& guid = unit->m_obj->m_guid;
+    CMoveSpline* spline = unit.State().m_movement->m_spline;
     bool moving = spline && !(spline->flags & SPLINEFLAG_DONE) && spline->spline.pointCount;
 
     if (moving) {
-        RememberDebugPath(guid, spline, this->State().m_movement->GetTransportGUID());
+        RememberDebugPath(guid, spline, unit.State().m_movement->GetTransportGUID());
     }
 
     if (!moving || spline->spline.GetSplineMode() != MODE_CATMULLROM) {
@@ -553,7 +553,7 @@ void CGUnit_C::RenderDebugPathing() {
     C3Spline_CatmullRom& path = spline->spline;
     uint32_t count = path.pointCount;
     C44Matrix transport;
-    bool onTransport = this->State().m_movement->GetTransportGUID() && MovementGetTransportMtxSafe(this->State().m_movement->GetTransportGUID(), &transport);
+    bool onTransport = unit.State().m_movement->GetTransportGUID() && MovementGetTransportMtxSafe(unit.State().m_movement->GetTransportGUID(), &transport);
 
     for (uint32_t i = 0; i < count; i++) {
         C3Vector point = path.Point(i);
@@ -568,7 +568,7 @@ void CGUnit_C::RenderDebugPathing() {
     // The line strip through the samples. 0.5.3 also stored the unit position at the time of the message after the
     // control points, as one more sphere node (m_numDebugPathNodes is the point count plus one, and the strip starts
     // after it); in 3.3.5 that position is the spline's point 1, which already has its sphere.
-    const TSGrowableArray<C3Vector>& samples = SampleDebugPathCurve(this->m_obj->m_guid, spline);
+    const TSGrowableArray<C3Vector>& samples = SampleDebugPathCurve(unit->m_obj->m_guid, spline);
     DrawDebugPathStrip(samples.m_data, samples.m_count, onTransport ? &transport : nullptr);
 }
 
@@ -597,34 +597,34 @@ void RenderDebugPathingCircles() {
     s_debugPathCircles.SetCount(0);
 }
 
-// Port: the 0.5.3 CGObject_C::PreAnimate condition, called from CGUnit_C::PreAnimate. With DebugTargetPath set, 0.5.3
+// Port: the 0.5.3 CGObject_C::PreAnimate condition, called from Units::PreAnimate. With DebugTargetPath set, 0.5.3
 // drew the path of the locked target, and of the active player (when not on a vehicle-like state it also checked).
-void CGUnit_C::DebugPathingPreAnimate() {
+void Units::DebugPathingPreAnimate(Unit unit) {
     if (!s_cvDebugTargetPath || !s_cvDebugTargetPath->m_intValue) {
         return;
     }
 
-    WOWGUID guid = this->m_obj->m_guid;
+    WOWGUID guid = unit->m_obj->m_guid;
 
     if (guid == CGGameUI::m_lockedTarget || guid == ClntObjMgrGetActivePlayer()) {
-        this->RenderDebugPathing();
+        Units::RenderDebugPathing(unit);
     }
 
     // Port addition: the path of the transport the active player rides.
-    if (guid == ClntObjMgrGetActivePlayer() && this->State().m_movement->GetTransportGUID()) {
-        RenderDebugShipPath(this->State().m_movement->GetTransportGUID());
+    if (guid == ClntObjMgrGetActivePlayer() && unit.State().m_movement->GetTransportGUID()) {
+        RenderDebugShipPath(unit.State().m_movement->GetTransportGUID());
     }
 }
 
 // Debug feature: combat hit-roll debug.
-// 0.5.3 reference: CGUnit_C::SetDebugHitRolls (0x00622A40).
+// 0.5.3 reference: Units::SetDebugHitRolls (0x00622A40).
 // TODO: not implemented; the 0.5.3 code is not compatible with the 3.3.5 codebase.
-void CGUnit_C::SetDebugHitRolls(const ATTACKROUNDINFO& info) {
+void Units::SetDebugHitRolls(Unit unit, const ATTACKROUNDINFO& info) {
 }
 
-// 0.5.3 reference: CGUnit_C::GetDebugStateInfo (0x005FC400).
+// 0.5.3 reference: Units::GetDebugStateInfo (0x005FC400).
 // TODO: not implemented; the 0.5.3 code is not compatible with the 3.3.5 codebase.
-int32_t CGUnit_C::GetDebugStateInfo(ATTACKROUNDINFO* info) {
+int32_t Units::GetDebugStateInfo(Unit unit, ATTACKROUNDINFO* info) {
     return 0;
 }
 

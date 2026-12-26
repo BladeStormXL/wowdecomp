@@ -155,13 +155,13 @@ void CGCommentator::SnapCameraToPlayer() {
         return;
     }
 
-    CGUnit_C* player = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
+    Unit player = Unit::From(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
 
     if (!player) {
         return;
     }
 
-    this->m_pitch = player->GetPitch();
+    this->m_pitch = Units::GetPitch(player);
     this->m_facing = player->GetFacing();
     this->m_position = player->GetPosition();
     this->m_position.z += 1.5f;
@@ -321,7 +321,7 @@ void CGCommentator::OnUpdate(float elapsed) {
         C3Vector target = follow->GetPosition();
 
         if (follow->m_obj->m_type & TYPE_PLAYER) {
-            target.z = static_cast<CGUnit_C*>(follow)->State().m_movement->m_collisionHeight * 0.75f + this->m_targetHeightOffset + target.z;
+            target.z = Unit::From(follow).State().m_movement->m_collisionHeight * 0.75f + this->m_targetHeightOffset + target.z;
         } else {
             target.z = this->m_targetHeightOffset + target.z + 1.5f;
         }
@@ -370,7 +370,7 @@ void CGCommentator::OnUpdate(float elapsed) {
             float z;
 
             if (lookAt->m_obj->m_type & TYPE_PLAYER) {
-                z = static_cast<CGUnit_C*>(lookAt)->State().m_movement->m_collisionHeight * 0.75f + this->m_targetHeightOffset + target.z;
+                z = Unit::From(lookAt).State().m_movement->m_collisionHeight * 0.75f + this->m_targetHeightOffset + target.z;
             } else {
                 z = this->m_targetHeightOffset + target.z + 1.5f;
             }
@@ -875,7 +875,7 @@ static int32_t Script_CommentatorSetBattlemaster(lua_State* L) {
         return 0;
     }
 
-    if (!(static_cast<CGUnit_C*>(object)->Fields().unitNpcFlags & UNIT_NPC_FLAGS::UNIT_NPC_FLAG_BATTLEMASTER)) {
+    if (!(Unit::From(object).Fields().unitNpcFlags & UNIT_NPC_FLAGS::UNIT_NPC_FLAG_BATTLEMASTER)) {
         luaL_error(L, "Targeted unit is not a Battlemaster.");
         return 0;
     }

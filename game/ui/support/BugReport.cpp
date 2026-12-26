@@ -375,7 +375,7 @@ static void ReportUnit(FILE* file, const char* label, WOWGUID guid) {
         return;
     }
 
-    CGUnit_C* unit = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(guid, TYPE_UNIT, __FILE__, __LINE__));
+    Unit unit = Unit::Find(guid);
 
     if (!unit) {
         return;
@@ -385,16 +385,16 @@ static void ReportUnit(FILE* file, const char* label, WOWGUID guid) {
     unit->GetModelFileName(&model);
 
     fprintf(file, "[%s]\n", label);
-    fprintf(file, "  guid %016llx  display %u  native %u  mount display %u\n", static_cast<unsigned long long>(guid.m_guid), unit->Fields().unitFieldDisplayid, unit->Fields().unitFieldNativedisplayid, unit->Fields().unitFieldMountdisplayid);
+    fprintf(file, "  guid %016llx  display %u  native %u  mount display %u\n", static_cast<unsigned long long>(guid.m_guid), unit.Fields().unitFieldDisplayid, unit.Fields().unitFieldNativedisplayid, unit.Fields().unitFieldMountdisplayid);
     ReportFile(file, model);
 
-    if (unit->Fields().unitFieldMountdisplayid) {
-        const char* mount = DisplayModelName(unit->Fields().unitFieldMountdisplayid);
+    if (unit.Fields().unitFieldMountdisplayid) {
+        const char* mount = DisplayModelName(unit.Fields().unitFieldMountdisplayid);
 
         if (mount) {
             ReportFile(file, mount);
         } else {
-            fprintf(file, "  mount display %u has no CreatureDisplayInfo/CreatureModelData record\n", unit->Fields().unitFieldMountdisplayid);
+            fprintf(file, "  mount display %u has no CreatureDisplayInfo/CreatureModelData record\n", unit.Fields().unitFieldMountdisplayid);
         }
     }
 

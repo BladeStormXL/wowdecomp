@@ -157,9 +157,9 @@ static bool HandItemsCompatible(uint32_t mainHandType, uint32_t offHandType, boo
 }
 
 /// The model of its own look, whatever it looks like at the moment.
-static const CreatureModelRow* OwnBodyOf(const CGUnit_C& unit) {
+static const CreatureModelRow* OwnBodyOf(Unit unit) {
     const CreatureDisplayRow* display = CreatureLooks::FindDisplay(unit.Fields().unitFieldNativedisplayid);
-    return display ? unit.ModelOfLook(*display) : nullptr;
+    return display ? Units::ModelOfLook(unit, *display) : nullptr;
 }
 
 /// A row, or null when a script gave the frame the model of another file.
@@ -167,8 +167,8 @@ static const CreatureModelRow* RowOfModel(const CreatureModelRow* body, const CM
     return body && CharacterLooks::IsFileOf(*body, model.m_shared->m_fileName) ? body : nullptr;
 }
 
-CM2Model* CGDressUpModelFrame::GetDuplicateUnitCharacterModel(CGUnit_C* unit) {
-    const CreatureModelRow* body = unit ? OwnBodyOf(*unit) : nullptr;
+CM2Model* CGDressUpModelFrame::GetDuplicateUnitCharacterModel(Unit unit) {
+    const CreatureModelRow* body = unit ? OwnBodyOf(unit) : nullptr;
     return body && body->modelName && *body->modelName ? this->GetScene()->CreateModel(body->modelName, 0) : nullptr;
 }
 
@@ -520,8 +520,8 @@ void CGDressUpModelFrame::SetModel(CM2Model* model) {
         data.preferences.m_facialHairId = player->m_player->facialHairStyleID;
         data.subject = { CharacterSubject::Kind::Copy, this->m_unitGuid.m_guid, this, &RemakeDressUp };
         data.model2 = model;
-        data.body = RowOfModel(OwnBodyOf(*player), *model);
-        data.flags ^= (data.flags ^ (static_cast<uint32_t>(player->IsActivePlayer()) << ComponentData::DATA_BITS::HIGH_RESOLUTION_BIT_INDEX)) & ComponentData::DATA_FLAGS::HIGH_RESOLUTION;
+        data.body = RowOfModel(OwnBodyOf(player), *model);
+        data.flags ^= (data.flags ^ (static_cast<uint32_t>(Units::IsActivePlayer(player)) << ComponentData::DATA_BITS::HIGH_RESOLUTION_BIT_INDEX)) & ComponentData::DATA_FLAGS::HIGH_RESOLUTION;
         CCharacterComponent::ValidateComponentData(&data, COMPONENT_CONTEXT_2);
         this->m_component->Init(&data, nullptr);
         s_mainHandItemId = 0;
@@ -568,7 +568,7 @@ void CGDressUpModelFrame::SetModel(CM2Model* model) {
             }
         }
 
-        const CGUnitVirtualItem* mainHand = player->GetVirtualItem(VIRTUAL_MONSTER_SLOT_MAINHAND, true);
+        const CGUnitVirtualItem* mainHand = Units::GetVirtualItem(player, VIRTUAL_MONSTER_SLOT_MAINHAND, true);
 
         if (mainHand) {
             this->m_mainHand = *mainHand;
@@ -576,7 +576,7 @@ void CGDressUpModelFrame::SetModel(CM2Model* model) {
             memset(&this->m_mainHand, 0, sizeof(this->m_mainHand));
         }
 
-        const CGUnitVirtualItem* offHand = player->GetVirtualItem(VIRTUAL_MONSTER_SLOT_OFFHAND, true);
+        const CGUnitVirtualItem* offHand = Units::GetVirtualItem(player, VIRTUAL_MONSTER_SLOT_OFFHAND, true);
 
         if (offHand) {
             this->m_offHand = *offHand;

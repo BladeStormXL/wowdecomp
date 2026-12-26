@@ -924,7 +924,7 @@ bool CGTradeSkillInfo::GetTradeSkillListLink(int32_t spellId, char* buffer, uint
     char* out = &buffer[SStrLen(buffer)];
 
     for (uint32_t i = 0; i < count; i++) {
-        if (player->IsSpellKnown(ability->m_spell) && SpellTableMatchRaceClass(race, classId, ability->m_raceMask, ability->m_classMask, 0, 0)) {
+        if (Units::IsSpellKnown(player, ability->m_spell) && SpellTableMatchRaceClass(race, classId, ability->m_raceMask, ability->m_classMask, 0, 0)) {
             bits |= 1 << bit;
         }
 

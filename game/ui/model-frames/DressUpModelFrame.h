@@ -39,7 +39,7 @@ class CGDressUpModelFrame : public CGCharacterModelBase {
     const char* GetObjectTypeName() override;
     void UpdateModel() override;
     void SetModel(CM2Model* model) override;
-    CM2Model* GetDuplicateUnitCharacterModel(CGUnit_C* unit) override;
+    CM2Model* GetDuplicateUnitCharacterModel(Unit unit) override;
 
     CGDressUpModelFrame(CSimpleFrame* parent);
     void Undress();

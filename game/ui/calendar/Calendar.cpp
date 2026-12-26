@@ -210,7 +210,7 @@ void CGCalendar::EnterWorld() {
         return;
     }
 
-    CGUnit_C* player = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
+    Unit player = Unit::From(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
 
     if (!player) {
         return;
@@ -230,7 +230,7 @@ void CGCalendar::EnterWorld() {
         }
 
         if (rec->m_faction >= 0) {
-            FactionTemplateRec* faction = g_factionTemplateDB.GetRecord(player->Fields().unitFieldFactiontemplate);
+            FactionTemplateRec* faction = g_factionTemplateDB.GetRecord(player.Fields().unitFieldFactiontemplate);
             int32_t group = (faction->m_factionGroup & FACTION_GROUP_MASK_HORDE) ? 0 : ((faction->m_factionGroup & FACTION_GROUP_MASK_ALLIANCE) ? 1 : -1);
 
             if (group != rec->m_faction) {
@@ -260,7 +260,7 @@ void CGCalendar::EnterWorld() {
         }
 
         if (rec->m_faction >= 0) {
-            FactionTemplateRec* faction = g_factionTemplateDB.GetRecord(player->Fields().unitFieldFactiontemplate);
+            FactionTemplateRec* faction = g_factionTemplateDB.GetRecord(player.Fields().unitFieldFactiontemplate);
             int32_t group = (faction->m_factionGroup & FACTION_GROUP_MASK_HORDE) ? 0 : ((faction->m_factionGroup & FACTION_GROUP_MASK_ALLIANCE) ? 1 : -1);
 
             if (group != rec->m_faction) {

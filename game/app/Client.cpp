@@ -744,7 +744,7 @@ static int32_t LoadNewWorld(const void* data, void* param) {
         CGWorldFrame::GetActive()->UnitClear();
     }
 
-    CGUnit_C::StopMissileTrajectoryTargeting();
+    Units::StopMissileTrajectoryTargeting();
     World::UnloadMap();
 
     if (World::s_weather) {
@@ -1109,7 +1109,7 @@ void ClientInitializeGame(uint32_t mapId, C3Vector position) {
     ClntObjMgrInitializeShared();
     ClntObjMgrInitializeStd(mapId);
     Ecs::WorldEnter(mapId);
-    CGUnit_C::ClientInitialize();
+    Units::ClientInitialize();
     SI2::InitZoneSoundsHandler();
     SI2::InitZoneIntros();
     LootInitialize();
@@ -1120,7 +1120,7 @@ void ClientInitializeGame(uint32_t mapId, C3Vector position) {
     WeaponTrailsInitialize();
     CGObject_C::Initialize();
     SpellTableInitialize();
-    CGUnit_C::Initialize();
+    Units::Initialize();
     GameObjects::Initialize();
     PlayerClientInitialize();
     CGPlayer_C::Initialize();
@@ -1410,7 +1410,7 @@ void ClientDestroyGame(int32_t charSelect, int32_t resumeGlue, int32_t loginErro
     PlayerClientShutdown();
     LootDestroy();
     SpellTableDestroy();
-    CGUnit_C::Shutdown();
+    Units::Shutdown();
     GameObjects::Shutdown();
     CGObject_C::Shutdown();
     MovementDestroy();
@@ -1418,7 +1418,7 @@ void ClientDestroyGame(int32_t charSelect, int32_t resumeGlue, int32_t loginErro
     EventUnregister(EVENT_ID_IDLE, MovementIdleMoveUnits);
     Spell_C_StopTargeting();
     ClntObjMgrDestroy();
-    CGUnit_C::PostShutdown();
+    Units::PostShutdown();
     SpellVisualsClear();
     CEffect::Destroy();
     CGWorldFrame::SetScreenEffect(SCREEN_EFFECT_ID_NONE);
@@ -1859,7 +1859,7 @@ static void ClientEndTaxiBenchmarkMode(BOOL silent) {
 
     CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
 
-    if (!player || player->IsDeadOrGhost()) {
+    if (!player || Units::IsDeadOrGhost(player)) {
         return;
     }
 

@@ -625,7 +625,7 @@ static int32_t Script_GetArenaTeamRosterInfo(lua_State* L) {
 
     if (chrClass) {
         WOWGUID none = WOWGUID();
-        const char* className = CGUnit_C::GetDisplayClassName(nullptr, g_nameDBCache.GetRecord(member->m_guid.m_guid, none, nullptr, nullptr, false));
+        const char* className = Units::GetDisplayClassName(nullptr, g_nameDBCache.GetRecord(member->m_guid.m_guid, none, nullptr, nullptr, false));
 
         if (className) {
             lua_pushstring(L, className);

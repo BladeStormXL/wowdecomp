@@ -967,7 +967,7 @@ static void StepsUse(Script& script) {
     });
     script.After(700, "its bobber", [] {
         Look("the bobber", s_things[TYPE_FISHINGNODE].guid);
-        Trace("  a line %d", ClntObjMgrGetActivePlayerObj()->Effects().m_fishingLineEffect ? 1 : 0);
+        Trace("  a line %d", Units::Effects(ClntObjMgrGetActivePlayerObj()).m_fishingLineEffect ? 1 : 0);
 
         if (CGObject_C* object = Object(s_things[TYPE_FISHINGNODE].guid)) {
             object->OnRightClick();
@@ -981,7 +981,7 @@ static void StepsUse(Script& script) {
         SendDestroy(s_things[TYPE_FISHINGNODE].guid, false);
     });
     script.After(500, "the bobber went", [] {
-        Trace("  a line %d", ClntObjMgrGetActivePlayerObj()->Effects().m_fishingLineEffect ? 1 : 0);
+        Trace("  a line %d", Units::Effects(ClntObjMgrGetActivePlayerObj()).m_fishingLineEffect ? 1 : 0);
         Update().Create(s_things[TYPE_FISHINGNODE], true).Values(g_server.player.guid, { { F_UNIT_FLAGS, 0x8 | 0x80000 } }).Send();
     });
     MeetAll(script, "in a fight");

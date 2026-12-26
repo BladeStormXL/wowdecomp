@@ -182,13 +182,13 @@ void CGObject_C::AddWorldObject() {
             flags = MAP_OBJECT_CREATE_FLAG_NO_BLOB_SHADOW;
         }
     } else if (this->m_obj->m_type & TYPE_UNIT) {
-        CGUnit_C* unit = static_cast<CGUnit_C*>(this);
+        Unit unit = Unit::From(this);
 
-        if (unit->IsLinkAll()) {
+        if (Units::IsLinkAll(unit)) {
             flags = MAP_OBJECT_CREATE_FLAG_LINK_MULTIPLE_WMO_GROUPS;
         }
 
-        if (unit->HasNoShadowBlob()) {
+        if (Units::HasNoShadowBlob(unit)) {
             flags |= MAP_OBJECT_CREATE_FLAG_NO_BLOB_SHADOW;
         }
 
@@ -1235,7 +1235,7 @@ void ObjectBase::ConnectToLightningThisFrame(CGObject_C& object, uint32_t spellI
 }
 
 CGObject_C* CGObject_C::GetFocusObject() {
-    CGObject_C* object = ClntObjMgrObjectPtr(CGUnit_C::s_activeMover, TYPE_UNIT, __FILE__, __LINE__);
+    CGObject_C* object = ClntObjMgrObjectPtr(Units::s_activeMover, TYPE_UNIT, __FILE__, __LINE__);
 
     if (!object) {
         object = ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__);
@@ -1502,8 +1502,8 @@ void CGObject_C::PlaySpellVisualKit(const PlaySpellVisuaKitData& data) {
             objectPosition = this->GetRawPosition();
             transport.m_guid = this->GetTransportGUID();
 
-            if ((this->m_obj->m_type & TYPE_UNIT) && (static_cast<CGUnit_C*>(this)->State().m_movement->m_flags & MOVEMENTFLAG_HOVER)) {
-                objectPosition.z -= static_cast<CGUnit_C*>(this)->Fields().unitFieldHoverheight;
+            if ((this->m_obj->m_type & TYPE_UNIT) && (Unit::From(this).State().m_movement->m_flags & MOVEMENTFLAG_HOVER)) {
+                objectPosition.z -= Unit::From(this).Fields().unitFieldHoverheight;
             }
         }
 
@@ -1635,8 +1635,8 @@ attachments:
                 objectPosition = this->GetRawPosition();
                 transport.m_guid = this->GetTransportGUID();
 
-                if ((this->m_obj->m_type & TYPE_UNIT) && (static_cast<CGUnit_C*>(this)->State().m_movement->m_flags & MOVEMENTFLAG_HOVER)) {
-                    objectPosition.z -= static_cast<CGUnit_C*>(this)->Fields().unitFieldHoverheight;
+                if ((this->m_obj->m_type & TYPE_UNIT) && (Unit::From(this).State().m_movement->m_flags & MOVEMENTFLAG_HOVER)) {
+                    objectPosition.z -= Unit::From(this).Fields().unitFieldHoverheight;
                 }
             }
 

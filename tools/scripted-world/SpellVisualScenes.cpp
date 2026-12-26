@@ -1018,8 +1018,8 @@ uint32_t Held(uint64_t guid, uint32_t start, int32_t target) {
 }
 
 uint32_t Torso(uint64_t guid) {
-    CGUnit_C* unit = static_cast<CGUnit_C*>(Object(guid));
-    return unit ? unit->GetCurrentTorsoAnimId() : 0;
+    Unit unit = Unit::From(Object(guid));
+    return unit ? Units::GetCurrentTorsoAnimId(unit) : 0;
 }
 
 uint32_t KitsStarted() {

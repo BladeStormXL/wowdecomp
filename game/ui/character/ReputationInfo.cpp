@@ -304,7 +304,7 @@ void CGReputationInfo::SetAtWar(int32_t faction, bool atWar) {
     ClientServices::Send2(&msg);
 
     if (player) {
-        player->UpdateReaction(false);
+        Units::UpdateReaction(player, false);
     }
 }
 
@@ -789,7 +789,7 @@ int32_t CGReputationInfo::Packet_SMSG_SET_FACTION_ATWAR(void* param, NETMESSAGE 
     CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
 
     if (player) {
-        player->UpdateReaction(false);
+        Units::UpdateReaction(player, false);
     }
 
     return 1;
@@ -825,7 +825,7 @@ int32_t CGReputationInfo::Packet_SMSG_SET_FORCED_REACTIONS(void* param, NETMESSA
     CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
 
     if (player) {
-        player->UpdateReaction(false);
+        Units::UpdateReaction(player, false);
     }
 
     return 1;
@@ -968,7 +968,7 @@ int32_t CGReputationInfo::Packet_SMSG_SET_FACTION_STANDING(void* param, NETMESSA
     }
 
     if (updateReaction && player) {
-        player->UpdateReaction(false);
+        Units::UpdateReaction(player, false);
     }
 
     if (improved && showEffect && player) {

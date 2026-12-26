@@ -114,7 +114,7 @@ uint32_t AnyType::GetSequenceTime(GameObject object, uint32_t time) {
 }
 
 bool AnyType::CanUse(GameObject object) {
-    CGUnit_C* player = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
+    Unit player = Unit::From(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
 
     if (!player) {
         return false;
@@ -128,15 +128,15 @@ bool AnyType::CanUse(GameObject object) {
         WOWGUID creatorGuid = object.Fields().m_createdBy;
 
         if (creatorGuid.IsPlayer()) {
-            CGUnit_C* creator = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(creatorGuid, TYPE_PLAYER, __FILE__, __LINE__));
+            Unit creator = Unit::From(ClntObjMgrObjectPtr(creatorGuid, TYPE_PLAYER, __FILE__, __LINE__));
 
             if (!creator) {
                 return false;
             }
 
-            bool ffa = (creator->Fields().pvpFlags & UNIT_PVP_FLAG_FFA) && (!CGPartyInfo::InParty() || (!CGPartyInfo::IsMember(creator->m_obj->m_guid) && !IsGuidInMyRaid(creator->m_obj->m_guid)));
+            bool ffa = (creator.Fields().pvpFlags & UNIT_PVP_FLAG_FFA) && (!CGPartyInfo::InParty() || (!CGPartyInfo::IsMember(creator->m_obj->m_guid) && !IsGuidInMyRaid(creator->m_obj->m_guid)));
 
-            if (!(creator->Fields().pvpFlags & UNIT_PVP_FLAG_PVP) && !creator->IsDuelingWith(player) && !ffa) {
+            if (!(creator.Fields().pvpFlags & UNIT_PVP_FLAG_PVP) && !Units::IsDuelingWith(creator, player) && !ffa) {
                 return false;
             }
         }
@@ -207,7 +207,7 @@ bool AnyType::CheckRange(GameObject object) {
 
     if (object.Fields().m_typeID == TYPE_SPELL_FOCUS) {
         C3Vector position = object.Object()->GetPosition();
-        return range * range >= player->GetDistanceToPos(position);
+        return range * range >= Units::GetDistanceToPos(player, position);
     }
 
     CM2Model* model = object.Object()->m_worldModel;
@@ -252,7 +252,7 @@ bool AnyType::CheckRange(GameObject object) {
 bool AnyType::CanUseNow(GameObject object, GAME_ERROR_TYPE* error, float* distance, const char** errorText) {
     CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
 
-    if (!player || player->IsDeadOrGhost()) {
+    if (!player || Units::IsDeadOrGhost(player)) {
         if (error) {
             *error = static_cast<GAME_ERROR_TYPE>(ERR_PLAYER_DEAD);
         }
@@ -285,7 +285,7 @@ bool AnyType::CanUseNow(GameObject object, GAME_ERROR_TYPE* error, float* distan
     }
 
     if (!GameObjects::GetLockRec(object)) {
-        if (player->IsMounted() && !GameObjects::IsUsableMounted(object) && !player->CanAutoDismount()) {
+        if (Units::IsMounted(player) && !GameObjects::IsUsableMounted(object) && !Units::CanAutoDismount(player)) {
             if (error) {
                 *error = static_cast<GAME_ERROR_TYPE>(ERR_NOT_WHILE_MOUNTED);
             }
@@ -293,10 +293,10 @@ bool AnyType::CanUseNow(GameObject object, GAME_ERROR_TYPE* error, float* distan
             return false;
         }
 
-        if (player->IsShapeShifted()) {
-            SpellShapeshiftFormRec* form = g_spellShapeshiftFormDB.GetRecord(player->GetShapeshiftForm());
+        if (Units::IsShapeShifted(player)) {
+            SpellShapeshiftFormRec* form = g_spellShapeshiftFormDB.GetRecord(Units::GetShapeshiftForm(player));
 
-            if ((!form || !(form->m_flags & SPELL_SHAPESHIFT_FORM_FLAG_CAN_INTERACT)) && !player->CanAutoUnshift()) {
+            if ((!form || !(form->m_flags & SPELL_SHAPESHIFT_FORM_FLAG_CAN_INTERACT)) && !Units::CanAutoUnshift(player)) {
                 if (error) {
                     *error = static_cast<GAME_ERROR_TYPE>(ERR_NOT_WHILE_SHAPESHIFTED);
                 }
@@ -410,15 +410,15 @@ bool AnyType::Use(GameObject object) {
             return false;
         }
 
-        if (player->IsMounted() && !GameObjects::IsUsableMounted(object)) {
-            player->Dismount();
+        if (Units::IsMounted(player) && !GameObjects::IsUsableMounted(object)) {
+            Units::Dismount(player);
         }
 
-        if (player->IsShapeShifted()) {
-            SpellShapeshiftFormRec* form = g_spellShapeshiftFormDB.GetRecord(player->GetShapeshiftForm());
+        if (Units::IsShapeShifted(player)) {
+            SpellShapeshiftFormRec* form = g_spellShapeshiftFormDB.GetRecord(Units::GetShapeshiftForm(player));
 
             if (!form || !(form->m_flags & SPELL_SHAPESHIFT_FORM_FLAG_CAN_INTERACT)) {
-                player->CancelShapeshift();
+                Units::CancelShapeshift(player);
             }
         }
 
@@ -429,8 +429,8 @@ bool AnyType::Use(GameObject object) {
         ClientServices::Send2(&msg);
     }
 
-    if (player && player->HasVehicleTransport()) {
-        player->CheckVehicleExitOnCast();
+    if (player && Units::HasVehicleTransport(player)) {
+        Units::CheckVehicleExitOnCast(player);
     }
 
     return true;
@@ -536,7 +536,7 @@ namespace Chair {
         FindSlots(object, 1);
     }
 
-    static bool IsSlotNear(GameObject object, CGUnit_C* player, float distanceSquared) {
+    static bool IsSlotNear(GameObject object, Unit player, float distanceSquared) {
         const ChairState& own = object.Own<ChairState>();
 
         for (uint32_t i = 0; i < own.m_slotCount; i++) {
@@ -559,8 +559,8 @@ namespace Chair {
             return false;
         }
 
-        CGUnit_C* player = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
-        uint8_t standState = player->Fields().standState;
+        Unit player = Unit::From(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
+        uint8_t standState = player.Fields().standState;
 
         if (standState < UNIT_FIRSTCHAIRSIT || standState > UNIT_LASTCHAIRSIT) {
             return true;
@@ -596,7 +596,7 @@ namespace Chair {
 
         CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
 
-        if (player->Fields().unitFieldDisplayid == player->Fields().unitFieldNativedisplayid && !player->IsShapeShifted()) {
+        if (player->Fields().unitFieldDisplayid == player->Fields().unitFieldNativedisplayid && !Units::IsShapeShifted(player)) {
             return true;
         }
 
@@ -637,8 +637,8 @@ namespace Text {
 /** A bobber: for who channels the spell on it. */
 namespace FishingNode {
     static bool CanUse(GameObject object) {
-        CGUnit_C* player = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
-        return player && player->Fields().unitFieldChannelObject == object.Guid() && AnyType::CanUse(object);
+        Unit player = Unit::From(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
+        return player && player.Fields().unitFieldChannelObject == object.Guid() && AnyType::CanUse(object);
     }
 }
 
@@ -653,16 +653,16 @@ namespace Ritual {
         SpellRec spell;
         int32_t spellId = GameObjects::GetProperty(object, CGameObjectDef::PROPERTY_ID::PROP_SPELL);
 
-        if (g_spellDB.GetRecord(spellId, &spell) && (spell.m_attributes & SPELL_ATTR0::SPELL_ATTR0_NOT_IN_COMBAT_ONLY_PEACEFUL) && player->IsInCombat() && !player->IgnoresAuraState(&spell)) {
+        if (g_spellDB.GetRecord(spellId, &spell) && (spell.m_attributes & SPELL_ATTR0::SPELL_ATTR0_NOT_IN_COMBAT_ONLY_PEACEFUL) && Units::IsInCombat(player) && !Units::IgnoresAuraState(player, &spell)) {
             return false;
         }
 
         const WOWGUID& creator = object.Fields().m_createdBy;
 
         if (creator.IsPlayer()) {
-            CGUnit_C* caster = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(creator, TYPE_PLAYER, __FILE__, __LINE__));
+            Unit caster = Unit::From(ClntObjMgrObjectPtr(creator, TYPE_PLAYER, __FILE__, __LINE__));
 
-            if (!caster || (!player->IsInMyPartyOrRaid(caster) && !player->IsInMyParty(caster))) {
+            if (!caster || (!Units::IsInMyPartyOrRaid(player, caster) && !Units::IsInMyParty(player, caster))) {
                 return false;
             }
         }
@@ -739,10 +739,10 @@ namespace MeetingStone {
         }
 
         uint32_t level;
-        CGUnit_C* target = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(CGGameUI::m_lockedTarget, TYPE_UNIT, __FILE__, __LINE__));
+        Unit target = Unit::Find(CGGameUI::m_lockedTarget);
 
         if (target) {
-            level = target->Fields().unitFieldLevel;
+            level = target.Fields().unitFieldLevel;
         } else {
             WOWGUID guid = CGGameUI::m_lockedTarget;
             CGPartyMemberState* stats = CGPartyInfo::GetRemoteStats(guid);

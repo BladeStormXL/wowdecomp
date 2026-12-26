@@ -202,7 +202,7 @@ int32_t ToggleCollisionInfo() {
     s_debugCollision = !s_debugCollision;
 
     if (s_debugCollision) {
-        watch = CGUnit_C::s_activeMover;
+        watch = Units::s_activeMover;
 
         if (!watch) {
             s_debugCollision = 0;

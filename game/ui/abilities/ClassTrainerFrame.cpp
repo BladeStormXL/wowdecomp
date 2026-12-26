@@ -403,10 +403,10 @@ void CGClassTrainer::RefreshList() {
                 total++;
 
                 for (int32_t i = 0; i < NUM_PLAYER_SKILLS; i++) {
-                    uint16_t skillId = player->IsActivePlayer() ? player->m_player->m_playerSkillInfo[i].m_skillId : 0;
+                    uint16_t skillId = Units::IsActivePlayer(player) ? player->m_player->m_playerSkillInfo[i].m_skillId : 0;
 
                     if (skillId == spell.m_effectMiscValue[e]) {
-                        uint16_t step = player->IsActivePlayer() ? player->m_player->m_playerSkillInfo[i].m_step : 0;
+                        uint16_t step = Units::IsActivePlayer(player) ? player->m_player->m_playerSkillInfo[i].m_step : 0;
 
                         if (step >= maxPoints) {
                             known++;
@@ -434,7 +434,7 @@ void CGClassTrainer::RefreshList() {
 
             total++;
 
-            if (player->IsSpellKnown(spellId) || player->IsSpellSuperceded(spellId)) {
+            if (Units::IsSpellKnown(player, spellId) || Units::IsSpellSuperceded(player, spellId)) {
                 known++;
             }
 
@@ -455,10 +455,10 @@ void CGClassTrainer::RefreshList() {
             int32_t maxRank = 0;
 
             for (int32_t i = 0; i < NUM_PLAYER_SKILLS; i++) {
-                uint16_t skillId = player->IsActivePlayer() ? player->m_player->m_playerSkillInfo[i].m_skillId : 0;
+                uint16_t skillId = Units::IsActivePlayer(player) ? player->m_player->m_playerSkillInfo[i].m_skillId : 0;
 
                 if (skillId == CGClassTrainer::m_services.m_data[s]->skillReq) {
-                    if (player->IsActivePlayer()) {
+                    if (Units::IsActivePlayer(player)) {
                         maxRank = player->m_player->m_playerSkillInfo[i].m_maxRank;
 
                         if (maxRank > 0) {
@@ -504,7 +504,7 @@ void CGClassTrainer::RefreshList() {
         for (uint32_t i = 0; i < 3; i++) {
             int32_t ability = CGClassTrainer::m_services.m_data[s]->abilityReq[i];
 
-            if (ability && !player->IsSpellKnown(ability) && !player->IsSpellSuperceded(ability)) {
+            if (ability && !Units::IsSpellKnown(player, ability) && !Units::IsSpellSuperceded(player, ability)) {
                 abilitiesKnown = false;
                 break;
             }
@@ -691,7 +691,7 @@ static int32_t GetSkillLineFromService(int32_t spellId) {
         return 0;
     }
 
-    return player->GetAbilitySkillLine(effect < 0 ? spell.m_ID : spell.m_effectTriggerSpell[effect]);
+    return Units::GetAbilitySkillLine(player, effect < 0 ? spell.m_ID : spell.m_effectTriggerSpell[effect]);
 }
 
 void CGClassTrainer::AddServices(uint32_t count, const int32_t* spellIds, const int32_t* moneyCosts, const int32_t* const* pointCosts, const uint8_t* levelReqs, const int32_t* skillReqs, const int32_t* skillRankReqs, const int32_t* stepSpells, const int32_t* const* abilityReqs, const uint8_t* states, const char* greeting) {
@@ -1254,7 +1254,7 @@ static int32_t Script_GetTrainerServiceAbilityReq(lua_State* L) {
                 SStrCopy(text, spell.m_name_lang, sizeof(text));
             }
 
-            if (!player->IsSpellKnown(service->abilityReq[ability]) && !player->IsSpellSuperceded(service->abilityReq[ability])) {
+            if (!Units::IsSpellKnown(player, service->abilityReq[ability]) && !Units::IsSpellSuperceded(player, service->abilityReq[ability])) {
                 met = 0;
             }
         }
@@ -1302,7 +1302,7 @@ static int32_t Script_GetTrainerServiceStepReq(lua_State* L) {
 
             if (effect < NUM_SPELL_EFFECTS) {
                 for (int32_t i = 0; i < NUM_PLAYER_SKILLS; i++) {
-                    uint16_t skillId = player->IsActivePlayer() ? player->m_player->m_playerSkillInfo[i].m_skillId : 0;
+                    uint16_t skillId = Units::IsActivePlayer(player) ? player->m_player->m_playerSkillInfo[i].m_skillId : 0;
 
                     if (skillId == spell.m_effectMiscValue[effect]) {
                         int32_t minPoints;

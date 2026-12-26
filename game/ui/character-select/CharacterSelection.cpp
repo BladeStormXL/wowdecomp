@@ -782,10 +782,10 @@ static int32_t Script_GetCharacterInfo(lua_State* L) {
 
     lua_pushstring(L, display->m_characterInfo.name);
 
-    const char* raceName = CGUnit_C::GetDisplayRaceNameFromRecord(g_chrRacesDB.GetRecord(display->m_characterInfo.raceID), display->m_characterInfo.sexID, nullptr);
+    const char* raceName = Units::GetDisplayRaceNameFromRecord(g_chrRacesDB.GetRecord(display->m_characterInfo.raceID), display->m_characterInfo.sexID, nullptr);
     lua_pushstring(L, raceName ? raceName : "");
 
-    const char* className = CGUnit_C::GetDisplayClassNameFromRecord(g_chrClassesDB.GetRecord(display->m_characterInfo.classID), display->m_characterInfo.sexID, nullptr);
+    const char* className = Units::GetDisplayClassNameFromRecord(g_chrClassesDB.GetRecord(display->m_characterInfo.classID), display->m_characterInfo.sexID, nullptr);
     lua_pushstring(L, className ? className : "");
 
     lua_pushnumber(L, display->m_characterInfo.experienceLevel);

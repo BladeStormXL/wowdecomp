@@ -1197,16 +1197,16 @@ bool GameObjects::IsLocked(GameObject object, int32_t* spellId, int32_t* skillVa
 
 // ---- Its use
 
-UNIT_REACTION GameObjects::GetReaction(GameObject object, const CGUnit_C* unit) {
+UNIT_REACTION GameObjects::GetReaction(GameObject object, Unit unit) {
     const CGGameObjectData& fields = object.Fields();
-    CGUnit_C* creator = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(fields.m_createdBy, TYPE_UNIT, __FILE__, __LINE__));
+    Unit creator = Unit::Find(fields.m_createdBy);
 
     if (creator) {
-        return creator->UnitReaction(unit);
+        return Units::UnitReaction(creator, unit);
     }
 
     if (fields.m_faction) {
-        return CGUnit_C::UnitReaction(fields.m_faction, unit);
+        return Units::UnitReaction(fields.m_faction, unit);
     }
 
     return UNIT_REACTION_NEUTRAL;

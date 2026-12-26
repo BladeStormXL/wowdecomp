@@ -121,7 +121,7 @@ void CGGossipInfo::SetGossipText(int32_t textId) {
     int32_t female;
 
     if (object->m_obj->m_type & TYPE_UNIT) {
-        female = static_cast<CGUnit_C*>(object)->Fields().sex == UNITSEX_FEMALE;
+        female = Unit::From(object).Fields().sex == UNITSEX_FEMALE;
     } else {
         female = text->m_text[0][0] == nullptr;
     }
@@ -175,10 +175,10 @@ void CGGossipInfo::SetGossipText(int32_t textId) {
             emotes.m_nodes[i].delay = text->m_emoteDelay[index][i];
         }
 
-        CGUnit_C* unit = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(s_gossip, TYPE_UNIT, __FILE__, __LINE__));
+        Unit unit = Unit::Find(s_gossip);
 
         if (unit) {
-            unit->PlayEmotes(emotes);
+            Units::PlayEmotes(unit, emotes);
         }
     }
 
@@ -521,10 +521,10 @@ static int32_t Script_GetNumGossipOptions(lua_State* L) {
 
 static int32_t Script_ForceGossip(lua_State* L) {
     bool force = false;
-    CGUnit_C* unit = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(CGGossipInfo::s_gossip, TYPE_UNIT, __FILE__, __LINE__));
+    Unit unit = Unit::Find(CGGossipInfo::s_gossip);
 
     if (unit) {
-        force = unit->IsForceGossip();
+        force = Units::IsForceGossip(unit);
     }
 
     lua_pushboolean(L, force);

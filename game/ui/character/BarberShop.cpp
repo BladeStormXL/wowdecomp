@@ -146,7 +146,7 @@ int32_t CGBarberShop::Packet_SMSG_ENABLE_BARBER_SHOP(void* param, NETMESSAGE msg
     }
 
     if (!(player->m_player->playerFlags & PLAYER_FLAGS::PLAYER_FLAG_HIDE_HELM)) {
-        if (player->CanEquipItemsInThisForm()) {
+        if (Units::CanEquipItemsInThisForm(player)) {
             component->RemoveItemBySlot(INVSLOT_HEAD);
         }
 
@@ -157,7 +157,7 @@ int32_t CGBarberShop::Packet_SMSG_ENABLE_BARBER_SHOP(void* param, NETMESSAGE msg
     VisibleItem_C* offhand = const_cast<VisibleItem_C*>(player->GetVisibleItem(INVSLOT_OFFHAND));
 
     if (offhand->GetDisplayID() && offhand->GetInventoryType() == INVTYPE_SHIELD) {
-        const CGUnitVirtualItem* ranged = player->GetVirtualItem(VIRTUAL_MONSTER_SLOT_RANGED, false);
+        const CGUnitVirtualItem* ranged = Units::GetVirtualItem(player, VIRTUAL_MONSTER_SLOT_RANGED, false);
 
         if ((!ranged || (ranged->m_inventoryType != INVTYPE_RANGEDRIGHT && ranged->m_inventoryType != INVTYPE_THROWN)) && player->Fields().sheatheState == WEAPONMODE_RANGEDMODE) {
             CM2Model* attached = nullptr;
@@ -200,7 +200,7 @@ int32_t CGBarberShop::Packet_SMSG_ENABLE_BARBER_SHOP(void* param, NETMESSAGE msg
     CM2Model* model = player->m_worldModel;
 
     if (model && model->IsLoaded(0, 0)) {
-        model->GetSequenceInfo(player->GetCurrentTorsoAnimId(), 0, info);
+        model->GetSequenceInfo(Units::GetCurrentTorsoAnimId(player), 0, info);
         CGBarberShop::m_minCameraDistance = info.m_radius;
     }
 
@@ -415,7 +415,7 @@ void CGBarberShop::DisableBarberShop() {
     if (CGBarberShop::m_helmHidden) {
         VisibleItem_C* head = const_cast<VisibleItem_C*>(player->GetVisibleItem(INVSLOT_HEAD));
 
-        if (head && head->GetDisplayID() && player->CanEquipItemsInThisForm()) {
+        if (head && head->GetDisplayID() && Units::CanEquipItemsInThisForm(player)) {
             component->AddItemBySlot(INVSLOT_HEAD, head->GetDisplayID(), 0);
         }
 

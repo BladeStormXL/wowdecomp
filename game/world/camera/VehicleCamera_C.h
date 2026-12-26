@@ -9,7 +9,7 @@
 #include "game/entities/units/Unit_C.h"
 
 class CGObject_C;
-class CGUnit_C;
+class Unit;
 class VehicleRec;
 class VehicleSeatRec;
 class CGInputControl;
@@ -52,7 +52,7 @@ class CVehicleCamera_C {
 
     static void InitSystem();
     static void UninitSystem();
-    static CVehicleCamera_C* Create(CGUnit_C* unit, uint32_t time);
+    static CVehicleCamera_C* Create(Unit unit, uint32_t time);
     static int32_t ConvertFromRawToWorld(float& facing, CGObject_C* relativeTo);
     static int32_t ConvertFromRawOrOffsetToWorld(C3Vector& position, CGObject_C* relativeTo);
     static int32_t ConvertFromWorldToRawOrOffset(C3Vector& position, CGObject_C* relativeTo);
@@ -60,7 +60,7 @@ class CVehicleCamera_C {
     static int32_t ConvertSmoothFacingFromWorldToRaw(float& facing, CGObject_C* relativeTo);
 
     uint32_t m_memHandle;
-    CGUnit_C* m_unit;
+    Unit m_unit;
     uint32_t m_flags;
     VehicleRec* m_vehicleRec;
     VehicleSeatRec* m_seatRec;
@@ -103,11 +103,11 @@ class CVehicleCamera_C {
     void BeginTransition(uint32_t time);
     void ComputeSafeCurWorldPos();
     void Update(uint32_t time);
-    C3Vector ComputeEndWorldPosition(CGUnit_C* target);
-    void UpdatePosition(CGUnit_C* target, uint32_t time, float progress);
-    void UpdateFacing(CGUnit_C* target, uint32_t time, float progress, CGObject_C* relativeTo);
+    C3Vector ComputeEndWorldPosition(Unit target);
+    void UpdatePosition(Unit target, uint32_t time, float progress);
+    void UpdateFacing(Unit target, uint32_t time, float progress, CGObject_C* relativeTo);
     void UpdateWorldCameraState(uint32_t time, uint32_t duration);
     void SetTarget(WOWGUID target, WOWGUID next);
-    void MaybeChangeTarget(CGUnit_C* vehicle, VehicleSeatRec* seat, int32_t exiting, WOWGUID& relativeTo);
+    void MaybeChangeTarget(Unit vehicle, VehicleSeatRec* seat, int32_t exiting, WOWGUID& relativeTo);
     void OnPassengerTransitionMotionBegin(uint32_t time, uint32_t duration);
 };

@@ -71,11 +71,11 @@ static CGObject_C* ObjectOf(uint64_t guid) {
     return ClntObjMgrObjectPtr(WOWGUID{ guid }, TYPE_OBJECT, __FILE__, __LINE__);
 }
 
-static CGUnit_C* UnitOf(uint64_t guid) {
-    return static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(WOWGUID{ guid }, TYPE_UNIT, __FILE__, __LINE__));
+static Unit UnitOf(uint64_t guid) {
+    return Unit::Find(WOWGUID{ guid });
 }
 
-static CGUnit_C* Self() {
+static Unit Self() {
     return UnitOf(g_server.player.guid);
 }
 
@@ -147,10 +147,10 @@ static void CheckBoxes() {
         Fault((movement != nullptr) == needed, "%s %s a box of movement", name.c_str(), needed ? "has" : "has not");
 
         if (needed) {
-            CGUnit_C* unit = static_cast<CGUnit_C*>(object);
-            Fault(facing == unit->State().m_facing, "the facing of %s is the box of its entity", name.c_str());
-            Fault(movement == unit->State().m_movement, "the movement of %s is the box of its entity", name.c_str());
-            Fault(unit->State().m_movement && unit->State().m_movement->m_unit == unit, "the movement of %s names it", name.c_str());
+            Unit unit = Unit::From(object);
+            Fault(facing == unit.State().m_facing, "the facing of %s is the box of its entity", name.c_str());
+            Fault(movement == unit.State().m_movement, "the movement of %s is the box of its entity", name.c_str());
+            Fault(unit.State().m_movement && unit.State().m_movement->m_unit == unit, "the movement of %s names it", name.c_str());
         }
     });
     Fault(Ecs::BoxCount(Ecs::BOX_MOVEMENT) == units, "%u boxes of movement for %u units", Ecs::BoxCount(Ecs::BOX_MOVEMENT), units);
@@ -291,17 +291,17 @@ static void ShowObject(const char* name, CGObject_C* object) {
         return;
     }
 
-    CGUnit_C* unit = static_cast<CGUnit_C*>(object);
-    const CMovement_C* movement = unit->State().m_movement;
+    Unit unit = Unit::From(object);
+    const CMovement_C* movement = unit.State().m_movement;
     Trace("    moves: flags %08X %04X seat %u speed %08X fall %u from %08X anchor %08X %08X %08X %08X pitch %08X path %s, queued %s, smooth %08X shown %08X, health %u", movement->m_flags, movement->m_moveFlags2,
         movement->m_transportSeat, Bits(movement->m_currentSpeed), movement->m_fallTimeMs, Bits(movement->m_fallStartZ), Bits(movement->m_anchorPos.x), Bits(movement->m_anchorPos.y), Bits(movement->m_anchorPos.z),
-        Bits(movement->m_anchorFacing), Bits(movement->m_pitch), movement->m_spline ? "yes" : "no", movement->m_moveQueue.Head() ? "yes" : "no", Bits(unit->GetSmoothFacing()), Bits(unit->GetRenderFacing()),
-        unit->Fields().unitFieldHealth);
+        Bits(movement->m_anchorFacing), Bits(movement->m_pitch), movement->m_spline ? "yes" : "no", movement->m_moveQueue.Head() ? "yes" : "no", Bits(Units::GetSmoothFacing(unit)), Bits(unit->GetRenderFacing()),
+        unit.Fields().unitFieldHealth);
 }
 
 static void Show() {
     FoldFrame();
-    Trace("  frames %u sum %016llX, active mover %s", s_framesSummed, static_cast<unsigned long long>(s_sum), NameOf(CGUnit_C::s_activeMover.m_guid).c_str());
+    Trace("  frames %u sum %016llX, active mover %s", s_framesSummed, static_cast<unsigned long long>(s_sum), NameOf(Units::s_activeMover.m_guid).c_str());
 
     if (CGObject_C* self = ObjectOf(g_server.player.guid)) {
         ShowObject("the character", self);
@@ -345,7 +345,7 @@ static bool Loaded() {
         }
 
         if (object->IsA(TYPE_UNIT)) {
-            CM2Model* shown = static_cast<CGUnit_C*>(object)->GetModel();
+            CM2Model* shown = Unit::From(object)->GetModel();
 
             if (!shown || !shown->IsLoaded(0, 1)) {
                 return false;
@@ -407,12 +407,12 @@ static void Key(uint32_t bit, bool down) {
 
 // The jump key, as the binding does it.
 static void Jump() {
-    CGUnit_C* mover = UnitOf(CGUnit_C::s_activeMover.m_guid);
+    Unit mover = UnitOf(Units::s_activeMover.m_guid);
     Check(mover != nullptr, "there is an active mover to jump");
 
     if (mover) {
         Key(INPUT_ASCEND_PLAYER_KEY, true);
-        mover->TryJumpOrAscend(ClockNow());
+        Units::TryJumpOrAscend(mover, ClockNow());
         Key(INPUT_ASCEND_PLAYER_KEY, false);
     }
 }
@@ -473,7 +473,7 @@ static Status Flags(uint32_t flags) {
     return status;
 }
 
-// CGUnit_C::OnMonsterMove. `face`: 0 none, 2 a spot (3 floats), 3 a target (a GUID), 4 an angle (a float).
+// Units::OnMonsterMove. `face`: 0 none, 2 a spot (3 floats), 3 a target (a GUID), 4 an angle (a float).
 struct Path {
     uint8_t face = 0;
     float spot[3] = {};
@@ -490,7 +490,7 @@ static void SendPath(const Thing& unit, const C3Vector& from, const Path& path, 
     Out out;
     out.Packed(unit.guid);
 
-    // CGUnit_C::HandleMonsterMovePacket: on a transport, the transport and the seat come first, and the points are
+    // Units::HandleMonsterMovePacket: on a transport, the transport and the seat come first, and the points are
     // counted from the transport.
     if (transport) {
         out.Packed(transport->guid).U8(static_cast<uint8_t>(unit.place.seat));
@@ -622,7 +622,7 @@ static void StepsStart(Script& script, const float* place, uint32_t map, uint32_
         LinkTraceWithoutBytes(CMSG_TIME_SYNC_RESPONSE);
         RunLua("CloseAllWindows()");
         WatchPhases();
-        Log("measure: an object is %u bytes, a unit %u, a player %u, a movement %u", static_cast<uint32_t>(sizeof(CGObject_C)), static_cast<uint32_t>(sizeof(CGUnit_C)), static_cast<uint32_t>(sizeof(CGPlayer_C)),
+        Log("measure: an object is %u bytes, a unit %u, a player %u, a movement %u", static_cast<uint32_t>(sizeof(CGObject_C)), static_cast<uint32_t>(sizeof(CGObject_C) + sizeof(UnitState)), static_cast<uint32_t>(sizeof(CGPlayer_C)),
             static_cast<uint32_t>(sizeof(CMovement_C)));
     });
     script.After(3000, "the ground under the character", [] {
@@ -632,7 +632,7 @@ static void StepsStart(Script& script, const float* place, uint32_t map, uint32_
         Check(found, "the map has ground under the place of the scene");
         s_ground = height;
         Trace("ground at %08X (%.3f)", Bits(s_ground), s_ground);
-        Check(CGUnit_C::s_activeMover.m_guid == g_server.player.guid, "the character is the active mover");
+        Check(Units::s_activeMover.m_guid == g_server.player.guid, "the character is the active mover");
     });
 }
 
@@ -652,12 +652,12 @@ static void SceneMoves1(Script& script) {
     Step(script, 1500, "the character runs forward", [] { Key(INPUT_MOVE_PLAYER_FORWARD_KEY, true); });
     Step(script, 500, "and stops", [] { Key(INPUT_MOVE_PLAYER_FORWARD_KEY, false); });
     Step(script, 1000, "it walks: the walk key, then forward", [] {
-        Self()->ToggleRunModeLocal(ClockNow());
+        Units::ToggleRunModeLocal(Self(), ClockNow());
         Key(INPUT_MOVE_PLAYER_FORWARD_KEY, true);
     });
     Step(script, 500, "it stops and runs again", [] {
         Key(INPUT_MOVE_PLAYER_FORWARD_KEY, false);
-        Self()->ToggleRunModeLocal(ClockNow());
+        Units::ToggleRunModeLocal(Self(), ClockNow());
     });
     Step(script, 1000, "it backs", [] { Key(INPUT_MOVE_PLAYER_BACKWARD_KEY, true); });
     Step(script, 500, "and stops", [] { Key(INPUT_MOVE_PLAYER_BACKWARD_KEY, false); });
@@ -1401,7 +1401,7 @@ static void SceneMoves4(Script& script) {
     });
     script.When("the character is in the world a second time", InWorld, 300000, [] {
         Check(HasObject(g_server.player.guid), "the client has the character");
-        Check(CGUnit_C::s_activeMover.m_guid == g_server.player.guid, "the character is the active mover again");
+        Check(Units::s_activeMover.m_guid == g_server.player.guid, "the character is the active mover again");
         CheckBoxes();
     });
     Ground(script, "the ground is read: the server puts the character on it");
@@ -1451,8 +1451,8 @@ static void Timed(Script& script, uint32_t count) {
         uint32_t moving = 0;
 
         for (const Thing& mover : s_movers) {
-            CGUnit_C* unit = UnitOf(mover.guid);
-            moving += unit && unit->State().m_movement->m_spline ? 1 : 0;
+            Unit unit = UnitOf(mover.guid);
+            moving += unit && unit.State().m_movement->m_spline ? 1 : 0;
         }
 
         Check(moving == count, "%u of the %u units are on their path", moving, count);

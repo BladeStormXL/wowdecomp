@@ -52,7 +52,7 @@ static uint32_t s_objHeapIds[NUM_CLIENT_OBJECT_TYPES];
 
 static int32_t s_heapsAllocated;
 
-static const char* s_objNames[NUM_CLIENT_OBJECT_TYPES] = { "CGObject_C", "Item", "Container", "CGUnit_C", "CGPlayer_C", "GameObject", "DynamicObject", "Corpse" };
+static const char* s_objNames[NUM_CLIENT_OBJECT_TYPES] = { "CGObject_C", "Item", "Container", "Unit", "CGPlayer_C", "GameObject", "DynamicObject", "Corpse" };
 
 static const uint32_t s_objHeapSize[NUM_CLIENT_OBJECT_TYPES] = { 0, 512, 32, 64, 64, 64, 32, 32 };
 
@@ -509,7 +509,8 @@ static void InitObject(CGObject_C* object, const CClientObjCreate& create, uint3
         }
 
         case ID_UNIT: {
-            new (object) CGUnit_C(time, create);
+            new (object) CGObject_C(time, create);
+            Units::Born(object, create);
             object->AddWorldObject();
             break;
         }
@@ -561,7 +562,8 @@ static void DestroyRemovedObject(CGObject_C* object) {
             break;
         }
         case ID_UNIT: {
-            static_cast<CGUnit_C*>(object)->~CGUnit_C();
+            Units::Dying(Unit::From(object));
+            object->~CGObject_C();
             break;
         }
         case ID_PLAYER: {
@@ -1025,7 +1027,7 @@ static int32_t PostInitObject(uint32_t time, CDataStore* msg, bool reenable) {
     }
 
     if ((object->m_modelFlags & OBJECT_MODEL_FLAGS::OBJECT_MODEL_FLAG_POST_REENABLE_PENDING) && (object->m_obj->m_type & TYPE_UNIT)) {
-      static_cast<CGUnit_C*>(object)->SetClientInitData(create, object->m_obj->m_guid == ClntObjMgrGetActivePlayer());
+      Units::SetClientInitData(Unit::From(object), create, object->m_obj->m_guid == ClntObjMgrGetActivePlayer());
     }
 
     if (object->m_modelFlags & OBJECT_MODEL_FLAGS::OBJECT_MODEL_FLAG_POST_INITED) {
@@ -1045,7 +1047,7 @@ static int32_t PostInitObject(uint32_t time, CDataStore* msg, bool reenable) {
         }
 
         case ID_UNIT: {
-            static_cast<CGUnit_C*>(object)->PostInit(time, create, reenable);
+            Units::PostInit(Unit::From(object), time, create, reenable);
             break;
         }
 
@@ -1216,7 +1218,7 @@ static void PostMovementUpdate(CDataStore* msg) {
     CClientMoveUpdate update;
     *msg >> update;
 
-    if (guid == CGUnit_C::s_activeMover) {
+    if (guid == Units::s_activeMover) {
         return;
     }
 
@@ -1232,7 +1234,7 @@ static void PostMovementUpdate(CDataStore* msg) {
         return;
     }
 
-    static_cast<CGUnit_C*>(object)->SetUpdateInfo(update, object->m_obj->m_guid == CGUnit_C::s_activeMover);
+    Units::SetUpdateInfo(Unit::From(object), update, object->m_obj->m_guid == Units::s_activeMover);
 
     if (reenabled) {
         object->Reenable();
@@ -1545,8 +1547,8 @@ static int32_t Packet_SMSG_DESTROY_OBJECT(void* param, NETMESSAGE msgId, uint32_
         return 1;
     }
 
-    if (death && (object->m_obj->m_type & TYPE_UNIT) && static_cast<CGUnit_C*>(object)->Fields().unitFieldHealth > 0) {
-        static_cast<CGUnit_C*>(object)->OnDeath();
+    if (death && (object->m_obj->m_type & TYPE_UNIT) && Unit::From(object).Fields().unitFieldHealth > 0) {
+        Units::OnDeath(Unit::From(object));
     }
 
     object->HandleOutOfRange(OUT_OF_RANGE_DESTROYED);

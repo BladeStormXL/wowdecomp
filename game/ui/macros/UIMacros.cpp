@@ -169,13 +169,13 @@ void CGUIMacros::GetFullIconPath(uint32_t id, char* buffer, uint32_t size) {
                 int32_t iconId = spell.m_spellIconID;
 
                 if (spell.m_activeIconID) {
-                    CGUnit_C* unit = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(macro->spellFlags ? CGPetInfo::GetPet(0) : ClntObjMgrGetActivePlayer(), TYPE_UNIT, __FILE__, __LINE__));
+                    Unit unit = Unit::Find(macro->spellFlags ? CGPetInfo::GetPet(0) : ClntObjMgrGetActivePlayer());
 
                     if (unit) {
-                        uint32_t count = unit->GetAuraCount();
+                        uint32_t count = Units::GetAuraCount(unit);
 
                         for (uint32_t i = 0; i < count; i++) {
-                            if (unit->GetAuraSpellId(i) == spell.m_ID && (unit->GetAuraFlags(i) & AURA_FLAG_CANCELABLE)) {
+                            if (Units::GetAuraSpellId(unit, i) == spell.m_ID && (Units::GetAuraFlags(unit, i) & AURA_FLAG_CANCELABLE)) {
                                 iconId = spell.m_activeIconID;
                                 break;
                             }

@@ -187,7 +187,7 @@ int32_t CGActionBar::ActionHasRange(uint32_t slot) {
         return 0;
     }
 
-    CGUnit_C* caster = petSpell ? static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(CGPetInfo::GetPet(0), TYPE_UNIT, __FILE__, __LINE__)) : ClntObjMgrGetActivePlayerObj();
+    Unit caster = petSpell ? Unit::Find(CGPetInfo::GetPet(0)) : ClntObjMgrGetActivePlayerObj();
 
     if (!caster) {
         return 0;
@@ -322,10 +322,10 @@ int32_t CGActionBar::UpdateUsableAction(uint32_t slot, int32_t& noMana) {
             return 0;
         }
 
-        CGUnit_C* caster;
+        Unit caster;
 
         if (petSpell) {
-            caster = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(CGPetInfo::GetPet(0), TYPE_UNIT, __FILE__, __LINE__));
+            caster = Unit::Find(CGPetInfo::GetPet(0));
         } else {
             caster = player;
         }
@@ -581,7 +581,7 @@ const char* CGActionBar::GetAttackTexture() {
         return nullptr;
     }
 
-    uint32_t form = player->GetShapeshiftForm();
+    uint32_t form = Units::GetShapeshiftForm(player);
 
     if (form) {
         SpellShapeshiftFormRec* formRec = g_spellShapeshiftFormDB.GetRecord(form);
@@ -595,7 +595,7 @@ const char* CGActionBar::GetAttackTexture() {
         }
     }
 
-    if (player->IsDisarmed(0)) {
+    if (Units::IsDisarmed(player, 0)) {
         return "Interface\\Buttons\\Spell-Reset";
     }
 
@@ -748,7 +748,7 @@ const char* CGActionBar::GetTexture(int32_t slot) {
         int32_t petSpell;
 
         if (g_spellDB.GetRecord(CGActionBar::GetSpell(slot, petSpell), &spell)) {
-            CGUnit_C* unit = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(petSpell ? CGPetInfo::GetPet(0) : ClntObjMgrGetActivePlayer(), TYPE_UNIT, __FILE__, __LINE__));
+            Unit unit = Unit::Find(petSpell ? CGPetInfo::GetPet(0) : ClntObjMgrGetActivePlayer());
             SpellIconRec* icon = g_spellIconDB.GetRecord(Spell_C_IsActiveSpell(&spell, unit) && spell.m_activeIconID ? spell.m_activeIconID : spell.m_spellIconID);
 
             if (icon) {
@@ -794,7 +794,7 @@ const char* CGActionBar::GetTexture(int32_t slot) {
             SpellRec spell;
 
             if (g_spellDB.GetRecord(action->m_action & PetAction::PackingMasks::ID_MASK, &spell)) {
-                CGUnit_C* unit = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(CGPetInfo::GetPet(0), TYPE_UNIT, __FILE__, __LINE__));
+                Unit unit = Unit::Find(CGPetInfo::GetPet(0));
                 SpellIconRec* icon = g_spellIconDB.GetRecord(Spell_C_IsActiveSpell(&spell, unit) && spell.m_activeIconID ? spell.m_activeIconID : spell.m_spellIconID);
 
                 if (icon) {
@@ -1318,7 +1318,7 @@ void CGActionBar::UpdateBonusBar() {
         if (CGActionBar::m_tempPageActiveFlags) {
             offset = 5;
         } else {
-            SpellShapeshiftFormRec* rec = g_spellShapeshiftFormDB.GetRecord(player->GetShapeshiftForm());
+            SpellShapeshiftFormRec* rec = g_spellShapeshiftFormDB.GetRecord(Units::GetShapeshiftForm(player));
 
             if (rec) {
                 offset = 5;
@@ -1630,7 +1630,7 @@ void CGActionBar::UpdateTemporaryActionBar(int32_t (*getSpell)(uint32_t index, c
 }
 
 void CGActionBar::UpdateUsablePower() {
-    CGUnit_C* player = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
+    Unit player = Unit::From(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
     SpellRec spell;
     BOOL changed = 0;
 
@@ -1644,7 +1644,7 @@ void CGActionBar::UpdateUsablePower() {
         int32_t spellId = CGActionBar::GetSpell(i, petSpell);
 
         if (spellId && g_spellDB.GetRecord(spellId, &spell)) {
-            CGUnit_C* caster = petSpell ? static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(CGPetInfo::GetPet(0), TYPE_UNIT, __FILE__, __LINE__)) : player;
+            Unit caster = petSpell ? Unit::Find(CGPetInfo::GetPet(0)) : player;
 
             if (caster) {
                 noMana = !Spell_C_HaveSpellPower(caster, &spell);
@@ -1673,10 +1673,10 @@ static int32_t GetFormPresetSpell(uint32_t index, const void* data) {
 }
 
 void CGActionBar::UpdateShapeShiftBar() {
-    CGUnit_C* player = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
+    Unit player = Unit::From(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
     SpellShapeshiftFormRec* form;
 
-    if (player && (form = g_spellShapeshiftFormDB.GetRecord(player->GetShapeshiftForm())) && FormHasActionBar(form)) {
+    if (player && (form = g_spellShapeshiftFormDB.GetRecord(Units::GetShapeshiftForm(player))) && FormHasActionBar(form)) {
         CGActionBar::UpdateTemporaryActionBar(GetFormPresetSpell, form);
         CGActionBar::m_tempPageActiveFlags |= CGActionBar::TEMP_PAGE_SHAPESHIFT;
     } else {
@@ -1715,7 +1715,7 @@ BOOL CGActionBar::HasValidTarget(uint32_t slot, WOWGUID target, int32_t* inRange
         }
     }
 
-    CGUnit_C* caster = petSpell ? static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(CGPetInfo::GetPet(0), TYPE_UNIT, __FILE__, __LINE__)) : ClntObjMgrGetActivePlayerObj();
+    Unit caster = petSpell ? Unit::Find(CGPetInfo::GetPet(0)) : ClntObjMgrGetActivePlayerObj();
     uint8_t result;
 
     if (caster && Spell_C_RangeCheckSelected(caster, &spell, target, &result, false, nullptr)) {

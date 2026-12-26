@@ -108,13 +108,13 @@ static void MakeKeepers() {
     update.Send();
 }
 
-static CGUnit_C* UnitOf(const Thing& thing) {
-    return static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(WOWGUID{ thing.guid }, TYPE_UNIT, __FILE__, __LINE__));
+static Unit UnitOf(const Thing& thing) {
+    return Unit::Find(WOWGUID{ thing.guid });
 }
 
 static bool Loaded(const std::vector<Thing>& things) {
     for (const Thing& thing : things) {
-        CGUnit_C* unit = UnitOf(thing);
+        Unit unit = UnitOf(thing);
 
         if (!unit || !unit->GetObjectModel() || !unit->GetObjectModel()->IsLoaded(0, 0)) {
             return false;
@@ -204,10 +204,10 @@ static void CheckBoxes() {
             return;
         }
 
-        CGUnit_C* unit = static_cast<CGUnit_C*>(object);
+        Unit unit = Unit::From(object);
         void* box = Ecs::BoxOf(unit->m_entity, Ecs::BOX_NAME_PLATE);
 
-        if (box != unit->State().m_namePlate || (box && (!inRange || !unit->GetNamePlateFrame()))) {
+        if (box != unit.State().m_namePlate || (box && (!inRange || !Units::GetNamePlateFrame(unit)))) {
             Check(false, "the plate of a unit %s is the one of its entity", inRange ? "in range" : "out of range");
         }
 
@@ -631,19 +631,19 @@ static uint64_t Ticks() {
     return static_cast<uint64_t>(now.QuadPart);
 }
 
-extern "C" void __real__ZN8CGUnit_C11PostAnimateEP12CGWorldFrame(CGUnit_C* unit, CGWorldFrame* worldFrame);
-extern "C" void __real__ZN8CGUnit_C24UnitNameplatesRepositionEP12CGWorldFrame(CGWorldFrame* worldFrame);
+extern "C" void __real__ZN5Units11PostAnimateE4UnitP12CGWorldFrame(Unit unit, CGWorldFrame* worldFrame);
+extern "C" void __real__ZN5Units24UnitNameplatesRepositionEP12CGWorldFrame(CGWorldFrame* worldFrame);
 
-extern "C" void __wrap__ZN8CGUnit_C11PostAnimateEP12CGWorldFrame(CGUnit_C* unit, CGWorldFrame* worldFrame) {
+extern "C" void __wrap__ZN5Units11PostAnimateE4UnitP12CGWorldFrame(Unit unit, CGWorldFrame* worldFrame) {
     uint64_t start = Ticks();
-    __real__ZN8CGUnit_C11PostAnimateEP12CGWorldFrame(unit, worldFrame);
+    __real__ZN5Units11PostAnimateE4UnitP12CGWorldFrame(unit, worldFrame);
     s_unitPass.ticks += Ticks() - start;
     s_unitPass.calls++;
 }
 
-extern "C" void __wrap__ZN8CGUnit_C24UnitNameplatesRepositionEP12CGWorldFrame(CGWorldFrame* worldFrame) {
+extern "C" void __wrap__ZN5Units24UnitNameplatesRepositionEP12CGWorldFrame(CGWorldFrame* worldFrame) {
     uint64_t start = Ticks();
-    __real__ZN8CGUnit_C24UnitNameplatesRepositionEP12CGWorldFrame(worldFrame);
+    __real__ZN5Units24UnitNameplatesRepositionEP12CGWorldFrame(worldFrame);
     s_platePass.ticks += Ticks() - start;
     s_platePass.calls++;
 }

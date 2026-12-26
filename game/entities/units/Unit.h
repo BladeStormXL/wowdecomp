@@ -4,9 +4,13 @@
 #include <cstdint>
 #include <windows.h>
 #include "game/entities/objects/Types.h"
-#include "game/entities/objects/Object.h"
+#include "game/entities/objects/Object_C.h"
 #include "game/entities/objects/WGUID.h"
 #include "engine/math/C3Vector.h"
+
+class CGPlayer_C;
+struct UnitBehaviour;
+struct UnitState;
 
 class CGUnitData {
     public:
@@ -229,3 +233,68 @@ constexpr uint32_t UnitFields::GetDataSize() {
 constexpr uint32_t UnitFields::TotalFields() {
     return sizeof(UnitFields) / sizeof(uint32_t);
 }
+
+/**
+ * A unit in the world of the client, or none: what a function takes and gives back. A creature, a pet, a vehicle; a
+ * player is one too. It is as good as the object behind it: valid until the object goes. What outlives a call keeps the
+ * GUID and asks again.
+ */
+class Unit {
+    public:
+    Unit() = default;
+    Unit(std::nullptr_t) {}
+    /** A player is a unit. */
+    Unit(const CGPlayer_C* player);
+
+    /** The unit with this GUID; none when it is not there or is something else. */
+    static Unit Find(WOWGUID guid);
+
+    /** The object itself when it is a unit. */
+    static Unit From(const CGObject_C* object) {
+        return object && (object->m_typeId == ID_UNIT || object->m_typeId == ID_PLAYER) ? Unit(object) : Unit();
+    }
+
+    /** An object known to be a unit, for the functions of its table. */
+    static Unit Of(const CGObject_C& object) {
+        return Unit(&object);
+    }
+
+    explicit operator bool() const {
+        return this->m_object != nullptr;
+    }
+
+    CGObject_C* Object() const {
+        return this->m_object;
+    }
+
+    CGObject_C* operator->() const {
+        return this->m_object;
+    }
+
+    CGObject_C& operator*() const {
+        return *this->m_object;
+    }
+
+    friend bool operator==(Unit unit, Unit other) {
+        return unit.m_object == other.m_object;
+    }
+
+    WOWGUID Guid() const {
+        return this->m_object->m_obj->m_guid;
+    }
+
+    /** The fields the server sends. */
+    CGUnitData& Fields() const {
+        return static_cast<UnitFields*>(this->m_object->m_obj)->m_unit;
+    }
+
+    /** What the client keeps of it beside its fields. */
+    UnitState& State() const;
+    /** What it does as the kind of unit it is. */
+    const UnitBehaviour& Behaviour() const;
+
+    private:
+    explicit Unit(const CGObject_C* object) : m_object(const_cast<CGObject_C*>(object)) {}
+
+    CGObject_C* m_object = nullptr;
+};

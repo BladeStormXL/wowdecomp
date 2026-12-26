@@ -417,9 +417,9 @@ namespace Building {
 
     // The floors go: who is inside falls.
     static void DropMover(GameObject object) {
-        CGUnit_C* mover = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(CGUnit_C::s_activeMover, TYPE_UNIT, __FILE__, __LINE__));
+        Unit mover = Unit::Find(Units::s_activeMover);
 
-        if (!mover || mover->HasVehicleTransport() || (mover->State().m_movement->m_flags & MOVEMENTFLAG_FLYING)) {
+        if (!mover || Units::HasVehicleTransport(mover) || (mover.State().m_movement->m_flags & MOVEMENTFLAG_FLYING)) {
             return;
         }
 
@@ -427,7 +427,7 @@ namespace Building {
         C44Matrix inverse = object.Object()->GetMatrix().AffineInverse();
 
         if (extents.ContainsPointExclusive(mover->GetPosition() * inverse)) {
-            mover->OnFallLocal(OsGetAsyncTimeMs());
+            Units::OnFallLocal(mover, OsGetAsyncTimeMs());
         }
     }
 

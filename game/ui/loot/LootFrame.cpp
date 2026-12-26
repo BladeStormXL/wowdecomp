@@ -495,7 +495,7 @@ void CGLootInfo::SetObject(CGObject_C* object, int32_t coins, LOOT_ACQUIRE lootA
         if (current) {
             if (current->m_obj->m_type & TYPE_UNIT) {
                 if (!CGLootInfo::HasLoot()) {
-                    static_cast<CGUnit_C*>(current)->RemoveLootEffect();
+                    Units::RemoveLootEffect(Unit::From(current));
                 }
             } else if (current->m_obj->m_type & TYPE_GAMEOBJECT) {
                 GameObjects::SetDisplayState(GameObject::From(current), GAMEOBJECT_DISPLAY_STATE_CLOSED);
@@ -944,7 +944,7 @@ static int32_t Script_GiveMasterLoot(lua_State* L) {
 
 static int32_t Script_SetLootPortrait(lua_State* L) {
     CSimpleTexture* texture = static_cast<CSimpleTexture*>(FrameScript_GetObjectThis(L, CSimpleTexture::GetObjectType()));
-    CGUnit_C* unit = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(CGLootInfo::m_lootObj, TYPE_UNIT, __FILE__, __LINE__));
+    Unit unit = Unit::Find(CGLootInfo::m_lootObj);
 
     if (unit) {
         RenderPortraitTexture(texture, unit);

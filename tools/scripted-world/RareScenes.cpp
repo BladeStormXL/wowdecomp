@@ -177,17 +177,17 @@ static void SendPeople() {
     update.Send();
 }
 
-static CGUnit_C* UnitOf(uint64_t guid) {
-    return static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(WOWGUID{ guid }, TYPE_UNIT, __FILE__, __LINE__));
+static Unit UnitOf(uint64_t guid) {
+    return Unit::Find(WOWGUID{ guid });
 }
 
-static CGUnit_C* UnitOf(const Thing& thing) {
+static Unit UnitOf(const Thing& thing) {
     return UnitOf(thing.guid);
 }
 
 static bool Loaded() {
     for (const Thing* thing : People()) {
-        CGUnit_C* unit = UnitOf(*thing);
+        Unit unit = UnitOf(*thing);
 
         if (!unit || !unit->GetObjectModel() || !unit->GetObjectModel()->IsLoaded(0, 0)) {
             return false;
@@ -229,25 +229,25 @@ static std::string NameOf(uint64_t guid) {
 
 // The threat list of a unit, in the order the client keeps it, after whom it attacks. A unit attacks somebody of its
 // list: without a list nothing is written.
-static std::string ThreatsOf(CGUnit_C* unit) {
+static std::string ThreatsOf(Unit unit) {
     std::string text;
 
-    for (UnitThreat* entry = unit->State().m_threats ? unit->State().m_threats->m_list.m_fulllist.Head() : nullptr; entry; entry = unit->State().m_threats->m_list.m_fulllist.Next(entry)) {
+    for (UnitThreat* entry = unit.State().m_threats ? unit.State().m_threats->m_list.m_fulllist.Head() : nullptr; entry; entry = unit.State().m_threats->m_list.m_fulllist.Next(entry)) {
         char one[96];
         snprintf(one, sizeof(one), " [%s status %u, %u%%, %d]", NameOf(entry->m_key.m_guid.m_guid).c_str(), entry->m_status, entry->m_percent, entry->m_threat);
         text += one;
     }
 
     if (!text.empty()) {
-        text = "highest " + NameOf(unit->GetHighestThreatGuid().m_guid) + ":" + text;
+        text = "highest " + NameOf(Units::GetHighestThreatGuid(unit).m_guid) + ":" + text;
     }
 
     return text;
 }
 
 // The last round of a unit that attacks, while it waits for its end.
-static const ATTACKROUNDINFO& RoundOf(CGUnit_C* unit) {
-    return unit->AttackRound();
+static const ATTACKROUNDINFO& RoundOf(Unit unit) {
+    return Units::AttackRound(unit);
 }
 
 // The effects and the missiles a unit holds: the heads of its lists, and how many spell visuals wait for their time.
@@ -261,20 +261,20 @@ struct Held {
     uint32_t later;
 };
 
-static Held HeldBy(CGUnit_C* unit) {
-    const UnitEffects& effects = unit->Effects();
+static Held HeldBy(Unit unit) {
+    const UnitEffects& effects = Units::Effects(unit);
     return { effects.m_fishingLineEffect, effects.m_auraEffects, effects.m_procEffects, effects.m_missileList, effects.m_pendingMissiles, effects.m_mountTransitionEffect, effects.m_delayedSpellVisualKits.m_count };
 }
 
 static const char* const SOUND_NAMES[5] = { "the greeting", "the cry", "the order", "the emote", "the hum" };
 
 // One of the five sounds a unit holds.
-static SI2SoundHandle* SoundOf(CGUnit_C* unit, uint32_t index) {
-    if (!unit->State().m_sound) {
+static SI2SoundHandle* SoundOf(Unit unit, uint32_t index) {
+    if (!unit.State().m_sound) {
         return nullptr;
     }
 
-    SI2SoundHandle* const sounds[5] = { &unit->State().m_sound->m_npcInteract, &unit->State().m_sound->m_npc, &unit->State().m_sound->m_ai, &unit->State().m_sound->m_reaction, &unit->State().m_sound->m_loop };
+    SI2SoundHandle* const sounds[5] = { &unit.State().m_sound->m_npcInteract, &unit.State().m_sound->m_npc, &unit.State().m_sound->m_ai, &unit.State().m_sound->m_reaction, &unit.State().m_sound->m_loop };
     return sounds[index];
 }
 
@@ -297,7 +297,7 @@ enum Kept : uint32_t {
 
 static void MustHold(uint64_t guid, Kept what) {
     static const char* const NAMES[] = { "the effect of the aura that fades it", "the effect of the aura that tints it", "the missile it has to fire", "the missile stuck in it" };
-    CGUnit_C* unit = UnitOf(guid);
+    Unit unit = UnitOf(guid);
     bool has = false;
 
     if (unit) {
@@ -309,7 +309,7 @@ static void MustHold(uint64_t guid, Kept what) {
 }
 
 static void MustSound(const Thing& thing, uint32_t index) {
-    CGUnit_C* unit = UnitOf(thing);
+    Unit unit = UnitOf(thing);
     SI2SoundHandle* sound = unit ? SoundOf(unit, index) : nullptr;
     Must(sound && SI2::IsPlaying(sound), "%s holds %s, which the scene had it start", thing.name.c_str(), SOUND_NAMES[index]);
 }
@@ -339,15 +339,15 @@ static void CheckNothingLeft() {
 
 // ----
 
-static void EachUnit(const std::function<void(CGUnit_C*, bool)>& look);
+static void EachUnit(const std::function<void(Unit, bool)>& look);
 
 // One kind of box: the entity of each unit holds the one its unit points at and no other, a unit has one exactly while
 // it has something to keep there, and the world counts as many as there are units with one. Where what a unit has to
 // keep cannot be read without the box (sounds, effects), `needed` is null: MustSound and MustHold ask for what the
 // scene knows is there, and the function of each of these boxes asks that an empty one goes.
-static void CheckBoxesOf(Ecs::Box box, const char* name, const std::function<void*(CGUnit_C*)>& pointer, const std::function<bool(CGUnit_C*)>& needed) {
+static void CheckBoxesOf(Ecs::Box box, const char* name, const std::function<void*(Unit)>& pointer, const std::function<bool(Unit)>& needed) {
     uint32_t held = 0;
-    EachUnit([&](CGUnit_C* unit, bool inRange) {
+    EachUnit([&](Unit unit, bool inRange) {
         void* data = pointer(unit);
         held += data ? 1 : 0;
         std::string who = NameOf(unit->m_obj->m_guid.m_guid) + (inRange ? "" : " (out of range)");
@@ -362,14 +362,14 @@ static void CheckBoxesOf(Ecs::Box box, const char* name, const std::function<voi
 }
 
 static void CheckBoxesNow() {
-    CheckBoxesOf(Ecs::BOX_THREAT, "threat", [](CGUnit_C* unit) -> void* { return unit->State().m_threats; },
-        [](CGUnit_C* unit) { return unit->State().m_threats && (unit->State().m_threats->m_highest.m_guid || unit->State().m_threats->m_list.m_fulllist.Head()); });
+    CheckBoxesOf(Ecs::BOX_THREAT, "threat", [](Unit unit) -> void* { return unit.State().m_threats; },
+        [](Unit unit) { return unit.State().m_threats && (unit.State().m_threats->m_highest.m_guid || unit.State().m_threats->m_list.m_fulllist.Head()); });
 }
 
 static void CheckBoxesOfRound() {
-    CheckBoxesOf(Ecs::BOX_COMBAT_ROUND, "round", [](CGUnit_C* unit) -> void* { return unit->State().m_attackRound; },
-        [](CGUnit_C* unit) { return unit->State().m_attackRound && (unit->State().m_attackRound->m_round.attacker.m_guid || unit->State().m_attackRound->m_round.victim.m_guid); });
-    EachUnit([](CGUnit_C* unit, bool) { Fault(!unit->State().m_attackRound || !unit->State().m_attackRound->m_held, "no function holds the round of %s between two frames", NameOf(unit->m_obj->m_guid.m_guid).c_str()); });
+    CheckBoxesOf(Ecs::BOX_COMBAT_ROUND, "round", [](Unit unit) -> void* { return unit.State().m_attackRound; },
+        [](Unit unit) { return unit.State().m_attackRound && (unit.State().m_attackRound->m_round.attacker.m_guid || unit.State().m_attackRound->m_round.victim.m_guid); });
+    EachUnit([](Unit unit, bool) { Fault(!unit.State().m_attackRound || !unit.State().m_attackRound->m_held, "no function holds the round of %s between two frames", NameOf(unit->m_obj->m_guid.m_guid).c_str()); });
 }
 
 // A sound ends by the clock of the sound card, and its box goes at the next frame its unit is drawn: a box found
@@ -377,13 +377,13 @@ static void CheckBoxesOfRound() {
 static void CheckBoxesOfSound() {
     static std::map<uint64_t, void*> s_silent;
     std::map<uint64_t, void*> silent;
-    CheckBoxesOf(Ecs::BOX_SOUND, "sound", [](CGUnit_C* unit) -> void* { return unit->State().m_sound; }, nullptr);
-    EachUnit([&](CGUnit_C* unit, bool inRange) {
-        if (unit->State().m_sound && unit->State().m_sound->IsSilent() && inRange) {
+    CheckBoxesOf(Ecs::BOX_SOUND, "sound", [](Unit unit) -> void* { return unit.State().m_sound; }, nullptr);
+    EachUnit([&](Unit unit, bool inRange) {
+        if (unit.State().m_sound && unit.State().m_sound->IsSilent() && inRange) {
             uint64_t guid = unit->m_obj->m_guid.m_guid;
             auto before = s_silent.find(guid);
-            Fault(before == s_silent.end() || before->second != unit->State().m_sound, "%s: its box of sound goes once it holds no sound", NameOf(guid).c_str());
-            silent[guid] = unit->State().m_sound;
+            Fault(before == s_silent.end() || before->second != unit.State().m_sound, "%s: its box of sound goes once it holds no sound", NameOf(guid).c_str());
+            silent[guid] = unit.State().m_sound;
         }
     });
     s_silent = silent;
@@ -394,19 +394,19 @@ static void CheckBoxesOfSound() {
 static void CheckBoxesOfEffects() {
     static std::map<uint64_t, void*> s_empty;
     std::map<uint64_t, void*> empty;
-    CheckBoxesOf(Ecs::BOX_EFFECTS, "effects", [](CGUnit_C* unit) -> void* { return unit->State().m_effects; }, nullptr);
-    EachUnit([&](CGUnit_C* unit, bool inRange) {
-        if (unit->State().m_effects && unit->State().m_effects->HoldsNone() && inRange) {
+    CheckBoxesOf(Ecs::BOX_EFFECTS, "effects", [](Unit unit) -> void* { return unit.State().m_effects; }, nullptr);
+    EachUnit([&](Unit unit, bool inRange) {
+        if (unit.State().m_effects && unit.State().m_effects->HoldsNone() && inRange) {
             uint64_t guid = unit->m_obj->m_guid.m_guid;
             auto before = s_empty.find(guid);
-            Fault(before == s_empty.end() || before->second != unit->State().m_effects, "%s: its box of effects goes once it holds none", NameOf(guid).c_str());
-            empty[guid] = unit->State().m_effects;
+            Fault(before == s_empty.end() || before->second != unit.State().m_effects, "%s: its box of effects goes once it holds none", NameOf(guid).c_str());
+            empty[guid] = unit.State().m_effects;
         }
     });
     s_empty = empty;
 }
 
-static void EachUnit(const std::function<void(CGUnit_C*, bool)>& look) {
+static void EachUnit(const std::function<void(Unit, bool)>& look) {
     ObjectMgr* mgr = ClntObjMgrGetCurrent();
 
     if (!mgr) {
@@ -415,13 +415,13 @@ static void EachUnit(const std::function<void(CGUnit_C*, bool)>& look) {
 
     for (CGObject_C* object = mgr->m_objects.Head(); object; object = mgr->m_objects.Next(object)) {
         if (object->IsA(TYPE_UNIT)) {
-            look(static_cast<CGUnit_C*>(object), true);
+            look(Unit::From(object), true);
         }
     }
 
     for (CGObject_C* object = mgr->m_lazyCleanupObjects.Head(); object; object = mgr->m_lazyCleanupObjects.Next(object)) {
         if (object->IsA(TYPE_UNIT)) {
-            look(static_cast<CGUnit_C*>(object), false);
+            look(Unit::From(object), false);
         }
     }
 }
@@ -443,7 +443,7 @@ static void Show() {
 
     for (uint32_t pass = 0; pass < 2; pass++) {
         for (uint64_t guid : guids) {
-            EachUnit([&](CGUnit_C* unit, bool inRange) {
+            EachUnit([&](Unit unit, bool inRange) {
                 if (unit->m_obj->m_guid.m_guid != guid || inRange != (pass == 0)) {
                     return;
                 }
@@ -500,10 +500,10 @@ static void Show() {
                     }
                 }
 
-                if (const CVehicle_C* vehicle = unit->State().m_vehicle) {
+                if (const CVehicle_C* vehicle = unit.State().m_vehicle) {
                     std::string riders;
 
-                    for (CPassenger* passenger = unit->State().m_vehicle->m_passengers.Head(); passenger; passenger = unit->State().m_vehicle->m_passengers.Next(passenger)) {
+                    for (CPassenger* passenger = unit.State().m_vehicle->m_passengers.Head(); passenger; passenger = unit.State().m_vehicle->m_passengers.Next(passenger)) {
                         riders += " [" + NameOf(passenger->m_ownerGuid ? passenger->m_ownerGuid->m_guid : 0) + "]";
                     }
 
@@ -511,7 +511,7 @@ static void Show() {
                         vehicle->m_unit == unit ? "itself" : "ANOTHER", riders.empty() ? " nobody" : riders.c_str());
                 }
 
-                if (const CVehiclePassenger_C* passenger = unit->State().m_vehiclePassenger) {
+                if (const CVehiclePassenger_C* passenger = unit.State().m_vehiclePassenger) {
                     Trace("  %s%s is a passenger: of %s seat %u, on its way to %s seat %u, state %d, its unit %s", NameOf(guid).c_str(), where, NameOf(passenger->m_vehicleGuid.m_guid).c_str(), passenger->m_seat,
                         NameOf(passenger->m_transitionVehicleGuid.m_guid).c_str(), passenger->m_transitionSeat, static_cast<int32_t>(passenger->m_state), passenger->m_unit == unit ? "itself" : "ANOTHER");
                 }
@@ -523,7 +523,7 @@ static void Show() {
 // Which of its sounds a unit holds now. A sound ends by the clock of the sound card, not by the one of the scene: it is
 // asked only where the answer cannot depend on it.
 static void ShowSounds(const Thing& thing) {
-    CGUnit_C* unit = UnitOf(thing);
+    Unit unit = UnitOf(thing);
 
     if (!unit) {
         Trace("  %s is not there", thing.name.c_str());
@@ -546,8 +546,8 @@ static void CheckBoxes() {
     CheckBoxesOfRound();
     CheckBoxesOfSound();
     CheckBoxesOfEffects();
-    CheckBoxesOf(Ecs::BOX_VEHICLE, "vehicle", [](CGUnit_C* unit) -> void* { return unit->State().m_vehicle; }, [](CGUnit_C* unit) { return unit->State().m_vehicle != nullptr; });
-    CheckBoxesOf(Ecs::BOX_PASSENGER, "passenger", [](CGUnit_C* unit) -> void* { return unit->State().m_vehiclePassenger; }, [](CGUnit_C* unit) { return unit->State().m_vehiclePassenger != nullptr; });
+    CheckBoxesOf(Ecs::BOX_VEHICLE, "vehicle", [](Unit unit) -> void* { return unit.State().m_vehicle; }, [](Unit unit) { return unit.State().m_vehicle != nullptr; });
+    CheckBoxesOf(Ecs::BOX_PASSENGER, "passenger", [](Unit unit) -> void* { return unit.State().m_vehiclePassenger; }, [](Unit unit) { return unit.State().m_vehiclePassenger != nullptr; });
 }
 
 static void TellNewUnits();
@@ -581,7 +581,7 @@ extern "C" SI2_RESULT __wrap__ZN3SI212PlaySoundKitEiPK8C3VectorP14SI2SoundHandle
     SI2_RESULT result = __real__ZN3SI212PlaySoundKitEiPK8C3VectorP14SI2SoundHandleP21SE2SoundKitPropertiesjPjii(soundKitId, position, object, properties, advancedId, soundId, checkDistance, keepPlaying);
 
     if (s_listening && object) {
-        EachUnit([&](CGUnit_C* unit, bool inRange) {
+        EachUnit([&](Unit unit, bool inRange) {
             for (uint32_t i = 0; i < 5; i++) {
                 if (SoundOf(unit, i) == object) {
                     Trace("  sound: %s of %s%s: %s, %s, answer %d, %s", SOUND_NAMES[i], NameOf(unit->m_obj->m_guid.m_guid).c_str(), inRange ? "" : " (out of range)", KitName(soundKitId).c_str(),
@@ -630,7 +630,7 @@ extern "C" void __wrap__Z20PlayerNameCreateTextP14PLAYERNAMEDESCjPKcPK9CImVector
     if (s_listening) {
         std::string owner = "somebody";
 
-        EachUnit([&](CGUnit_C* unit, bool) {
+        EachUnit([&](Unit unit, bool) {
             if (unit->m_nameDesc == desc) {
                 owner = NameOf(unit->m_obj->m_guid.m_guid);
             }
@@ -676,7 +676,7 @@ static void SendHighestThreat(const Thing& unit, uint64_t highest, const Threats
 static void TellNewUnits() {
     static std::map<uint64_t, uint64_t> s_told;
     std::map<uint64_t, uint64_t> now;
-    EachUnit([&](CGUnit_C* unit, bool inRange) {
+    EachUnit([&](Unit unit, bool inRange) {
         uint64_t guid = unit->m_obj->m_guid.m_guid;
         auto told = s_told.find(guid);
 
@@ -1014,7 +1014,7 @@ static uint32_t EmoteWithVoice() {
     CGPlayer_C* self = ClntObjMgrGetActivePlayerObj();
 
     for (uint32_t emote = 1; self && emote < 500; emote++) {
-        if (SI2::GetTextEmoteSoundID(emote, self->GetDisplayRace(), self->GetVoiceSex())) {
+        if (SI2::GetTextEmoteSoundID(emote, Units::GetDisplayRace(self), Units::GetVoiceSex(self))) {
             return emote;
         }
     }
@@ -1051,8 +1051,8 @@ static void StepsSound(Script& script) {
     });
     Step(script, 100, "the guard is clicked on, three times in one frame", [] {
         for (uint32_t i = 0; i < 3; i++) {
-            if (CGUnit_C* guard = UnitOf(s_guard)) {
-                guard->HandleNPCFeedback();
+            if (Unit guard = UnitOf(s_guard)) {
+                Units::HandleNPCFeedback(guard);
             }
         }
 
@@ -1086,8 +1086,8 @@ static void StepsSound(Script& script) {
     Step(script, 100, "the wolf cries out and goes out of range, the guard greets and goes, the spirit goes with its hum, in one frame", [] {
         SendReaction(s_wolf, AI_REACT_HOSTILE);
 
-        if (CGUnit_C* guard = UnitOf(s_guard)) {
-            guard->HandleNPCFeedback();
+        if (Unit guard = UnitOf(s_guard)) {
+            Units::HandleNPCFeedback(guard);
         }
 
         ShowAllSounds();
@@ -1264,7 +1264,7 @@ static void SceneRare(Script& script) {
         std::string loaded;
         Check(LuaGlobal("ScriptedWorldRare_Loaded", loaded) && loaded == "loaded", "the addon ScriptedWorldRare is loaded (run.sh --addon <tools/scripted-world/addon/ScriptedWorldRare>)");
         SetUp();
-        Log("measure: a unit is %u bytes, a player %u", static_cast<uint32_t>(sizeof(CGUnit_C)), static_cast<uint32_t>(sizeof(CGPlayer_C)));
+        Log("measure: a unit is %u bytes, a player %u", static_cast<uint32_t>(sizeof(CGObject_C) + sizeof(UnitState)), static_cast<uint32_t>(sizeof(CGPlayer_C)));
     });
     StepsPeople(script);
     const char* only = Option("part", "");
@@ -1442,7 +1442,7 @@ static void SendShot(uint64_t caster, uint64_t target) {
 }
 
 static bool ArrowInFriend() {
-    CGUnit_C* victim = UnitOf(s_friend);
+    Unit victim = UnitOf(s_friend);
     return victim && HeldBy(victim).stuck;
 }
 

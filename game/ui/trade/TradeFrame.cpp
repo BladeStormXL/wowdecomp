@@ -483,10 +483,10 @@ void CGTradeInfo::HandleTradeMessage(TRADE_STATUS status, int32_t bagResult, int
         case TRADE_STATUS_PLAYER_BUSY:
         case TRADE_STATUS_ALREADY_TRADING:
             if (Trade_C_IsTradeRequested()) {
-                CGUnit_C* unit = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(Trade_C_GetTradeTarget(), TYPE_PLAYER, __FILE__, __LINE__));
+                Unit unit = Unit::From(ClntObjMgrObjectPtr(Trade_C_GetTradeTarget(), TYPE_PLAYER, __FILE__, __LINE__));
 
                 if (unit) {
-                    CGGameUI::DisplayError(ERR_PLAYER_BUSY_S, unit->GetUnitName(nullptr, 1));
+                    CGGameUI::DisplayError(ERR_PLAYER_BUSY_S, Units::GetUnitName(unit, nullptr, 1));
                 }
             }
 
@@ -497,14 +497,14 @@ void CGTradeInfo::HandleTradeMessage(TRADE_STATUS status, int32_t bagResult, int
                 if (FriendList::s_friendList->IsIgnored(Trade_C_GetTradeTarget(), true)) {
                     Trade_C_PlayerIgnored();
                 } else {
-                    CGUnit_C* unit = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(Trade_C_GetTradeTarget(), TYPE_PLAYER, __FILE__, __LINE__));
+                    Unit unit = Unit::From(ClntObjMgrObjectPtr(Trade_C_GetTradeTarget(), TYPE_PLAYER, __FILE__, __LINE__));
 
                     if (unit) {
-                        if (unit->IsDeadOrGhost() || CGGameUI::m_inCinematic || !CGGameUI::m_hasControl || CGAuctionHouse::m_auctioneer) {
+                        if (Units::IsDeadOrGhost(unit) || CGGameUI::m_inCinematic || !CGGameUI::m_hasControl || CGAuctionHouse::m_auctioneer) {
                             Trade_C_PlayerBusy();
                         } else if (CVar::Lookup("BlockTrades")->m_intValue) {
                             Trade_C_PlayerBusy();
-                            CGGameUI::DisplayError(ERR_TRADE_BLOCKED_S, unit->GetUnitName(nullptr, 1));
+                            CGGameUI::DisplayError(ERR_TRADE_BLOCKED_S, Units::GetUnitName(unit, nullptr, 1));
                         } else {
                             Trade_C_BeginTrade();
                         }
@@ -578,10 +578,10 @@ void CGTradeInfo::HandleTradeMessage(TRADE_STATUS status, int32_t bagResult, int
 
         case TRADE_STATUS_PLAYER_IGNORED:
             if (Trade_C_IsTradeRequested()) {
-                CGUnit_C* unit = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(Trade_C_GetTradeTarget(), TYPE_PLAYER, __FILE__, __LINE__));
+                Unit unit = Unit::From(ClntObjMgrObjectPtr(Trade_C_GetTradeTarget(), TYPE_PLAYER, __FILE__, __LINE__));
 
                 if (unit) {
-                    CGGameUI::DisplayError(ERR_IGNORING_YOU_S, unit->GetUnitName(nullptr, 1));
+                    CGGameUI::DisplayError(ERR_IGNORING_YOU_S, Units::GetUnitName(unit, nullptr, 1));
                 }
             }
 

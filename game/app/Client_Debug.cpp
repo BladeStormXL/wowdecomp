@@ -310,8 +310,8 @@ static void MovementToggleLogging() {
         SysMsgAdd("Movement logging started", SYSMSG_INFO);
         ConsoleWrite("Movement logging started", DEFAULT_COLOR);
 
-        if (CGUnit_C::s_activeMover) {
-            CMovementShared::LogWrite("Local mover guid (0x%016I64X)\n", CGUnit_C::s_activeMover.m_guid);
+        if (Units::s_activeMover) {
+            CMovementShared::LogWrite("Local mover guid (0x%016I64X)\n", Units::s_activeMover.m_guid);
         }
     } else {
         SysMsgAdd("Movement logging stopped", SYSMSG_INFO);
@@ -328,8 +328,8 @@ static void MovementToggleFallLogging() {
         SysMsgAdd("Movement fall logging started", SYSMSG_INFO);
         ConsoleWrite("Movement fall logging started", DEFAULT_COLOR);
 
-        if (CGUnit_C::s_activeMover) {
-            CMovementShared::FallLogWrite("Local mover guid (0x%016I64X)\n", CGUnit_C::s_activeMover.m_guid);
+        if (Units::s_activeMover) {
+            CMovementShared::FallLogWrite("Local mover guid (0x%016I64X)\n", Units::s_activeMover.m_guid);
         }
 
         if (ClntObjMgrGetActivePlayer()) {

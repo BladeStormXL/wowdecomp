@@ -87,11 +87,11 @@ static_assert(EXT_AURA_SELF_CAST == AURA_FLAG_SELF_CAST && EXT_AURA_CANCELABLE =
 
 // The slots of a unit that hold a spell, as its aura messages left them: the first `most`, and how many there are.
 static uint32_t Auras(void* object, ext_aura* out, uint32_t most) {
-    CGUnit_C* unit = static_cast<CGUnit_C*>(static_cast<CGObject_C*>(object));
+    Unit unit = Unit::From(static_cast<CGObject_C*>(object));
     uint32_t total = 0;
 
-    for (uint32_t slot = 0, count = unit->GetAuraCount(); slot < count; slot++) {
-        const AuraData* aura = unit->GetAura(slot);
+    for (uint32_t slot = 0, count = Units::GetAuraCount(unit); slot < count; slot++) {
+        const AuraData* aura = Units::GetAura(unit, slot);
 
         if (!aura->m_spellId) {
             continue;
@@ -118,8 +118,8 @@ static uint32_t Auras(void* object, ext_aura* out, uint32_t most) {
 
 // What the unit shows of its cast and of its channel, as the cast bars read it.
 static void Cast(void* object, ext_cast* out) {
-    const CGUnit_C* unit = static_cast<const CGUnit_C*>(static_cast<const CGObject_C*>(object));
-    const UnitCast& cast = unit->Cast();
+    Unit unit = Unit::From(static_cast<const CGObject_C*>(object));
+    const UnitCast& cast = Units::Cast(unit);
 
     out->target = cast.m_castingObject.m_guid;
     out->spell = cast.m_castingSpellId;
@@ -129,8 +129,8 @@ static void Cast(void* object, ext_cast* out) {
     out->channel_start_ms = cast.m_channelStartTime;
     out->channel_end_ms = cast.m_channelEndTime;
     // The number of the cast the unit is in, as the script functions give it with the cast shown.
-    out->cast_count = cast.m_castingSpellId ? unit->State().m_spells.m_castCount : 0;
-    out->flags = (cast.m_castingSpellId || cast.m_channelSpellId) && unit->IsCastNotInterruptible() ? EXT_CAST_NOT_INTERRUPTIBLE : 0;
+    out->cast_count = cast.m_castingSpellId ? unit.State().m_spells.m_castCount : 0;
+    out->flags = (cast.m_castingSpellId || cast.m_channelSpellId) && Units::IsCastNotInterruptible(unit) ? EXT_CAST_NOT_INTERRUPTIBLE : 0;
 }
 
 // The entity that owned a box died or released it: its memory goes, and nothing else is touched.

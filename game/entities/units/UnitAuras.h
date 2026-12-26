@@ -6,7 +6,7 @@
 
 /**
  * The aura slots of a unit, numbered as the server numbers them, and what the client works out from them. Each array
- * has one entry for each slot. A unit has no such box until its first slot is made (CGUnit_C::AddAuraSlot), which
+ * has one entry for each slot. A unit has no such box until its first slot is made (Units::AddAuraSlot), which
  * clears every slot it makes; the box then stays to the end of the unit.
  */
 struct UnitAuras {

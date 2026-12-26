@@ -157,21 +157,21 @@ int32_t TalentInfoIsSpellKnown(int32_t spellId, BOOL isInspect, BOOL isPet) {
         return isPet == 0;
     }
 
-    CGUnit_C* unit = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
+    Unit unit = Unit::From(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
 
     if (!unit) {
         return 0;
     }
 
     if (isPet) {
-        unit = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(CGPetInfo::GetPet(0), TYPE_UNIT, __FILE__, __LINE__));
+        unit = Unit::Find(CGPetInfo::GetPet(0));
 
         if (!unit) {
             return 0;
         }
     }
 
-    return unit->IsSpellKnown(spellId) || unit->IsSpellSuperceded(spellId);
+    return Units::IsSpellKnown(unit, spellId) || Units::IsSpellSuperceded(unit, spellId);
 }
 
 static int TierCompare(const void* a, const void* b) {
@@ -199,12 +199,12 @@ uint32_t TalentInfoGetScriptGroupIndex(lua_State* L, int32_t index) {
     return CGTalentInfo::m_activeTalentGroup;
 }
 
-BOOL CGTalentInfo::IsTalentAvailableForPet(CGUnit_C* pet, const TalentRec* talent) {
+BOOL CGTalentInfo::IsTalentAvailableForPet(Unit pet, const TalentRec* talent) {
     if (!pet || !talent) {
         return 0;
     }
 
-    CreatureFamilyRec* family = g_creatureFamilyDB.GetRecord(pet->GetCreatureFamily());
+    CreatureFamilyRec* family = g_creatureFamilyDB.GetRecord(Units::GetCreatureFamily(pet));
 
     if (!family) {
         return 0;
@@ -1269,7 +1269,7 @@ static int32_t Script_LearnPreviewTalents(lua_State* L) {
         return 0;
     }
 
-    CGUnit_C* unit = pet ? static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(CGPetInfo::GetPet(0), TYPE_UNIT, __FILE__, __LINE__)) : ClntObjMgrGetActivePlayerObj();
+    Unit unit = pet ? Unit::Find(CGPetInfo::GetPet(0)) : ClntObjMgrGetActivePlayerObj();
 
     if (!unit) {
         return 0;
@@ -1362,7 +1362,7 @@ static int32_t Script_GetTalentInfo(lua_State* L) {
     TalentTabInfo* tab = CGTalentInfo::GetTab(tabIndex, inspect, pet);
 
     if (tab && talentIndex < tab->m_numTalents) {
-        CGUnit_C* unit = pet ? static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(CGPetInfo::GetPet(0), TYPE_UNIT, __FILE__, __LINE__)) : ClntObjMgrGetActivePlayerObj();
+        Unit unit = pet ? Unit::Find(CGPetInfo::GetPet(0)) : ClntObjMgrGetActivePlayerObj();
         const TalentRec* talent = &tab->m_talents[talentIndex];
 
         if (talent && (!pet || CGTalentInfo::IsTalentAvailableForPet(unit, talent))) {
@@ -1415,9 +1415,9 @@ static int32_t Script_GetTalentInfo(lua_State* L) {
                     available = 1;
 
                     if (requiredSpell && !pet) {
-                        CGUnit_C* player = ClntObjMgrGetActivePlayerObj();
+                        Unit player = ClntObjMgrGetActivePlayerObj();
 
-                        if ((!player || (!player->IsSpellKnown(requiredSpell) && !player->IsSpellSuperceded(requiredSpell))) && !unit->IsSpellSuperceded(talent->m_requiredSpellID)) {
+                        if ((!player || (!Units::IsSpellKnown(player, requiredSpell) && !Units::IsSpellSuperceded(player, requiredSpell))) && !Units::IsSpellSuperceded(unit, talent->m_requiredSpellID)) {
                             available = 0;
                         }
                     }
@@ -1440,9 +1440,9 @@ static int32_t Script_GetTalentInfo(lua_State* L) {
                     previewAvailable = 1;
 
                     if (requiredSpell && !pet) {
-                        CGUnit_C* player = ClntObjMgrGetActivePlayerObj();
+                        Unit player = ClntObjMgrGetActivePlayerObj();
 
-                        if ((!player || (!player->IsSpellKnown(requiredSpell) && !player->IsSpellSuperceded(requiredSpell))) && !unit->IsSpellSuperceded(talent->m_requiredSpellID)) {
+                        if ((!player || (!Units::IsSpellKnown(player, requiredSpell) && !Units::IsSpellSuperceded(player, requiredSpell))) && !Units::IsSpellSuperceded(unit, talent->m_requiredSpellID)) {
                             previewAvailable = 0;
                         }
                     }
@@ -1546,7 +1546,7 @@ static int32_t Script_GetTalentLink(lua_State* L) {
     TalentTabInfo* tab = CGTalentInfo::GetTab(tabIndex, inspect, pet);
 
     if (tab && talentIndex < tab->m_numTalents) {
-        CGUnit_C* unit = pet ? static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(CGPetInfo::GetPet(0), TYPE_UNIT, __FILE__, __LINE__)) : nullptr;
+        Unit unit = pet ? Unit::Find(CGPetInfo::GetPet(0)) : nullptr;
         const TalentRec* talent = &tab->m_talents[talentIndex];
 
         if (talent && (!pet || CGTalentInfo::IsTalentAvailableForPet(unit, talent))) {
@@ -1579,7 +1579,7 @@ static int32_t Script_LearnTalent(lua_State* L) {
     uint32_t tabIndex = static_cast<uint32_t>(lua_tonumber(L, 1)) - 1;
     uint32_t talentIndex = static_cast<uint32_t>(lua_tonumber(L, 2)) - 1;
     int32_t pet = StringToBOOL(L, 3, 0);
-    CGUnit_C* unit = pet ? static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(CGPetInfo::GetPet(0), TYPE_UNIT, __FILE__, __LINE__)) : ClntObjMgrGetActivePlayerObj();
+    Unit unit = pet ? Unit::Find(CGPetInfo::GetPet(0)) : ClntObjMgrGetActivePlayerObj();
     TalentTabInfo* tab = CGTalentInfo::GetTab(tabIndex, 0, pet);
 
     if (!unit || !tab || talentIndex >= tab->m_numTalents) {

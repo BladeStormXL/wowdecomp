@@ -292,21 +292,21 @@ static void SetMemberData(WOWGUID guid, MEMBERINFO* member, CGPlayer_C* player, 
     float dx = s_playerPosition.x;
     float dy = s_playerPosition.y;
     C3Vector position(0.0f, 0.0f, 0.0f);
-    CGUnit_C* unit = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(guid, TYPE_UNIT, __FILE__, __LINE__));
+    Unit unit = Unit::Find(guid);
 
     if (unit) {
-        if (unit->IsInVehicle()) {
+        if (Units::IsInVehicle(unit)) {
             for (uint32_t i = 0; i < CGBattlefieldInfo::m_numVehicles; i++) {
                 WOWGUID vehicleGuid = i < CGBattlefieldInfo::m_numVehicles ? CGBattlefieldInfo::m_vehicleGuids[i] : WOWGUID();
-                CGUnit_C* vehicle = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(vehicleGuid, TYPE_UNIT, __FILE__, __LINE__));
+                Unit vehicle = Unit::Find(vehicleGuid);
 
                 if (!vehicle) {
                     continue;
                 }
 
-                VehicleRec* vehicleRec = vehicle->State().m_vehicle ? vehicle->State().m_vehicle->m_vehicleRec : nullptr;
+                VehicleRec* vehicleRec = vehicle.State().m_vehicle ? vehicle.State().m_vehicle->m_vehicleRec : nullptr;
                 bool shown = vehicleRec && (vehicleRec->m_flags & VehicleRec::FLAGS::BATTLEFIELD_VEHICLE);
-                CGUnitData* unitData = &vehicle->Fields();
+                CGUnitData* unitData = &vehicle.Fields();
 
                 if (unitData->unitFieldFlags & UNIT_FLAGS::UNIT_FLAG_POSSESSED) {
                     const WOWGUID& controller = unitData->unitFieldCharmedby ? unitData->unitFieldCharmedby : unitData->unitFieldCreatedby;
@@ -323,7 +323,7 @@ static void SetMemberData(WOWGUID guid, MEMBERINFO* member, CGPlayer_C* player, 
         dx = dx - unit->GetPosition().x;
         dy = dy - unit->GetPosition().y;
         position = unit->GetPosition();
-        member->m_class = unit->Fields().classId;
+        member->m_class = unit.Fields().classId;
     } else {
         if (guid == player->m_obj->m_guid) {
             member->m_offMap = 0;
@@ -358,16 +358,16 @@ static void SetMemberData(WOWGUID guid, MEMBERINFO* member, CGPlayer_C* player, 
         position.y = state->m_posY;
 
         for (uint32_t i = 0; i < CGBattlefieldInfo::m_numVehicles; i++) {
-            CGUnit_C* vehicle = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(CGBattlefieldInfo::GetVehicleGuid(i), TYPE_UNIT, __FILE__, __LINE__));
+            Unit vehicle = Unit::Find(CGBattlefieldInfo::GetVehicleGuid(i));
 
             if (!vehicle) {
                 continue;
             }
 
-            VehicleRec* vehicleRec = vehicle->State().m_vehicle ? vehicle->State().m_vehicle->m_vehicleRec : nullptr;
+            VehicleRec* vehicleRec = vehicle.State().m_vehicle ? vehicle.State().m_vehicle->m_vehicleRec : nullptr;
             bool shown = vehicleRec && (vehicleRec->m_flags & VehicleRec::FLAGS::BATTLEFIELD_VEHICLE);
 
-            if (vehicle->IsPossessedBy(guid) && shown) {
+            if (Units::IsPossessedBy(vehicle, guid) && shown) {
                 member->m_offMap = 0;
                 member->m_onMap = 0;
                 return;
@@ -378,7 +378,7 @@ static void SetMemberData(WOWGUID guid, MEMBERINFO* member, CGPlayer_C* player, 
     member->m_guid = guid;
 
     if (guid == player->m_obj->m_guid) {
-        SStrCopy(member->m_name, unit->GetUnitName(nullptr, 1), sizeof(member->m_name));
+        SStrCopy(member->m_name, Units::GetUnitName(unit, nullptr, 1), sizeof(member->m_name));
     } else {
         WOWGUID requester = WOWGUID();
         NameCache* name = g_nameDBCache.GetRecord(guid.m_guid, requester, nullptr, nullptr, false);

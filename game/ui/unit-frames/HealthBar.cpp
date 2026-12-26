@@ -17,12 +17,12 @@ void CGSimpleHealthBar::operator delete(void* ptr) {
 
 static int32_t SimpleHealthUpdateHandler(WOWGUID guid, uint32_t fieldOffset, uint32_t fieldSize, const void* oldValue, void* parameter) {
     STORM_ASSERT(parameter);
-    CGUnit_C* unit = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(guid, TYPE_UNIT, __FILE__, __LINE__));
+    Unit unit = Unit::Find(guid);
 
     if (unit) {
         CGSimpleHealthBar* bar = static_cast<CGSimpleHealthBar*>(parameter);
-        bar->SetMinMaxValues(0.0f, static_cast<float>(static_cast<int32_t>(unit->Fields().unitFieldMaxhealth)));
-        bar->SetValue(static_cast<float>(unit->Fields().unitFieldHealth));
+        bar->SetMinMaxValues(0.0f, static_cast<float>(static_cast<int32_t>(unit.Fields().unitFieldMaxhealth)));
+        bar->SetValue(static_cast<float>(unit.Fields().unitFieldHealth));
     }
 
     return 1;
@@ -83,7 +83,7 @@ void CGSimpleHealthBar::RemoveMirrorHandlers() {
     ClntObjMgrUnsetObjMirrorHandler(this->m_unitGUID, ID_UNIT, offsetof(CGUnitData, unitFieldMaxhealth), SimpleHealthUpdateHandler, this);
 }
 
-void CGSimpleHealthBar::SetUnit(CGUnit_C* unit) {
+void CGSimpleHealthBar::SetUnit(Unit unit) {
     if (ClntObjMgrGetCurrent()) {
         this->RemoveMirrorHandlers();
     }
@@ -95,6 +95,6 @@ void CGSimpleHealthBar::SetUnit(CGUnit_C* unit) {
 
     this->m_unitGUID = unit->m_obj->m_guid;
     this->InstallMirrorHandlers();
-    this->SetMinMaxValues(0.0f, static_cast<float>(static_cast<int32_t>(unit->Fields().unitFieldMaxhealth)));
-    this->SetValue(static_cast<float>(unit->Fields().unitFieldHealth));
+    this->SetMinMaxValues(0.0f, static_cast<float>(static_cast<int32_t>(unit.Fields().unitFieldMaxhealth)));
+    this->SetValue(static_cast<float>(unit.Fields().unitFieldHealth));
 }
