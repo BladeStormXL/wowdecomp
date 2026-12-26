@@ -140,6 +140,9 @@ class CMap {
     static CMapLowDetail s_lowDetail;
     /// The map that is loaded: which tiles it has and what holds for all of them.
     static TerrainMap s_map;
+    /// Whether the programs of the newer client draw the map that is loaded, where the player has them: one of the newer files always, one of the
+    /// older files where the setting modernStockMaps was on as it was loaded. How a map names its files is TerrainMap::filesByNumber.
+    static bool DrawsNewer() { return CMap::s_drawsNewer; }
     static bool gTerrainPixelShadersValid;
     static bool enableTerrainShaderVertex;
 
@@ -210,6 +213,8 @@ class CMap {
     static TSList<CDetailDoodadInst, TSGetExplicitLink<CDetailDoodadInst> > mapDetailDoodadUpdateList;
     static TSExplicitList<CMapRenderChunk, offsetof(CMapRenderChunk, m_renderChunkLink)> mapRenderChunkUpdateList;
     static bool enableSpecularTerrain;
+    /// What DrawsNewer says.
+    static bool s_drawsNewer;
     static char wdtFilename[256];
     static char mapName[256];
     static char mapPath[256];

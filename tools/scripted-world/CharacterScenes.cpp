@@ -51,7 +51,9 @@
 // through -hold, the server gives all of them the skin, the face, the hair and the beard of this look; a client takes the face
 // only with a new player. -in-turn 1: the character targets each of them, half a second one after the other, and again after
 // -becomes, for an addon that shows the target. -given <choice>/<choice>...: each has these choices of the newer files, those
-// that are of its model. -dying 1: they die half way through -hold. -ahead, -apart, -hold: as in "creature-looks".
+// that are of its model. -dying 1: they die half way through -hold. -swimming 1: they swim, first on the spot, then forward
+// in the last seconds of -hold; there is no water here and the client stops who swims without, so they fly, with the same
+// sequences. -ahead, -apart, -hold: as in "creature-looks".
 // -extra <model>/<model>...: each and its corpse has these extra models, each the number of a file, the sections it shows and its
 // textures by kind: file:section,section:kind=file:kind=file. -extra parts: those of its look. -extra-then: half way through -hold
 // they have this list instead. -point 1: the mouse goes to what stands out the most of their extra models. -emote <Emotes>: what they do all the time.
@@ -69,6 +71,7 @@ static ArgumentEntry s_extraThen("extra-then");
 static ArgumentEntry s_emote("emote");
 static ArgumentEntry s_point("point");
 static ArgumentEntry s_bones("bones");
+static ArgumentEntry s_swimming("swimming");
 
 static const float SPOT[4] = { -8833.38f, 628.63f, 94.01f, 0.6f };
 static std::vector<Thing> s_persons;
@@ -350,6 +353,25 @@ static void PointAt(const CM2Model& model) {
     EventQueuePost(nullptr, EVENT_ID_MOUSEMOVE, &data, sizeof(data));
 }
 
+/// The server says that they all fly: on the spot, or forward.
+static void Fly(uint16_t opcode, uint32_t flags) {
+    for (const Thing& person : s_persons) {
+        Out out;
+        out.Packed(person.guid).U32(MOVEMENTFLAG_CAN_FLY | MOVEMENTFLAG_FLYING | flags).U16(0).U32(ClockNow());
+        out.F32(person.place.x).F32(person.place.y).F32(person.place.z + 1.0f).F32(person.place.facing);
+        // The pitch, and the time of a fall.
+        out.F32(0.0f).U32(0).Send(opcode);
+    }
+}
+
+/// Whether each of them plays this sequence.
+static void CheckSequence(uint32_t id, const char* what) {
+    for (const Thing& person : s_persons) {
+        const uint32_t played = ComponentOf(person.guid)->m_data.model2->GetBoneSequenceId(0xFFFFFFFF);
+        Check(played == id, "%s %s: plays %u, %u is wanted", person.name.c_str(), what, played, id);
+    }
+}
+
 /// The files that pose the bones of its face.
 static std::string BoneSetsOf(const CCharacterComponent& component) {
     uint32_t version;
@@ -525,6 +547,19 @@ static void SceneCharacters(Script& script) {
             }
         });
         TargetInTurn(script);
+    }
+
+    if (atoi(Option("swimming", "0"))) {
+        script.After(0, "they swim on the spot", [] { Fly(MSG_MOVE_HEARTBEAT, 0); });
+        script.After(hold - 1500, "they still do", [] {
+            TraceSequences();
+            CheckSequence(ANIM_SWIM_IDLE, "swims on the spot");
+            Fly(MSG_MOVE_START_FORWARD, MOVEMENTFLAG_FORWARD);
+        });
+        script.After(1000, "they swim forward", [] {
+            TraceSequences();
+            CheckSequence(ANIM_SWIM, "swims forward");
+        });
     }
 
     const bool dying = atoi(Option("dying", "0"));

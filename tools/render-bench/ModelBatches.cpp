@@ -11,11 +11,13 @@
 #include "engine/blizzard-core/files/SFile2-Core.h"
 #include "engine/formats/layouts/ModelChunks.h"
 #include "engine/formats/names/FileNames.h"
+#include "engine/graphics/device/ModelRenderer.h"
 #include "engine/graphics/device/world-programs/Formulas.h"
 #include "engine/models/M2Model.h"
 #include "engine/models/M2Shared.h"
 #include "engine/models/ModelBatchSurfaces.h"
 #include "engine/models/ModelFilePrograms.h"
+#include "engine/models/ModelStockShaders.h"
 #include "engine/models/data/ModelRead.h"
 #include "tools/render-bench/ModelUse.h"
 #include "tools/render-bench/Startup.h"
@@ -91,6 +93,7 @@ class Check {
     void WriteDigest(const std::string& name, const ModelSkin& skin, const ModelDrawnBatches& drawn, const std::vector<ModelBatchSurface>& surfaces);
     void CountNewer(const std::string& name, const ModelData& model, const ModelDrawnBatches& drawn, const std::vector<ModelBatchSurface>& surfaces);
     void CountEdgeFades(const std::string& name, const ModelData& model, const ModelDrawnBatches& drawn);
+    void CountStockRefusals(const ModelData& model, const ModelDrawnBatches& drawn);
 
     struct CloseFile {
         void operator()(FILE* file) const {
@@ -113,6 +116,14 @@ class Check {
     uint64_t m_stockBatches = 0;
     uint64_t m_stockDrawn = 0;
     uint64_t m_stockWithoutFormula = 0;
+    /// Of the stock models with something the programs of the newer client have nothing for: the models by reason, and those of the model
+    /// being read.
+    std::map<std::string, std::pair<uint32_t, std::string>> m_stockRefusals;
+    std::map<std::string, uint32_t> m_modelRefusals;
+    uint32_t m_stockModelsRefused = 0;
+    uint32_t m_stockModelsWithoutBatches = 0;
+    bool m_modelHasBatches = false;
+    std::unique_ptr<FILE, CloseFile> m_refusedModels;
     uint32_t m_newerModels = 0;
     uint32_t m_newerSkins = 0;
     uint32_t m_skinsWithoutName = 0;
@@ -353,6 +364,39 @@ void Check::CountNewer(const std::string& name, const ModelData& model, const Mo
     }
 }
 
+/// What keeps a stock model from the programs of the newer client: a batch they have nothing for, or its bones.
+void Check::CountStockRefusals(const ModelData& model, const ModelDrawnBatches& drawn) {
+    static const char* const OPERATIONS[8] = { "Opaque", "Mod", "Decal", "Add", "Mod2x", "Fade", "Mod2x_Na", "Add_Na" };
+    m_modelHasBatches = m_modelHasBatches || !drawn.batches.empty();
+
+    if (!model.skeleton || !ModelRenderer::MostCopies(std::max<uint32_t>(model.skeleton->bones.Count(), 1))) {
+        m_modelRefusals["too many bones"]++;
+    }
+
+    for (const ModelDrawnBatch& one : drawn.batches) {
+        const ModelBatch& batch = one.batch;
+        ModernPrograms::ProgramPair programs;
+        const ModernPrograms::ModelMaterial newer = ModelFilePrograms::MaterialOf(model, drawn, one);
+        const ModernPrograms::ModelChoice choice = ModernPrograms::ChooseModelPrograms(ModernPrograms::MakeModelKind(newer, ModernPrograms::ModelVertices::OneBone, {}, {}), programs);
+
+        if (choice == ModernPrograms::ModelChoice::Chosen) {
+            continue;
+        }
+
+        const uint32_t blend = model.materials[batch.material].blend;
+        char text[128];
+
+        if (newer.shader == SHADER_OF_NO_PROGRAM) {
+            const char* const second = batch.stageCount > 1 ? OPERATIONS[batch.effect & 7] : "";
+            snprintf(text, sizeof(text), "%u textures, %s%s%s, blend %u", batch.stageCount, OPERATIONS[batch.effect >> 4 & 7], *second ? " then " : "", second, blend);
+        } else {
+            snprintf(text, sizeof(text), "choice %u, %u textures, effect 0x%04X, blend %u", static_cast<uint32_t>(choice), batch.stageCount, batch.effect, blend);
+        }
+
+        m_modelRefusals[text]++;
+    }
+}
+
 void Check::Skin(const std::string& name, Bytes modelFile, const ModelData& model, bool stock) {
     std::vector<std::byte> file;
 
@@ -385,6 +429,7 @@ void Check::Skin(const std::string& name, Bytes modelFile, const ModelData& mode
     m_stockSkins++;
     m_stockBatches += skin->batches.size();
     m_stockDrawn += drawn.batches.size();
+    this->CountStockRefusals(model, drawn);
 
     for (const ModelBatchSurface& surface : surfaces) {
         GxVk::MaterialGpu record = {};
@@ -395,11 +440,13 @@ void Check::Skin(const std::string& name, Bytes modelFile, const ModelData& mode
 bool Check::Run(uint32_t kinds) {
     this->LoadNames();
     m_batches.reset(fopen("model-batches.txt", "wb"));
+    m_refusedModels.reset(fopen("model-refused.txt", "wb"));
 
-    if (!m_batches) {
-        printf("cannot write model-batches.txt\n");
+    if (!m_batches || !m_refusedModels) {
+        printf("cannot write model-batches.txt or model-refused.txt\n");
         return false;
     }
+
     std::vector<std::string> names;
     StartupListFiles(".m2", names);
     names.erase(std::unique(names.begin(), names.end()), names.end());
@@ -456,6 +503,17 @@ bool Check::Run(uint32_t kinds) {
         }
 
         m_newerWholeModels += !stock && m_modelWhole;
+        m_stockModelsWithoutBatches += stock && !m_modelHasBatches;
+        m_stockModelsRefused += !m_modelRefusals.empty();
+
+        for (const auto& [text, batches] : m_modelRefusals) {
+            auto& entry = m_stockRefusals[text];
+            entry.second = entry.first++ ? entry.second : name;
+            fprintf(m_refusedModels.get(), "%s\t%s\t%u\n", name.c_str(), text.c_str(), batches);
+        }
+
+        m_modelRefusals.clear();
+        m_modelHasBatches = false;
 
         if (kinds & 4) {
             for (const auto& [text, count] : m_modelEffects) {
@@ -472,10 +530,16 @@ bool Check::Run(uint32_t kinds) {
     }
 
     m_batches.reset();
+    m_refusedModels.reset();
 
     if (kinds & 1) {
         printf("stock: %u models, %u skins, %llu batches: %llu drawn, the others merged into them; %llu without a formula\n", m_stockModels, m_stockSkins, static_cast<unsigned long long>(m_stockBatches),
             static_cast<unsigned long long>(m_stockDrawn), static_cast<unsigned long long>(m_stockWithoutFormula));
+        printf("stock: %u models the programs of the newer client do not draw whole, %u without a batch; the models of each reason:\n", m_stockModelsRefused, m_stockModelsWithoutBatches);
+
+        for (const auto& [text, entry] : m_stockRefusals) {
+            printf("  %u x %s; first: %s\n", entry.first, text.c_str(), entry.second.c_str());
+        }
     }
 
     if (kinds & 2) {

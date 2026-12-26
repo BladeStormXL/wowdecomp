@@ -132,6 +132,8 @@ bool WorldBuildingLiquidPoint(C3Vector& point);
 bool WorldBuildingInsidePoint(int32_t group, C3Vector& point, float& yaw);
 /** Prints what the program holds in memory and on the card, with name. After the files are read and the frames in flight are done. */
 void WorldPrintMemory(const char* name);
+/** Prints the light of the place as the client reads it from its data, of 255, and the fog. */
+void WorldPrintLight(const char* name);
 /** How far the camera sees, at least. */
 void WorldSeeAsFarAs(float distance);
 

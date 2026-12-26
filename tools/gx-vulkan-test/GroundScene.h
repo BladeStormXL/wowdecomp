@@ -76,6 +76,7 @@ struct Source {
     GroundMix mix = GroundMix::Weights;
     std::vector<uint8_t> weights;
     std::vector<uint8_t> bakedShadow;
+    bool showsOverbright = false;
 
     Source(uint32_t number, uint32_t row, uint32_t column) : number(number), row(row), column(column) {
         for (uint32_t i = 0; i < GROUND_HEIGHTS; i++) {
@@ -97,7 +98,7 @@ struct Source {
     }
 
     GroundChunk Chunk() const {
-        return { this->number, this->row, this->column, this->heights, this->normals, this->colors, this->holes, this->layers, this->mix, this->weights, this->bakedShadow };
+        return { this->number, this->row, this->column, this->heights, this->normals, this->colors, this->holes, this->layers, this->mix, this->weights, this->bakedShadow, this->showsOverbright };
     }
 };
 

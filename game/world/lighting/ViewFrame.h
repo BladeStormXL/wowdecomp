@@ -21,13 +21,14 @@ class CM2Light;
 class ViewFrame {
     public:
     /**
-     * Reads the light, the fogs and the maps of the sun of the view that is drawn now. Between DayNight::UpdateFog and the end of the
-     * frame, once the maps of the sun are drawn.
+     * The one of the view that is drawn now, good until another view asks for it. The first who asks has it read the light, the fogs and the
+     * maps of the sun, which hold for the view: the ground, the buildings and the models share it. Between DayNight::UpdateFog and the end of
+     * the frame, once the maps of the sun are drawn. On the main thread.
      *
      * @param toView  from what is relative to the camera
      */
-    void Open(const C44Matrix& toView);
-    /// With its fogs and those of the rooms: good until the next Open.
+    static ViewFrame& OfView(const C44Matrix& toView);
+    /// With its fogs and those of the rooms.
     const ModernPrograms::SceneFrame& Frame() const { return this->m_frame; }
     /// The maps of the outside, none where the client has none now or the sun gives no shadow.
     const BuildingSunMaps& Sun() const { return this->m_sun; }
@@ -46,6 +47,7 @@ class ViewFrame {
     static void FindQuality(bool hasSunMaps, ModernPrograms::BuildingQuality& quality, ModernPrograms::SceneWays& ways);
 
     private:
+    void Open(const C44Matrix& toView);
     /**
      * The lamp of the player, then those of the models and of the files of the buildings, the nearest first: all whose light comes into the
      * view. What gives a lamp may be out of sight itself.

@@ -632,6 +632,8 @@ bool Blizzard::Mopaq::SFileCloseArchive(System_SFile::ARCHIVEREC* handle) {
     return archive->RemoveInternalArchiveRef() && result;
 }
 
+static constexpr uint32_t MOST_TABLE_ENTRIES = 1u << 24;
+
 bool System_SFile::s_OpenArchive(ARCHIVEREC* archive, uint32_t flags, ARCHIVEREC** result) {
     int64_t bufferPos = 0;
     uint32_t bufferSize = 0;
@@ -649,7 +651,8 @@ bool System_SFile::s_OpenArchive(ARCHIVEREC* archive, uint32_t flags, ARCHIVEREC
 
     for (;;) {
         for (;;) {
-            while (archive->archiveOffset >= bufferPos + bufferSize) {
+            // A header is read whole from the buffer.
+            while (archive->archiveOffset + static_cast<int64_t>(sizeof(MPQHEADER)) > bufferPos + bufferSize) {
                 uint32_t read = 0;
                 bufferPos = archive->archiveOffset;
 
@@ -684,7 +687,8 @@ bool System_SFile::s_OpenArchive(ARCHIVEREC* archive, uint32_t flags, ARCHIVEREC
                 break;
             }
 
-            if (header[0] != MPQ_USER_DATA_SIGNATURE) {
+            // User data that says the archive is at its own place would lead back here for ever.
+            if (header[0] != MPQ_USER_DATA_SIGNATURE || !header[2]) {
                 goto next;
             }
 
@@ -724,6 +728,9 @@ bool System_SFile::s_OpenArchive(ARCHIVEREC* archive, uint32_t flags, ARCHIVEREC
 
             archive->archiveEnd = *end + archive->archiveOffset;
 
+            // The size of a sector has to fit in 32 bits, and so have those of the tables, which are counted in bits when packed.
+            valid = valid && archive->header.m_sectorSizeShift <= 22 && archive->header.m_hashTableSize <= MOST_TABLE_ENTRIES && archive->header.m_blockTableSize <= MOST_TABLE_ENTRIES;
+
             if (archive->header.m_magic == MPQ_HEADER_SIGNATURE && valid
                 && ((static_cast<int64_t>(archive->header.m_hashTablePosHi) << 32) | archive->header.m_hashTablePos) < archive->archiveEnd
                 && ((static_cast<int64_t>(archive->header.m_blockTablePosHi) << 32) | archive->header.m_blockTablePos) < archive->archiveEnd) {
@@ -745,7 +752,7 @@ bool System_SFile::s_OpenArchive(ARCHIVEREC* archive, uint32_t flags, ARCHIVEREC
         archive->archiveOffset += 512;
     }
 
-    archive->sectorsize = 512 << archive->header.m_sectorSizeShift;
+    archive->sectorsize = 512u << archive->header.m_sectorSizeShift;
     archive->attributeFlags = System_SFile::ATTRIBUTE_FLAGS::ATTRIBUTE_FLAG_CRC32;
 
     {
@@ -1230,6 +1237,13 @@ void System_SFile::ARCHIVEREC::InitializeTables() {
 
         for (uint32_t i = 0; i < this->header.m_blockTableSize; i++) {
             this->blocktable[i].m_offset |= static_cast<int64_t>(hiBlockTable.m_data[i]) << 32;
+        }
+    }
+
+    // A name that leads to a block the archive does not have counts as deleted.
+    for (HASHENTRY& entry : this->hashtable) {
+        if (entry.m_blockIndex < 0xFFFFFFFE && entry.m_blockIndex >= this->header.m_blockTableSize) {
+            entry.m_blockIndex = 0xFFFFFFFE;
         }
     }
 
