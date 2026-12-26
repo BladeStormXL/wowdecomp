@@ -27,6 +27,8 @@ CVar* s_boxes;
 
 /// The frame Open said yes for, -1 for none.
 int32_t s_openIn = -1;
+/// The map of the last Open.
+uint32_t s_map = 0;
 
 /** The view of the last frame that had the fog, for the mix of two frames. */
 struct LastView {
@@ -59,20 +61,6 @@ Modern::FogSettings ReadSettings() {
     settings.blend = static_cast<Modern::FogBlend>(Number(s_blend, 3));
     settings.bodyShadows = s_shadows->m_intValue != 0;
     settings.lamps = s_lamps->m_intValue != 0;
-
-    // The two lowest have wider cells too, and the lowest leaves out all that costs more than the fog itself.
-    if (settings.graphicsComputeEffects <= 2) {
-        settings.gridWidth = 160;
-        settings.gridHeight = 90;
-        settings.screenFilter = Modern::FogScreenFilter::CubicAcross;
-    }
-
-    if (settings.graphicsComputeEffects <= 1) {
-        settings.screenFilter = Modern::FogScreenFilter::Linear;
-        settings.blend = Modern::FogBlend::Off;
-        settings.bodyShadows = false;
-    }
-
     return settings;
 }
 
@@ -140,7 +128,16 @@ void ScreenFogDraw::Open() {
     s_openIn = -1;
     ScreenFogRenderer* const renderer = Renderer();
 
-    if (!renderer || !s_volumeFog || MapFogs::Bodies().empty()) {
+    if (!renderer || !s_volumeFog) {
+        return;
+    }
+
+    if (s_map != MapFogs::Generation()) {
+        s_map = MapFogs::Generation();
+        renderer->Leave();
+    }
+
+    if (MapFogs::Bodies().empty()) {
         return;
     }
 
