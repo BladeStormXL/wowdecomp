@@ -26,11 +26,12 @@ struct ModelSkeletonFile {
     const uint32_t file;
     /// What the file itself holds, and the skeleton it names; null for a file that is missing or refused, and without a
     /// parent that can be read. `data` points into them.
-    std::unique_ptr<const SkeletonData> own;
+    std::unique_ptr<SkeletonData> own;
     std::shared_ptr<const ModelSkeletonFile> parent;
     std::unique_ptr<const SkeletonData> joined;
-    /// What the models use: `joined`, or `own` for a file without a parent. Null when `own` is: the reason is then in refusal.
+    /// What the models use: `joined`, or `own` for a file without a parent. Null when `own` is.
     const SkeletonData* data = nullptr;
+    /// Why `data` is null, or why it goes without the parent the file names. CM2Shared logs the second once, and empties it.
     std::string refusal;
     /// By the number of the sequence: those of CM2Shared::GetSkeletonKeys.
     std::vector<std::unique_ptr<const ModelSequenceKeys>> keys;

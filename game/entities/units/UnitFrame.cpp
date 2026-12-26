@@ -281,7 +281,8 @@ void UnitBase::ShouldRender(CGObject_C& object, uint32_t flags, int32_t& culled,
 
         if (model && (model->m_runtimeFlags & M2_FLAGS::M2_UNKNOWN_4000)) {
             for (child = model->m_attachList; child; child = child->m_attachNext) {
-                if (((child->m_attachParent ? child->m_runtimeFlags >> M2_BITS::M2_BIT_ATTACHED_DRAW_ENABLED : child->m_runtimeFlags >> M2_BITS::M2_BIT_DRAW_ENABLED) & 0x1)) {
+                // Horns and pieces of armour are hidden with the body.
+                if (!child->IsExtraModel() && ((child->m_attachParent ? child->m_runtimeFlags >> M2_BITS::M2_BIT_ATTACHED_DRAW_ENABLED : child->m_runtimeFlags >> M2_BITS::M2_BIT_DRAW_ENABLED) & 0x1)) {
                     break;
                 }
             }

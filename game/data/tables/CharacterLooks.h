@@ -109,7 +109,7 @@ struct CharacterExtraModel {
 struct CharacterParts {
     /// The numbers of the files that give bones another place, in the order they apply.
     std::vector<uint32_t> boneSets;
-    /// Nothing shows these yet.
+    /// The models that move with the bones of its own.
     std::vector<CharacterExtraModel> models;
 
     bool operator==(const CharacterParts&) const = default;
