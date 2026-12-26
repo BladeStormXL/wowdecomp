@@ -3,7 +3,6 @@
 #include <algorithm>
 #include <cmath>
 #include <cstring>
-#include <numeric>
 #include "engine/graphics/device/modern-programs/FrameBlocks.h"
 
 namespace ModernPrograms {
@@ -17,7 +16,7 @@ constexpr float GLOW_START_MAX = 0.9999f;
 /// A start no cosine reaches.
 constexpr float GLOW_NEVER = 2.0f;
 
-/// How near the cleared depth the sky is put, as a share of the way to the middle of the depths.
+/// How near the cleared depth the sky is put, as a share of the way to the middle of the depths. Chosen.
 constexpr float DEPTH_STEP = 4.8e-7f;
 
 constexpr std::string_view DOME_CONTAINER = "dnsky";
@@ -755,17 +754,6 @@ double SkyBoxTime(uint32_t flags, double dayShare, double seconds, uint32_t leng
 
     const double place = std::isfinite(seconds) ? std::fmod(seconds * 1000.0, static_cast<double>(length)) : 0.0;
     return place < 0.0 ? place + length : place;
-}
-
-bool OrderSkyBoxBatches(std::span<const int8_t> planes, std::span<uint32_t> order) {
-    if (order.size() < planes.size()) {
-        return false;
-    }
-
-    const std::span<uint32_t> used = order.first(planes.size());
-    std::iota(used.begin(), used.end(), 0u);
-    std::stable_sort(used.begin(), used.end(), [&](uint32_t a, uint32_t b) { return planes[a] < planes[b]; });
-    return true;
 }
 
 } // namespace ModernPrograms
