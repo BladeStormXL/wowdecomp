@@ -44,6 +44,7 @@ class ScreenPassRenderer;
 class EdgeSmoothingRenderer;
 class SkyRenderer;
 class GrassRenderer;
+class WaterRenderer;
 class WorldRenderer;
 
 class ShadowConstants {
@@ -296,6 +297,8 @@ class CGxDevice {
     virtual SkyRenderer* Sky();
     /// What draws the plants of the ground with the programs of the player's files (GrassRenderer.h), as World.
     virtual GrassRenderer* Grass();
+    /// What draws the water with the programs of the player's files (WaterRenderer.h), as World.
+    virtual WaterRenderer* Water();
     /**
      * How the textures of the world are sampled where our own programs draw them: the player's setting, in place of the flags
      * each texture was made with.

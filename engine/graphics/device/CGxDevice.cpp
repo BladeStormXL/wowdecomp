@@ -142,6 +142,10 @@ GrassRenderer* CGxDevice::Grass() {
     return nullptr;
 }
 
+WaterRenderer* CGxDevice::Water() {
+    return nullptr;
+}
+
 FileParticleRenderer* CGxDevice::FileParticles() {
     return nullptr;
 }

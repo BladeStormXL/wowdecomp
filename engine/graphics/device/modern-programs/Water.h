@@ -6,7 +6,7 @@
 //
 // Three things are apart, so that a mirrored view, the maps of the sun and the main view share what does not change:
 //
-//     kept        the mesh of a sheet (BuildGroundSheet, BuildBuildingSheet) and the row of its liquid (WaterLiquid)
+//     kept        the mesh of a sheet (BuildGroundSheet) and the row of its liquid (WaterLiquid)
 //     each frame  the time (WaterMoment) and the colours of the light tables (WaterLight)
 //     each view   the eye, the matrices, the plane that cuts (WaterView, and the Frame of the view)
 //
@@ -143,8 +143,6 @@ struct WaterValues {
     float glintPower = 64.0f;
     /// Chosen: the depth byte at which the far colour is whole, a quarter of the greatest.
     float fullDepth = 64.0f;
-    /// A guess: the depth share of the liquid of buildings, which has no depth bytes. 1 is the far colour.
-    float buildingDepth = 1.0f;
 };
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -171,12 +169,11 @@ static_assert(sizeof(WaterVertex) == WATER_VERTEX_BYTES);
 constexpr uint32_t GROUND_SHEET_SIDE = 8;
 constexpr uint32_t GROUND_SHEET_VERTICES = (GROUND_SHEET_SIDE + 1) * (GROUND_SHEET_SIDE + 1);
 constexpr uint32_t GROUND_SHEET_INDICES = GROUND_SHEET_SIDE * GROUND_SHEET_SIDE * 6;
-/// A sheet of a building has at most this many vertices: its indices are 16 bits.
-constexpr uint32_t BUILDING_SHEET_VERTICES = 65536;
 
 /// A sheet of the ground: a part of one chunk, with the vertex format of a height and a depth byte.
 struct GroundSheet {
-    /// The world place of the chunk's corner, where both numbers are greatest.
+    /// The world place of the chunk's corner, where both numbers are greatest: a corner of the grid of cells that starts at the middle of the
+    /// map. A place beside the grid is taken to the nearest corner of it.
     Vector2 corner;
     /// Its first cell in the chunk and its size in cells: 8 by 8 at most together.
     uint8_t column = 0;
@@ -194,19 +191,6 @@ struct GroundSheet {
     Vector3 origin;
 };
 
-/// A sheet of a building's group. The layout of its part of the file is known; no such sheet was ever drawn here, so
-/// its coordinates, its depth share and its colours are guesses.
-struct BuildingSheet {
-    /// In the space of the group: the corner where both numbers are least.
-    Vector3 corner;
-    /// Cells across and up; the heights are (columns + 1) * (rows + 1), row after row.
-    uint32_t columns = 0;
-    uint32_t rows = 0;
-    std::span<const float> heights;
-    /// One byte a cell, row after row: a cell whose low four bits are all set is not drawn. Empty: every cell.
-    std::span<const uint8_t> cells;
-};
-
 /// What a call wrote.
 struct WaterMesh {
     uint32_t vertices = 0;
@@ -220,13 +204,9 @@ struct WaterMesh {
 /// How much memory a sheet needs at most.
 /// @return false for a sheet that is not sound
 bool GroundSheetSize(const GroundSheet& sheet, uint32_t& vertices, uint32_t& indices);
-bool BuildingSheetSize(const BuildingSheet& sheet, uint32_t& vertices, uint32_t& indices);
 
 /// The vertices in world places minus GroundSheet::origin. A height that is no number becomes the level.
 bool BuildGroundSheet(const GroundSheet& sheet, const WaterValues& values, std::span<WaterVertex> vertices, std::span<uint16_t> indices, WaterMesh& mesh);
-
-/// The vertices in the space of the group: the vertex block takes the placement (WaterPlace::toGround).
-bool BuildBuildingSheet(const BuildingSheet& sheet, const WaterValues& values, std::span<WaterVertex> vertices, std::span<uint16_t> indices, WaterMesh& mesh);
 
 // ---------------------------------------------------------------------------------------------------------------
 // The choice of programs

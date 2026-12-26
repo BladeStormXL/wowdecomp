@@ -34,6 +34,7 @@
 #include "game/world/liquid/Liquid.h"
 #include "game/sound/SoundInterface2.h"
 #include "game/world/liquid/CChunkLiquid.h"
+#include "game/world/liquid/WaterDraw.h"
 #include "game/world/map/CMapBaseObjLink.h"
 #include "game/world/queries/CWorldMath.h"
 #include "game/world/visibility/CWorldOcclusion.h"
@@ -538,6 +539,24 @@ bool CMapChunk::GetLiquidHeight(const C2Vector& pos, float* height) const {
     return false;
 }
 
+/// A liquid that names a row of LiquidObject is what the tables say it is. One they do not know, or whose vertices its file does not tell, is held
+/// and not made: it is neither drawn nor found by the queries.
+static bool IsKnown(const TerrainLiquid& liquid) {
+    return liquid.vertexKind != TerrainLiquid::KIND_UNKNOWN && (g_liquidTypeDB.GetRecord(liquid.type) || WaterDraw::IsWater(liquid.type));
+}
+
+/// The kind of vertices the material of a liquid takes. The materials know none with both coordinates and depths: such vertices are read as the
+/// one of the two that the material of the liquid draws.
+static int32_t VertexFormatOf(const TerrainLiquid& liquid, uint32_t type) {
+    if (liquid.vertexKind != TerrainLiquid::KIND_HEIGHT_COORDS_DEPTH) {
+        return liquid.vertexKind;
+    }
+
+    const LiquidTypeRec* const row = g_liquidTypeDB.GetRecord(static_cast<int32_t>(type));
+    const LiquidMaterialRec* const material = row ? g_liquidMaterialDB.GetRecord(row->m_materialID) : nullptr;
+    return material && material->m_lvf == LIQUID_VERTEX_HEIGHT_TEXCOORD ? LIQUID_VERTEX_HEIGHT_TEXCOORD : LIQUID_VERTEX_HEIGHT_DEPTH;
+}
+
 void CMapChunk::CreateLiquids() {
     CChunkLiquid* liquid = this->liquidsList.Head();
 
@@ -549,9 +568,7 @@ void CMapChunk::CreateLiquids() {
     }
 
     for (const TerrainLiquid& data : this->tile->liquids.subspan(this->data->firstLiquid, this->data->liquidCount)) {
-        // A liquid that names a row of LiquidObject is what the tables say it is. Until they are read it is held and
-        // not made: it is neither drawn nor found by the queries.
-        if (data.object) {
+        if (data.object && !IsKnown(data)) {
             continue;
         }
 
@@ -566,6 +583,7 @@ void CMapChunk::CreateLiquids() {
         chunkLiquid->topLeftCoords = this->topLeftCoords;
         chunkLiquid->m_height.l = data.minLevel;
         chunkLiquid->m_height.h = data.maxLevel;
+        chunkLiquid->fileObject = data.object;
         chunkLiquid->tileBegin.x = data.y;
         chunkLiquid->tileBegin.y = data.x;
         chunkLiquid->tileEnd.x = data.y + data.height;
@@ -583,12 +601,14 @@ void CMapChunk::CreateLiquids() {
             LiquidTypeRec* typeRec = g_liquidTypeDB.GetRecord(type);
             LiquidMaterialRec* materialRec = g_liquidMaterialDB.GetRecord(typeRec->m_materialID);
             chunkLiquid->type = type;
+            chunkLiquid->fileType = type;
             chunkLiquid->vertexFormat = materialRec->m_lvf;
             chunkLiquid->tiles = data.oldCells.data();
             chunkLiquid->cells = 0;
         } else {
             chunkLiquid->type = KnownLiquidType(data.type);
-            chunkLiquid->vertexFormat = data.vertexKind;
+            chunkLiquid->fileType = data.type;
+            chunkLiquid->vertexFormat = VertexFormatOf(data, chunkLiquid->type);
             chunkLiquid->tiles = nullptr;
             chunkLiquid->cells = data.cells;
         }
