@@ -4,6 +4,7 @@
 #include "engine/graphics/device/CGxDevice.h"
 #include "engine/storm/storm.h"
 #include "game/app/Types.h"
+#include <algorithm>
 #include <cstdio>
 #include <new>
 #include "engine/graphics/particles/GfxSingletonManager.h"
@@ -726,6 +727,11 @@ void CWorldParam::Initialize() {
     CWorldParam::cvar_modernModelsEverywhere = CVar::Register("modernModelsEverywhere", "On the stock maps too, draws the models of the newer files with the programs of the player's files (0-1)", CVAR_FLAGS::CVAR_ARCHIVE, "1", nullptr, CATEGORY_GRAPHICS, false, nullptr, false);
     CWorldParam::cvar_modernParticles = CVar::Register("modernParticles", "Draws the particles of the newer models, with the particle programs of the player's files (0-1)", CVAR_FLAGS::CVAR_ARCHIVE, "1", nullptr, CATEGORY_GRAPHICS, false, nullptr, false);
     ModelFileParticles::SetSetting([] { return CWorldParam::cvar_modernParticles->m_intValue != 0; });
+    // The setting of the water (WaterDraw::Register): one for all that bends what is behind it.
+    ModelFileParticles::SetBending([] {
+        static const CVar* const s_refraction = CVar::Lookup("refraction");
+        return static_cast<uint32_t>(std::max(s_refraction->m_intValue, 0));
+    });
     CVar::Register("spellEffectLevel", "Video Option: Spell Effects", CVAR_FLAGS::CVAR_ARCHIVE, "9", nullptr, CATEGORY_GRAPHICS, false, nullptr, false);
 
     AddConsoleDeviceDefaultCallback(CWorldParam::SetDefaults);

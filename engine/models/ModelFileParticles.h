@@ -36,10 +36,16 @@ namespace ModelFileParticles {
         uint32_t particles = 0;
         /// Drawn emitters that the colours of a room light.
         uint32_t roomLit = 0;
+        /// Those that bend what is behind them, and how many of them were drawn. They count neither as late nor as refused.
+        uint32_t bends = 0;
+        uint32_t bent = 0;
     };
 
     /// Whether the player wants them at all. Null: yes.
     void SetSetting(bool (*enabled)());
+    /// How well the particles that bend what is behind them do it (ModernPrograms::BendSettings::refraction), read once a pass that has some.
+    /// Null: as well as they can. With 0 they are not drawn at all, for their texture is no picture to be seen.
+    void SetBending(uint32_t (*quality)());
     /// For the tools: false draws no particle of a newer file.
     void SetEnabled(bool enabled);
     /// False when the player turned them off: they get no elements, and are only moved. From any thread.
@@ -70,6 +76,15 @@ namespace ModelFileParticles {
      * @return false when nothing was drawn: the states of the device are as they were
      */
     bool Draw(uint32_t pass, uint32_t index);
+
+    /**
+     * Bends the picture of the world behind the particles that ask for it, all of the passes since the last call at once. Such an emitter is
+     * no draw of its pass: it bends the blended things too. To be called once the last thing of the world is drawn, before the names, the
+     * texts and what works on the finished picture. Without such a particle it does nothing. A scene that is not the world has none.
+     *
+     * @param underLiquid  the eye is in a liquid: nothing is bent then
+     */
+    void DrawBends(bool underLiquid);
 
     /// Of the frame being made, so far.
     const Counts& FrameCounts();

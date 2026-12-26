@@ -38,6 +38,7 @@ class CGxTex;
 class CImVector;
 class BuildingRenderer;
 class ModelRenderer;
+class BendingRenderer;
 class FileParticleRenderer;
 class GroundRenderer;
 class ScreenPassRenderer;
@@ -296,6 +297,8 @@ class CGxDevice {
     virtual ModelRenderer* Models();
     /// What draws the particles of the newer models with the programs of the player's files (FileParticleRenderer.h), as World.
     virtual FileParticleRenderer* FileParticles();
+    /// What bends the picture of the world behind the particles that ask for it (BendingRenderer.h), as World.
+    virtual BendingRenderer* Bending();
     /// What draws the sky with the programs of the player's files (SkyRenderer.h), as World.
     virtual SkyRenderer* Sky();
     /// What draws the plants of the ground with the programs of the player's files (GrassRenderer.h), as World.

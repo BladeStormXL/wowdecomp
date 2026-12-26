@@ -68,6 +68,8 @@ void CheckPlayerGround(Test& test, const char* folder);
 void CheckBuildings(Test& test, const char* folder);
 /// Grass.cpp: the plants of the ground, chosen by the card and drawn by small programs and by those of a player's files. It leaves other targets.
 void CheckGrass(Test& test, const char* folder);
+/// Bending.cpp: the particles that bend the scene, by small programs and by those of a player's files. It leaves other targets.
+void CheckBending(Test& test, const char* folder);
 /// Smoothing.cpp: the smoothing of the edges of a picture, by small programs and by those of a player's files.
 void CheckSmoothing(Test& test, const char* folder);
 /// Translates the files "vertex" and "pixel" of a folder with a cache, for several of these at once. @return what the process ends with

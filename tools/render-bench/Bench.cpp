@@ -17,6 +17,7 @@
 #include "engine/blizzard-core/files/SFile2-Core.h"
 #include "engine/event/Event.h"
 #include "engine/ui/script/FrameScript.h"
+#include "engine/graphics/device/BendingRenderer.h"
 #include "engine/graphics/device/BuildingRenderer.h"
 #include "engine/graphics/device/ScreenFogRenderer.h"
 #include "engine/graphics/device/EdgeSmoothingRenderer.h"
@@ -648,8 +649,9 @@ static void WriteResults(const Scene& scene) {
     }
 
     if (s_particles.emitters || s_particles.withoutQuads) {
-        printf("; particles: %u emitters of the newer models, %u drawn by the player's programs with %u particles, %u lit by a room, %u wait, %u without programs, %u without a texture, %u of another blend, %u with neither a head nor a tail", s_particles.emitters, s_particles.drawn,
-            s_particles.particles, s_particles.roomLit, s_particles.late, s_particles.refused, s_particles.noTexture, s_particles.otherBlend, s_particles.withoutQuads);
+        printf("; particles: %u emitters of the newer models, %u drawn by the player's programs with %u particles, %u lit by a room, %u wait, %u without programs, %u without a texture, %u of another blend, %u with neither a head nor a tail, %u that bend with %u of these drawn in %.1f MB", s_particles.emitters, s_particles.drawn,
+            s_particles.particles, s_particles.roomLit, s_particles.late, s_particles.refused, s_particles.noTexture, s_particles.otherBlend, s_particles.withoutQuads, s_particles.bends, s_particles.bent,
+            static_cast<double>(g_theGxDevicePtr->Bending() ? g_theGxDevicePtr->Bending()->Bytes() : 0) / (1024.0 * 1024.0));
     }
 
     if (s_buildings.drawn || s_buildings.loading || s_buildings.refused || s_buildings.notReady) {
