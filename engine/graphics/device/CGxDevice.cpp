@@ -142,6 +142,10 @@ SkyRenderer* CGxDevice::Sky() {
     return nullptr;
 }
 
+GrassRenderer* CGxDevice::Grass() {
+    return nullptr;
+}
+
 WaterRenderer* CGxDevice::Water() {
     return nullptr;
 }

@@ -32,6 +32,7 @@
 #include "game/world/buildings/MapObjGroup.h"
 #include "game/world/map/Types.h"
 #include "game/world/World.h"
+#include "game/world/terrain/GrassDraw.h"
 #include "engine/graphics/shader-effects/Types.h"
 
 static constexpr uint32_t DETAILDOODAD_VS_POINT_LIGHTS = 2;
@@ -512,6 +513,7 @@ void CDetailDoodad::UpdatePools() {
     }
 
     CMap::ClearChunkDetailDoodads();
+    GrassDraw::Clear();
     CDetailDoodad::FreeGxBufMat();
 
     uint32_t vertexItems = World::s_detailDoodadDensity << 6;
@@ -705,6 +707,7 @@ void CDetailDoodadInstBatch::Draw() {
 }
 
 void CDetailDoodad::Destroy() {
+    GrassDraw::Destroy();
     CDetailDoodad::DestroyModels();
     CDetailDoodad::FreeGxBufMat();
 

@@ -76,7 +76,7 @@ struct PipelineDesc {
     const Program* pixel = nullptr;
     /// The programs read arrays of records: the pipeline has Bindless::RecordsLayout, not Layout.
     bool records = false;
-    /// Bindings 0 to 7. A location the program reads and that is not here reads zeros; one it does not read is ignored.
+    /// Bindings 0 to 7, a vertex each, and Bindless::INSTANCE_BINDING, a copy each. A location the program reads and that is not here reads zeros; one it does not read is ignored.
     uint32_t attributeCount = 0;
     VertexAttribute attributes[16] = {};
     VkPrimitiveTopology topology = VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST;

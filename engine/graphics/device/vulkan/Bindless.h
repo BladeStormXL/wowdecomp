@@ -49,6 +49,8 @@ class Bindless {
     static constexpr VkShaderStageFlags PUSH_STAGES = VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT | VK_SHADER_STAGE_COMPUTE_BIT;
     /// The vertex binding that reads zeros, above those of the draws: bound here, used by Pipelines.
     static constexpr uint32_t ZERO_BINDING = 8;
+    /// The vertex binding whose stream steps by copy and not by vertex.
+    static constexpr uint32_t INSTANCE_BINDING = 9;
     /// In the set of the records, for programs that find the lamps by themselves: the lamps, and a texel buffer with the lists of those
     /// that reach each part of the view.
     static constexpr uint32_t LAMPS_BINDING = 22;

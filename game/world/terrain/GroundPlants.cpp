@@ -52,7 +52,7 @@ Shares ShareDoodads(const GroundCover::Effect& effect) {
 
 } // namespace
 
-void SetGroundPlants(const ModernPrograms::GrassChunk& chunk, const GroundCover& cover, uint32_t density, std::vector<ModernPrograms::GrassPlant>& plants) {
+void SetGroundPlants(const ModernPrograms::GrassChunk& chunk, const GroundCover& cover, uint32_t density, std::vector<ModernPrograms::GrassPlant>& plants, uint32_t upTo) {
     constexpr float HALF = GRASS_CELL_SIDE / 2.0f;
     constexpr float STEEPEST = 0.4f;
     constexpr float HALF_TURN = 3.14159265f;
@@ -78,7 +78,7 @@ void SetGroundPlants(const ModernPrograms::GrassChunk& chunk, const GroundCover&
         cells[draw][1] = static_cast<uint8_t>(CRandom::uint32_(seed) & 7);
     }
 
-    for (uint32_t draw = 0; draw < density; draw++) {
+    for (uint32_t draw = 0; draw < std::min(density, upTo); draw++) {
         const uint8_t column = cells[draw][0];
         const uint8_t row = cells[draw][1];
         const uint32_t layer = cover.layers[row][column];

@@ -586,7 +586,7 @@ struct GraphicsInfo {
     VkPipelineShaderStageCreateInfo stages[2];
     VkSpecializationInfo specializations[2];
     std::vector<VkSpecializationMapEntry> entries[2];
-    VkVertexInputBindingDescription bindings[Bindless::ZERO_BINDING + 1];
+    VkVertexInputBindingDescription bindings[Bindless::INSTANCE_BINDING + 1];
     VkVertexInputAttributeDescription attributes[GXVK_INPUTS * 2];
     VkPipelineVertexInputStateCreateInfo vertexInput = { VK_STRUCTURE_TYPE_PIPELINE_VERTEX_INPUT_STATE_CREATE_INFO };
     VkPipelineInputAssemblyStateCreateInfo inputAssembly = { VK_STRUCTURE_TYPE_PIPELINE_INPUT_ASSEMBLY_STATE_CREATE_INFO };
@@ -651,9 +651,9 @@ GraphicsInfo::GraphicsInfo(const PipelineDesc& desc, const Features& features, V
         }
     }
 
-    for (uint32_t binding = 0; binding <= Bindless::ZERO_BINDING; binding++) {
+    for (uint32_t binding = 0; binding <= Bindless::INSTANCE_BINDING; binding++) {
         if (usedBindings & (1u << binding)) {
-            this->bindings[bindingCount++] = { binding, 0, VK_VERTEX_INPUT_RATE_VERTEX };
+            this->bindings[bindingCount++] = { binding, 0, binding == Bindless::INSTANCE_BINDING ? VK_VERTEX_INPUT_RATE_INSTANCE : VK_VERTEX_INPUT_RATE_VERTEX };
         }
     }
 

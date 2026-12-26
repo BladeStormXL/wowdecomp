@@ -23,6 +23,7 @@
 #include "game/world/buildings/BuildingChunks.h"
 #include "game/world/lighting/LightState.h"
 #include "game/world/lighting/MapFogs.h"
+#include "game/world/terrain/GrassRoom.h"
 #include "game/world/terrain/GroundFogs.h"
 #include "game/world/terrain/GroundPlants.h"
 #include "game/world/terrain/SeenFogs.h"
@@ -1304,6 +1305,70 @@ void CheckPlants() {
     }
 
     Expect(plants.size() == 1972 && hash == 0x974C6DEC09AB1D32, "the plants of a chunk are where they were");
+
+    std::vector<ModernPrograms::GrassPlant> first;
+    SetGroundPlants(chunk, cover, 256, first, 64);
+    const auto isSame = [](const ModernPrograms::GrassPlant& a, const ModernPrograms::GrassPlant& b) { return a.density == b.density && a.down == b.down && a.across == b.across && a.turn == b.turn && a.size == b.size; };
+    Expect(!first.empty() && first.size() < plants.size() && plants[first.size()].density >= 64 && std::equal(first.begin(), first.end(), plants.begin(), isSame), "the first of them alone are the same ones");
+}
+
+/// The grass when the card refuses it its memory. The clock starts again at 0 during the first hold.
+void CheckGrassRoom() {
+    constexpr uint32_t START = 0xFFFFFF00;
+    constexpr uint32_t SHORT = GrassRoom::SHORT_HOLD;
+    constexpr uint32_t LONG = GrassRoom::FIRST_HOLD;
+
+    // How long a hold that starts now lasts.
+    const auto measure = [](GrassRoom room, uint32_t now) {
+        uint32_t time = 0;
+
+        while (time <= GrassRoom::LONGEST_HOLD && room.IsHeld(now + time)) {
+            time += SHORT / 2;
+        }
+
+        return time;
+    };
+
+    GrassRoom room;
+    Expect(!room.IsHeld(START) && room.MostPlants(1000) == GrassRoom::MOST_PLANTS, "nothing is held and all is kept as long as nothing is refused");
+    room.RefusePlants(START, 1000, false);
+    Expect(measure(room, START) == SHORT, "the card is soon asked again after a first refusal");
+    room.RefusePlants(START, 1000, true);
+    Expect(measure(room, START) == SHORT, "or once plants went");
+    room.RefusePlants(START, 1000, false);
+    Expect(measure(room, START) == LONG, "and much later when none could");
+    room.RefusePlants(START, 1000, false);
+    Expect(measure(room, START) == 2 * LONG, "twice as long the next time");
+
+    room.Shorten(START);
+    room.Shorten(START + SHORT / 2);
+    Expect(measure(room, START) == SHORT, "plants that go end a long hold soon, and do not put off a short one");
+    room.RefusePlants(START, 1000, false);
+    room.Accept(START, false);
+    Expect(measure(room, START) == 4 * LONG, "a view that lacks some changes nothing for the others");
+    room.Accept(START, true);
+    Expect(measure(room, START) == SHORT, "one with all of them ends the hold soon");
+    room.RefusePlants(START, 1000, false);
+    Expect(measure(room, START) == SHORT, "and the next refusal is a first one");
+    room.RefusePlants(START, 1000, false);
+    Expect(measure(room, START) == LONG, "with the first of the long holds after it");
+
+    Expect(room.MostPlants(100) == 750 && room.MostPlants(900) == 950 && room.MostPlants(1200) == 1200, "a refusal says how many are kept, never fewer than the view has");
+    room.RefusePlants(START, 0, false);
+    Expect(room.MostPlants(100) == 750, "an empty card says nothing about it");
+    room.ForgetLimit();
+    Expect(room.MostPlants(100) == GrassRoom::MOST_PLANTS, "it is void with the memory");
+
+    GrassRoom view;
+    view.RefuseView(START);
+    Expect(view.IsHeld(START) && view.IsViewHeld() && measure(view, START) == SHORT, "a view that is refused is soon asked for again");
+    view.IsHeld(START + SHORT);
+    Expect(!view.IsViewHeld(), "and is not held any longer");
+    view.RefuseView(START);
+    Expect(measure(view, START) == LONG, "refused again it waits long");
+    view.Accept(START, false);
+    view.RefuseView(START);
+    Expect(measure(view, START) == SHORT, "but not when one was drawn between the two");
 }
 
 } // namespace
@@ -1328,6 +1393,7 @@ int main() {
     CheckRandomSweeps();
     CheckAnyState();
     CheckPlants();
+    CheckGrassRoom();
     printf("%u checks, %u failed\n", s_checks, s_failed);
     return s_failed ? 1 : 0;
 }

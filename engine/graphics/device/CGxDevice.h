@@ -44,6 +44,7 @@ class ScreenPassRenderer;
 class ScreenFogRenderer;
 class EdgeSmoothingRenderer;
 class SkyRenderer;
+class GrassRenderer;
 class WaterRenderer;
 class WorldRenderer;
 
@@ -297,6 +298,8 @@ class CGxDevice {
     virtual FileParticleRenderer* FileParticles();
     /// What draws the sky with the programs of the player's files (SkyRenderer.h), as World.
     virtual SkyRenderer* Sky();
+    /// What draws the plants of the ground with the programs of the player's files (GrassRenderer.h), as World.
+    virtual GrassRenderer* Grass();
     /// What draws the water with the programs of the player's files (WaterRenderer.h), as World.
     virtual WaterRenderer* Water();
     /**

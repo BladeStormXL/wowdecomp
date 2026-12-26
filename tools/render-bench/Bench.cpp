@@ -20,6 +20,7 @@
 #include "engine/graphics/device/BuildingRenderer.h"
 #include "engine/graphics/device/ScreenFogRenderer.h"
 #include "engine/graphics/device/EdgeSmoothingRenderer.h"
+#include "engine/graphics/device/GrassRenderer.h"
 #include "engine/graphics/device/ScreenPassRenderer.h"
 #include "engine/graphics/device/ModelRenderer.h"
 #include "engine/models/M2Model.h"
@@ -52,6 +53,7 @@
 #include "game/world/WorldParam.h"
 #include "game/world/lighting/PlayerLamp.h"
 #include "game/world/shadows/shadow.h"
+#include "game/world/terrain/GrassDraw.h"
 #include "game/world/terrain/GroundDraw.h"
 #include "game/app/WowSysMessageOutput.h"
 #include "tools/render-bench/Buildings.h"
@@ -426,6 +428,7 @@ struct Frame {
     double pipelines; // the wait of the draws of the world for theirs, as above
     EntityCounts entities;
     ModelFilePrograms::Counts models; // of the newer models
+    GrassDraw::Counts grass;
 };
 
 static Options s_options;
@@ -657,6 +660,37 @@ static void WriteResults(const Scene& scene) {
     if (const BuildingDraw::StockCounts& stock = BuildingDraw::LastStockCounts(); stock.groups || stock.left) {
         printf("; stock groups: %u by the player's programs, %u left to the game's (%u batches of another blend, %u without memory, %u not ready), %u batches in view", stock.groups, stock.left, stock.otherBlend,
             stock.noMemory, stock.notReady, stock.batches);
+    }
+
+    if (const GrassCounts grass = g_theGxDevicePtr->Grass() ? g_theGxDevicePtr->Grass()->Counts() : GrassCounts(); grass.bytes) {
+        printf("; grass: %u draws for %u plants, %u chunks and %u models kept in %.1f MB, chosen %u times, lamps %u + %u", grass.draws, grass.plants, grass.chunks, grass.models, static_cast<double>(grass.bytes) / (1024.0 * 1024.0),
+            grass.cullings, grass.lampGrounds, grass.lampPictures);
+    }
+
+    // Of all frames measured.
+    uint32_t bareFrames = 0;
+    uint32_t formerFrames = 0;
+    uint32_t grassChanges = 0;
+    GrassDraw::Counts mostGrass;
+
+    for (const Frame& frame : s_frames) {
+        const GrassDraw::Counts& grass = frame.grass;
+        formerFrames += grass.isFormer;
+        grassChanges += grass.isFormer != (&frame == &s_frames.front() ? grass : (&frame)[-1].grass).isFormer;
+
+        if (!grass.isFormer) {
+            bareFrames += grass.waiting != 0;
+            mostGrass.waiting = std::max(mostGrass.waiting, grass.waiting);
+            mostGrass.fadedWaiting = std::max(mostGrass.fadedWaiting, grass.fadedWaiting);
+        }
+
+        mostGrass.chunks = std::max(mostGrass.chunks, grass.chunks);
+        mostGrass.set = std::max(mostGrass.set, grass.set);
+    }
+
+    if (mostGrass.chunks) {
+        printf("; grass over all frames: %u drawn as before, %u changes between the two, %u with chunks that lack it, %u chunks at most and %u faded ones, of %u; %u plants set in a frame at most", formerFrames, grassChanges, bareFrames, mostGrass.waiting,
+            mostGrass.fadedWaiting, mostGrass.chunks, mostGrass.set);
     }
 
     if (s_passes.bytes) {
@@ -1474,6 +1508,7 @@ void __wrap__Z14GxScenePresentv() {
             frame.gpu = GxPerfCounter(GxPerf_GpuMicroseconds) * 0.000001;
             frame.pipelines = GxPerfCounter(GxPerf_PipelineMicroseconds) * 0.000001;
 #endif
+            frame.grass = GrassDraw::LastView();
             s_frames.push_back(frame);
         }
 
