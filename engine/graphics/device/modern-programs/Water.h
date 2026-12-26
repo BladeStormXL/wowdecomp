@@ -322,6 +322,10 @@ struct WaterView {
     std::array<float, 4> cutPlane = { 0.0f, 0.0f, 0.0f, 1.0f };
     /// The top of the clip space is the top of the pictures of the screen read by their coordinates from the top down.
     bool clipUpIsPictureTop = true;
+    /// How far to the right and down the viewport moves what is drawn, in pixels: a viewport half a pixel off makes the pixel
+    /// centres those of Direct3D 9. The program finds its own pixel from the clip space: without this it reads between two
+    /// pixels, and takes the depth of its neighbour now and then.
+    float viewportShift = 0.0f;
     /// The fog grid is read (Frame::fogGrid). With the flat picture of zeros there it changes nothing but its cost.
     bool fogGrid = true;
 };
