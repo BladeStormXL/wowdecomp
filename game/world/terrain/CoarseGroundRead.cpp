@@ -10,11 +10,12 @@ namespace {
 
 constexpr uint32_t FILE_VERSION = 18;
 constexpr uint32_t NO_QUARTER = 0xFFFF;
-/// A list of triangles of the file, a square of the tree, and the two words of a level that say where its squares are.
+/// What the file takes for a level (MLLL), a square of the tree (MLND), its header (MLHD) and that of a liquid (MLLN).
 constexpr size_t LEVEL_SIZE = 20;
 constexpr size_t SQUARE_SIZE = 24;
 constexpr size_t HEADER_SIZE = 28;
 constexpr size_t LIQUID_SIZE = 24;
+/// What comes before the two maps of the liquids (MLLD).
 constexpr size_t LIQUID_MAPS_HEADER_SIZE = 12;
 /// What may be left over after the two maps: they are filled up to four bytes.
 constexpr size_t MOST_PADDING = 3;
@@ -418,6 +419,11 @@ Fault FillLiquidMaps(Bytes maps, CoarseGround& ground, ReadReport& report) {
 
     const uint32_t flags = Load<uint32_t>(maps, 0);
     const auto read = [](Bytes bytes, bool packed, size_t size, std::vector<uint8_t>& out) {
+        // A map that takes no room is one the tile does not have.
+        if (bytes.empty()) {
+            return true;
+        }
+
         if (packed) {
             return Unpack(bytes, size, out);
         }

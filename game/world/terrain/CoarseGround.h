@@ -74,7 +74,7 @@ struct CoarseGround {
     std::vector<uint16_t> liquidIndices;
     /// Yards to the east and yards to the south of the north west corner of the tile, then the height of the world.
     std::vector<C3Vector> liquidVertices;
-    /// Both a value a cell, a row after the other, or empty: a byte that is more than 0 only where there is liquid, by all signs how deep it
+    /// Each has a value a cell, a row after the other, or is empty where the file has no such map: a byte that is more than 0 only where there is liquid, by all signs how deep it
     /// is, and a bit, the lowest of a byte first, where there is some.
     std::vector<uint8_t> liquidDepths;
     std::vector<uint8_t> wetCells;

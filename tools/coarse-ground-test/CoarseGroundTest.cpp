@@ -94,6 +94,9 @@ struct Wrong {
     bool noNumber = false;
     bool liquidCorner = false;
     bool shortMap = false;
+    /// These two are no fault: a tile may have one map of its liquids alone, or none.
+    bool noDepths = false;
+    bool noWetCells = false;
 };
 
 /// A slope with waves.
@@ -197,15 +200,21 @@ std::vector<std::byte> MakeFile(const Wrong& wrong = {}) {
     // The first map in one run of a value and one of single ones, the second in one run.
     std::vector<uint8_t> maps = { 7, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
     const size_t depthsAt = maps.size();
-    maps.insert(maps.end(), { 0xBF, 0xF0, 9, 0, 16 });
+    if (!wrong.noDepths) {
+        maps.insert(maps.end(), { 0xBF, 0xF0, 9, 0, 16 });
 
-    for (uint8_t i = 0; i < 16; i++) {
-        maps.push_back(i);
+        for (uint8_t i = 0; i < 16; i++) {
+            maps.push_back(i);
+        }
     }
 
     maps[4] = static_cast<uint8_t>(maps.size() - depthsAt);
-    maps.insert(maps.end(), { 0x88, static_cast<uint8_t>(wrong.shortMap ? 0x01 : 0x00), 0xFF, 0 });
-    maps[6] = 3;
+
+    if (!wrong.noWetCells) {
+        maps.insert(maps.end(), { 0x88, static_cast<uint8_t>(wrong.shortMap ? 0x01 : 0x00), 0xFF, 0 });
+        maps[6] = 3;
+    }
+
     file.Chunk(ChunkTag("MLLD"), maps);
     file.Chunk(ChunkTag("MLLN"), std::vector<uint32_t>{ 0, 6, 1, 42u << 16 | 5, 0xFFFFFFFF, 0xFFFFFFFF });
     file.Chunk(ChunkTag("MLLI"), std::vector<uint16_t>{ 0, 2, 1, 1, 2, static_cast<uint16_t>(wrong.liquidCorner ? 4 : 3) });
@@ -362,6 +371,14 @@ void CheckReader() {
     }
 
     Expect(!ReadCoarseGround({}, report) && report.reason, "an empty file");
+
+    for (const bool noDepths : { false, true }) {
+        for (const bool noWetCells : { false, true }) {
+            GuardedBytes bytes(MakeFile({ .noDepths = noDepths, .noWetCells = noWetCells }));
+            const std::unique_ptr<Ground> read = ReadCoarseGround(bytes.All(), report);
+            Expect(read && !report.reason && !report.unreadChunk && read->liquidDepths.empty() == noDepths && read->wetCells.empty() == noWetCells && read->liquids.size() == 1, "a map of the liquids that is not there");
+        }
+    }
 }
 
 void Damage(std::span<std::byte> bytes, std::mt19937& random) {
@@ -552,10 +569,10 @@ void CheckFolder(const std::filesystem::path& folder, std::vector<std::vector<st
             continue;
         }
 
-        std::vector<std::byte> file(static_cast<size_t>(entry.file_size()));
-        std::ifstream stream(entry.path(), std::ios::binary);
-        void* const place = file.data();
-        stream.read(static_cast<char*>(place), static_cast<std::streamsize>(file.size()));
+        std::vector<char> text(static_cast<size_t>(entry.file_size()));
+        std::ifstream(entry.path(), std::ios::binary).read(text.data(), static_cast<std::streamsize>(text.size()));
+        std::vector<std::byte> file(text.size());
+        memcpy(file.data(), text.data(), text.size());
         ReadReport report;
         const auto start = std::chrono::steady_clock::now();
         std::unique_ptr<Ground> ground = ReadCoarseGround(file, report);
@@ -594,6 +611,17 @@ void CheckFolder(const std::filesystem::path& folder, std::vector<std::vector<st
         uint64_t full = 0;
         uint32_t within = 0;
         size_t held = 0;
+        uint32_t kept = 0;
+        size_t keptBytes = 0;
+
+        // What is kept once the eye came from anywhere: a tile is dropped one tile farther than it is asked for.
+        for (const Tile& tile : tiles) {
+            if (DistanceToTile(tile.number, view.eye) <= reach + Ground::TILE) {
+                kept++;
+                keptBytes += tile.ground->MemorySize();
+            }
+        }
+
         const auto start = std::chrono::steady_clock::now();
 
         for (const Tile& tile : tiles) {
@@ -614,7 +642,7 @@ void CheckFolder(const std::filesystem::path& folder, std::vector<std::vector<st
         }
 
         const double microseconds = std::chrono::duration<double, std::micro>(std::chrono::steady_clock::now() - start).count();
-        printf("within %5.0f yards: %u tiles, %.1f MB, %llu squares, %llu triangles with their skirts, full ground in %llu squares (%llu triangles), chosen in %.0f us\n", static_cast<double>(reach), within, static_cast<double>(held) / 1e6,
+        printf("within %5.0f yards: %u tiles, %.1f MB (at most %u kept, %.1f MB), %llu squares, %llu triangles with their skirts, full ground in %llu squares (%llu triangles), chosen in %.0f us\n", static_cast<double>(reach), within, static_cast<double>(held) / 1e6, kept, static_cast<double>(keptBytes) / 1e6,
             static_cast<unsigned long long>(squares), static_cast<unsigned long long>(triangles), static_cast<unsigned long long>(full), static_cast<unsigned long long>(full * 1024), microseconds);
     }
 }
@@ -623,7 +651,7 @@ void CheckFolder(const std::filesystem::path& folder, std::vector<std::vector<st
 
 int main(int argc, char** argv) {
     setvbuf(stdout, nullptr, _IONBF, 0);
-    std::vector<std::vector<std::byte>> samples = { MakeFile() };
+    std::vector<std::vector<std::byte>> samples = { MakeFile(), MakeFile({ .noDepths = true }) };
     CheckReader();
     CheckChoice();
 
