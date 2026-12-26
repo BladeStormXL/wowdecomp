@@ -399,10 +399,10 @@ CharacterLook LookOf(const CharacterModelRow& model, const std::vector<Taken>& t
 
             if (const CharacterSkinnedModelRow* skinned = element.skinnedModelId ? g_characterSkinnedModelTable.Find(element.skinnedModelId) : nullptr) {
                 std::vector<CharacterExtraModel>& models = look.parts.models;
-                auto extra = std::find_if(models.begin(), models.end(), [skinned](const CharacterExtraModel& one) { return one.file == skinned->file; });
+                auto extra = std::find_if(models.begin(), models.end(), [skinned](const CharacterExtraModel& one) { return one.file == skinned->file && one.textures.empty(); });
 
                 if (extra == models.end()) {
-                    models.push_back({ skinned->file, {} });
+                    models.push_back({ skinned->file, {}, {} });
                     extra = models.end() - 1;
                 }
 

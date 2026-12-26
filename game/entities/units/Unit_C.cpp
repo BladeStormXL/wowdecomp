@@ -67,7 +67,7 @@
 #include "game/entities/objects/Object.h"
 #include "game/entities/corpses/Corpses.h"
 #include "game/entities/effects/Effect_C.h"
-#include "game/entities/game-objects/GameObject_C.h"
+#include "game/entities/game-objects/GameObjects.h"
 #include "game/entities/items/Items.h"
 #include "game/entities/effects/Missile_C.h"
 #include "game/entities/movement/Movement_C.h"
@@ -7748,9 +7748,9 @@ bool CGUnit_C::DoNotPlayWoundAnim() const {
 }
 
 void CGUnit_C::CreateFishingLineEffect() {
-    CGObject_C* bobber = ClntObjMgrObjectPtr(this->m_unit->unitFieldChannelObject, TYPE_GAMEOBJECT, __FILE__, __LINE__);
+    GameObject bobber = GameObject::Find(this->m_unit->unitFieldChannelObject);
 
-    if (!bobber || !this->m_unit->unitChannelSpell || static_cast<CGGameObject_C*>(bobber)->m_gameObject->m_typeID != TYPE_FISHINGNODE) {
+    if (!bobber || !this->m_unit->unitChannelSpell || bobber.Fields().m_typeID != TYPE_FISHINGNODE) {
         return;
     }
 
@@ -8533,7 +8533,7 @@ bool CGUnit_C::ShouldKneelForLoot() const {
         return false;
     }
 
-    if ((target->m_obj->m_type & TYPE_GAMEOBJECT) && static_cast<CGGameObject_C*>(target)->m_gameObject->m_typeID == TYPE_FISHINGNODE) {
+    if ((target->m_obj->m_type & TYPE_GAMEOBJECT) && GameObject::From(target).Fields().m_typeID == TYPE_FISHINGNODE) {
         return false;
     }
 
@@ -13202,10 +13202,8 @@ void CGUnit_C::InitActiveMover(const WOWGUID& guid) {
     WOWGUID transportGuid = WOWGUID{ unit->GetTransportGUID() };
 
     if (transportGuid) {
-        CGGameObject_C* transport = static_cast<CGGameObject_C*>(ClntObjMgrObjectPtr(transportGuid, TYPE_GAMEOBJECT, __FILE__, __LINE__));
-
-        if (transport) {
-            MovementSetTransportUpdateTime(transport->GetBaseObject()->GetTransportUpdateTime());
+        if (GameObject transport = GameObject::Find(transportGuid)) {
+            MovementSetTransportUpdateTime(GameObjects::GetTransportUpdateTime(transport));
         }
     }
 
@@ -17803,9 +17801,9 @@ void CGUnit_C::OnChannelObjectChanged(WOWGUID oldObject, int32_t oldSpell) {
         this->m_effects->m_fishingLineEffect = nullptr;
     }
 
-    CGGameObject_C* gameObject = static_cast<CGGameObject_C*>(ClntObjMgrObjectPtr(this->m_unit->unitFieldChannelObject, TYPE_GAMEOBJECT, __FILE__, __LINE__));
+    GameObject gameObject = GameObject::Find(this->m_unit->unitFieldChannelObject);
 
-    if (gameObject && this->m_unit->unitChannelSpell && gameObject->m_gameObject->m_typeID == TYPE_FISHINGNODE) {
+    if (gameObject && this->m_unit->unitChannelSpell && gameObject.Fields().m_typeID == TYPE_FISHINGNODE) {
         if (this->m_appearance->m_sheatheState == WEAPONMODE_NORMALMODE) {
             this->CreateFishingLineEffect();
         } else {
@@ -17870,8 +17868,8 @@ void CGUnit_C::UpdateChannelEffects() {
     this->CreateFishingLineEffect();
 }
 
-bool CGUnit_C::CanInteract(const CGGameObject_C* gameObject) const {
-    return (!(this->m_obj->m_type & TYPE_PLAYER) || !(static_cast<const CGPlayer_C*>(this)->m_player->playerFlags & PLAYER_FLAGS::PLAYER_FLAG_GHOST)) && gameObject->ObjectReaction(this) >= UNIT_REACTION_NEUTRAL;
+bool CGUnit_C::CanInteract(GameObject gameObject) const {
+    return (!(this->m_obj->m_type & TYPE_PLAYER) || !(static_cast<const CGPlayer_C*>(this)->m_player->playerFlags & PLAYER_FLAGS::PLAYER_FLAG_GHOST)) && GameObjects::GetReaction(gameObject, this) >= UNIT_REACTION_NEUTRAL;
 }
 
 static int32_t UnitColorUpdateProc(WOWGUID guid, void* param) {
@@ -20566,10 +20564,8 @@ void CGUnit_C::HandlePendingTrackEvents() {
 
         s_pendingLootTarget = WOWGUID();
     } else if (s_pendingUseObject) {
-        CGGameObject_C* gameObject = static_cast<CGGameObject_C*>(ClntObjMgrObjectPtr(s_pendingUseObject, TYPE_GAMEOBJECT, __FILE__, __LINE__));
-
-        if (gameObject) {
-            gameObject->UseObject();
+        if (GameObject gameObject = GameObject::Find(s_pendingUseObject)) {
+            GameObjects::Use(gameObject);
         }
 
         s_pendingUseObject = WOWGUID();

@@ -285,7 +285,11 @@ add_library(Object STATIC
     entities/effects/SimpleScript.cpp
     entities/game-objects/CGameObjectDef.cpp
     entities/game-objects/GameObject.cpp
-    entities/game-objects/GameObject_C.cpp
+    entities/game-objects/AnimatedObjects.cpp
+    entities/game-objects/GameObjects.cpp
+    entities/game-objects/GameObjectTypes.cpp
+    entities/game-objects/MapObjects.cpp
+    entities/game-objects/Platforms.cpp
     sound/PlayerSound_C.cpp
     sound/UnitSound_C.cpp
     ui/loot/LootRoll.cpp

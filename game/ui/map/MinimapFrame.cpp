@@ -59,7 +59,7 @@
 #include "game/data/names/NameCache.h"
 #include "game/data/cache/DBCacheInstances.h"
 #include "game/data/records/AreaTableRec.h"
-#include "game/entities/game-objects/GameObject_C.h"
+#include "game/entities/game-objects/GameObjects.h"
 #include "engine/graphics/util/Gxu.h"
 #include "engine/graphics/device/CGxMatrixStack.h"
 #include "engine/event/CMouseEvent.h"
@@ -1235,12 +1235,12 @@ int32_t CGMinimapFrame::ObjectEnumProc(WOWGUID guid, void* param) {
     uint32_t objectType = object->m_obj->m_type;
 
     if (objectType == HEIR_TYPE_GAMEOBJECT) {
-        CGGameObject_C* gameObject = static_cast<CGGameObject_C*>(object);
+        GameObject gameObject = GameObject::From(object);
 
-        if (gameObject->IsTracked() && static_cast<CGUnit_C*>(player)->CanInteract(gameObject)) {
+        if (GameObjects::IsTracked(gameObject) && static_cast<CGUnit_C*>(player)->CanInteract(gameObject)) {
             type = MINIMAP_OBJECT;
         } else {
-            uint32_t status = gameObject->m_questStatus;
+            uint32_t status = object->m_questStatus;
 
             if (status == QUEST_GIVER_STATUS::QUEST_GIVER_UNKNOWN_10) {
                 type = MINIMAP_QUEST_COMPLETE;

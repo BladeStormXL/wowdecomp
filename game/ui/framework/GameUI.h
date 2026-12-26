@@ -46,7 +46,7 @@ class CDataStore;
 struct ATTACKROUNDINFO;
 class CFocusEvent;
 struct MirrorTimerInfo;
-class CGGameObject_C;
+class GameObject;
 class CGTooltip;
 class CMouseEvent;
 class CScriptRegion;
@@ -507,8 +507,8 @@ class CCapturePointUIManager {
     TSList<CapturePointUIManagerNode, TSGetLink<CapturePointUIManagerNode>> m_nodes;
     uint32_t m_nextWarningTime;
 
-    void AddCapturePoint(CGGameObject_C* object, uint32_t worldState, uint32_t radius);
-    void RemoveCapturePoint(CGGameObject_C* object);
+    void AddCapturePoint(GameObject object, uint32_t worldState, uint32_t radius);
+    void RemoveCapturePoint(GameObject object);
     void DeleteNode(CapturePointUIManagerNode* node);
     void Update();
 };

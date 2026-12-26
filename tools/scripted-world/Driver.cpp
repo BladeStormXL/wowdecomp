@@ -25,7 +25,7 @@
 #include "game/data/tables/CreatureLooks.h"
 #include "game/entities/manager/ObjectMgrClient.h"
 #include "game/entities/objects/Object_C.h"
-#include "game/entities/game-objects/GameObject_C.h"
+#include "game/entities/game-objects/GameObjects.h"
 #include "game/entities/players/Player_C.h"
 #include "game/entities/units/AuraData.h"
 #include "game/entities/units/Unit_C.h"
@@ -508,8 +508,8 @@ bool ClientModelLoaded(uint64_t guid) {
 }
 
 int32_t ClientDisplayState(uint64_t guid) {
-    CGObject_C* object = FindObject(guid);
-    return object && object->m_typeId == ID_GAMEOBJECT ? static_cast<CGGameObject_C*>(object)->m_displayState : -1;
+    GameObject object = GameObject::Find(WOWGUID{ guid });
+    return object ? GameObjects::GetDisplayState(object) : -1;
 }
 
 bool ClientDead(uint64_t guid) {

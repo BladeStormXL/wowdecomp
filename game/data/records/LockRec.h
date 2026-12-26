@@ -15,7 +15,7 @@ enum LOCK_KEY_TYPE : int32_t {
     LOCK_KEY_SPELL = 3,
 };
 
-// Lock.dbc action IDs as tested by CGGameObject_C::IsValidOpenAction.
+// Lock.dbc action IDs as GameObjects::IsValidOpenAction tests them.
 // Action 4 requires the destroyed display state; its meaning is unresolved.
 enum LOCK_ACTION : int32_t {
     // Local search sentinel; IsValidOpenAction keeps its native fallback.

@@ -4,7 +4,6 @@
 #include <cstdint>
 #include "game/entities/objects/WGUID.h"
 
-class CGGameObject_C;
 class CGObject_C;
 class CGPlayer_C;
 class CGUnit_C;
@@ -14,7 +13,6 @@ union CGObjectUnion {
     CGObject_C* m_obj;
     CGUnit_C* m_unit;
     CGPlayer_C* m_player;
-    CGGameObject_C* m_gameObject;
 };
 
 enum TypeID {

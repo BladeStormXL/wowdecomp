@@ -58,7 +58,7 @@
 #include "game/network/Types.h"
 #include "game/data/cache/ItemStats.h"
 #include "game/entities/items/Bag_C.h"
-#include "game/entities/game-objects/GameObject_C.h"
+#include "game/entities/game-objects/GameObjects.h"
 #include "game/entities/items/Items.h"
 #include "game/entities/players/Player_C.h"
 #include "game/entities/effects/SimpleScript.h"
@@ -3764,10 +3764,8 @@ BOOL CGGameUI::IsAutoLooting() {
     return autoLoot;
 }
 
-void CCapturePointUIManager::AddCapturePoint(CGGameObject_C* object, uint32_t worldState, uint32_t radius) {
-    STORM_ASSERT_FATAL(object);
-
-    WOWGUID guid = object->m_obj->m_guid;
+void CCapturePointUIManager::AddCapturePoint(GameObject object, uint32_t worldState, uint32_t radius) {
+    WOWGUID guid = object.Guid();
     CapturePointUIManagerNode* node = this->m_nodes.NewNode(TSLIST_LINK_BEFORE, 0, 0);
     node->m_guid = guid;
     node->m_radiusSquared = radius * radius;
@@ -4001,10 +3999,8 @@ void CGGameUI::CloseInteraction() {
         CGBattlefieldInfo::SetBattlemaster(none);
     }
 
-    CGGameObject_C* object = static_cast<CGGameObject_C*>(ClntObjMgrObjectPtr(target, TYPE_GAMEOBJECT, __FILE__, __LINE__));
-
-    if (object) {
-        object->CloseInteraction();
+    if (GameObject object = GameObject::Find(target)) {
+        GameObjects::CloseInteraction(object);
     }
 }
 
@@ -4136,9 +4132,9 @@ void CGGameUI::SetInteractTarget(const WOWGUID& guid) {
             unit->UpdateBaseAnimation(ANIM_PLAY_FLAGS::PLAY_NONE, ANIM_SELECTION_FLAGS::ALL);
         }
     } else if (object->m_obj->m_type & TYPE_GAMEOBJECT) {
-        CGGameObject_C* gameObject = static_cast<CGGameObject_C*>(object);
-        gameObject->StartInteraction();
-        CGGameUI::m_interactMaxDistSq = gameObject->GetInteractDistanceSquared();
+        GameObject gameObject = GameObject::From(object);
+        GameObjects::StartInteraction(gameObject);
+        CGGameUI::m_interactMaxDistSq = GameObjects::GetInteractDistanceSquared(gameObject);
     }
 }
 
@@ -5811,9 +5807,9 @@ static int32_t AutoMouseOverProc(WOWGUID guid, void* param) {
             return 1;
         }
     } else if (type & TYPE_GAMEOBJECT) {
-        CGGameObject_C* gameObject = static_cast<CGGameObject_C*>(object);
+        GameObject gameObject = GameObject::From(object);
 
-        if (player != data->m_mover || !gameObject->CanUse() || !gameObject->CanUseNow()) {
+        if (player != data->m_mover || !GameObjects::CanUse(gameObject) || !GameObjects::CanUseNow(gameObject)) {
             return 1;
         }
     } else if (type & TYPE_CORPSE) {
@@ -6450,9 +6446,9 @@ void CGGameUI::UpdateInteractTarget() {
     uint32_t type = object->m_obj->m_type;
 
     if (type & TYPE_GAMEOBJECT) {
-        CGGameObject_C* gameObject = static_cast<CGGameObject_C*>(object);
+        GameObject gameObject = GameObject::From(object);
 
-        if (!player->CGUnit_C::CanInteract(gameObject) || !gameObject->CheckRange()) {
+        if (!player->CGUnit_C::CanInteract(gameObject) || !GameObjects::CheckRange(gameObject)) {
             CGGameUI::ClearInteractTarget(CGGameUI::m_interactTarget, 0);
         }
 
@@ -7609,10 +7605,8 @@ void CGGameUI::LeaveWorld() {
     FrameScript_SignalEvent(SCRIPT_EVENT_PLAYER_LEAVING_WORLD, nullptr);
 }
 
-void CCapturePointUIManager::RemoveCapturePoint(CGGameObject_C* object) {
-    STORM_ASSERT_FATAL(object);
-
-    WOWGUID guid = object->m_obj->m_guid;
+void CCapturePointUIManager::RemoveCapturePoint(GameObject object) {
+    WOWGUID guid = object.Guid();
 
     for (CapturePointUIManagerNode* node = this->m_nodes.Head(); node; node = this->m_nodes.Next(node)) {
         if (node->m_guid == guid) {

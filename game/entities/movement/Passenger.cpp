@@ -69,7 +69,7 @@ C3Vector CPassenger::GetRawPosition(const C3Vector& position) const {
 }
 
 C4Quaternion CPassenger::GetRotation() const {
-    C4Quaternion rotation(*reinterpret_cast<const C4QuaternionCompressed*>(&this->m_facing));
+    C4Quaternion rotation(this->GetPackedRotation());
 
     if (this->m_transportGUID.m_guid) {
         C4Quaternion transport;
@@ -107,7 +107,7 @@ float CPassenger::RemoveFromTransportFinish(const C44Matrix& matrix) {
     this->m_position *= matrix;
 
     if (this->m_passengerFlags & CPassenger::PASSENGER_QUATERNION_FACING) {
-        C4Quaternion rotation(*reinterpret_cast<const C4QuaternionCompressed*>(&this->m_facing));
+        C4Quaternion rotation(this->GetPackedRotation());
         C4Quaternion transport;
         transport.x = 0.0f;
         transport.y = 0.0f;
@@ -115,7 +115,7 @@ float CPassenger::RemoveFromTransportFinish(const C44Matrix& matrix) {
         transport.w = 1.0f;
         MovementGetTransportQuat(this->m_transportGUID, &transport);
         rotation = rotation * transport;
-        *reinterpret_cast<C4QuaternionCompressed*>(&this->m_facing) = rotation;
+        this->SetRotation(rotation);
     } else {
         this->m_facing = CMath::normalizeangle0to2pi_(this->m_facing + facing);
     }
@@ -148,8 +148,8 @@ float CPassenger::AddToTransport(WOWGUID transport, C44Matrix* inverse, C44Matri
         rotation.z = 0.0f;
         rotation.w = 0.0f;
         rotation.FromRotationMatrix(*inverse);
-        C4Quaternion result = C4Quaternion(*reinterpret_cast<const C4QuaternionCompressed*>(&this->m_facing)) * rotation;
-        *reinterpret_cast<C4QuaternionCompressed*>(&this->m_facing) = result;
+        C4Quaternion result = C4Quaternion(this->GetPackedRotation()) * rotation;
+        this->SetRotation(result);
     } else {
         this->m_facing = CMath::normalizeangle0to2pi_(this->m_facing + facing);
     }
