@@ -40,6 +40,7 @@
 #include "engine/graphics/device/Types.h"
 #include "engine/graphics/util/Gxu.h"
 #include "engine/graphics/util/GxuLight.h"
+#include "engine/models/DetailLevels.h"
 #include "engine/models/M2Cache.h"
 #include "engine/models/M2Light.h"
 #include "engine/models/M2Model.h"
@@ -645,6 +646,9 @@ void CWorldScene::CullHorizon(CRect* rect) {
     g_theGxDevicePtr->XformSetProjection(savedProjection);
 }
 
+/// How high a yard is at one yard, in lines of DetailLevels::REFERENCE_LINES.
+static float s_linesPerYard = DetailLevels::REFERENCE_LINES;
+
 void CWorldScene::AddDoodadDefModelToModelScene(CMapDoodadDef* doodadDef) {
     STORM_ASSERT(doodadDef->model);
 
@@ -679,6 +683,17 @@ void CWorldScene::AddDoodadDefModelToModelScene(CMapDoodadDef* doodadDef) {
             } else if (alpha <= 0.01f) {
                 return;
             }
+        }
+
+        // The newer maps show farther than this rule was made for: there an object goes for its size on the screen too.
+        if (CMap::s_map.filesByNumber) {
+            const float seen = DetailLevels::ShareSeen(DetailLevels::Read(), 2.0f * doodadDef->sphere.r, CMath::sqrt_(distSq), s_linesPerYard);
+
+            if (seen <= 0.01f) {
+                return;
+            }
+
+            alpha = std::min(alpha, seen);
         }
     }
 
@@ -3306,6 +3321,10 @@ void CWorldScene::Render(const C3Vector& cameraPos, float time
     CWorldScene::frustumStack[CWorldScene::frustumIndex].CalcPlanesFromCorners(CWorldScene::s_frustumCorners);
     CWorldScene::s_occlusionFarDepth = World::farClip - 33.333332f;
     CWorldScene::s_hasPendingExteriorGroups = CWorldScene::sortTable.moveableMapObjDefGroupList.Head() != nullptr;
+
+    C44Matrix projection;
+    GxXformProjection(projection);
+    s_linesPerYard = projection.b1 * 0.5f * DetailLevels::REFERENCE_LINES;
 
     CGCamera* camera = CGWorldFrame::GetActiveCamera();
     CWorldScene::s_fogFovPadding = CWorld::farFog / cosf(camera->FOV() * 0.5f) - CWorld::farFog;
