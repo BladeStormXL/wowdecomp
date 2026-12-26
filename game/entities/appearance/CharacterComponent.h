@@ -24,6 +24,7 @@ struct CreatureDisplayRow;
 struct CreatureModelRow;
 struct CVar;
 class ItemDisplayInfoRec;
+struct ItemLook;
 struct CharacterModelRow;
 struct CharacterParts;
 struct NewerCharacter;
@@ -75,6 +76,19 @@ struct CharacterSection {
         STORM_ASSERT(compMip < 7);
         this->m_layerItemDisplayId[compMip] = displayID;
     }
+};
+
+/// What the component follows of an item: from its 3.3.5 row, or from its newer look on a newer body (ItemLooks.h).
+struct WornItem {
+    uint32_t displayId = 0;
+    /// ItemDisplayInfoRec::DISPLAY_FLAGS.
+    uint32_t flags = 0;
+    /// The meshes of the body, by ItemDisplayInfoRec::GEOSET_GROUP.
+    int32_t groups[3] = {};
+    /// What it paints on each part of the body: the name a 3.3.5 row gives, or the path of a newer file. Empty: nothing.
+    const char* textures[8] = {};
+    /// Null for a 3.3.5 row.
+    const ItemLook* look = nullptr;
 };
 
 struct CompSectionInfo {
@@ -135,7 +149,7 @@ class CCharacterComponent {
     static CVar* g_componentTextureLevelVar;
     static CVar* g_componentThreadVar;
     static CCharacterComponent* m_activePlayerComponent;
-    static void (CCharacterComponent::*m_itemFunc[NUM_COMPONENT_SECTIONS])(ITEM_SLOT, const ItemDisplayInfoRec*, bool);
+    static void (CCharacterComponent::*m_itemFunc[NUM_COMPONENT_SECTIONS])(ITEM_SLOT, const WornItem*, bool);
     static void (CCharacterComponent::*m_prepFunc[NUM_COMPONENT_SECTIONS])();
     static int32_t s_bComponentCompression;
     static int32_t s_bComponentThread;
@@ -241,7 +255,7 @@ class CCharacterComponent {
 
     void InvalidateComponentRequest(); // (inferred)
     void UpdateSections();
-    int32_t UpdateItemDisplay(COMPONENT_SECTIONS section, const ItemDisplayInfoRec* displayRec, int32_t priority);
+    int32_t UpdateItemDisplay(COMPONENT_SECTIONS section, const WornItem* item, int32_t priority);
     CComponentRequest* m_componentRequest;
 
     /// Of a model of the newer files; null for one of the 3.3.5 files.
@@ -256,6 +270,32 @@ class CCharacterComponent {
     void WearGeoset(int32_t geoset);
     /** Whether an item shows a mesh on this model. */
     bool CanWear(int32_t geoset) const;
+    /** What an item is on this body. False: neither file knows it. */
+    bool FindWorn(uint32_t displayId, WornItem& item) const;
+    /** The number of a group of meshes of what is worn in a slot; 0 for nothing. */
+    int32_t WornGroup(ITEM_SLOT slot, int32_t group) const;
+    /** The newer look of what is worn in a slot. Null: nothing, or a 3.3.5 look. */
+    const ItemLook* NewerLook(ITEM_SLOT slot) const;
+    /**
+     * Puts on an item a newer body has a newer look for. It is shown whole by GoOnNewer.
+     *
+     * @return    false when it has none: it is worn as on a 3.3.5 body
+     */
+    bool WearNewer(ITEM_SLOT slot, uint32_t displayId, int32_t itemVisual);
+    /** Paints on the body what an item has for its parts. */
+    void PaintItem(ITEM_SLOT itemSlot, const WornItem& item);
+    /** Notes that a texture of a newer look cannot be read, for WearAgain. */
+    void FindLostTexture(uint32_t displayId, COMPONENT_SECTIONS section, HTEXTURECACHE texture);
+    /** Has what a newer body wears taken again at the next GoOnNewer. */
+    void ChangeWorn();
+    /** Puts on again all a newer body wears: a file of it cannot be read. */
+    void WearAgain();
+    /** Has the models and the textures of the newer looks read, for DressNewer. */
+    void ChooseWorn();
+    /** Gives a newer body the models and the textures ChooseWorn had read. */
+    void DressNewer();
+    /** Shows the meshes of the newer looks that a 3.3.5 one has no number for. */
+    void DressNewerGeosets();
     /** Shows the meshes of what the character wears. */
     void DressGeosets();
     /** Shows the meshes of the look of a newer model, which is read and has chosen it. */
@@ -338,7 +378,7 @@ class CCharacterComponent {
     bool IsQuiverModelCorrect();
     bool ItemsLoaded(BOOL wait);
     void LoadBaseVariation(CHARTEXTUREVARIATIONS variation, uint32_t index, int32_t variationIndex, int32_t colorIndex, COMPONENT_SECTIONS section, const char* debug);
-    HTEXTURECACHE LoadItemComponentTexture(const ItemDisplayInfoRec* displayRec, COMPONENT_SECTIONS section);
+    HTEXTURECACHE LoadItemComponentTexture(const WornItem& item, COMPONENT_SECTIONS section);
     void Prep();
     void PrepSections();
     void ProcessFinishedRequest();
@@ -389,17 +429,17 @@ class CCharacterComponent {
     void SetTexturesDirty();
     bool SkinNpc(const char* debug);
     void TurnOffGuildTabardPurchase();
-    void UpdateItem(ITEM_SLOT itemSlot, COMPONENT_SECTIONS section, const ItemDisplayInfoRec* displayRec, bool apply);
-    void UpdateItemAL(ITEM_SLOT itemSlot, const ItemDisplayInfoRec* displayRec, bool apply);
-    void UpdateItemAU(ITEM_SLOT itemSlot, const ItemDisplayInfoRec* displayRec, bool apply);
-    void UpdateItemFO(ITEM_SLOT itemSlot, const ItemDisplayInfoRec* displayRec, bool apply);
-    void UpdateItemHA(ITEM_SLOT itemSlot, const ItemDisplayInfoRec* displayRec, bool apply);
-    void UpdateItemHL(ITEM_SLOT itemSlot, const ItemDisplayInfoRec* displayRec, bool apply);
-    void UpdateItemHU(ITEM_SLOT itemSlot, const ItemDisplayInfoRec* displayRec, bool apply);
-    void UpdateItemLL(ITEM_SLOT itemSlot, const ItemDisplayInfoRec* displayRec, bool apply);
-    void UpdateItemLU(ITEM_SLOT itemSlot, const ItemDisplayInfoRec* displayRec, bool apply);
-    void UpdateItemTL(ITEM_SLOT itemSlot, const ItemDisplayInfoRec* displayRec, bool apply);
-    void UpdateItemTU(ITEM_SLOT itemSlot, const ItemDisplayInfoRec* displayRec, bool apply);
+    void UpdateItem(ITEM_SLOT itemSlot, COMPONENT_SECTIONS section, const WornItem* item, bool apply);
+    void UpdateItemAL(ITEM_SLOT itemSlot, const WornItem* item, bool apply);
+    void UpdateItemAU(ITEM_SLOT itemSlot, const WornItem* item, bool apply);
+    void UpdateItemFO(ITEM_SLOT itemSlot, const WornItem* item, bool apply);
+    void UpdateItemHA(ITEM_SLOT itemSlot, const WornItem* item, bool apply);
+    void UpdateItemHL(ITEM_SLOT itemSlot, const WornItem* item, bool apply);
+    void UpdateItemHU(ITEM_SLOT itemSlot, const WornItem* item, bool apply);
+    void UpdateItemLL(ITEM_SLOT itemSlot, const WornItem* item, bool apply);
+    void UpdateItemLU(ITEM_SLOT itemSlot, const WornItem* item, bool apply);
+    void UpdateItemTL(ITEM_SLOT itemSlot, const WornItem* item, bool apply);
+    void UpdateItemTU(ITEM_SLOT itemSlot, const WornItem* item, bool apply);
     bool VariationsLoaded(BOOL wait);
 };
 

@@ -86,6 +86,7 @@ add_library(DB STATIC
     data/tables/CharacterLooks.cpp
     data/tables/ClientTables.cpp
     data/tables/CreatureLooks.cpp
+    data/tables/ItemLooks.cpp
 )
 
 target_include_directories(DB
