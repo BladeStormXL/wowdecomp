@@ -22,7 +22,7 @@
 #include "game/entities/objects/WGUID.h"
 #include "game/ui/framework/GameUI.h"
 #include "game/network/client-services/ClientServices.h"
-#include "game/data/db/DBClient.h"
+#include "game/data/dbc/DBClient.h"
 
 DBCache<CreatureStats_C, int32_t, HASHKEY_INT> g_creatureDBCache('WMOB', "creaturecache.wdb", CMSG_QUERY_CREATURE, 0, true, true, 0);
 

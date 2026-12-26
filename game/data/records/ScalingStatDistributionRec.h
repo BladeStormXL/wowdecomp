@@ -1,12 +1,9 @@
 #pragma once
 
-#include <cstddef>
 #include <cstdint>
-#include "engine/storm/storm.h"
+#include "engine/formats/tables/StockRows.h"
 
-class SFileImpl;
-
-// Inferred name: length of ScalingStatDistributionRec::m_statID and m_bonus.
+// Length of ScalingStatDistributionRec::m_statID and m_bonus.
 constexpr int32_t NUM_SCALING_STAT_DISTRIBUTION_STATS = 10;
 
 class ScalingStatDistributionRec {
@@ -16,28 +13,13 @@ class ScalingStatDistributionRec {
     int32_t m_bonus [NUM_SCALING_STAT_DISTRIBUTION_STATS];
     int32_t m_maxlevel;
 
-    ScalingStatDistributionRec();
-    ~ScalingStatDistributionRec();
-    static const char* GetFilename();
-    bool Read(SFileImpl* file, const char* stringBuffer);
+    static constexpr const char* STOCK_FILE = "DBFilesClient\\ScalingStatDistribution.dbc";
 
-    static int32_t GetNumColumns() {
-        return 22;
-    }
-
-    static int32_t GetRowSize() {
-        return 88;
-    }
-
-    static bool NeedIDAssigned() {
-        return false;
-    }
-
-    int32_t GetID() const {
-        return this->m_id;
-    }
-
-    void SetID(int32_t id) {
-        STORM_ASSERT(0);
+    static consteval auto StockColumns() {
+        return Formats::StockList(
+            Formats::Id(&ScalingStatDistributionRec::m_id),
+            &ScalingStatDistributionRec::m_statID,
+            &ScalingStatDistributionRec::m_bonus,
+            &ScalingStatDistributionRec::m_maxlevel);
     }
 };

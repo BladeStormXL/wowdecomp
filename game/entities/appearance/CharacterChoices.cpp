@@ -4,7 +4,7 @@
 #include <unordered_map>
 #include <utility>
 #include <vector>
-#include "game/data/tables/CreatureLooks.h"
+#include "game/data/db2/CreatureLooks.h"
 #include "game/entities/appearance/CharacterComponent.h"
 
 // See CharacterChoices.h.

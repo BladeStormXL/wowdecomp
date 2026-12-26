@@ -1,10 +1,7 @@
 #pragma once
 
-#include <cstddef>
 #include <cstdint>
-#include "engine/storm/storm.h"
-
-class SFileImpl;
+#include "engine/formats/tables/StockRows.h"
 
 class TransportRotationRec {
     public:
@@ -13,28 +10,13 @@ class TransportRotationRec {
     int32_t m_TimeIndex;
     float m_rot [4];
 
-    TransportRotationRec();
-    ~TransportRotationRec();
-    static const char* GetFilename();
-    bool Read(SFileImpl* file, const char* stringBuffer);
+    static constexpr const char* STOCK_FILE = "DBFilesClient\\TransportRotation.dbc";
 
-    static int32_t GetNumColumns() {
-        return 7;
-    }
-
-    static int32_t GetRowSize() {
-        return 28;
-    }
-
-    static bool NeedIDAssigned() {
-        return false;
-    }
-
-    int32_t GetID() const {
-        return this->m_id;
-    }
-
-    void SetID(int32_t id) {
-        STORM_ASSERT(0);
+    static consteval auto StockColumns() {
+        return Formats::StockList(
+            Formats::Id(&TransportRotationRec::m_id),
+            &TransportRotationRec::m_gameObjectsID,
+            &TransportRotationRec::m_TimeIndex,
+            &TransportRotationRec::m_rot);
     }
 };

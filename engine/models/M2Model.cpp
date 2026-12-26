@@ -50,7 +50,7 @@
 #include "engine/math/geometry/CFacet.h"
 #include "engine/math/CImVector.h"
 #include "engine/math/cmath.h"
-#include "game/data/db/DBClient.h"
+#include "game/data/dbc/DBClient.h"
 #include "game/entities/units/Types.h"
 
 static const uint32_t s_ribbonBlendModes[] = { 0, 1, 2, 10, 3, 4, 5 };

@@ -18,7 +18,7 @@
 #include "game/data/cache/CreatureStats.h"
 #include "game/data/cache/CreatureStats_C.h"
 #include "game/data/cache/DBCacheInstances.h"
-#include "game/data/db/DBClient.h"
+#include "game/data/dbc/DBClient.h"
 #include "game/data/records/AnimationDataRec.h"
 #include "game/data/records/ChrRacesRec.h"
 #include "game/data/records/CreatureModelDataRec.h"
@@ -28,7 +28,7 @@
 #include "game/data/records/SpellRec.h"
 #include "game/data/records/VehicleRec.h"
 #include "game/data/records/VehicleSeatRec.h"
-#include "game/data/tables/CreatureLooks.h"
+#include "game/data/db2/CreatureLooks.h"
 #include "game/ecs/Ecs.h"
 #include "game/entities/appearance/CharacterChoices.h"
 #include "game/entities/appearance/CharacterComponent.h"
@@ -700,7 +700,7 @@ void Units::RefreshDataPointers(Unit unit) {
         unit.State().m_appearance->m_bloodRec = stockModel ? g_unitBloodLevelsDB.GetRecord(stockModel->bloodId) : nullptr;
 
         if (!unit.State().m_appearance->m_bloodRec) {
-            unit.State().m_appearance->m_bloodRec = g_unitBloodLevelsDB.GetNumRecords() > 0 ? g_unitBloodLevelsDB.m_records : nullptr;
+            unit.State().m_appearance->m_bloodRec = g_unitBloodLevelsDB.GetRecordByIndex(0);
         }
     }
 

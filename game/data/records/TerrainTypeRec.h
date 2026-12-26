@@ -1,10 +1,7 @@
 #pragma once
 
-#include <cstddef>
 #include <cstdint>
-#include "engine/storm/storm.h"
-
-class SFileImpl;
+#include "engine/formats/tables/StockRows.h"
 
 // TerrainType.dbc flags tested by the client.
 enum TERRAIN_TYPE_FLAGS : int32_t {
@@ -23,28 +20,16 @@ class TerrainTypeRec {
     int32_t m_flags; // TERRAIN_TYPE_FLAGS
     int32_t m_generatedID;
 
-    TerrainTypeRec();
-    ~TerrainTypeRec();
-    static const char* GetFilename();
-    bool Read(SFileImpl* file, const char* stringBuffer);
+    static constexpr const char* STOCK_FILE = "DBFilesClient\\TerrainType.dbc";
 
-    static int32_t GetNumColumns() {
-        return 6;
-    }
-
-    static int32_t GetRowSize() {
-        return 24;
-    }
-
-    static bool NeedIDAssigned() {
-        return true;
-    }
-
-    int32_t GetID() const {
-        return this->m_generatedID;
-    }
-
-    void SetID(int32_t id) {
-        this->m_generatedID = id;
+    static consteval auto StockColumns() {
+        return Formats::StockList(
+            Formats::RowNumber(&TerrainTypeRec::m_generatedID),
+            &TerrainTypeRec::m_TerrainID,
+            &TerrainTypeRec::m_TerrainDesc,
+            &TerrainTypeRec::m_FootstepSprayRun,
+            &TerrainTypeRec::m_FootstepSprayWalk,
+            &TerrainTypeRec::m_SoundID,
+            &TerrainTypeRec::m_flags);
     }
 };

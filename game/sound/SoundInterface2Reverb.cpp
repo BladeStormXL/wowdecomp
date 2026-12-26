@@ -2,7 +2,7 @@
 #include <cstdint>
 #include <cstring>
 #include "engine/sound/SoundEngine.h"
-#include "game/data/db/DBClient.h"
+#include "game/data/dbc/DBClient.h"
 #include "game/sound/SoundInterface2.h"
 
 static const char* s_reverbDescription;

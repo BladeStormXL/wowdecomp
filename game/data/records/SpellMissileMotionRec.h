@@ -1,10 +1,7 @@
 #pragma once
 
-#include <cstddef>
 #include <cstdint>
-#include "engine/storm/storm.h"
-
-class SFileImpl;
+#include "engine/formats/tables/StockRows.h"
 
 class SpellMissileMotionRec {
     public:
@@ -14,28 +11,14 @@ class SpellMissileMotionRec {
     int32_t m_flags;
     int32_t m_missileCount;
 
-    SpellMissileMotionRec();
-    ~SpellMissileMotionRec();
-    static const char* GetFilename();
-    bool Read(SFileImpl* file, const char* stringBuffer);
+    static constexpr const char* STOCK_FILE = "DBFilesClient\\SpellMissileMotion.dbc";
 
-    static int32_t GetNumColumns() {
-        return 5;
-    }
-
-    static int32_t GetRowSize() {
-        return 20;
-    }
-
-    static bool NeedIDAssigned() {
-        return false;
-    }
-
-    int32_t GetID() const {
-        return this->m_id;
-    }
-
-    void SetID(int32_t id) {
-        STORM_ASSERT(0);
+    static consteval auto StockColumns() {
+        return Formats::StockList(
+            Formats::Id(&SpellMissileMotionRec::m_id),
+            &SpellMissileMotionRec::m_name,
+            &SpellMissileMotionRec::m_scriptBody,
+            &SpellMissileMotionRec::m_flags,
+            &SpellMissileMotionRec::m_missileCount);
     }
 };

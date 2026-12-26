@@ -2,7 +2,7 @@
 #include "game/entities/units/UnitSpellRules.h"
 #include "engine/storm/storm.h"
 #include "engine/platform/TimeManager.h"
-#include "game/data/db/DBClient.h"
+#include "game/data/dbc/DBClient.h"
 #include "game/data/records/SpellRec.h"
 #include "game/data/records/SpellRuneCostRec.h"
 #include "game/spells/Spell_C.h"

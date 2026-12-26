@@ -5,7 +5,7 @@
 #include "engine/console/IConsole.h"
 #include "engine/math/C3Vector.h"
 #include "engine/ui/script/FrameScript.h"
-#include "game/data/db/DBClient.h"
+#include "game/data/dbc/DBClient.h"
 #include "game/data/records/AreaTableRec.h"
 #include "game/data/records/SpellShapeshiftFormRec.h"
 #include "game/entities/objects/Object_C.h"

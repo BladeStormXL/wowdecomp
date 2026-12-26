@@ -8,7 +8,7 @@
 #include "engine/ui/script/FrameScript.h"
 #include "game/data/cache/DBCacheInstances.h"
 #include "game/data/cache/GuildStats.h"
-#include "game/data/db/DBClient.h"
+#include "game/data/dbc/DBClient.h"
 #include "game/data/names/ValidateName.h"
 #include "game/data/records/ItemDisplayInfoRec.h"
 #include "game/entities/appearance/CharacterComponent.h"

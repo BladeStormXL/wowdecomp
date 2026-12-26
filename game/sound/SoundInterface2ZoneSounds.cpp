@@ -9,7 +9,7 @@
 #include "engine/platform/TimeManager.h"
 #include "engine/storm/storm.h"
 #include "engine/math/crandom.h"
-#include "game/data/db/DBClient.h"
+#include "game/data/dbc/DBClient.h"
 #include "game/world/time/GameTime.h"
 #include "game/sound/SoundInterface2.h"
 #include "game/ui/framework/GameUI.h"

@@ -27,7 +27,7 @@
 #include "engine/math/C44Matrix.h"
 #include "engine/math/geometry/CRect.h"
 #include "game/entities/appearance/TextureCache.h"
-#include "game/data/db/DBClient.h"
+#include "game/data/dbc/DBClient.h"
 #include "game/data/records/FootprintTexturesRec.h"
 #include "game/data/records/MapRec.h"
 #include "game/data/records/TerrainTypeRec.h"
@@ -714,7 +714,7 @@ static void DrawFootprints() {
         C3Vector place;
 
         if (DecalPlace(4.0f + print * 1.2f, row * 4.0f - 6.0f, place)) {
-            CMap::NewFootprint(texture->m_ID, size, &place, s_decalsYaw, i % 2, type->GetID(), 1);
+            CMap::NewFootprint(texture->m_ID, size, &place, s_decalsYaw, i % 2, type->m_generatedID, 1);
         }
     }
 

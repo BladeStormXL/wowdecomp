@@ -8,7 +8,7 @@
 #include "engine/ui/script/FrameScript.h"
 #include "game/data/cache/DBCacheInstances.h"
 #include "game/data/cache/QuestCache.h"
-#include "game/data/db/DBClient.h"
+#include "game/data/dbc/DBClient.h"
 #include "game/data/records/SoundEntriesRec.h"
 #include "game/data/records/SpellRec.h"
 #include "game/data/records/SpellShapeshiftFormRec.h"

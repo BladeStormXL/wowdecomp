@@ -22,7 +22,7 @@
 #include "engine/math/C33Matrix.h"
 #include "engine/math/CImVector.h"
 #include <cstring>
-#include "game/data/db/DBClient.h"
+#include "game/data/dbc/DBClient.h"
 #include "game/world/doodads/CDetailDoodadData.h"
 #include "game/world/lighting/DayNight.h"
 #include "game/world/lighting/DayNight__DNInfo.h"

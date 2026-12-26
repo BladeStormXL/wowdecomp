@@ -4,7 +4,7 @@
 #include "engine/models/M2Model.h"
 #include "engine/storm/storm.h"
 #include "engine/math/C44Matrix.h"
-#include "game/data/db/DBClient.h"
+#include "game/data/dbc/DBClient.h"
 #include "game/entities/objects/Object_C.h"
 #include "game/entities/units/Types.h"
 

@@ -2,7 +2,7 @@
 #include <cstdio>
 #include <filesystem>
 #include <string>
-#include "game/data/tables/ClientTables.h"
+#include "game/data/db2/ClientTables.h"
 #include "tools/format-check/TableReport.h"
 
 // See Tables.h.

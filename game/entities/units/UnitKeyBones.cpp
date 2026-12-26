@@ -7,7 +7,7 @@
 #include "engine/math/C3Vector.h"
 #include "engine/models/M2Model.h"
 #include "engine/storm/storm.h"
-#include "game/data/db/DBClient.h"
+#include "game/data/dbc/DBClient.h"
 #include "game/data/records/AnimationDataRec.h"
 #include "game/data/records/CreatureModelDataRec.h"
 #include "game/data/records/VehicleSeatRec.h"

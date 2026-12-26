@@ -1,10 +1,7 @@
 #pragma once
 
-#include <cstddef>
 #include <cstdint>
-#include "engine/storm/storm.h"
-
-class SFileImpl;
+#include "engine/formats/tables/StockRows.h"
 
 class AnimationDataRec {
     public:
@@ -54,28 +51,17 @@ class AnimationDataRec {
     int32_t m_behaviorID; // Base ANIMATION_ID shared by behavior tiers.
     int32_t m_behaviorTier;
 
-    AnimationDataRec();
-    ~AnimationDataRec();
-    static const char* GetFilename();
-    bool Read(SFileImpl* file, const char* stringBuffer);
+    static constexpr const char* STOCK_FILE = "DBFilesClient\\AnimationData.dbc";
 
-    static int32_t GetNumColumns() {
-        return 8;
-    }
-
-    static int32_t GetRowSize() {
-        return 32;
-    }
-
-    static bool NeedIDAssigned() {
-        return false;
-    }
-
-    int32_t GetID() const {
-        return this->m_id;
-    }
-
-    void SetID(int32_t id) {
-        STORM_ASSERT(0);
+    static consteval auto StockColumns() {
+        return Formats::StockList(
+            Formats::Id(&AnimationDataRec::m_id),
+            &AnimationDataRec::m_name,
+            &AnimationDataRec::m_weaponflags,
+            &AnimationDataRec::m_bodyflags,
+            &AnimationDataRec::m_flags,
+            &AnimationDataRec::m_fallback,
+            &AnimationDataRec::m_behaviorID,
+            &AnimationDataRec::m_behaviorTier);
     }
 };

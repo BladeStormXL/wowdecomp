@@ -1,15 +1,12 @@
 #pragma once
 
-#include <cstddef>
 #include <cstdint>
-#include "engine/storm/storm.h"
+#include "engine/formats/tables/StockRows.h"
 
-class SFileImpl;
-
-// Inferred name: set bonus spells of an ItemSet.dbc record.
+// Set bonus spells of an ItemSet.dbc record.
 constexpr int32_t NUM_ITEM_SET_SPELLS = 8;
 
-// Inferred name: items of an ItemSet.dbc record.
+// Items of an ItemSet.dbc record.
 constexpr int32_t NUM_ITEM_SET_ITEMS = 17;
 
 class ItemSetRec {
@@ -22,28 +19,16 @@ class ItemSetRec {
     int32_t m_requiredSkill;
     int32_t m_requiredSkillRank;
 
-    ItemSetRec();
-    ~ItemSetRec();
-    static const char* GetFilename();
-    bool Read(SFileImpl* file, const char* stringBuffer);
+    static constexpr const char* STOCK_FILE = "DBFilesClient\\ItemSet.dbc";
 
-    static int32_t GetNumColumns() {
-        return 53;
-    }
-
-    static int32_t GetRowSize() {
-        return 212;
-    }
-
-    static bool NeedIDAssigned() {
-        return false;
-    }
-
-    int32_t GetID() const {
-        return this->m_id;
-    }
-
-    void SetID(int32_t id) {
-        STORM_ASSERT(0);
+    static consteval auto StockColumns() {
+        return Formats::StockList(
+            Formats::Id(&ItemSetRec::m_id),
+            Formats::Localised(&ItemSetRec::m_name),
+            &ItemSetRec::m_itemID,
+            &ItemSetRec::m_setSpellID,
+            &ItemSetRec::m_setThreshold,
+            &ItemSetRec::m_requiredSkill,
+            &ItemSetRec::m_requiredSkillRank);
     }
 };

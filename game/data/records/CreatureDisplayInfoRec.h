@@ -1,12 +1,9 @@
 #pragma once
 
-#include <cstddef>
 #include <cstdint>
-#include "engine/storm/storm.h"
+#include "engine/formats/tables/StockRows.h"
 
-class SFileImpl;
-
-// Inferred name: texture variations of a CreatureDisplayInfo.dbc record.
+// Texture variations of a CreatureDisplayInfo.dbc record.
 constexpr int32_t NUM_CREATURE_TEXTURE_VARIATIONS = 3;
 
 class CreatureDisplayInfoRec {
@@ -26,28 +23,23 @@ class CreatureDisplayInfoRec {
     int32_t m_creatureGeosetData;
     int32_t m_objectEffectPackageID;
 
-    CreatureDisplayInfoRec();
-    ~CreatureDisplayInfoRec();
-    static const char* GetFilename();
-    bool Read(SFileImpl* file, const char* stringBuffer);
+    static constexpr const char* STOCK_FILE = "DBFilesClient\\CreatureDisplayInfo.dbc";
 
-    static int32_t GetNumColumns() {
-        return 16;
-    }
-
-    static int32_t GetRowSize() {
-        return 64;
-    }
-
-    static bool NeedIDAssigned() {
-        return false;
-    }
-
-    int32_t GetID() const {
-        return this->m_ID;
-    }
-
-    void SetID(int32_t id) {
-        STORM_ASSERT(0);
+    static consteval auto StockColumns() {
+        return Formats::StockList(
+            Formats::Id(&CreatureDisplayInfoRec::m_ID),
+            &CreatureDisplayInfoRec::m_modelID,
+            &CreatureDisplayInfoRec::m_soundID,
+            &CreatureDisplayInfoRec::m_extendedDisplayInfoID,
+            &CreatureDisplayInfoRec::m_creatureModelScale,
+            &CreatureDisplayInfoRec::m_creatureModelAlpha,
+            &CreatureDisplayInfoRec::m_textureVariation,
+            &CreatureDisplayInfoRec::m_portraitTextureName,
+            &CreatureDisplayInfoRec::m_sizeClass,
+            &CreatureDisplayInfoRec::m_bloodID,
+            &CreatureDisplayInfoRec::m_npcsoundID,
+            &CreatureDisplayInfoRec::m_particleColorID,
+            &CreatureDisplayInfoRec::m_creatureGeosetData,
+            &CreatureDisplayInfoRec::m_objectEffectPackageID);
     }
 };

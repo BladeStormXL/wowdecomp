@@ -1,10 +1,7 @@
 #pragma once
 
-#include <cstddef>
 #include <cstdint>
-#include "engine/storm/storm.h"
-
-class SFileImpl;
+#include "engine/formats/tables/StockRows.h"
 
 class WorldStateZoneSoundsRec {
     public:
@@ -18,28 +15,18 @@ class WorldStateZoneSoundsRec {
     int32_t m_soundProviderPreferencesID;
     int32_t m_generatedID;
 
-    WorldStateZoneSoundsRec();
-    ~WorldStateZoneSoundsRec();
-    static const char* GetFilename();
-    bool Read(SFileImpl* file, const char* stringBuffer);
+    static constexpr const char* STOCK_FILE = "DBFilesClient\\WorldStateZoneSounds.dbc";
 
-    static int32_t GetNumColumns() {
-        return 8;
-    }
-
-    static int32_t GetRowSize() {
-        return 32;
-    }
-
-    static bool NeedIDAssigned() {
-        return true;
-    }
-
-    int32_t GetID() const {
-        return this->m_generatedID;
-    }
-
-    void SetID(int32_t id) {
-        this->m_generatedID = id;
+    static consteval auto StockColumns() {
+        return Formats::StockList(
+            Formats::RowNumber(&WorldStateZoneSoundsRec::m_generatedID),
+            &WorldStateZoneSoundsRec::m_worldStateID,
+            &WorldStateZoneSoundsRec::m_worldStateValue,
+            &WorldStateZoneSoundsRec::m_areaID,
+            &WorldStateZoneSoundsRec::m_wmoareaID,
+            &WorldStateZoneSoundsRec::m_zoneIntroMusicID,
+            &WorldStateZoneSoundsRec::m_zoneMusicID,
+            &WorldStateZoneSoundsRec::m_soundAmbienceID,
+            &WorldStateZoneSoundsRec::m_soundProviderPreferencesID);
     }
 };

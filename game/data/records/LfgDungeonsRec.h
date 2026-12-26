@@ -1,10 +1,7 @@
 #pragma once
 
-#include <cstddef>
 #include <cstdint>
-#include "engine/storm/storm.h"
-
-class SFileImpl;
+#include "engine/formats/tables/StockRows.h"
 
 // 3.3.5 LFGDungeons.dbc flags. Only these bits are tested by the client.
 enum LFG_DUNGEON_FLAGS : int32_t {
@@ -36,28 +33,26 @@ class LfgDungeonsRec {
     int32_t m_groupID;
     const char* m_description;
 
-    LfgDungeonsRec();
-    ~LfgDungeonsRec();
-    static const char* GetFilename();
-    bool Read(SFileImpl* file, const char* stringBuffer);
+    static constexpr const char* STOCK_FILE = "DBFilesClient\\LfgDungeons.dbc";
 
-    static int32_t GetNumColumns() {
-        return 49;
-    }
-
-    static int32_t GetRowSize() {
-        return 196;
-    }
-
-    static bool NeedIDAssigned() {
-        return false;
-    }
-
-    int32_t GetID() const {
-        return this->m_id;
-    }
-
-    void SetID(int32_t id) {
-        STORM_ASSERT(0);
+    static consteval auto StockColumns() {
+        return Formats::StockList(
+            Formats::Id(&LfgDungeonsRec::m_id),
+            Formats::Localised(&LfgDungeonsRec::m_name),
+            &LfgDungeonsRec::m_minLevel,
+            &LfgDungeonsRec::m_maxLevel,
+            &LfgDungeonsRec::m_targetLevel,
+            &LfgDungeonsRec::m_targetLevelMin,
+            &LfgDungeonsRec::m_targetLevelMax,
+            &LfgDungeonsRec::m_mapID,
+            &LfgDungeonsRec::m_difficulty,
+            &LfgDungeonsRec::m_flags,
+            &LfgDungeonsRec::m_typeID,
+            &LfgDungeonsRec::m_faction,
+            &LfgDungeonsRec::m_textureFilename,
+            &LfgDungeonsRec::m_expansionLevel,
+            &LfgDungeonsRec::m_orderIndex,
+            &LfgDungeonsRec::m_groupID,
+            Formats::Localised(&LfgDungeonsRec::m_description));
     }
 };

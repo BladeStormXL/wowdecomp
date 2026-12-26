@@ -1,12 +1,9 @@
 #pragma once
 
-#include <cstddef>
 #include <cstdint>
-#include "engine/storm/storm.h"
+#include "engine/formats/tables/StockRows.h"
 
-class SFileImpl;
-
-// Inferred name: enchantments of an ItemRandomSuffix.dbc record.
+// Enchantments of an ItemRandomSuffix.dbc record.
 constexpr int32_t NUM_ITEM_RANDOM_SUFFIX_ENCHANTMENTS = 5;
 
 class ItemRandomSuffixRec {
@@ -17,28 +14,14 @@ class ItemRandomSuffixRec {
     int32_t m_enchantment [NUM_ITEM_RANDOM_SUFFIX_ENCHANTMENTS];
     int32_t m_allocationPct [NUM_ITEM_RANDOM_SUFFIX_ENCHANTMENTS];
 
-    ItemRandomSuffixRec();
-    ~ItemRandomSuffixRec();
-    static const char* GetFilename();
-    bool Read(SFileImpl* file, const char* stringBuffer);
+    static constexpr const char* STOCK_FILE = "DBFilesClient\\ItemRandomSuffix.dbc";
 
-    static int32_t GetNumColumns() {
-        return 29;
-    }
-
-    static int32_t GetRowSize() {
-        return 116;
-    }
-
-    static bool NeedIDAssigned() {
-        return false;
-    }
-
-    int32_t GetID() const {
-        return this->m_id;
-    }
-
-    void SetID(int32_t id) {
-        STORM_ASSERT(0);
+    static consteval auto StockColumns() {
+        return Formats::StockList(
+            Formats::Id(&ItemRandomSuffixRec::m_id),
+            Formats::Localised(&ItemRandomSuffixRec::m_name),
+            &ItemRandomSuffixRec::m_internalName,
+            &ItemRandomSuffixRec::m_enchantment,
+            &ItemRandomSuffixRec::m_allocationPct);
     }
 };

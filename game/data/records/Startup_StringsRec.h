@@ -1,10 +1,7 @@
 #pragma once
 
-#include <cstddef>
 #include <cstdint>
-#include "engine/storm/storm.h"
-
-class SFileImpl;
+#include "engine/formats/tables/StockRows.h"
 
 // Startup_Strings.dbc record IDs, named after each record's m_name.
 enum STARTUP_STRING_ID : int32_t {
@@ -25,28 +22,12 @@ class Startup_StringsRec {
     const char* m_name;
     const char* m_message;
 
-    Startup_StringsRec();
-    ~Startup_StringsRec();
-    static const char* GetFilename();
-    bool Read(SFileImpl* file, const char* stringBuffer);
+    static constexpr const char* STOCK_FILE = "DBFilesClient\\Startup_Strings.dbc";
 
-    static int32_t GetNumColumns() {
-        return 19;
-    }
-
-    static int32_t GetRowSize() {
-        return 76;
-    }
-
-    static bool NeedIDAssigned() {
-        return false;
-    }
-
-    int32_t GetID() const {
-        return this->m_id;
-    }
-
-    void SetID(int32_t id) {
-        STORM_ASSERT(0);
+    static consteval auto StockColumns() {
+        return Formats::StockList(
+            Formats::Id(&Startup_StringsRec::m_id),
+            &Startup_StringsRec::m_name,
+            Formats::Localised(&Startup_StringsRec::m_message));
     }
 };

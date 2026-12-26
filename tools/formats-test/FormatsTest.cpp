@@ -5,8 +5,10 @@
 #include "engine/formats/layouts/TerrainChunks.h"
 #include "engine/formats/names/FileNames.h"
 #include "engine/formats/survey/Survey.h"
+#include "engine/formats/tables/StockRows.h"
 #include "engine/formats/tables/Table.h"
 
+#include <bit>
 #include <chrono>
 #include <cstddef>
 #include <cstdio>
@@ -760,6 +762,132 @@ void TestRowTables() {
     CHECK(refused.size() == 1 && table.Rows().size() == 3 && table.Find(7) && std::string_view(table.Find(7)->name) == "seven");
 }
 
+/// A record of the 3.3.5 client with each kind of column: 4 + 1 + 1 + 2 * 4 + 17 * 4 + 2 * 4 + 2 * 4 bytes.
+struct StockThing {
+    struct Range {
+        float least, most;
+    };
+    enum Kind : int32_t { FIRST = 1 };
+
+    int32_t id;
+    int8_t small[2];
+    Kind kinds[2];
+    const char* name;
+    const char* icons[2];
+    Range range;
+
+    static constexpr const char* STOCK_FILE = "Folder\\StockThing.dbc";
+
+    static consteval auto StockColumns() {
+        return StockList(
+            Id(&StockThing::id),
+            &StockThing::small,
+            &StockThing::kinds,
+            Localised(&StockThing::name),
+            &StockThing::icons,
+            &StockThing::range);
+    }
+};
+
+/// A record the file does not number.
+struct StockUnnumbered {
+    float value;
+    int32_t number;
+
+    static constexpr const char* STOCK_FILE = "Unnumbered.dbc";
+
+    static consteval auto StockColumns() {
+        return StockList(RowNumber(&StockUnnumbered::number), &StockUnnumbered::value);
+    }
+};
+
+static_assert(decltype(StockThing::StockColumns())::SHAPE.columns == 1 + 2 + 2 + 17 + 2 + 2 && decltype(StockThing::StockColumns())::SHAPE.rowSize == 98);
+static_assert(decltype(StockUnnumbered::StockColumns())::SHAPE.columns == 1 && decltype(StockUnnumbered::StockColumns())::SHAPE.rowSize == 4);
+
+/// A file of 3.3.5 records, made by hand: the header, the records, the texts.
+std::vector<std::byte> StockFile(uint32_t rows, uint32_t columns, uint32_t rowSize, const std::vector<std::byte>& records, std::string_view texts) {
+    Built::Writer w;
+    for (const uint32_t number : { 0x43424457u, rows, columns, rowSize, static_cast<uint32_t>(texts.size()) }) {
+        w.U32(number);
+    }
+    w.Append(records);
+    w.Text(texts);
+    return w.bytes;
+}
+
+constexpr std::string_view STOCK_TEXTS("\0one\0icon\0French\0", 17);
+
+/// Two things: the text of the third language is `name`, the one of the others is outside of the file.
+std::vector<std::byte> StockThings(uint32_t name = 10) {
+    Built::Writer w;
+    for (const uint32_t id : { 7u, 0xFFFFFFFDu }) {
+        w.U32(id);
+        w.U8(0xFF);
+        w.U8(5);
+        w.U32(1);
+        w.U32(40);
+        for (uint32_t language = 0; language < 17; ++language) {
+            w.U32(language == 2 ? name : 9999u);
+        }
+        w.U32(1);
+        w.U32(0);
+        w.U32(std::bit_cast<uint32_t>(0.5f));
+        w.U32(std::bit_cast<uint32_t>(2.0f));
+    }
+    return StockFile(2, 26, 98, w.bytes, STOCK_TEXTS);
+}
+
+template <class Row>
+std::string StockFault(const std::vector<std::byte>& file, uint32_t language = 2) {
+    StockRows<Row> read;
+    ReadReport fault;
+    const bool taken = ReadStockRows(file, language, read, fault);
+    CHECK(taken == fault.reason.empty() && (taken || (read.rows.empty() && read.texts.empty())));
+    return fault.reason;
+}
+
+void TestStockRows() {
+    StockRows<StockThing> read;
+    ReadReport fault;
+    CHECK(ReadStockRows(StockThings(), 2, read, fault) && read.rows.size() == 2);
+    const StockRows<StockThing> moved = std::move(read);
+    const StockThing& row = moved.rows.at(1);
+    CHECK(StockIdOf(moved.rows[0]) == 7 && StockIdOf(row) == -3 && row.small[0] == -1 && row.small[1] == 5 && row.kinds[0] == StockThing::FIRST && static_cast<int32_t>(row.kinds[1]) == 40);
+    CHECK(std::string_view(row.name) == "French" && std::string_view(row.icons[0]) == "one" && std::string_view(row.icons[1]).empty() && row.range.least == 0.5f && row.range.most == 2.0f);
+
+    Built::Writer values;
+    values.U32(std::bit_cast<uint32_t>(1.5f));
+    values.U32(std::bit_cast<uint32_t>(2.5f));
+    StockRows<StockUnnumbered> unnumbered;
+    CHECK(ReadStockRows(StockFile(2, 1, 4, values.bytes, ""), 0, unnumbered, fault) && unnumbered.rows.size() == 2 && unnumbered.rows[1].value == 2.5f && StockIdOf(unnumbered.rows[1]) == 1);
+
+    // Damaged and foreign files: each is refused with the words of the client, and none is read past its end.
+    const std::string table = StockThing::STOCK_FILE;
+    const std::vector<std::byte> whole = StockThings();
+    for (size_t size = 0; size < whole.size(); ++size) {
+        const char* const lacks[] = { "signature from ", "record count from ", "column count from ", "row size from ", "string size from " };
+        const std::string expected = size < 20 ? std::string("Unable to read ") + lacks[size / 4] + table : table + ": Cannot read string table";
+        CHECK(StockFault<StockThing>(std::vector<std::byte>(whole.begin(), whole.begin() + static_cast<ptrdiff_t>(size))) == expected);
+    }
+    std::vector<std::byte> other = whole;
+    other[0] = std::byte{ 0x58 };
+    CHECK(StockFault<StockThing>(other) == "Invalid signature 0x43424458 from " + table);
+    CHECK(StockFault<StockUnnumbered>(whole) == "Unnumbered.dbc has wrong number of columns (found 26, expected 1)");
+    CHECK(StockFault<StockUnnumbered>(StockFile(1, 1, 8, values.bytes, "")) == "Unnumbered.dbc has wrong row size (found 8, expected 4)");
+    CHECK(StockFault<StockUnnumbered>(StockFile(0xFFFFFFFF, 1, 4, values.bytes, "")) == "Unnumbered.dbc: Cannot read string table");
+    // More records than the file has room for, taken from its texts: the texts no longer fit.
+    other = whole;
+    other[4] = std::byte{ 3 };
+    CHECK(StockFault<StockThing>(other) == table + ": Cannot read string table");
+    // A text outside of the texts, in the language read alone. The last text may lack its zero.
+    CHECK(StockFault<StockThing>(StockThings(16)).empty() && StockFault<StockThing>(StockThings(17)).empty());
+    CHECK(ReadStockRows(StockThings(17), 2, read, fault) && read.strayTexts == 0);
+    CHECK(ReadStockRows(StockThings(18), 2, read, fault) && read.strayTexts == 2 && std::string_view(read.rows[1].name).empty() && std::string_view(read.rows[1].icons[0]) == "one" && read.rows[1].range.most == 2.0f);
+    CHECK(ReadStockRows(whole, 3, read, fault) && read.strayTexts == 2 && !StockFault<StockThing>(whole, 16).empty());
+    // Without records, the rest of the header says nothing.
+    CHECK(StockFault<StockThing>(StockFile(0, 9, 9, {}, "")).empty());
+}
+
 struct PathRow {
     static constexpr TableLayout LAYOUT = { "Path", 0x1234ABCD };
     uint32_t id;
@@ -980,7 +1108,7 @@ int main() {
         const char* name;
         void (*run)();
     } tests[] = {
-        { "decoding", TestDecoding },   { "copies", TestCopies }, { "hostile tables", TestHostileTables }, { "cost of counts", TestCostOfCounts }, { "widths", TestWidths },      { "row tables", TestRowTables },
+        { "decoding", TestDecoding },   { "copies", TestCopies }, { "hostile tables", TestHostileTables }, { "cost of counts", TestCostOfCounts }, { "widths", TestWidths },      { "row tables", TestRowTables }, { "stock rows", TestStockRows },
         { "shared texts", TestSharedTexts }, { "names", TestNames },   { "chunks", TestChunks },                { "first reading", TestFirstReading },
     };
     for (const auto& test : tests) {

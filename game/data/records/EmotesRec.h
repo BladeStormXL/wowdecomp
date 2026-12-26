@@ -1,8 +1,7 @@
 #pragma once
 
-#include <cstddef>
 #include <cstdint>
-#include "engine/storm/storm.h"
+#include "engine/formats/tables/StockRows.h"
 
 // Observed Emotes.dbc flag uses; independent of the special-procedure selector/mask.
 enum EMOTE_FLAGS : int32_t {
@@ -34,8 +33,6 @@ enum EMOTESPECPROC_MASK : uint32_t {
     allEmoteFlags = (1u << EMOTESPECPROC_NUMSPECPROCS) - 1u,
 };
 
-class SFileImpl;
-
 class EmotesRec {
     public:
     int32_t m_ID;
@@ -46,28 +43,16 @@ class EmotesRec {
     int32_t m_EmoteSpecProcParam;
     int32_t m_eventSoundID;
 
-    EmotesRec();
-    ~EmotesRec();
-    static const char* GetFilename();
-    bool Read(SFileImpl* file, const char* stringBuffer);
+    static constexpr const char* STOCK_FILE = "DBFilesClient\\Emotes.dbc";
 
-    static int32_t GetNumColumns() {
-        return 7;
-    }
-
-    static int32_t GetRowSize() {
-        return 28;
-    }
-
-    static bool NeedIDAssigned() {
-        return false;
-    }
-
-    int32_t GetID() const {
-        return this->m_ID;
-    }
-
-    void SetID(int32_t id) {
-        STORM_ASSERT(0);
+    static consteval auto StockColumns() {
+        return Formats::StockList(
+            Formats::Id(&EmotesRec::m_ID),
+            &EmotesRec::m_emoteSlashCommand,
+            &EmotesRec::m_animID,
+            &EmotesRec::m_EmoteFlags,
+            &EmotesRec::m_EmoteSpecProc,
+            &EmotesRec::m_EmoteSpecProcParam,
+            &EmotesRec::m_eventSoundID);
     }
 };

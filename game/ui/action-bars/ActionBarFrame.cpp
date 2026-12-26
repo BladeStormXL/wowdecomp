@@ -8,7 +8,7 @@
 #include "third-party/lua-5.1/src/lauxlib.h"
 #include "third-party/lua-5.1/src/lua.h"
 #include "game/data/cache/DBCacheInstances.h"
-#include "game/data/db/DBClient.h"
+#include "game/data/dbc/DBClient.h"
 #include "game/data/records/ItemRec.h"
 #include "game/data/records/MapRec.h"
 #include "game/data/records/OverrideSpellDataRec.h"

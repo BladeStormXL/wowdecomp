@@ -1,12 +1,9 @@
 #pragma once
 
-#include <cstddef>
 #include <cstdint>
-#include "engine/storm/storm.h"
+#include "engine/formats/tables/StockRows.h"
 
-class SFileImpl;
-
-// Required-item columns per ItemExtendedCost.dbc record (inferred name).
+// Required-item columns per ItemExtendedCost.dbc record.
 static const uint32_t MAX_ITEM_EXTENDED_COST_ITEMS = 5;
 
 class ItemExtendedCostRec {
@@ -20,28 +17,17 @@ class ItemExtendedCostRec {
     int32_t m_requiredArenaRating;
     int32_t m_itemPurchaseGroup;
 
-    ItemExtendedCostRec();
-    ~ItemExtendedCostRec();
-    static const char* GetFilename();
-    bool Read(SFileImpl* file, const char* stringBuffer);
+    static constexpr const char* STOCK_FILE = "DBFilesClient\\ItemExtendedCost.dbc";
 
-    static int32_t GetNumColumns() {
-        return 16;
-    }
-
-    static int32_t GetRowSize() {
-        return 64;
-    }
-
-    static bool NeedIDAssigned() {
-        return false;
-    }
-
-    int32_t GetID() const {
-        return this->m_id;
-    }
-
-    void SetID(int32_t id) {
-        STORM_ASSERT(0);
+    static consteval auto StockColumns() {
+        return Formats::StockList(
+            Formats::Id(&ItemExtendedCostRec::m_id),
+            &ItemExtendedCostRec::m_honorPoints,
+            &ItemExtendedCostRec::m_arenaPoints,
+            &ItemExtendedCostRec::m_arenaBracket,
+            &ItemExtendedCostRec::m_itemID,
+            &ItemExtendedCostRec::m_itemCount,
+            &ItemExtendedCostRec::m_requiredArenaRating,
+            &ItemExtendedCostRec::m_itemPurchaseGroup);
     }
 };

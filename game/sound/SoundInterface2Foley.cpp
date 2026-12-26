@@ -2,7 +2,7 @@
 #include <cstdint>
 #include "engine/console/ConsoleVar.h"
 #include "engine/sound/SoundEngine.h"
-#include "game/data/db/DBClient.h"
+#include "game/data/dbc/DBClient.h"
 #include "game/data/records/ItemGroupSoundsRec.h"
 #include "game/entities/items/Items.h"
 #include "game/sound/SoundInterface2.h"

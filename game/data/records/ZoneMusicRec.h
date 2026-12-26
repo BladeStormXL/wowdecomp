@@ -1,11 +1,8 @@
 #pragma once
 
-#include <cstddef>
 #include <cstdint>
-#include "engine/storm/storm.h"
+#include "engine/formats/tables/StockRows.h"
 #include "game/sound/Types.h"
-
-class SFileImpl;
 
 class ZoneMusicRec {
     public:
@@ -15,28 +12,14 @@ class ZoneMusicRec {
     int32_t m_SilenceIntervalMax [NUM_AMBIENCES];
     int32_t m_Sounds [NUM_AMBIENCES];
 
-    ZoneMusicRec();
-    ~ZoneMusicRec();
-    static const char* GetFilename();
-    bool Read(SFileImpl* file, const char* stringBuffer);
+    static constexpr const char* STOCK_FILE = "DBFilesClient\\ZoneMusic.dbc";
 
-    static int32_t GetNumColumns() {
-        return 8;
-    }
-
-    static int32_t GetRowSize() {
-        return 32;
-    }
-
-    static bool NeedIDAssigned() {
-        return false;
-    }
-
-    int32_t GetID() const {
-        return this->m_ID;
-    }
-
-    void SetID(int32_t id) {
-        STORM_ASSERT(0);
+    static consteval auto StockColumns() {
+        return Formats::StockList(
+            Formats::Id(&ZoneMusicRec::m_ID),
+            &ZoneMusicRec::m_setName,
+            &ZoneMusicRec::m_SilenceIntervalMin,
+            &ZoneMusicRec::m_SilenceIntervalMax,
+            &ZoneMusicRec::m_Sounds);
     }
 };

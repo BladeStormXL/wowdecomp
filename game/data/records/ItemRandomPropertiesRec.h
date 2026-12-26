@@ -1,12 +1,9 @@
 #pragma once
 
-#include <cstddef>
 #include <cstdint>
-#include "engine/storm/storm.h"
+#include "engine/formats/tables/StockRows.h"
 
-class SFileImpl;
-
-// Inferred name: enchantments of an ItemRandomProperties.dbc record.
+// Enchantments of an ItemRandomProperties.dbc record.
 constexpr int32_t NUM_ITEM_RANDOM_PROPERTY_ENCHANTMENTS = 5;
 
 class ItemRandomPropertiesRec {
@@ -16,28 +13,13 @@ class ItemRandomPropertiesRec {
     int32_t m_enchantment [NUM_ITEM_RANDOM_PROPERTY_ENCHANTMENTS];
     const char* m_nameLang;
 
-    ItemRandomPropertiesRec();
-    ~ItemRandomPropertiesRec();
-    static const char* GetFilename();
-    bool Read(SFileImpl* file, const char* stringBuffer);
+    static constexpr const char* STOCK_FILE = "DBFilesClient\\ItemRandomProperties.dbc";
 
-    static int32_t GetNumColumns() {
-        return 24;
-    }
-
-    static int32_t GetRowSize() {
-        return 96;
-    }
-
-    static bool NeedIDAssigned() {
-        return false;
-    }
-
-    int32_t GetID() const {
-        return this->m_id;
-    }
-
-    void SetID(int32_t id) {
-        STORM_ASSERT(0);
+    static consteval auto StockColumns() {
+        return Formats::StockList(
+            Formats::Id(&ItemRandomPropertiesRec::m_id),
+            &ItemRandomPropertiesRec::m_name,
+            &ItemRandomPropertiesRec::m_enchantment,
+            Formats::Localised(&ItemRandomPropertiesRec::m_nameLang));
     }
 };

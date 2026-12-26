@@ -11,7 +11,7 @@
 #include "engine/math/C44Matrix.h"
 #include "engine/math/geometry/CAaBox.h"
 #include "engine/storm/storm.h"
-#include "game/data/tables/ClientTables.h"
+#include "game/data/db2/ClientTables.h"
 #include "game/world/buildings/BuildingData.h"
 #include "game/world/doodads/MapDoodadDef.h"
 #include "game/world/map/CMap.h"

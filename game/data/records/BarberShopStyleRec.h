@@ -1,13 +1,10 @@
 #pragma once
 
-#include <cstddef>
 #include <cstdint>
-#include "engine/storm/storm.h"
-
-class SFileImpl;
+#include "engine/formats/tables/StockRows.h"
 
 // BarberShopStyle.dbc m_type, also the CGBarberShop selector index (GetBarberShopInfo
-// type - 1). Hair color has no style records (inferred names).
+// type - 1). Hair color has no style records.
 enum BARBER_SHOP_STYLE_TYPE : int32_t {
     BARBER_SHOP_HAIR_STYLE  = 0,
     BARBER_SHOP_HAIR_COLOR  = 1,
@@ -27,28 +24,17 @@ class BarberShopStyleRec {
     int32_t m_sex;
     int32_t m_data;
 
-    BarberShopStyleRec();
-    ~BarberShopStyleRec();
-    static const char* GetFilename();
-    bool Read(SFileImpl* file, const char* stringBuffer);
+    static constexpr const char* STOCK_FILE = "DBFilesClient\\BarberShopStyle.dbc";
 
-    static int32_t GetNumColumns() {
-        return 40;
-    }
-
-    static int32_t GetRowSize() {
-        return 160;
-    }
-
-    static bool NeedIDAssigned() {
-        return false;
-    }
-
-    int32_t GetID() const {
-        return this->m_id;
-    }
-
-    void SetID(int32_t id) {
-        STORM_ASSERT(0);
+    static consteval auto StockColumns() {
+        return Formats::StockList(
+            Formats::Id(&BarberShopStyleRec::m_id),
+            &BarberShopStyleRec::m_type,
+            Formats::Localised(&BarberShopStyleRec::m_displayName),
+            Formats::Localised(&BarberShopStyleRec::m_description),
+            &BarberShopStyleRec::m_costModifier,
+            &BarberShopStyleRec::m_race,
+            &BarberShopStyleRec::m_sex,
+            &BarberShopStyleRec::m_data);
     }
 };

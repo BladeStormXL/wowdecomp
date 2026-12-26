@@ -16,7 +16,7 @@
 #include "game/ui/framework/Types.h"
 #include "game/ui/action-bars/ActionBarFrame.h"
 #include "game/data/cache/DBCacheInstances.h"
-#include "game/data/db/DBClient.h"
+#include "game/data/dbc/DBClient.h"
 #include "game/data/cache/ItemStats.h"
 #include "game/entities/items/Items.h"
 #include "game/sound/SoundInterface2.h"

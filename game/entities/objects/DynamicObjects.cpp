@@ -3,7 +3,7 @@
 #include "engine/math/geometry/CAaSphere.h"
 #include "engine/models/M2Model.h"
 #include "engine/services/SysMessage.h"
-#include "game/data/db/DBClient.h"
+#include "game/data/dbc/DBClient.h"
 #include "game/data/records/SpellEffectCameraShakesRec.h"
 #include "game/data/records/SpellRec.h"
 #include "game/data/records/SpellVisualEffectNameRec.h"

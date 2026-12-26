@@ -1,10 +1,7 @@
 #pragma once
 
-#include <cstddef>
 #include <cstdint>
-#include "engine/storm/storm.h"
-
-class SFileImpl;
+#include "engine/formats/tables/StockRows.h"
 
 // Shared zero-based MapDifficulty/SpellDifficulty IDs; dungeon and raid aliases differ.
 // Wrath labels: TrinityCore 3.3.5, src/server/shared/DataStores/DBCEnums.h.
@@ -35,28 +32,16 @@ class MapDifficultyRec {
     int32_t m_maxPlayers;
     const char* m_difficultystring;
 
-    MapDifficultyRec();
-    ~MapDifficultyRec();
-    static const char* GetFilename();
-    bool Read(SFileImpl* file, const char* stringBuffer);
+    static constexpr const char* STOCK_FILE = "DBFilesClient\\MapDifficulty.dbc";
 
-    static int32_t GetNumColumns() {
-        return 23;
-    }
-
-    static int32_t GetRowSize() {
-        return 92;
-    }
-
-    static bool NeedIDAssigned() {
-        return false;
-    }
-
-    int32_t GetID() const {
-        return this->m_id;
-    }
-
-    void SetID(int32_t id) {
-        STORM_ASSERT(0);
+    static consteval auto StockColumns() {
+        return Formats::StockList(
+            Formats::Id(&MapDifficultyRec::m_id),
+            &MapDifficultyRec::m_mapID,
+            &MapDifficultyRec::m_difficulty,
+            Formats::Localised(&MapDifficultyRec::m_message),
+            &MapDifficultyRec::m_raidDuration,
+            &MapDifficultyRec::m_maxPlayers,
+            &MapDifficultyRec::m_difficultystring);
     }
 };

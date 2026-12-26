@@ -17,7 +17,7 @@
 #include "engine/math/cmath.h"
 #include "engine/math/crandom.h"
 #include "engine/math/CRange.h"
-#include "game/data/db/DBClient.h"
+#include "game/data/dbc/DBClient.h"
 #include "game/data/records/ResistancesRec.h"
 #include "game/data/records/SpellRec.h"
 #include "game/entities/objects/Object_C.h"

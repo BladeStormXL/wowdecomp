@@ -26,7 +26,7 @@
 #include "game/ui/framework/Types.h"
 #include "game/network/connection/WDataStore.h"
 #include "game/entities/units/Unit.h"
-#include "game/data/db/DBClient.h"
+#include "game/data/dbc/DBClient.h"
 #include <cstdint>
 #include "engine/ui/script/FrameScript_Object.h"
 #include <cstdlib>

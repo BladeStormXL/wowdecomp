@@ -1,12 +1,9 @@
 #pragma once
 
-#include <cstddef>
 #include <cstdint>
-#include "engine/storm/storm.h"
+#include "engine/formats/tables/StockRows.h"
 
-class SFileImpl;
-
-// Inferred name: cameras of a CinematicSequences.dbc record.
+// Cameras of a CinematicSequences.dbc record.
 constexpr int32_t NUM_CINEMATIC_SEQUENCE_CAMERAS = 8;
 
 class CinematicSequencesRec {
@@ -15,28 +12,12 @@ class CinematicSequencesRec {
     int32_t m_soundID;
     int32_t m_camera [NUM_CINEMATIC_SEQUENCE_CAMERAS];
 
-    CinematicSequencesRec();
-    ~CinematicSequencesRec();
-    static const char* GetFilename();
-    bool Read(SFileImpl* file, const char* stringBuffer);
+    static constexpr const char* STOCK_FILE = "DBFilesClient\\CinematicSequences.dbc";
 
-    static int32_t GetNumColumns() {
-        return 10;
-    }
-
-    static int32_t GetRowSize() {
-        return 40;
-    }
-
-    static bool NeedIDAssigned() {
-        return false;
-    }
-
-    int32_t GetID() const {
-        return this->m_ID;
-    }
-
-    void SetID(int32_t id) {
-        STORM_ASSERT(0);
+    static consteval auto StockColumns() {
+        return Formats::StockList(
+            Formats::Id(&CinematicSequencesRec::m_ID),
+            &CinematicSequencesRec::m_soundID,
+            &CinematicSequencesRec::m_camera);
     }
 };

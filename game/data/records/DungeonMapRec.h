@@ -1,11 +1,8 @@
 #pragma once
 
-#include <cstddef>
 #include <cstdint>
-#include "engine/storm/storm.h"
+#include "engine/formats/tables/StockRows.h"
 #include "engine/math/CRange.h"
-
-class SFileImpl;
 
 class DungeonMapRec {
     public:
@@ -16,28 +13,15 @@ class DungeonMapRec {
     CRange m_boundsY;
     int32_t m_parentWorldMapID;
 
-    DungeonMapRec();
-    ~DungeonMapRec();
-    static const char* GetFilename();
-    bool Read(SFileImpl* file, const char* stringBuffer);
+    static constexpr const char* STOCK_FILE = "DBFilesClient\\DungeonMap.dbc";
 
-    static int32_t GetNumColumns() {
-        return 8;
-    }
-
-    static int32_t GetRowSize() {
-        return 32;
-    }
-
-    static bool NeedIDAssigned() {
-        return false;
-    }
-
-    int32_t GetID() const {
-        return this->m_id;
-    }
-
-    void SetID(int32_t id) {
-        STORM_ASSERT(0);
+    static consteval auto StockColumns() {
+        return Formats::StockList(
+            Formats::Id(&DungeonMapRec::m_id),
+            &DungeonMapRec::m_mapID,
+            &DungeonMapRec::m_floorIndex,
+            &DungeonMapRec::m_boundsX,
+            &DungeonMapRec::m_boundsY,
+            &DungeonMapRec::m_parentWorldMapID);
     }
 };

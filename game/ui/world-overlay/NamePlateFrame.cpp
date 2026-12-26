@@ -12,7 +12,7 @@
 #include "engine/math/C2Vector.h"
 #include "engine/math/cmath.h"
 #include "engine/math/geometry/CRect.h"
-#include "game/data/db/DBClient.h"
+#include "game/data/dbc/DBClient.h"
 #include "game/data/records/SpellIconRec.h"
 #include "game/data/records/SpellRec.h"
 #include "game/entities/objects/WGUID.h"

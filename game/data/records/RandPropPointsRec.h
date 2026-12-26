@@ -1,12 +1,9 @@
 #pragma once
 
-#include <cstddef>
 #include <cstdint>
-#include "engine/storm/storm.h"
+#include "engine/formats/tables/StockRows.h"
 
-class SFileImpl;
-
-// Inferred name: points per quality of a RandPropPoints.dbc record.
+// Points per quality of a RandPropPoints.dbc record.
 constexpr int32_t NUM_RAND_PROP_POINTS = 5;
 
 class RandPropPointsRec {
@@ -16,28 +13,13 @@ class RandPropPointsRec {
     int32_t m_superior [NUM_RAND_PROP_POINTS];
     int32_t m_good [NUM_RAND_PROP_POINTS];
 
-    RandPropPointsRec();
-    ~RandPropPointsRec();
-    static const char* GetFilename();
-    bool Read(SFileImpl* file, const char* stringBuffer);
+    static constexpr const char* STOCK_FILE = "DBFilesClient\\RandPropPoints.dbc";
 
-    static int32_t GetNumColumns() {
-        return 16;
-    }
-
-    static int32_t GetRowSize() {
-        return 64;
-    }
-
-    static bool NeedIDAssigned() {
-        return false;
-    }
-
-    int32_t GetID() const {
-        return this->m_id;
-    }
-
-    void SetID(int32_t id) {
-        STORM_ASSERT(0);
+    static consteval auto StockColumns() {
+        return Formats::StockList(
+            Formats::Id(&RandPropPointsRec::m_id),
+            &RandPropPointsRec::m_epic,
+            &RandPropPointsRec::m_superior,
+            &RandPropPointsRec::m_good);
     }
 };

@@ -1,10 +1,7 @@
 #pragma once
 
-#include <cstddef>
 #include <cstdint>
-#include "engine/storm/storm.h"
-
-class SFileImpl;
+#include "engine/formats/tables/StockRows.h"
 
 class LockTypeRec {
     public:
@@ -14,28 +11,14 @@ class LockTypeRec {
     const char* m_verb_lang;
     const char* m_cursorName;
 
-    LockTypeRec();
-    ~LockTypeRec();
-    static const char* GetFilename();
-    bool Read(SFileImpl* file, const char* stringBuffer);
+    static constexpr const char* STOCK_FILE = "DBFilesClient\\LockType.dbc";
 
-    static int32_t GetNumColumns() {
-        return 53;
-    }
-
-    static int32_t GetRowSize() {
-        return 212;
-    }
-
-    static bool NeedIDAssigned() {
-        return false;
-    }
-
-    int32_t GetID() const {
-        return this->m_ID;
-    }
-
-    void SetID(int32_t id) {
-        STORM_ASSERT(0);
+    static consteval auto StockColumns() {
+        return Formats::StockList(
+            Formats::Id(&LockTypeRec::m_ID),
+            Formats::Localised(&LockTypeRec::m_name_lang),
+            Formats::Localised(&LockTypeRec::m_resourceName_lang),
+            Formats::Localised(&LockTypeRec::m_verb_lang),
+            &LockTypeRec::m_cursorName);
     }
 };

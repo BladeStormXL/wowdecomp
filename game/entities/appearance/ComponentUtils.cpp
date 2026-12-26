@@ -3,7 +3,7 @@
 #include "game/entities/appearance/ComponentUtils.h"
 #include "game/data/Types.h"
 #include "engine/storm/storm.h"
-#include "game/data/db/DBClient.h"
+#include "game/data/dbc/DBClient.h"
 #include "game/data/records/CharSectionsRec.h"
 #include "game/data/records/CharacterFacialHairStylesRec.h"
 

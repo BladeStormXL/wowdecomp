@@ -50,7 +50,7 @@
 #include "game/app/console/ConsoleClient.h"
 #include "game/app/console/ConsoleDevice.h"
 #include "game/data/cache/DBCacheInstances.h"
-#include "game/data/db/DBClient.h"
+#include "game/data/dbc/DBClient.h"
 #include "game/data/records/Cfg_ConfigsRec.h"
 #include "game/data/records/MapRec.h"
 #include "game/data/names/DeclinedWords.h"
@@ -209,7 +209,7 @@ static ARCHIVEINFO s_archives[NUM_ARCHIVES] = {
 };
 static const char* s_dataDirectories[3] = { "Data\\", "..\\Data\\", "Data\\" };
 
-WowClientDB<Startup_StringsRec> g_startup_StringsDB;
+RecordTable<Startup_StringsRec> g_startup_StringsDB;
 
 const char* s_iniLocaleNames[NUM_LOCALES] = { "enUS", "koKR", "frFR", "deDE", "zhCN", "zhTW", "esES", "esMX", "ruRU" };
 
@@ -1542,7 +1542,6 @@ bool InitializeGlobal() {
         runOnce.Execute(static_cast<int32_t (*)(const char*)>(CVar::Load));
     }
 
-    CVar::Register("dbCompress", "Database compression", CVAR_FLAGS::CVAR_NONE, "-1", nullptr, CATEGORY_DEFAULT, false, nullptr, false);
     CVar* locale = CVar::Register("locale", "Set the game locale", CVAR_FLAGS::CVAR_NONE, "****", LocaleCallback, CATEGORY_DEFAULT, false, nullptr, false);
 
     if (!SStrCmp(locale->m_stringValue.m_str, "****", STORM_MAX_STR)) {
@@ -1614,7 +1613,7 @@ bool InitializeGlobal() {
         ConsolePrintf("Timing test error: %d", timingTestError);
     }
 
-    g_startup_StringsDB.Load(__FILE__, __LINE__);
+    g_startup_StringsDB.Load();
 
     // Port: archives and settings are read; the graphics device is made just below.
     Ecs::ExtensionHostStage(EXT_HOST_STAGE_ENGINE);

@@ -1,12 +1,9 @@
 #pragma once
 
-#include <cstddef>
 #include <cstdint>
-#include "engine/storm/storm.h"
+#include "engine/formats/tables/StockRows.h"
 
-class SFileImpl;
-
-// Inferred name: ground blood textures of a UnitBlood.dbc record.
+// Ground blood textures of a UnitBlood.dbc record.
 constexpr int32_t NUM_UNIT_BLOOD_GROUND_BLOOD = 5;
 
 class UnitBloodRec {
@@ -16,28 +13,13 @@ class UnitBloodRec {
     int32_t m_CombatBloodSpurtBack [2];
     const char* m_GroundBlood [NUM_UNIT_BLOOD_GROUND_BLOOD];
 
-    UnitBloodRec();
-    ~UnitBloodRec();
-    static const char* GetFilename();
-    bool Read(SFileImpl* file, const char* stringBuffer);
+    static constexpr const char* STOCK_FILE = "DBFilesClient\\UnitBlood.dbc";
 
-    static int32_t GetNumColumns() {
-        return 10;
-    }
-
-    static int32_t GetRowSize() {
-        return 40;
-    }
-
-    static bool NeedIDAssigned() {
-        return false;
-    }
-
-    int32_t GetID() const {
-        return this->m_ID;
-    }
-
-    void SetID(int32_t id) {
-        STORM_ASSERT(0);
+    static consteval auto StockColumns() {
+        return Formats::StockList(
+            Formats::Id(&UnitBloodRec::m_ID),
+            &UnitBloodRec::m_CombatBloodSpurtFront,
+            &UnitBloodRec::m_CombatBloodSpurtBack,
+            &UnitBloodRec::m_GroundBlood);
     }
 };

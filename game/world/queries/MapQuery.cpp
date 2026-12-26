@@ -9,7 +9,7 @@
 #include "engine/math/C3Vector.h"
 #include "engine/math/geometry/CAaBox.h"
 #include "engine/math/cmath.h"
-#include "game/data/db/DBClient.h"
+#include "game/data/dbc/DBClient.h"
 #include "game/world/liquid/Liquid.h"
 #include "game/world/liquid/CChunkLiquid.h"
 #include "game/world/terrain/CMapArea.h"

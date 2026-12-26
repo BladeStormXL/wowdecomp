@@ -2,7 +2,7 @@
 #include <cstdlib>
 #include <cstring>
 #include "engine/storm/storm.h"
-#include "game/data/db/DBClient.h"
+#include "game/data/dbc/DBClient.h"
 #include "game/data/records/CurrencyCategoryRec.h"
 #include "engine/console/ConsoleVar.h"
 #include "engine/ui/script/FrameScript.h"
@@ -79,7 +79,7 @@ void CGCurrencyTypes::InitializeGame() {
     memset(CGCurrencyTypes::m_categories, 0, sizeof(CGCurrencyTypes::m_categories));
 
     for (int32_t i = 0; i < numCategories; i++) {
-        CurrencyCategoryRec* rec = i < 0 || i >= numCategories ? nullptr : &g_currencyCategoryDB.m_records[i];
+        const CurrencyCategoryRec* rec = g_currencyCategoryDB.GetRecordByIndex(i);
 
         CGCurrencyTypes::m_categories[i].m_id = rec->m_id;
         CGCurrencyTypes::m_categories[i].m_name = rec->m_name;
@@ -319,7 +319,7 @@ CurrencyTypesRec* CGCurrencyTypes::GetCurrencyRec(int32_t index) {
     }
 
     for (int32_t i = 0; i < g_currencyTypesDB.GetNumRecords(); i++) {
-        CurrencyTypesRec* rec = &g_currencyTypesDB.m_records[i];
+        CurrencyTypesRec* rec = g_currencyTypesDB.GetRecordByIndex(i);
 
         if (rec->m_itemID == CGCurrencyTypes::m_list[index].m_itemID) {
             return rec;

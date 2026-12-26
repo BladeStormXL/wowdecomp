@@ -1,4 +1,4 @@
-#include "game/data/tables/CreatureLooks.h"
+#include "game/data/db2/CreatureLooks.h"
 #include "game/entities/units/UnitMissileTrajectory_C.h"
 #include "game/entities/objects/Types.h"
 #include <new>
@@ -24,7 +24,7 @@
 #include "engine/graphics/textures/Texture.h"
 #include "game/world/World.h"
 #include "engine/models/M2Model.h"
-#include "game/data/db/DBClient.h"
+#include "game/data/dbc/DBClient.h"
 #include "game/data/records/SpellRec.h"
 #include "game/data/records/SpellVisualRec.h"
 #include "game/data/records/SpellVisualKitRec.h"

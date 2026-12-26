@@ -1,10 +1,7 @@
 #pragma once
 
-#include <cstddef>
 #include <cstdint>
-#include "engine/storm/storm.h"
-
-class SFileImpl;
+#include "engine/formats/tables/StockRows.h"
 
 // TaxiPathNode.dbc flags tested by the client.
 enum TAXI_PATH_NODE_FLAGS : int32_t {
@@ -27,28 +24,18 @@ class TaxiPathNodeRec {
     int32_t m_arrivalEventID;
     int32_t m_departureEventID;
 
-    TaxiPathNodeRec();
-    ~TaxiPathNodeRec();
-    static const char* GetFilename();
-    bool Read(SFileImpl* file, const char* stringBuffer);
+    static constexpr const char* STOCK_FILE = "DBFilesClient\\TaxiPathNode.dbc";
 
-    static int32_t GetNumColumns() {
-        return 11;
-    }
-
-    static int32_t GetRowSize() {
-        return 44;
-    }
-
-    static bool NeedIDAssigned() {
-        return false;
-    }
-
-    int32_t GetID() const {
-        return this->m_ID;
-    }
-
-    void SetID(int32_t id) {
-        STORM_ASSERT(0);
+    static consteval auto StockColumns() {
+        return Formats::StockList(
+            Formats::Id(&TaxiPathNodeRec::m_ID),
+            &TaxiPathNodeRec::m_PathID,
+            &TaxiPathNodeRec::m_NodeIndex,
+            &TaxiPathNodeRec::m_ContinentID,
+            &TaxiPathNodeRec::m_loc,
+            &TaxiPathNodeRec::m_flags,
+            &TaxiPathNodeRec::m_delay,
+            &TaxiPathNodeRec::m_arrivalEventID,
+            &TaxiPathNodeRec::m_departureEventID);
     }
 };

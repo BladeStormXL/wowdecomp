@@ -1,5 +1,5 @@
 #include "game/ui/inventory/ItemSocketInfo.h"
-#include "game/data/db/DBClient.h"
+#include "game/data/dbc/DBClient.h"
 #include "game/data/records/GemPropertiesRec.h"
 #include "game/data/cache/ItemStats.h"
 #include <cstring>

@@ -1,5 +1,5 @@
 #include "game/ui/pvp/BattlefieldInfo.h"
-#include "game/data/db/DBClient.h"
+#include "game/data/dbc/DBClient.h"
 #include "game/data/records/BattlemasterListRec.h"
 #include "game/data/records/PvpDifficultyRec.h"
 #include "game/ui/group/PartyFrame.h"
@@ -23,7 +23,7 @@
 #include "game/ui/framework/Types.h"
 #include "game/network/client-services/ClientServices.h"
 #include <cstdlib>
-#include "game/data/db/DBClient.h"
+#include "game/data/dbc/DBClient.h"
 #include "game/data/records/BattlemasterListRec.h"
 #include "game/ui/pvp/CGWorldStateInfo.h"
 #include "game/entities/objects/WGUID.h"

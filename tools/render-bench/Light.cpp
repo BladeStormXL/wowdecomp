@@ -4,7 +4,7 @@
 #include <map>
 #include <vector>
 #include "engine/math/cmath.h"
-#include "game/data/db/DBClient.h"
+#include "game/data/dbc/DBClient.h"
 #include "game/world/lighting/DayNight.h"
 #include "game/world/lighting/DayNight__DNInfo.h"
 

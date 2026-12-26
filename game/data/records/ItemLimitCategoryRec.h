@@ -1,10 +1,7 @@
 #pragma once
 
-#include <cstddef>
 #include <cstdint>
-#include "engine/storm/storm.h"
-
-class SFileImpl;
+#include "engine/formats/tables/StockRows.h"
 
 // ItemLimitCategory.dbc flags tested by the client.
 enum ITEM_LIMIT_CATEGORY_FLAGS : int32_t {
@@ -20,28 +17,13 @@ class ItemLimitCategoryRec {
     int32_t m_quantity;
     int32_t m_flags; // ITEM_LIMIT_CATEGORY_FLAGS
 
-    ItemLimitCategoryRec();
-    ~ItemLimitCategoryRec();
-    static const char* GetFilename();
-    bool Read(SFileImpl* file, const char* stringBuffer);
+    static constexpr const char* STOCK_FILE = "DBFilesClient\\ItemLimitCategory.dbc";
 
-    static int32_t GetNumColumns() {
-        return 20;
-    }
-
-    static int32_t GetRowSize() {
-        return 80;
-    }
-
-    static bool NeedIDAssigned() {
-        return false;
-    }
-
-    int32_t GetID() const {
-        return this->m_id;
-    }
-
-    void SetID(int32_t id) {
-        STORM_ASSERT(0);
+    static consteval auto StockColumns() {
+        return Formats::StockList(
+            Formats::Id(&ItemLimitCategoryRec::m_id),
+            Formats::Localised(&ItemLimitCategoryRec::m_name),
+            &ItemLimitCategoryRec::m_quantity,
+            &ItemLimitCategoryRec::m_flags);
     }
 };

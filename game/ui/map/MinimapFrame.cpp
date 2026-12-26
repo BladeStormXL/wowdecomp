@@ -37,7 +37,7 @@
 #include <cstring>
 #include "engine/blizzard-core/files/SFile2-Core.h"
 #include "engine/ui/script/FrameScript.h"
-#include "game/data/db/DBClient.h"
+#include "game/data/dbc/DBClient.h"
 #include <windows.h>
 #include "engine/base/Types.h"
 #include "engine/math/C3Vector.h"

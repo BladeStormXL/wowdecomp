@@ -3,7 +3,7 @@
 #include "engine/base/ObjectAlloc.h"
 #include "engine/models/M2Model.h"
 #include "engine/storm/storm.h"
-#include "game/data/db/DBClient.h"
+#include "game/data/dbc/DBClient.h"
 #include "game/network/Types.h"
 #include "game/entities/movement/Movement.h"
 #include "game/ecs/Ecs.h"

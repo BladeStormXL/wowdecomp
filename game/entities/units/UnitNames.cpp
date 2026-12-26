@@ -9,7 +9,7 @@
 #include "game/data/cache/CreatureStats_C.h"
 #include "game/data/cache/DBCacheInstances.h"
 #include "game/data/cache/GameObjectStats_C.h"
-#include "game/data/db/DBClient.h"
+#include "game/data/dbc/DBClient.h"
 #include "game/data/names/NameCache.h"
 #include "game/data/names/PetNameCache.h"
 #include "game/data/records/ChrClassesRec.h"

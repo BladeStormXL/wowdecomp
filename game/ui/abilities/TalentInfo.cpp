@@ -9,7 +9,7 @@
 #include <cstdlib>
 #include "engine/base/CDataStore.h"
 #include "engine/ui/script/FrameScript.h"
-#include "game/data/db/DBClient.h"
+#include "game/data/dbc/DBClient.h"
 #include "game/data/records/TalentRec.h"
 #include "game/data/records/TalentTabRec.h"
 #include "game/data/records/CreatureFamilyRec.h"

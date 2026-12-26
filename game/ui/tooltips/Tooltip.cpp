@@ -41,7 +41,7 @@
 #include "engine/math/cmath.h"
 #include "engine/math/geometry/CRect.h"
 #include "game/data/cache/DBCacheInstances.h"
-#include "game/data/db/DBClient.h"
+#include "game/data/dbc/DBClient.h"
 #include "game/data/records/CreatureTypeRec.h"
 #include "game/data/records/FactionRec.h"
 #include "game/data/records/FactionTemplateRec.h"
@@ -2824,7 +2824,7 @@ static void AddSpellEquippedItemLine(CGTooltip* tooltip, const SpellRec* spell, 
     BOOL found = 0;
 
     for (int32_t i = 0; i < g_itemSubClassMaskDB.GetNumRecords(); i++) {
-        ItemSubClassMaskRec* mask = &g_itemSubClassMaskDB.m_records[i];
+        ItemSubClassMaskRec* mask = g_itemSubClassMaskDB.GetRecordByIndex(i);
 
         if (mask->m_classID == spell->m_equippedItemClass && mask->m_mask == spell->m_equippedItemSubclass) {
             SStrCopy(items, mask->m_name, sizeof(items));
@@ -2848,7 +2848,7 @@ static void AddSpellEquippedItemLine(CGTooltip* tooltip, const SpellRec* spell, 
     }
 
     for (int32_t i = 0; i < g_itemSubClassDB.GetNumRecords(); i++) {
-        ItemSubClassRec* subClass = &g_itemSubClassDB.m_records[i];
+        ItemSubClassRec* subClass = g_itemSubClassDB.GetRecordByIndex(i);
 
         if (subClass->m_classID != spell->m_equippedItemClass || !((1 << subClass->m_subClassID) & spell->m_equippedItemSubclass) || found) {
             continue;
@@ -2901,7 +2901,7 @@ static void AddSpellFormLine(CGTooltip* tooltip, const SpellRec* spell, Unit cas
                 continue;
             }
 
-            SpellShapeshiftFormRec* form = &g_spellShapeshiftFormDB.m_records[i];
+            SpellShapeshiftFormRec* form = g_spellShapeshiftFormDB.GetRecordByIndex(i);
 
             if (!form->m_name_lang || !*form->m_name_lang) {
                 continue;

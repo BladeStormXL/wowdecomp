@@ -12,7 +12,7 @@
 #include "engine/storm/stpl.h"
 #include "engine/ui/script/FrameScript.h"
 #include "game/app/LoadingScreen.h"
-#include "game/data/db/DBClient.h"
+#include "game/data/dbc/DBClient.h"
 #include "game/data/records/ItemSubClassRec.h"
 #include "game/data/records/SpellCastTimesRec.h"
 #include "game/data/records/SpellRec.h"

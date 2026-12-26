@@ -1,10 +1,7 @@
 #pragma once
 
-#include <cstddef>
 #include <cstdint>
-#include "engine/storm/storm.h"
-
-class SFileImpl;
+#include "engine/formats/tables/StockRows.h"
 
 // SpellIcon.dbc record IDs the client selects directly, named from their texture file.
 enum SPELL_ICON_ID : int32_t {
@@ -16,28 +13,11 @@ class SpellIconRec {
     int32_t m_ID;
     const char* m_textureFilename;
 
-    SpellIconRec();
-    ~SpellIconRec();
-    static const char* GetFilename();
-    bool Read(SFileImpl* file, const char* stringBuffer);
+    static constexpr const char* STOCK_FILE = "DBFilesClient\\SpellIcon.dbc";
 
-    static int32_t GetNumColumns() {
-        return 2;
-    }
-
-    static int32_t GetRowSize() {
-        return 8;
-    }
-
-    static bool NeedIDAssigned() {
-        return false;
-    }
-
-    int32_t GetID() const {
-        return this->m_ID;
-    }
-
-    void SetID(int32_t id) {
-        STORM_ASSERT(0);
+    static consteval auto StockColumns() {
+        return Formats::StockList(
+            Formats::Id(&SpellIconRec::m_ID),
+            &SpellIconRec::m_textureFilename);
     }
 };

@@ -10,7 +10,7 @@
 #include "engine/storm/storm.h"
 #include "engine/math/CImVector.h"
 #include "engine/math/geometry/CiRect.h"
-#include "game/data/db/DBClient.h"
+#include "game/data/dbc/DBClient.h"
 #include "game/world/Barrier.h"
 #include "game/world/visibility/CWorldOcclusion.h"
 #include "game/world/liquid/Liquid.h"

@@ -4,7 +4,7 @@
 #include "engine/storm/storm.h"
 #include "engine/math/cmath.h"
 #include "game/data/cache/DBCacheInstances.h"
-#include "game/data/db/DBClient.h"
+#include "game/data/dbc/DBClient.h"
 #include "game/data/records/AreaTableRec.h"
 #include "game/data/records/SpellDescriptionVariablesRec.h"
 #include "game/data/records/SpellItemEnchantmentRec.h"

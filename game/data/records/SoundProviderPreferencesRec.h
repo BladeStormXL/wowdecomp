@@ -1,11 +1,8 @@
 #pragma once
 
-#include <cstddef>
 #include <cstdint>
-#include "engine/storm/storm.h"
+#include "engine/formats/tables/StockRows.h"
 #include "game/sound/Types.h"
-
-class SFileImpl;
 
 class SoundProviderPreferencesRec {
     public:
@@ -34,28 +31,33 @@ class SoundProviderPreferencesRec {
     float m_EAX3HFReference;
     float m_EAX3LFReference;
 
-    SoundProviderPreferencesRec();
-    ~SoundProviderPreferencesRec();
-    static const char* GetFilename();
-    bool Read(SFileImpl* file, const char* stringBuffer);
+    static constexpr const char* STOCK_FILE = "DBFilesClient\\SoundProviderPreferences.dbc";
 
-    static int32_t GetNumColumns() {
-        return 24;
-    }
-
-    static int32_t GetRowSize() {
-        return 96;
-    }
-
-    static bool NeedIDAssigned() {
-        return false;
-    }
-
-    int32_t GetID() const {
-        return this->m_ID;
-    }
-
-    void SetID(int32_t id) {
-        STORM_ASSERT(0);
+    static consteval auto StockColumns() {
+        return Formats::StockList(
+            Formats::Id(&SoundProviderPreferencesRec::m_ID),
+            &SoundProviderPreferencesRec::m_Description,
+            &SoundProviderPreferencesRec::m_flags,
+            &SoundProviderPreferencesRec::m_EAXEnvironmentSelection,
+            &SoundProviderPreferencesRec::m_EAXDecayTime,
+            &SoundProviderPreferencesRec::m_EAX2EnvironmentSize,
+            &SoundProviderPreferencesRec::m_EAX2EnvironmentDiffusion,
+            &SoundProviderPreferencesRec::m_EAX2Room,
+            &SoundProviderPreferencesRec::m_EAX2RoomHF,
+            &SoundProviderPreferencesRec::m_EAX2DecayHFRatio,
+            &SoundProviderPreferencesRec::m_EAX2Reflections,
+            &SoundProviderPreferencesRec::m_EAX2ReflectionsDelay,
+            &SoundProviderPreferencesRec::m_EAX2Reverb,
+            &SoundProviderPreferencesRec::m_EAX2ReverbDelay,
+            &SoundProviderPreferencesRec::m_EAX2RoomRolloff,
+            &SoundProviderPreferencesRec::m_EAX2AirAbsorption,
+            &SoundProviderPreferencesRec::m_EAX3RoomLF,
+            &SoundProviderPreferencesRec::m_EAX3DecayLFRatio,
+            &SoundProviderPreferencesRec::m_EAX3EchoTime,
+            &SoundProviderPreferencesRec::m_EAX3EchoDepth,
+            &SoundProviderPreferencesRec::m_EAX3ModulationTime,
+            &SoundProviderPreferencesRec::m_EAX3ModulationDepth,
+            &SoundProviderPreferencesRec::m_EAX3HFReference,
+            &SoundProviderPreferencesRec::m_EAX3LFReference);
     }
 };

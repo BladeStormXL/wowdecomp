@@ -3,7 +3,7 @@
 #include "game/sound/SoundInterface2Combat.h"
 #include "engine/storm/stpl.h"
 #include "engine/storm/storm.h"
-#include "game/data/db/DBClient.h"
+#include "game/data/dbc/DBClient.h"
 #include "game/entities/items/Items.h"
 #include "engine/math/C3Vector.h"
 #include "game/entities/units/UnitState.h"
