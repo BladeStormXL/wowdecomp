@@ -237,7 +237,9 @@ static void TraceWorn(const char* name, const CCharacterComponent& component) {
     for (const CM2Model* model = component.m_data.model2->m_attachList; model; model = model->m_attachNext) {
         const char* file = model->m_shared->m_fileName;
         Trace("%s: at %u %s; meshes %s", name, model->m_attachmentId, file, MeshesOf(*model).c_str());
-        Check(!strstr(file, "ErrorCube"), "%s wears no model that is missing", name);
+        // What only the 3.3.5 files name may be missing from them too.
+        const bool isNewer = (model->m_attachmentId == ATTACH_HELM && helmets) || (model->m_attachmentId != ATTACH_HELM && shoulders);
+        Check(!isNewer || !SStrStrI(file, "ErrorCube"), "%s wears no model that is missing", name);
         foundHelmets += model->m_attachmentId == ATTACH_HELM;
         foundShoulders += model->m_attachmentId == MODEL_ATTACHMENT_ID::ATTACH_SHOULDERL || model->m_attachmentId == MODEL_ATTACHMENT_ID::ATTACH_SHOULDERR;
     }

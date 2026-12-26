@@ -3,6 +3,7 @@
 #include <cstdint>
 #include <string>
 #include <vector>
+#include "game/data/tables/CharacterLooks.h"
 #include "game/data/tables/ItemRows.h"
 
 /**
@@ -17,16 +18,6 @@
  * Without the newer tables nothing has a newer look. Main thread only.
  */
 
-/// A texture of a model of an item.
-struct ItemTexture {
-    /// The kind of texture of the model.
-    uint32_t type = 0;
-    /// Its path.
-    std::string file;
-
-    bool operator==(const ItemTexture&) const = default;
-};
-
 /// A model of an item, as one wearer has it.
 struct ItemModel {
     /// Which one of the look: of shoulders, 0 the left one and 1 the right one.
@@ -40,7 +31,7 @@ struct ItemModel {
     bool standsOnGround = false;
     /// False for a file made for another race, taken because the wearer has none.
     bool isOfRace = true;
-    std::vector<ItemTexture> textures;
+    std::vector<CharacterExtraTexture> textures;
 };
 
 /// The look of an item on one wearer.
@@ -52,7 +43,7 @@ struct ItemLook {
     std::string sections[SECTIONS];
     std::vector<ItemModel> models;
     /// Of a look without a model: what it gives the body itself. The cloth of a cape.
-    std::vector<ItemTexture> textures;
+    std::vector<CharacterExtraTexture> textures;
 };
 
 namespace ItemLooks {

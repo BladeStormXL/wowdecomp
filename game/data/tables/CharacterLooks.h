@@ -105,7 +105,7 @@ struct CharacterExtraModel {
     bool operator==(const CharacterExtraModel&) const = default;
 };
 
-/// What the choices of a character ask of who draws its model.
+/// What the choices of a character, and what it wears, ask of who draws its model.
 struct CharacterParts {
     /// The numbers of the files that give bones another place, in the order they apply.
     std::vector<uint32_t> boneSets;

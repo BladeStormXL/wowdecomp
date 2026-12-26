@@ -51,9 +51,18 @@ struct NewerCharacter {
         std::vector<Picture> pictures;
     };
 
+    /// A model of an item that moves with the bones of the body. Who draws it makes one of its own, from CharacterParts: this one keeps
+    /// its file and its textures read, for it to be there in the frame the body changes.
+    struct Piece {
+        CharacterExtraModel part;
+        std::string path;
+        CM2Model* file = nullptr;
+        std::vector<Picture> pictures;
+    };
+
     const CharacterModelRow* model = nullptr;
     CharacterLook look;
-    /// CharacterLook::parts of what the character shows: those of `look` once it is shown whole.
+    /// What the character shows: the parts of `look` and the pieces it wears, once it is shown whole.
     CharacterParts parts;
     /// Another number each time `parts` changes, and never one that another character had. 0: no choice was made.
     uint32_t partsVersion = 0;
@@ -68,13 +77,16 @@ struct NewerCharacter {
     std::vector<Picture> pictures;
     /// The files that pose the bones of `look`, kept from the choice on for the model to find them read.
     std::vector<std::shared_ptr<ModelBoneSetFile>> boneSets;
-    /// Whether `nextWorn` and `nextCape` are those of what it wears now.
+    /// Whether `nextWorn`, `nextPieces` and `nextCape` are those of what it wears now.
     bool wornChosen = false;
     /// Whether a file of what it wears cannot be read: WearAgain.
     bool wornLost = false;
     /// The models of its items the body has, and those it is given with the next look.
     std::vector<Worn> worn;
     std::vector<Worn> nextWorn;
+    /// The same for its pieces.
+    std::vector<Piece> pieces;
+    std::vector<Piece> nextPieces;
     /// What its cape gives the body, until the body has it.
     std::vector<Picture> nextCape;
     /// The glow of each item: a row of ItemVisuals.
@@ -93,5 +105,6 @@ struct NewerCharacter {
     ~NewerCharacter();
     static void Forget(std::vector<Picture>& pictures);
     static void Forget(std::vector<Worn>& worn);
+    static void Forget(std::vector<Piece>& pieces);
     void ForgetNextBody();
 };

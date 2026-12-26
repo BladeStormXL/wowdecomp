@@ -227,7 +227,8 @@ class CCharacterComponent {
     /** The skin of the character. */
     HTEXTURE GetBaseTexture() const;
     /**
-     * What the choices of the character ask of who draws its model, beside its meshes and textures.
+     * What the choices of the character and the pieces of armour it wears ask of who draws its model, beside its meshes and
+     * textures.
      *
      * @param version    another number each time the answer changes; 0 with null
      * @return           null for a 3.3.5 model, and until the choices are made
@@ -294,6 +295,8 @@ class CCharacterComponent {
     void ChooseWorn();
     /** Gives a newer body the models and the textures ChooseWorn had read. */
     void DressNewer();
+    /** Lists the models that move with the bones of the body, those of the choices and those of what it wears. */
+    void JoinParts();
     /** Shows the meshes of the newer looks that a 3.3.5 one has no number for. */
     void DressNewerGeosets();
     /** Shows the meshes of what the character wears. */

@@ -13,7 +13,6 @@
 #include "game/data/db/DBClient.h"
 #include "game/data/records/ItemDisplayInfoRec.h"
 #include "game/data/records/ItemRec.h"
-#include "game/data/tables/CharacterLooks.h"
 #include "game/data/tables/ClientTables.h"
 #include "game/data/tables/RowLists.h"
 
@@ -173,10 +172,10 @@ const ModelFileRow* ModelFor(uint32_t model, uint32_t place, const Wearer& weare
 }
 
 /// The textures of a model of a look, or of the body for a look without models. Clears `whole` when one is missing.
-std::vector<ItemTexture> TexturesOf(const ItemDisplayRow& row, uint32_t model, const Wearer& wearer, bool& whole) {
-    std::vector<ItemTexture> textures;
+std::vector<CharacterExtraTexture> TexturesOf(const ItemDisplayRow& row, uint32_t model, const Wearer& wearer, bool& whole) {
+    std::vector<CharacterExtraTexture> textures;
     const auto add = [&](uint32_t type, uint32_t material) {
-        if (!material || std::ranges::any_of(textures, [type](const ItemTexture& one) { return one.type == type; })) {
+        if (!material || std::ranges::any_of(textures, [type](const CharacterExtraTexture& one) { return one.type == type; })) {
             return;
         }
 
