@@ -21,7 +21,12 @@
 #include "game/data/records/ChatChannelsRec.h"
 #include "game/sound/voice/VoiceChat.h"
 #include "game/data/names/ValidateName.h"
-#include "game/entities/players/Player_C.h"
+#include "game/entities/objects/WGUID.h"
+#include "game/entities/players/Player.h"
+#include "game/entities/players/PlayerGroup.h"
+#include "game/entities/players/PlayerSkills.h"
+#include "game/entities/players/PlayerStance.h"
+#include "game/entities/players/Players.h"
 #include "game/entities/units/UnitCombatLog_C.h"
 #include <windows.h>
 #include "engine/math/CImVector.h"
@@ -638,7 +643,7 @@ static void SendChatEvent(ChatChannel* channel, uint32_t language, const char* t
     FrameScript_SignalEvent(s_chatEvents[type], "%s%s%s%s%s%s%d%d%s%d%d%s%u", text ? text : "", senderName ? senderName : "", languageName, channelString ? channelString : "", targetName ? targetName : "", flags ? flags : "", zoneChannelID, channelIndex, channelBaseName, instanceID, lineID, guidString, presenceID);
 }
 
-void CGChat::RecordChat(const char* text, int32_t type, const char* senderName, WOWGUID senderGuid, uint32_t senderUnk, uint32_t zoneChannelID, const char* channelName, uint32_t lineID, const CGPlayer_C* player) {
+void CGChat::RecordChat(const char* text, int32_t type, const char* senderName, WOWGUID senderGuid, uint32_t senderUnk, uint32_t zoneChannelID, const char* channelName, uint32_t lineID, Player player) {
     if (!s_chatHistoryInitialized) {
         for (uint32_t i = 0; i < sizeof(CGChat::m_chatHistory) / sizeof(CGChat::m_chatHistory[0]); i++) {
             ChatRecord* record = &CGChat::m_chatHistory[i];
@@ -1153,10 +1158,10 @@ emoteDone:
             }
 
             int32_t questLevel = SStrToInt(level + 1);
-            CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
+            Player player = ClntObjMgrGetActivePlayerObj();
 
             if (player && questLevel == -1) {
-                questLevel = player->Fields().unitFieldLevel;
+                questLevel = player.Fields().unitFieldLevel;
             }
 
             const char* color = CGTooltip::GetQuestDifficultyColorString(questLevel);
@@ -1167,15 +1172,15 @@ emoteDone:
         }
     }
 
-    CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
+    Player player = ClntObjMgrGetActivePlayerObj();
     char translated[3000];
 
-    if (player && (player->m_player->playerFlags & PLAYER_FLAGS::PLAYER_FLAG_GM)) {
+    if (player && (player.PlayerData().playerFlags & PLAYER_FLAGS::PLAYER_FLAG_GM)) {
         language = 0;
         SStrCopy(translated, text, sizeof(translated));
     } else if (language && player) {
         uint32_t skill;
-        player->GetLanguageSkill(language, skill);
+        Players::GetLanguageSkill(player, language, skill);
         CGChat::TranslateMessage(language, skill, text, translated, sizeof(translated), 0, 0);
     } else {
         SStrCopy(translated, text, sizeof(translated));
@@ -1213,7 +1218,7 @@ emoteDone:
         }
     }
 
-    if (type != CHAT_MSG_FILTERED && (!flags || (SStrCmp(flags, "GM", STORM_MAX_STR) && SStrCmp(flags, "DEV", STORM_MAX_STR))) && (!player || !(player->m_player->playerFlags & PLAYER_FLAGS::PLAYER_FLAG_GM)) && g_spamFilterCVar->m_intValue && type && SpamFilter(translated, false)) {
+    if (type != CHAT_MSG_FILTERED && (!flags || (SStrCmp(flags, "GM", STORM_MAX_STR) && SStrCmp(flags, "DEV", STORM_MAX_STR))) && (!player || !(player.PlayerData().playerFlags & PLAYER_FLAGS::PLAYER_FLAG_GM)) && g_spamFilterCVar->m_intValue && type && SpamFilter(translated, false)) {
         if (type == CHAT_MSG_WHISPER && senderGuid) {
             CDataStore msg;
             msg.Put(static_cast<uint32_t>(CMSG_CHAT_REPORT_FILTERED));
@@ -1331,7 +1336,7 @@ emoteDone:
             char header[304];
             SStrPrintf(header, sizeof(header), FrameScript_GetFormat(token, -1, GENDER_NOT_APPLICABLE), senderName ? senderName : "");
 
-            if (language && player && language != player->GetDefaultLanguage()) {
+            if (language && player && language != Players::GetDefaultLanguage(player)) {
                 char languageName[256];
                 SStrPrintf(languageName, sizeof(languageName), "[%s] ", g_languagesDB.GetRecord(language)->m_name_lang);
                 SStrPack(header, languageName, sizeof(header));
@@ -1413,7 +1418,7 @@ int32_t CGChat::ChatMessageReceived(CDataStore* msg, bool isGM) {
     const char* targetName = nullptr;
     uint8_t chatTag = 0;
     const char* flags = "";
-    CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
+    Player player = ClntObjMgrGetActivePlayerObj();
     uint32_t achievementID = 0;
     WOWGUID senderGuid = WOWGUID();
     uint32_t senderUnk = 0;
@@ -2811,7 +2816,7 @@ static void UnitCombatLogShowXPGained(Unit unit, int32_t amount, float groupMult
 static const char* s_exhaustionTokens[NUM_EXHAUSTION_STATES] = { nullptr, "COMBATLOG_XPGAIN_EXHAUSTION1", "COMBATLOG_XPGAIN_EXHAUSTION2", "NULL", "COMBATLOG_XPGAIN_EXHAUSTION4", "COMBATLOG_XPGAIN_EXHAUSTION5", "COMBATLOG_XPGAIN_EXHAUSTION1" };
 
 void CGChat::LogXPGain(Unit unit, int32_t amount, int32_t type, int32_t bonus, float groupMult, bool referAFriend) {
-    CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
+    Player player = ClntObjMgrGetActivePlayerObj();
 
     if (player) {
         Units::AddWorldXPGainText(player, amount);
@@ -2822,7 +2827,7 @@ void CGChat::LogXPGain(Unit unit, int32_t amount, int32_t type, int32_t bonus, f
             return;
         }
 
-        uint32_t restState = player->m_player->restState;
+        uint32_t restState = player.PlayerData().restState;
 
         if (referAFriend) {
             restState = EXHAUSTION_REFER_A_FRIEND;
@@ -3000,7 +3005,7 @@ void CGChat::AddTextEmoteMessage(const WOWGUID& guid, uint32_t emote, const char
         return;
     }
 
-    CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
+    Player player = ClntObjMgrGetActivePlayerObj();
 
     if (!player) {
         return;
@@ -3371,7 +3376,7 @@ void SetCurrentActiveDisplayChannel(const char* name, int32_t type) {
 }
 
 uint32_t BuildPartyDisplayList() {
-    CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
+    Player player = ClntObjMgrGetActivePlayerObj();
 
     if (!player) {
         return 0;
@@ -3405,7 +3410,7 @@ uint32_t BuildPartyDisplayList() {
 }
 
 uint32_t BuildRaidDisplayList(int32_t type) {
-    CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
+    Player player = ClntObjMgrGetActivePlayerObj();
 
     if (!player) {
         return 0;
@@ -3756,8 +3761,8 @@ void CGChat::ProcessPendingChatQueue() {
 }
 
 void CGChat::EnterWorld() {
-    CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
-    CGChat::m_afk = player && (player->m_player->playerFlags & PLAYER_FLAGS::PLAYER_FLAG_AFK) ? 1 : 0;
+    Player player = ClntObjMgrGetActivePlayerObj();
+    CGChat::m_afk = player && (player.PlayerData().playerFlags & PLAYER_FLAGS::PLAYER_FLAG_AFK) ? 1 : 0;
     s_queueChat = 0;
     CGChat::ProcessPendingChatQueue();
 }
@@ -3769,7 +3774,7 @@ void CGChat::LogReactionChanged(int32_t faction, UNIT_REACTION reaction) {
         return;
     }
 
-    CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
+    Player player = ClntObjMgrGetActivePlayerObj();
 
     if (!player) {
         return;
@@ -4065,7 +4070,7 @@ void CGChat::UpdateGuildStatus() {
         return;
     }
 
-    CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
+    Player player = ClntObjMgrGetActivePlayerObj();
 
     if (!player || !FindGuildRecruitmentChannel()) {
         return;
@@ -4073,7 +4078,7 @@ void CGChat::UpdateGuildStatus() {
 
     ChatChannel* channel = CGChat::GetChannelByChatChannelID(s_recruitmentChannelID);
 
-    if (player->m_player->playerGuildid) {
+    if (player.PlayerData().playerGuildid) {
         if (channel) {
             InternalLeaveChannel(s_recruitmentChannelName, false, true);
             FrameScript_SignalEvent(SCRIPT_EVENT_UPDATE_CHAT_WINDOWS, nullptr);
@@ -5247,7 +5252,7 @@ void CGRaidInfo::GetMapNameWithDifficulty(char* buffer, uint32_t size, int32_t m
 }
 
 bool CGChat::CanComplain(WOWGUID guid) {
-    CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
+    Player player = ClntObjMgrGetActivePlayerObj();
 
     if (!player || !CGChat::m_complaintsSystemStatus) {
         return false;
@@ -5272,7 +5277,7 @@ void CGChat::SilencePartyMember(bool silence, const char* name) {
         return;
     }
 
-    CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
+    Player player = ClntObjMgrGetActivePlayerObj();
 
     if (!player) {
         return;
@@ -5291,9 +5296,9 @@ void CGChat::SilencePartyMember(bool silence, const char* name) {
     bool pvp = CGRaidInfo::IsPVPRaid() != 0;
 
     if (silence) {
-        CGPlayer_C::SilencePlayer(guid, pvp);
+        Players::SilencePlayer(guid, pvp);
     } else {
-        CGPlayer_C::UnSilencePlayer(guid, pvp);
+        Players::UnSilencePlayer(guid, pvp);
     }
 }
 
@@ -5561,7 +5566,7 @@ int32_t CGChat::OnTitleEarned(void* param, NETMESSAGE msgId, uint32_t time, CDat
     uint32_t earned;
     msg->Get(titleId);
     msg->Get(earned);
-    CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
+    Player player = ClntObjMgrGetActivePlayerObj();
     CharTitlesRec* title = g_charTitlesDB.GetRecord(Units::GetRecordForTitle(titleId));
 
     if (!player || !title) {
@@ -5570,7 +5575,7 @@ int32_t CGChat::OnTitleEarned(void* param, NETMESSAGE msgId, uint32_t time, CDat
 
     char name[256];
 
-    if (player->m_player->sex == UNITSEX_FEMALE) {
+    if (player.PlayerData().sex == UNITSEX_FEMALE) {
         if (strcmp(title->m_name1, "")) {
             SStrPrintf(name, sizeof(name), title->m_name1, Units::GetUnitName(player, nullptr, 1));
         } else {
@@ -5704,7 +5709,7 @@ static int32_t Script_SendChatMessage(lua_State* L) {
         return 0;
     }
 
-    CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
+    Player player = ClntObjMgrGetActivePlayerObj();
 
     if (!player) {
         return 0;
@@ -5732,7 +5737,7 @@ static int32_t Script_SendChatMessage(lua_State* L) {
     }
 
     const char* target = nullptr;
-    uint32_t language = player->GetDefaultLanguage();
+    uint32_t language = Players::GetDefaultLanguage(player);
 
     if (lua_isstring(L, 3)) {
         if (!StringToLanguage(lua_tolstring(L, 3, nullptr), &language)) {
@@ -5741,7 +5746,7 @@ static int32_t Script_SendChatMessage(lua_State* L) {
 
         uint32_t skill;
 
-        if (!player->GetLanguageSkill(language, skill)) {
+        if (!Players::GetLanguageSkill(player, language, skill)) {
             CGGameUI::DisplayError(ERR_CANT_SPEAK_LANGAGE);
             return 0;
         }
@@ -5815,20 +5820,20 @@ static int32_t Script_SendChatMessage(lua_State* L) {
         }
 
         if (*text) {
-            player->SetAFK(text);
+            Players::SetAFK(player, text);
         } else {
-            CGPlayer_C::ClearAFK(1);
+            Players::ClearAFK(1);
         }
 
         return 0;
     }
 
     if (CGChat::m_afk) {
-        CGPlayer_C::ClearAFK(0);
+        Players::ClearAFK(0);
     }
 
     if (type == CHAT_MSG_DND) {
-        if (!(player->m_player->playerFlags & PLAYER_FLAGS::PLAYER_FLAG_DND) && !*text) {
+        if (!(player.PlayerData().playerFlags & PLAYER_FLAGS::PLAYER_FLAG_DND) && !*text) {
             text = FrameScript_GetText("DEFAULT_DND_MESSAGE", -1, GENDER_NOT_APPLICABLE);
         }
 
@@ -5853,8 +5858,8 @@ static int32_t Script_SendChatMessage(lua_State* L) {
     char* message = parsed;
     char drunk[256];
 
-    if (player->IsDrunk()) {
-        InebriatedParseText(parsed, drunk, sizeof(drunk), player->GetDrunknessTurnValue());
+    if (Players::IsDrunk(player)) {
+        InebriatedParseText(parsed, drunk, sizeof(drunk), Players::GetDrunknessTurnValue(player));
         message = drunk;
     }
 
@@ -5950,13 +5955,13 @@ static int32_t Script_ClearChannelWatch(lua_State* L) {
 }
 
 static int32_t Script_GetDefaultLanguage(lua_State* L) {
-    CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
+    Player player = ClntObjMgrGetActivePlayerObj();
 
     if (!player) {
         return 0;
     }
 
-    const LanguagesRec* rec = g_languagesDB.GetRecord(player->GetDefaultLanguage());
+    const LanguagesRec* rec = g_languagesDB.GetRecord(Players::GetDefaultLanguage(player));
 
     if (!rec) {
         return 0;
@@ -6235,7 +6240,7 @@ static int32_t Script_GetChatWindowSavedPosition(lua_State* L) {
 }
 
 static int32_t Script_GetNumLanguages(lua_State* L) {
-    CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
+    Player player = ClntObjMgrGetActivePlayerObj();
 
     if (!player) {
         return 0;
@@ -6248,7 +6253,7 @@ static int32_t Script_GetNumLanguages(lua_State* L) {
         const LanguagesRec* rec = g_languagesDB.GetRecordByIndex(i);
         uint32_t skill;
 
-        if (rec && player->GetLanguageSkill(rec->m_ID, skill)) {
+        if (rec && Players::GetLanguageSkill(player, rec->m_ID, skill)) {
             count++;
         }
     }
@@ -6263,7 +6268,7 @@ static int32_t Script_GetLanguageByIndex(lua_State* L) {
         return 0;
     }
 
-    CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
+    Player player = ClntObjMgrGetActivePlayerObj();
 
     if (!player) {
         return 0;
@@ -6277,7 +6282,7 @@ static int32_t Script_GetLanguageByIndex(lua_State* L) {
         const LanguagesRec* rec = g_languagesDB.GetRecordByIndex(i);
         uint32_t skill;
 
-        if (rec && player->GetLanguageSkill(rec->m_ID, skill) && ++found == wanted) {
+        if (rec && Players::GetLanguageSkill(player, rec->m_ID, skill) && ++found == wanted) {
             lua_pushstring(L, rec->m_name_lang);
             return 1;
         }
@@ -7386,10 +7391,10 @@ static int32_t Script_DoEmote(lua_State* L) {
         target = CGGameUI::ClosestObjectMatch(token, TYPE_PLAYER, UNIT_TARGET_ANY, 0, FLT_MAX, 0);
     }
 
-    CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
+    Player player = ClntObjMgrGetActivePlayerObj();
 
     if (player) {
-        player->SendTextEmote(rec, target);
+        Players::SendTextEmote(player, rec, target);
     }
 
     return 0;

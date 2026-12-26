@@ -9,7 +9,11 @@
 #include "game/data/names/ValidateName.h"
 #include "game/data/cache/DBCacheInstances.h"
 #include "game/entities/manager/ObjectMgrClient.h"
-#include "game/entities/players/Player_C.h"
+#include <windows.h>
+#include "game/entities/appearance/Types.h"
+#include "game/entities/objects/WGUID.h"
+#include "game/entities/players/PlayerItems.h"
+#include "game/entities/players/Players.h"
 #include <ctime>
 #include "engine/storm/storm.h"
 #include "game/app/Client.h"
@@ -115,7 +119,7 @@ void CGGuildBankInfo::SwapItems(uint8_t tab, uint32_t slot, WOWGUID item, WOWGUI
         return;
     }
 
-    CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
+    Player player = ClntObjMgrGetActivePlayerObj();
 
     if (!player) {
         return;
@@ -174,14 +178,14 @@ void CGGuildBankInfo::SwapItems(uint8_t tab, uint32_t slot, WOWGUID item, WOWGUI
     msg.Put(static_cast<uint8_t>(slot));
     msg.Put(static_cast<uint32_t>(bankItemId));
 
-    if (!(CGGuildInfo::GetGuildBankTabPermissionsByRankID(tab, player->m_player->playerGuildrank) & GUILDBANK_TAB_RIGHT_DEPOSIT)) {
+    if (!(CGGuildInfo::GetGuildBankTabPermissionsByRankID(tab, player.PlayerData().playerGuildrank) & GUILDBANK_TAB_RIGHT_DEPOSIT)) {
         CGGameUI::DisplayError(ERR_GUILD_PERMISSIONS);
         return;
     }
 
     uint8_t bag;
     uint8_t bagSlot;
-    player->GetPackAndSlot(object, &bag, &bagSlot);
+    Players::GetPackAndSlot(player, object, &bag, &bagSlot);
     msg.Put(static_cast<uint8_t>(0));
     msg.Put(bag);
     msg.Put(bagSlot);
@@ -224,13 +228,13 @@ void CGGuildBankInfo::SwapBankItems(uint8_t tab, uint32_t slot, int32_t itemId, 
         return;
     }
 
-    CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
+    Player player = ClntObjMgrGetActivePlayerObj();
 
     if (!player) {
         return;
     }
 
-    if (!(CGGuildInfo::GetGuildBankTabPermissionsByRankID(tab, player->m_player->playerGuildrank) & GUILDBANK_TAB_RIGHT_DEPOSIT)) {
+    if (!(CGGuildInfo::GetGuildBankTabPermissionsByRankID(tab, player.PlayerData().playerGuildrank) & GUILDBANK_TAB_RIGHT_DEPOSIT)) {
         CGGameUI::DisplayError(ERR_GUILD_PERMISSIONS);
         return;
     }
@@ -282,7 +286,7 @@ void CGGuildBankInfo::SwapBankItems(uint8_t tab, uint32_t slot, int32_t itemId, 
 
     uint32_t otherTab = virtualSlot / MAX_GUILDBANK_SLOTS_PER_TAB;
 
-    if (otherTab != sourceTab && ((bankItemId && !CGGuildInfo::GetNumGuildBankTabItemWithdrawalsByRankID(tab, player->m_player->playerGuildrank)) || !CGGuildInfo::GetNumGuildBankTabItemWithdrawalsByRankID(otherTab, player->m_player->playerGuildrank))) {
+    if (otherTab != sourceTab && ((bankItemId && !CGGuildInfo::GetNumGuildBankTabItemWithdrawalsByRankID(tab, player.PlayerData().playerGuildrank)) || !CGGuildInfo::GetNumGuildBankTabItemWithdrawalsByRankID(otherTab, player.PlayerData().playerGuildrank))) {
         CGGameUI::DisplayError(ERR_GUILD_PERMISSIONS);
         return;
     }
@@ -702,7 +706,7 @@ int32_t Packet_SMSG_GUILD_BANK_LIST(void* param, NETMESSAGE msgId, uint32_t time
         CGGameUI::GetCursorVirtualItem(cursorId, cursorSlot);
     }
 
-    CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
+    Player player = ClntObjMgrGetActivePlayerObj();
 
     if (!player) {
         return 0;
@@ -843,7 +847,7 @@ static int32_t Script_GetGuildBankMoney(lua_State* L) {
 }
 
 static int32_t Script_GetGuildBankTabCost(lua_State* L) {
-    CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
+    Player player = ClntObjMgrGetActivePlayerObj();
 
     if (!player) {
         return 0;
@@ -861,10 +865,10 @@ static int32_t Script_GetGuildBankTabCost(lua_State* L) {
 }
 
 static int32_t Script_CanWithdrawGuildBankMoney(lua_State* L) {
-    CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
+    Player player = ClntObjMgrGetActivePlayerObj();
 
-    if (player && player->m_player->playerGuildid) {
-        const GuildRankInfo& rank = CGGuildInfo::RankInfoOf(player->m_player->playerGuildrank);
+    if (player && player.PlayerData().playerGuildid) {
+        const GuildRankInfo& rank = CGGuildInfo::RankInfoOf(player.PlayerData().playerGuildrank);
 
         if (rank.m_bankMoneyPerDay && (rank.m_rights & GUILD_RIGHT_WITHDRAW_BANK_MONEY)) {
             lua_pushnumber(L, 1.0);
@@ -1018,7 +1022,7 @@ static int32_t Script_QueryGuildBankTab(lua_State* L) {
 }
 
 static int32_t Script_BuyGuildBankTab(lua_State* L) {
-    CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
+    Player player = ClntObjMgrGetActivePlayerObj();
 
     if (!player || !CGGameUI::m_hasControl || !CGGuildBankInfo::m_banker) {
         return 0;
@@ -1027,7 +1031,7 @@ static int32_t Script_BuyGuildBankTab(lua_State* L) {
     uint8_t tab = CGGuildBankInfo::m_numTabs;
     uint64_t money = CGGuildBankInfo::m_money;
 
-    if (s_guildBankTabCosts[tab] > player->GetCoinage() + money) {
+    if (s_guildBankTabCosts[tab] > Players::GetCoinage(player) + money) {
         CGGameUI::DisplayError(ERR_BANKSLOT_INSUFFICIENT_FUNDS);
         return 0;
     }
@@ -1042,10 +1046,10 @@ static int32_t Script_DepositGuildBankMoney(lua_State* L) {
         return 0;
     }
 
-    CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
+    Player player = ClntObjMgrGetActivePlayerObj();
     uint32_t amount = static_cast<uint32_t>(lua_tonumber(L, 1));
 
-    if (player->GetCoinage() >= amount) {
+    if (Players::GetCoinage(player) >= amount) {
         CGGuildBankInfo::DepositMoney(amount);
     } else {
         CGGameUI::DisplayError(ERR_NOT_ENOUGH_MONEY);
@@ -1166,7 +1170,7 @@ static int32_t Script_AutoStoreGuildBankItem(lua_State* L) {
         return 0;
     }
 
-    CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
+    Player player = ClntObjMgrGetActivePlayerObj();
 
     if (!player) {
         return 0;
@@ -1197,7 +1201,7 @@ static int32_t Script_AutoStoreGuildBankItem(lua_State* L) {
         Spell_C_StopTargeting();
     }
 
-    if (!CGGuildInfo::GetNumGuildBankTabItemWithdrawalsByRankID(tab, player->m_player->playerGuildrank)) {
+    if (!CGGuildInfo::GetNumGuildBankTabItemWithdrawalsByRankID(tab, player.PlayerData().playerGuildrank)) {
         CGGameUI::DisplayError(ERR_GUILD_PERMISSIONS);
         return 0;
     }
@@ -1227,9 +1231,9 @@ static int32_t Script_SplitGuildBankItem(lua_State* L) {
         return 0;
     }
 
-    CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
+    Player player = ClntObjMgrGetActivePlayerObj();
 
-    if (!player || (!CGGameUI::m_hasControl && !(player->Fields().unitFieldFlags & UNIT_FLAGS::UNIT_FLAG_ON_TAXI))) {
+    if (!player || (!CGGameUI::m_hasControl && !(player.Fields().unitFieldFlags & UNIT_FLAGS::UNIT_FLAG_ON_TAXI))) {
         return 0;
     }
 
@@ -1281,7 +1285,7 @@ static int32_t Script_SplitGuildBankItem(lua_State* L) {
 }
 
 static int32_t Script_GetGuildBankTabInfo(lua_State* L) {
-    CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
+    Player player = ClntObjMgrGetActivePlayerObj();
 
     if (!player) {
         return 0;
@@ -1325,7 +1329,7 @@ static int32_t Script_GetGuildBankTabInfo(lua_State* L) {
     char texture[260];
     SStrPrintf(texture, sizeof(texture), "%s%s%s", path, *path ? "\\" : "", icon);
     lua_pushstring(L, texture);
-    uint32_t rank = player->m_player->playerGuildrank;
+    uint32_t rank = player.PlayerData().playerGuildrank;
     uint8_t rights = CGGuildInfo::GetGuildBankTabPermissionsByRankID(tab, rank);
 
     if (rights & GUILDBANK_TAB_RIGHT_VIEW) {
@@ -1375,7 +1379,7 @@ static int32_t Script_SetGuildBankTabInfo(lua_State* L) {
 }
 
 static int32_t Script_GetGuildTabardFileNames(lua_State* L) {
-    CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
+    Player player = ClntObjMgrGetActivePlayerObj();
 
     if (!player) {
         return 0;
@@ -1386,7 +1390,7 @@ static int32_t Script_GetGuildTabardFileNames(lua_State* L) {
     int32_t borderStyle;
     int32_t borderColor;
     int32_t background;
-    GuildGetGuildTabard(player->m_obj->m_guid, player->m_player->playerGuildid, nullptr, nullptr, emblemStyle, emblemColor, borderStyle, borderColor, background);
+    GuildGetGuildTabard(player->m_obj->m_guid, player.PlayerData().playerGuildid, nullptr, nullptr, emblemStyle, emblemColor, borderStyle, borderColor, background);
 
     if (emblemStyle == -1 || borderStyle == -1 || background == -1) {
         lua_pushnil(L);

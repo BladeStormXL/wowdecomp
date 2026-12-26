@@ -8,7 +8,10 @@
 #include "game/entities/effects/Missile_C.h"
 #include "game/entities/objects/Types.h"
 #include "game/entities/units/AuraData.h"
-#include "game/entities/players/Player_C.h"
+#include "game/entities/appearance/Types.h"
+#include "game/entities/objects/WGUID.h"
+#include "game/entities/players/Player.h"
+#include "game/entities/players/PlayerState.h"
 #include "game/entities/units/Types.h"
 #include "game/entities/units/UnitCombat_C.h"
 #include <cstdint>
@@ -209,7 +212,7 @@ static bool Loaded() {
         }
     }
 
-    CGPlayer_C* self = ClntObjMgrGetActivePlayerObj();
+    Player self = ClntObjMgrGetActivePlayerObj();
     return self && self->GetObjectModel() && self->GetObjectModel()->IsLoaded(0, 0);
 }
 
@@ -1026,7 +1029,7 @@ static void StepsFight(Script& script) {
 
 // The first emote that has a voice for the character.
 static uint32_t EmoteWithVoice() {
-    CGPlayer_C* self = ClntObjMgrGetActivePlayerObj();
+    Player self = ClntObjMgrGetActivePlayerObj();
 
     for (uint32_t emote = 1; self && emote < 500; emote++) {
         if (SI2::GetTextEmoteSoundID(emote, Units::GetDisplayRace(self), Units::GetVoiceSex(self))) {
@@ -1279,7 +1282,7 @@ static void SceneRare(Script& script) {
         std::string loaded;
         Check(LuaGlobal("ScriptedWorldRare_Loaded", loaded) && loaded == "loaded", "the addon ScriptedWorldRare is loaded (run.sh --addon <tools/scripted-world/addon/ScriptedWorldRare>)");
         SetUp();
-        Log("measure: a unit is %u bytes, a player %u", static_cast<uint32_t>(sizeof(CGObject_C) + sizeof(UnitState)), static_cast<uint32_t>(sizeof(CGPlayer_C)));
+        Log("measure: a unit is %u bytes, a player %u", static_cast<uint32_t>(sizeof(CGObject_C) + sizeof(UnitState)), static_cast<uint32_t>(sizeof(CGObject_C) + sizeof(PlayerState)));
     });
     StepsPeople(script);
     const char* only = Option("part", "");

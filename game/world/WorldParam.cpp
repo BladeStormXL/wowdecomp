@@ -10,11 +10,13 @@
 #include "engine/graphics/textures/Texture.h"
 #include "engine/graphics/shader-effects/CShaderEffect.h"
 #include "engine/graphics/shader-effects/ShadowCache.h"
+#include "game/world/doodads/PlacedObjects.h"
 #include "game/world/queries/AaBsp.h"
 #include "game/ui/unit-frames/PortraitButton.h"
 #include "game/world/map/CMap.h"
 #include "game/world/map/Types.h"
 #include "game/world/World.h"
+#include "game/world/post-effects/SmoothEdges.h"
 #include "game/world/lighting/SkyDraw.h"
 #include "game/world/liquid/WaterDraw.h"
 #include "game/world/visibility/ScreenPassDraw.h"
@@ -707,6 +709,8 @@ void CWorldParam::Initialize() {
     CWorldParam::cvar_modernGround = CVar::Register("modernGround", "Draws the ground of the newer maps from the card (0-1), from the next map loaded on", CVAR_FLAGS::CVAR_ARCHIVE, "1", nullptr, CATEGORY_GRAPHICS, false, nullptr, false);
     CWorldParam::cvar_modernGroundLightScale = CVar::Register("modernGroundLightScale", "The size of the pictures that give the programs of the newer client the shadows and the lamps, to that of the screen (0.25-1)", CVAR_FLAGS::CVAR_ARCHIVE, "1", nullptr, CATEGORY_GRAPHICS, false, nullptr, false);
     ScreenPassDraw::Register();
+    SmoothEdges::Register();
+    PlacedObjects::Register();
     SkyDraw::Register();
     WaterDraw::Register();
     CWorldParam::cvar_modernModels = CVar::Register("modernModels", "Shows the models that the newer maps and buildings name by number, from the next map loaded on", CVAR_FLAGS::CVAR_ARCHIVE, "1", nullptr, CATEGORY_GRAPHICS, false, nullptr, false);

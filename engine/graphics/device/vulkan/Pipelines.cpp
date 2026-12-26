@@ -845,23 +845,29 @@ Pipelines::Made Pipelines::Link(const PipelineDesc& desc, std::span<const VkPipe
     return MakeTimed(this->m_context->m_device, VK_NULL_HANDLE, info);
 }
 
-VkPipeline Pipelines::GetCompute(const Program* program) {
+VkPipeline Pipelines::GetCompute(const Program* program, const ComputeOptions& options) {
     const auto found = this->m_computePipelines.find(program->hash);
 
     if (found != this->m_computePipelines.end()) {
         return found->second;
     }
 
-    this->AddCompute(program, this->MakeCompute(program));
+    this->AddCompute(program, this->MakeCompute(program, options));
     return this->m_computePipelines.at(program->hash);
 }
 
-Pipelines::Made Pipelines::MakeCompute(const Program* program) const {
+Pipelines::Made Pipelines::MakeCompute(const Program* program, const ComputeOptions& options) const {
     VkSpecializationInfo specialization;
     std::vector<VkSpecializationMapEntry> entries;
     VkComputePipelineCreateInfo info = { VK_STRUCTURE_TYPE_COMPUTE_PIPELINE_CREATE_INFO };
     Stage(info.stage, specialization, entries, VK_SHADER_STAGE_COMPUTE_BIT, *program);
-    info.layout = this->m_bindless->Layout();
+    info.layout = options.layout ? options.layout : this->m_bindless->Layout();
+    VkPipelineRobustnessCreateInfoEXT bounds = { VK_STRUCTURE_TYPE_PIPELINE_ROBUSTNESS_CREATE_INFO_EXT };
+    bounds.storageBuffers = VK_PIPELINE_ROBUSTNESS_BUFFER_BEHAVIOR_ROBUST_BUFFER_ACCESS_EXT;
+
+    if (options.isBounded && this->m_context->m_features.boundedPipelines) {
+        info.pNext = &bounds;
+    }
 
     Made made;
     const auto start = std::chrono::steady_clock::now();

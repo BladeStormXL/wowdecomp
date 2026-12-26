@@ -42,6 +42,7 @@
 #include "game/data/records/ScreenEffectRec.h"
 #include "game/data/records/SpellRec.h"
 #include "game/world/post-effects/FFXEffects.h"
+#include "game/world/post-effects/SmoothEdges.h"
 #include "game/world/post-effects/PassFogSeed.h"
 #include "game/ui/world-overlay/PlayerName.h"
 #include "game/world/shadows/ProjectTex.h"
@@ -56,7 +57,11 @@
 #include "game/entities/effects/Effect_C.h"
 #include "game/entities/game-objects/GameObjects.h"
 #include "game/entities/effects/Missile_C.h"
-#include "game/entities/players/Player_C.h"
+#include "game/entities/objects/WGUID.h"
+#include "game/entities/players/Player.h"
+#include "game/entities/players/PlayerLoot.h"
+#include "game/entities/players/PlayerState.h"
+#include "game/entities/players/Players.h"
 #include <cstdint>
 #include <windows.h>
 #include "engine/base/Types.h"
@@ -466,7 +471,7 @@ BOOL CGWorldFrame::IsUnitLegalSelection(Unit unit, uint32_t hitFilter) {
     }
 
     if (hitFilter & HIT_TEST_RELATION_MASK) {
-        CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
+        Player player = ClntObjMgrGetActivePlayerObj();
         uint32_t friends = hitFilter & HIT_TEST_FRIENDS;
 
         if (friends && !Units::CanAssist(player, unit, false)) {
@@ -604,7 +609,7 @@ uint32_t CGWorldFrame::GetHitTestFilterFlags(int32_t unknown1) const {
         return hitFilter;
     }
 
-    CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
+    Player player = ClntObjMgrGetActivePlayerObj();
     uint32_t flags = 0;
     Unit mover = Unit::Find(Units::s_activeMover);
 
@@ -625,14 +630,14 @@ uint32_t CGWorldFrame::GetHitTestFilterFlags(int32_t unknown1) const {
 }
 
 void __stdcall CGWorldFrame::CursorTrackUnit(Unit unit) {
-    CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
+    Player player = ClntObjMgrGetActivePlayerObj();
 
     if (!player) {
         return;
     }
 
-    if (((player->m_combatModeFlags & CGPlayer_C::COMBAT_MODE_FLAGS::COMBAT_MODE_FAR_SIGHT) && player->GetTransportGUID() != player->GetFarSightGuid()) || !player->VehicleAllowsInteraction()) {
-        Unit possessed = player->GetPossessedUnit();
+    if (((player.State().m_combatMode.m_combatModeFlags & COMBAT_MODE_FLAGS::COMBAT_MODE_FAR_SIGHT) && player->GetTransportGUID() != Players::GetFarSightGuid(player)) || !Players::VehicleAllowsInteraction(player)) {
+        Unit possessed = Players::GetPossessedUnit(player);
 
         if (unit.Fields().unitFieldHealth > 0 && possessed && Units::CanAttackNow(possessed, unit)) {
             CursorSetMode(ATTACK_CURSOR);
@@ -698,7 +703,7 @@ void __stdcall CGWorldFrame::CursorTrackUnit(Unit unit) {
     }
 
     if (Units::CanBeLooted(unit, FrameTime::s_curTimeMs)) {
-        if (player->CanLoot(unit.Object()) || player->m_lootTarget == unit->m_obj->m_guid) {
+        if (Players::CanLoot(player, unit.Object()) || player.State().m_looting.m_lootTarget == unit->m_obj->m_guid) {
             CursorSetMode(CGGameUI::IsAutoLooting() ? LOOT_ALL_CURSOR : PICKUP_CURSOR);
         } else {
             CursorSetMode(CGGameUI::IsAutoLooting() ? LOOT_ALL_ERROR_CURSOR : PICKUP_ERROR_CURSOR);
@@ -714,9 +719,9 @@ void __stdcall CGWorldFrame::CursorTrackUnit(Unit unit) {
 
         if (unit->m_obj->m_type & TYPE_PLAYER) {
             if (maxRange * maxRange < distance) {
-                CursorSetMode(s_skinCursorModesUnable[player->GetPVPFactionIndex()]);
+                CursorSetMode(s_skinCursorModesUnable[Players::GetPVPFactionIndex(player)]);
             } else {
-                CursorSetMode(s_skinCursorModes[player->GetPVPFactionIndex()]);
+                CursorSetMode(s_skinCursorModes[Players::GetPVPFactionIndex(player)]);
             }
 
             return;
@@ -745,7 +750,7 @@ void __stdcall CGWorldFrame::CursorTrackUnit(Unit unit) {
         }
     }
 
-    if (!Units::CanAttackNow(player, unit) || (player->Fields().unitFieldFlags & UNIT_FLAGS::UNIT_FLAG_PACIFIED) || !CGGameUI::m_hasControl) {
+    if (!Units::CanAttackNow(player, unit) || (player.Fields().unitFieldFlags & UNIT_FLAGS::UNIT_FLAG_PACIFIED) || !CGGameUI::m_hasControl) {
         CursorResetMode();
         return;
     }
@@ -760,7 +765,7 @@ void __stdcall CGWorldFrame::CursorTrackUnit(Unit unit) {
 }
 
 void __stdcall CGWorldFrame::CursorTrackCorpse(Corpse corpse) {
-    CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
+    Player player = ClntObjMgrGetActivePlayerObj();
 
     if (!player) {
         return;
@@ -775,7 +780,7 @@ void __stdcall CGWorldFrame::CursorTrackCorpse(Corpse corpse) {
     float distance = dx * dx + dz * dz + dy * dy;
 
     if (corpse.Fields().IsLootable()) {
-        if (player->CanLoot(object) || player->m_lootTarget == corpse.Guid()) {
+        if (Players::CanLoot(player, object) || player.State().m_looting.m_lootTarget == corpse.Guid()) {
             CursorSetMode(CGGameUI::IsAutoLooting() ? LOOT_ALL_CURSOR : PICKUP_CURSOR);
         } else {
             CursorSetMode(CGGameUI::IsAutoLooting() ? LOOT_ALL_ERROR_CURSOR : PICKUP_ERROR_CURSOR);
@@ -790,9 +795,9 @@ void __stdcall CGWorldFrame::CursorTrackCorpse(Corpse corpse) {
         Spell_C::GetSpellRange(player, CGSpellBook::GetSkinningSpell(object), &minRange, &maxRange, nullptr);
 
         if (maxRange * maxRange < distance) {
-            CursorSetMode(s_skinCursorModesUnable[player->GetPVPFactionIndex()]);
+            CursorSetMode(s_skinCursorModesUnable[Players::GetPVPFactionIndex(player)]);
         } else {
-            CursorSetMode(s_skinCursorModes[player->GetPVPFactionIndex()]);
+            CursorSetMode(s_skinCursorModes[Players::GetPVPFactionIndex(player)]);
         }
 
         return;
@@ -814,7 +819,7 @@ void CGWorldFrame::OnLayerTrackObject(const HITTESTRESULT& result) {
         return;
     }
 
-    CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
+    Player player = ClntObjMgrGetActivePlayerObj();
     CGObject_C* object = ClntObjMgrObjectPtr(result.m_guid, TYPE_OBJECT, __FILE__, __LINE__);
 
     if (!player || !object || !object->CanHighlight()) {
@@ -908,10 +913,10 @@ void CGWorldFrame::UpdateScreenEffectParams() {
     uint8_t level = minimum;
 
     if (ClntObjMgrGetCurrent()) {
-        CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
+        Player player = ClntObjMgrGetActivePlayerObj();
 
         if (player) {
-            uint8_t drunkLevel = CMath::ftol_0_256_(player->GetDrunknessTurnValue() * 255.0f);
+            uint8_t drunkLevel = CMath::ftol_0_256_(Players::GetDrunknessTurnValue(player) * 255.0f);
 
             if (World::SceneCamLiquidStatus(nullptr)) {
                 minimum = 84;
@@ -1316,17 +1321,17 @@ void CGWorldFrame::SetScreenEffect(int32_t effect) {
 
 int32_t CGWorldFrame::Update(const void* data, void* param) {
     PROFILE_ZONE_N("World frame idle");
-    CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
+    Player player = ClntObjMgrGetActivePlayerObj();
 
     if (player) {
-        player->UpdateActiveMoverDisplay(OsGetAsyncTimeMs());
+        Players::UpdateActiveMoverDisplay(player, OsGetAsyncTimeMs());
     }
 
     return 1;
 }
 
 void CGWorldFrame::UpdateScreenEffect() {
-    CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
+    Player player = ClntObjMgrGetActivePlayerObj();
 
     if (player) {
         SpellRec spell;
@@ -1346,12 +1351,12 @@ void CGWorldFrame::UpdateScreenEffect() {
             }
         }
 
-        if ((player->m_player->playerFlags & PLAYER_FLAGS::PLAYER_FLAG_GHOST) && CGBattlefieldInfo::m_instanceType != MAP_INSTANCE_TYPE::MAP_INSTANCE_TYPE_ARENA_BATTLEFIELD) {
+        if ((player.PlayerData().playerFlags & PLAYER_FLAGS::PLAYER_FLAG_GHOST) && CGBattlefieldInfo::m_instanceType != MAP_INSTANCE_TYPE::MAP_INSTANCE_TYPE_ARENA_BATTLEFIELD) {
             CGWorldFrame::SetScreenEffect(SCREEN_EFFECT_ID_GHOST);
             return;
         }
 
-        if (player->m_player->m_auraVision & AURA_VISION_FLAG_INVISIBILITY_DETECT) {
+        if (player.PlayerData().m_auraVision & AURA_VISION_FLAG_INVISIBILITY_DETECT) {
             CGWorldFrame::SetScreenEffect(SCREEN_EFFECT_ID_INVIS);
             return;
         }
@@ -1516,13 +1521,13 @@ void CGWorldFrame::UpdateDayNight(float deltaSec) {
     }
 
     WOWGUID activePlayer = ClntObjMgrGetActivePlayer();
-    CGPlayer_C* player = activePlayer ? static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(activePlayer, TYPE_PLAYER, __FILE__, __LINE__)) : nullptr;
+    Player player = activePlayer ? Player::Find(activePlayer) : nullptr;
 
     if (player) {
         info->playerPos = player->GetPosition();
     }
 
-    if (player && (player->Fields().unitFieldFlags & UNIT_FLAGS::UNIT_FLAG_ON_TAXI) && (player->m_player->playerFlags & PLAYER_FLAGS::PLAYER_FLAG_TAXI_BENCHMARK)) {
+    if (player && (player.Fields().unitFieldFlags & UNIT_FLAGS::UNIT_FLAG_ON_TAXI) && (player.PlayerData().playerFlags & PLAYER_FLAGS::PLAYER_FLAG_TAXI_BENCHMARK)) {
         info->timeOfDay = 0;
         info->dayProgression = 0.5f;
         info->day = 0.0f;
@@ -1806,6 +1811,10 @@ void CGWorldFrame::OnWorldRender() {
         PROFILE_ZONE_N("FFX finish");
         FFX::Finish();
     }
+    {
+        PROFILE_ZONE_N("Edges smoothed");
+        SmoothEdges::Draw();
+    }
     CVehiclePassenger_C::PostRenderUpdateAll();
 }
 
@@ -1942,7 +1951,7 @@ void CGWorldFrame::OnLayerUpdate(float elapsedSec) {
                 break;
             }
 
-            CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
+            Player player = ClntObjMgrGetActivePlayerObj();
 
             if (player && gameObject.Guid().m_guid == World::QueryObjectParentParam64(player->m_worldObject)) {
                 this->OnLayerTrackTerrain(hit);
@@ -1968,7 +1977,7 @@ void CGWorldFrame::OnLayerUpdate(float elapsedSec) {
 void CGWorldFrame::OnWorldUpdate() {
     PROFILE_ZONE_N("World update");
     float elapsedSec = this->m_elapsedSec;
-    CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
+    Player player = ClntObjMgrGetActivePlayerObj();
 
     if (Units::s_activeMover) {
         CGObject_C* mover = ClntObjMgrObjectPtr(Units::s_activeMover, TYPE_UNIT, __FILE__, __LINE__);
@@ -1980,21 +1989,21 @@ void CGWorldFrame::OnWorldUpdate() {
 
     CGObject_C* target = ClntObjMgrObjectPtr(this->m_camera->m_targetGUID, TYPE_OBJECT, __FILE__, __LINE__);
 
-    if (player && player->IsCommentatorUberOrInArena()) {
+    if (player && Players::IsCommentatorUberOrInArena(player)) {
         if (this->m_camera->m_targetGUID) {
             this->m_camera->SetTarget(nullptr, 0);
         }
 
         CGCommentator::s_Commentator.OnUpdate(this->m_elapsedSec);
     } else if (!ClntObjMgrObjectPtr(this->m_camera->m_targetGUID, TYPE_OBJECT, __FILE__, __LINE__) && !ClntObjMgrObjectPtr(this->m_camera->m_guid0090, TYPE_OBJECT, __FILE__, __LINE__)) {
-        CGPlayer_C* activePlayer = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
+        Player activePlayer = ClntObjMgrGetActivePlayerObj();
 
         if (activePlayer) {
-            if (activePlayer->m_combatModeFlags & CGPlayer_C::COMBAT_MODE_FLAGS::COMBAT_MODE_FAR_SIGHT) {
-                activePlayer->ToggleFarSight(nullptr);
+            if (activePlayer.State().m_combatMode.m_combatModeFlags & COMBAT_MODE_FLAGS::COMBAT_MODE_FAR_SIGHT) {
+                Players::ToggleFarSight(activePlayer, nullptr);
             }
 
-            this->m_camera->SetTarget(activePlayer, 0);
+            this->m_camera->SetTarget(activePlayer.Object(), 0);
             Units::OnVehicleCameraPossiblyNeeded(activePlayer);
         }
     }
@@ -2162,9 +2171,9 @@ void CGWorldFrame::OnMouseModeRelative() {
 }
 
 void CGWorldFrame::PerformDefaultAction(MOUSEBUTTON button) {
-    CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
+    Player player = ClntObjMgrGetActivePlayerObj();
 
-    if (!player || player->Fields().unitFieldCharmedby) {
+    if (!player || player.Fields().unitFieldCharmedby) {
         CWorldClickEvent evt;
         evt.segment.start = C3Vector(0.0f, 0.0f, 0.0f);
         evt.button = button;

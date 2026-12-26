@@ -27,7 +27,7 @@ struct CMapEntity;
 class ItemStats_C;
 class OverrideSpellDataRec;
 class CGObject_C;
-class CGPlayer_C;
+class Player;
 class Unit;
 class CM2Model;
 struct CTerrainClickEvent;
@@ -288,7 +288,7 @@ void Spell_C_GetMinMaxRange(Unit caster, const SpellRec* spell, float* minRange,
 void Spell_C_GetMinMaxRange(Unit caster, const SpellRec* spell, float* minRange, float* maxRange, CGObject_C* target);
 Unit Spell_C_TargetImpliedTarget(Unit target, const SpellRec* spell, uint32_t needTargets, Unit caster);
 int32_t Spell_C_GetDuration(const SpellRec* spell, BOOL isPet, BOOL isUnit, int32_t noModifiers, int32_t applyHaste);
-bool Spell_C_HasNoReagentCost(CGPlayer_C* player, const SpellRec* spell);
+bool Spell_C_HasNoReagentCost(Player player, const SpellRec* spell);
 int32_t Spell_C_GetTargetingSpell();
 bool Spell_C_GetItemCooldown(Item item, uint32_t* duration, uint32_t* start, uint32_t* enable);
 void Spell_C_SpellFailed(PendingSpellCast* cast, const SpellRec* spell, int32_t reason, int32_t misc1, int32_t misc2, bool resetCooldown);

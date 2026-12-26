@@ -1,5 +1,7 @@
 #include "game/ui/guild/CGTabardCreationFrame.h"
-#include "game/entities/players/Player_C.h"
+#include "game/entities/objects/WGUID.h"
+#include "game/entities/players/Player.h"
+#include "game/entities/players/PlayerGuild.h"
 #include "game/entities/manager/ObjectMgrClient.h"
 #include "game/ui/framework/GameUI.h"
 #include "engine/ui/script/FrameScript.h"
@@ -16,10 +18,10 @@ void CGTabardCreationFrame::EnterWorld() {
 
 void CGTabardCreationFrame::Open(const WOWGUID& vendor) {
     CGTabardCreationFrame::m_vendor = vendor;
-    CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
+    Player player = ClntObjMgrGetActivePlayerObj();
 
     if (player) {
-        player->TurnOnGuildTabardPurchase();
+        Players::TurnOnGuildTabardPurchase(player);
     }
 
     CGGameUI::SetInteractTarget(vendor);
@@ -31,10 +33,10 @@ void CGTabardCreationFrame::Close() {
         return;
     }
 
-    CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
+    Player player = ClntObjMgrGetActivePlayerObj();
 
     if (player) {
-        player->TurnOffGuildTabardPurchase();
+        Players::TurnOffGuildTabardPurchase(player);
     }
 
     CGGameUI::ClearInteractTarget(CGTabardCreationFrame::m_vendor, 0);

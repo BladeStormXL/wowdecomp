@@ -303,12 +303,14 @@ class CCharacterComponent {
     void ChooseWorn();
     /** Gives a newer body the models and the textures ChooseWorn had read. */
     void DressNewer();
-    /** Lists the models that move with the bones of the body, those of the choices and those of what it wears. */
+    /** Lists and shows the models that move with the bones of the body, those of the choices and those of what it wears. */
     void JoinParts();
     /** Shows the meshes of the newer looks that a 3.3.5 one has no number for. */
     void DressNewerGeosets();
     /** Shows the meshes of what the character wears. */
     void DressGeosets();
+    /** Whether the helmet it wears hides a group of meshes of a newer model. */
+    bool HelmetHidesGroup(uint32_t group) const;
     /** Shows the meshes of the look of a newer model, which is read and has chosen it. */
     void ShowNewerGeosets();
     /** Has the look taken again at the next GoOnNewer: one of the values changed. */

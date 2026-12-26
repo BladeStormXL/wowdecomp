@@ -66,6 +66,8 @@ void CheckGroundLighting(Test& test);
 void CheckPlayerGround(Test& test, const char* folder);
 /// Buildings.cpp: the newer buildings, drawn by the same. It leaves other targets.
 void CheckBuildings(Test& test, const char* folder);
+/// Smoothing.cpp: the smoothing of the edges of a picture, by small programs and by those of a player's files.
+void CheckSmoothing(Test& test, const char* folder);
 /// Translates the files "vertex" and "pixel" of a folder with a cache, for several of these at once. @return what the process ends with
 int TranslateOnly(const char* files, const char* cache);
 /// Begins the same with a translator that ends the process.

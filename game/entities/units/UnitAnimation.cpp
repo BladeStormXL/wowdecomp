@@ -24,7 +24,9 @@
 #include "game/entities/movement/SplineMove.h"
 #include "game/entities/objects/Object_C.h"
 #include "game/entities/objects/Types.h"
-#include "game/entities/players/Player_C.h"
+#include "game/entities/players/Player.h"
+#include "game/entities/players/PlayerStance.h"
+#include "game/entities/players/PlayerState.h"
 #include "game/entities/units/Types.h"
 #include "game/entities/units/Unit.h"
 #include "game/entities/units/UnitAnimationKinds.h"
@@ -524,7 +526,7 @@ void Units::PlayDeathAnimation(Unit unit, BOOL force) {
 
 void Units::UpdateClientStandState(Unit unit, UNITSTANDSTATE standState) {
     if (Units::IsActivePlayer(unit)) {
-        static_cast<CGPlayer_C*>(unit.Object())->SetClientStandState(standState);
+        Players::SetClientStandState(Player::From(unit), standState);
     }
 
     if (unit.State().m_appearance->m_sheatheState && (Units::GetClientStandState(unit) != UNIT_STANDING) && Units::GetClientStandState(unit) != UNIT_SITTINGCHAIR) {
@@ -1392,7 +1394,7 @@ void Units::SetAnimType(Unit unit, uint8_t animTier) {
 BOOL Packet_SMSG_STANDSTATE_UPDATE(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg) {
     uint8_t standState = UNIT_STANDING;
     msg->Get(standState);
-    CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
+    Player player = ClntObjMgrGetActivePlayerObj();
 
     if (player) {
         Units::UpdateClientStandState(player, static_cast<UNITSTANDSTATE>(standState));

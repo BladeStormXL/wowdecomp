@@ -27,7 +27,9 @@
 #include "game/entities/objects/Object_C.h"
 #include "game/entities/objects/Types.h"
 #include "game/entities/objects/WGUID.h"
-#include "game/entities/players/Player_C.h"
+#include "game/entities/players/Player.h"
+#include "game/entities/players/PlayerLook.h"
+#include "game/entities/players/PlayerState.h"
 #include "game/entities/units/AuraData.h"
 #include "game/entities/units/Types.h"
 #include "game/entities/units/Unit.h"
@@ -482,7 +484,7 @@ void Units::CreateUnitMount(Unit unit, BOOL force, int32_t updateCollisionBox) {
         unit->m_worldModel->SetDiffuseTint(C3Vector(1.0f, 1.0f, 1.0f));
         unit->m_worldModel->SetEmissiveTint(C3Vector(0.0f, 0.0f, 0.0f));
 
-        if ((unit->m_obj->m_type & TYPE_PLAYER) && updateCollisionBox && !static_cast<CGPlayer_C*>(unit.Object())->UpdateMountedCollisionBox(modelData->mountHeight, force)) {
+        if ((unit->m_obj->m_type & TYPE_PLAYER) && updateCollisionBox && !Players::UpdateMountedCollisionBox(Player::From(unit), modelData->mountHeight, force)) {
             Units::Dismount(unit);
         }
     }

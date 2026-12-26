@@ -11,7 +11,7 @@ class CDataStore;
 struct lua_State;
 
 class TalentRec;
-class CGPlayer_C;
+class Player;
 class Unit;
 
 // FrameXML NUM_GLYPH_SLOTS, MAX_TALENT_GROUPS, MAX_TALENT_TABS, PLAYER_TALENTS_PER_TIER and PET_TALENTS_PER_TIER.

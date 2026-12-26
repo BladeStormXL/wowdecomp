@@ -23,7 +23,8 @@
 #include "game/entities/objects/DynamicObjects.h"
 #include "game/entities/game-objects/GameObjects.h"
 #include "game/entities/items/Items.h"
-#include "game/entities/players/Player_C.h"
+#include "game/entities/objects/WGUID.h"
+#include "game/entities/players/Players.h"
 #include "game/entities/objects/Object_C.h"
 #include "game/entities/units/Types.h"
 #include "game/entities/units/UnitMovePackets.h"
@@ -57,7 +58,7 @@ static uint32_t s_objHeapIds[NUM_CLIENT_OBJECT_TYPES];
 
 static int32_t s_heapsAllocated;
 
-static const char* s_objNames[NUM_CLIENT_OBJECT_TYPES] = { "CGObject_C", "Item", "Container", "Unit", "CGPlayer_C", "GameObject", "DynamicObject", "Corpse" };
+static const char* s_objNames[NUM_CLIENT_OBJECT_TYPES] = { "CGObject_C", "Item", "Container", "Unit", "Player", "GameObject", "DynamicObject", "Corpse" };
 
 static const uint32_t s_objHeapSize[NUM_CLIENT_OBJECT_TYPES] = { 0, 512, 32, 64, 64, 64, 32, 32 };
 
@@ -68,7 +69,7 @@ uint32_t s_objTotalSize[NUM_CLIENT_OBJECT_TYPES] = {
     sizeof(CGObject_C) + sizeof(ItemFields) + ItemFields::TotalFieldsSaved() * sizeof(uint32_t),
     sizeof(CGObject_C) + sizeof(ContainerFields) + ContainerFields::TotalFieldsSaved() * sizeof(uint32_t),
     sizeof(CGObject_C) + sizeof(UnitFields) + UnitFields::TotalFieldsSaved() * sizeof(uint32_t),
-    sizeof(CGPlayer_C) + sizeof(CGObjectData) + sizeof(CGUnitData) + sizeof(CGPlayerData) + CGPlayer::TotalRemoteFieldsSaved() * sizeof(uint32_t),
+    sizeof(CGObject_C) + PlayerFields::GetRemoteDataSize() + PlayerFields::TotalRemoteFieldsSaved() * sizeof(uint32_t),
     sizeof(CGObject_C) + sizeof(GameObjectFields) + GameObjectFields::TotalFieldsSaved() * sizeof(uint32_t),
     sizeof(CGObject_C) + sizeof(DynamicObjectFields) + DynamicObjectFields::TotalFieldsSaved() * sizeof(uint32_t),
     sizeof(CGObject_C) + sizeof(CorpseFields) + CorpseFields::TotalFieldsSaved() * sizeof(uint32_t),
@@ -116,8 +117,8 @@ static uint32_t TypeDescriptorToMirrorOffset(OBJECT_TYPE_ID typeId, uint32_t dat
         }
 
         case ID_PLAYER: {
-            STORM_ASSERT(dataOffset < CGPlayer::GetDataSize());
-            return CGPlayer::DescriptorToMirrorOffset(dataOffset, size, 0, 0);
+            STORM_ASSERT(dataOffset < PlayerFields::GetDataSize());
+            return PlayerFields::DescriptorToMirrorOffset(dataOffset, size, 0, 0);
         }
 
         case ID_GAMEOBJECT: {
@@ -165,7 +166,7 @@ static void GetSavedFieldRange(OBJECT_TYPE_ID typeId, bool local, uint32_t* firs
 
         case ID_PLAYER: {
             *first = UnitFields::TotalFieldsSaved();
-            *end = local ? CGPlayer::TotalFieldsSaved() : CGPlayer::TotalRemoteFieldsSaved();
+            *end = local ? PlayerFields::TotalFieldsSaved() : PlayerFields::TotalRemoteFieldsSaved();
             break;
         }
 
@@ -521,7 +522,8 @@ static void InitObject(CGObject_C* object, const CClientObjCreate& create, uint3
         }
 
         case ID_PLAYER: {
-            new (object) CGPlayer_C(time, create);
+            new (object) CGObject_C(time, create);
+            Players::Born(object, create);
             object->AddWorldObject();
             break;
         }
@@ -572,7 +574,8 @@ static void DestroyRemovedObject(CGObject_C* object) {
             break;
         }
         case ID_PLAYER: {
-            static_cast<CGPlayer_C*>(object)->~CGPlayer_C();
+            Players::Dying(Player::From(object));
+            object->~CGObject_C();
             break;
         }
         case ID_GAMEOBJECT: {
@@ -633,7 +636,7 @@ static uint32_t ObjDescriptorToMirrorOffset(OBJECT_TYPE_ID typeId, int32_t local
 
         case ID_PLAYER: {
             if (offset >= 0x250) {
-                return CGPlayer::DescriptorToMirrorOffset(offset, size, local, 0x250);
+                return PlayerFields::DescriptorToMirrorOffset(offset, size, local, 0x250);
             }
         }
 
@@ -709,18 +712,7 @@ static void SetupObjectStorage(CGObject_C* object, OBJECT_TYPE_ID typeId, WOWGUI
         }
 
         case ID_PLAYER: {
-            CGPlayer_C* player = static_cast<CGPlayer_C*>(object);
-            uint32_t size;
-
-            if (guid == ClntObjMgrGetActivePlayer()) {
-                size = sizeof(CGObjectData) + sizeof(CGUnitData) + sizeof(CGPlayerLocalData);
-            } else {
-                size = sizeof(CGObjectData) + sizeof(CGUnitData) + sizeof(CGPlayerData);
-            }
-
-            uint32_t* storage = reinterpret_cast<uint32_t*>(base + sizeof(CGPlayer_C));
-            player->SetStorage(storage, reinterpret_cast<uint32_t*>(base + sizeof(CGPlayer_C) + size));
-            memset(storage, 0, size);
+            SetupFieldsBehind(object, guid == ClntObjMgrGetActivePlayer() ? PlayerFields::GetDataSize() : PlayerFields::GetRemoteDataSize());
             break;
         }
 
@@ -756,7 +748,7 @@ CGObject_C* ClntObjMgrAllocObject(OBJECT_TYPE_ID type, WOWGUID guid) {
     STORM_ASSERT(type < NUM_CLIENT_OBJECT_TYPES);
 
     if (guid == ClntObjMgrGetActivePlayer()) {
-        return static_cast<CGObject_C*>(SMemAlloc(sizeof(CGPlayer_C) + s_objDwordCount[ID_PLAYER] * sizeof(uint32_t) + CGPlayer::TotalFieldsSaved() * sizeof(uint32_t), __FILE__, __LINE__, 0));
+        return static_cast<CGObject_C*>(SMemAlloc(sizeof(CGObject_C) + s_objDwordCount[ID_PLAYER] * sizeof(uint32_t) + PlayerFields::TotalFieldsSaved() * sizeof(uint32_t), __FILE__, __LINE__, 0));
     }
 
     ExpireOldObjects(10000, type);
@@ -1057,7 +1049,7 @@ static int32_t PostInitObject(uint32_t time, CDataStore* msg, bool reenable) {
         }
 
         case ID_PLAYER: {
-            static_cast<CGPlayer_C*>(object)->PostInit(time, create, reenable);
+            Players::PostInit(Player::From(object), time, create, reenable);
             break;
         }
 
@@ -1618,7 +1610,7 @@ void ClntObjMgrUnlockObject(WOWGUID guid, const char* fileName, int32_t lineNumb
     }
 }
 
-CGPlayer_C* ClntObjMgrGetActivePlayerObj() {
-    return static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
+Player ClntObjMgrGetActivePlayerObj() {
+    return Player::Find(ClntObjMgrGetActivePlayer());
 }
 

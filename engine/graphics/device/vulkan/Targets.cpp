@@ -3,6 +3,7 @@
 #include <cstdint>
 #include <cstring>
 #include "engine/graphics/device/vulkan/CGxDeviceVulkan.h"
+#include "engine/graphics/device/vulkan/EdgeSmoothingRendererVulkan.h"
 #include "engine/graphics/device/vulkan/ScreenPasses.h"
 #include "engine/graphics/device/vulkan/ScreenPassRendererVulkan.h"
 #include "engine/graphics/device/vulkan/ViewportRect.h"
@@ -44,6 +45,12 @@ bool CGxDeviceVulkan::ICreateBackBuffer(const CGxFormat& format) {
     GxVk::ImageDesc color = desc;
     color.format = BACK_BUFFER_FORMAT;
     color.usage |= VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT;
+    this->m_isColorWritable = this->m_smoothing->WantsWritablePicture();
+
+    if (this->m_isColorWritable && desc.samples == VK_SAMPLE_COUNT_1_BIT) {
+        color.usage |= GxVk::SmoothingPass::PICTURE_USAGE;
+    }
+
     color.linearResolve = desc.samples != VK_SAMPLE_COUNT_1_BIT;
     color.name = "Back buffer";
     this->m_color = this->m_vk.CreateImage(color);

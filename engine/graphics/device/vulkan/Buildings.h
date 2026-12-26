@@ -118,6 +118,9 @@ struct SceneOfPicture {
     uint32_t picture = 0;
     /// Changes when the memory of the pictures was given back: `lamps` and `lampCells` of before are gone, whatever their handles.
     uint64_t memory = 0;
+    /// The block of the lists without the lamps that have a Lamp::bearerReach, for who carries them, in the same buffer. 0 when there is
+    /// no such lamp: `cells` is for all then.
+    VkDeviceAddress bearerCells = 0;
 };
 
 /**
@@ -267,6 +270,8 @@ class Buildings {
         VkDescriptorSet set = VK_NULL_HANDLE;
         /// Where the lists of the cells may name a lamp.
         LampSlices slices;
+        /// The same for the lists of the bearers, which come after the others once there was a bearer.
+        LampSlices bearerSlices;
         /// What the records have from the frame, and a number that changes with it.
         std::array<uint32_t, 24> frameWords = {};
         uint32_t frameVersion = 0;
@@ -304,6 +309,10 @@ class Buildings {
     bool WriteView();
     /// @return false when there is none to read
     bool WriteLamps();
+    /// Has room for the lists of the bearers in the cells of a picture.
+    bool MakeBearerCells(PictureMemory& memory);
+    /// Writes these lists and their block. @return false when all may read the usual ones
+    bool WriteBearerLamps(std::span<std::byte> block);
     void Sweep();
     void ReleaseMemory();
     std::span<uint8_t> Write(const Buffer& buffer, VkDeviceSize offset, size_t bytes);
@@ -346,6 +355,11 @@ class Buildings {
     SunMaps m_sunMaps;
     /// The lists of the lamps, before they go to the card.
     std::vector<uint32_t> m_cells;
+    /// The same for the bearers, and the lamps in them.
+    std::vector<uint32_t> m_bearerCells;
+    std::vector<ModernPrograms::BuildingLamp> m_bearerLamps;
+    /// The view written last has them.
+    bool m_hasBearerCells = false;
 
     // Of the last Prepare.
     uint64_t m_submission = 0;

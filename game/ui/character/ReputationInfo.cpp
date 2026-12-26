@@ -9,7 +9,12 @@
 #include "engine/storm/storm.h"
 #include "game/data/db/DBClient.h"
 #include "game/data/records/FactionRec.h"
-#include "game/entities/players/Player_C.h"
+#include <windows.h>
+#include "engine/storm/stpl.h"
+#include "game/entities/objects/Object_C.h"
+#include "game/entities/objects/WGUID.h"
+#include "game/entities/units/Types.h"
+#include "game/network/Types.h"
 #include "game/entities/manager/ObjectMgrClient.h"
 #include "game/ui/chat/ChatFrame.h"
 #include "game/ui/framework/Types.h"
@@ -277,7 +282,7 @@ void CGReputationInfo::SetAtWar(int32_t faction, bool atWar) {
         return;
     }
 
-    CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
+    Player player = ClntObjMgrGetActivePlayerObj();
     FactionRec* rec;
 
     if ((!atWar && GetRepListRepValue(faction) < -3000) || !(rec = g_factionDB.GetRecord(faction))) {
@@ -290,7 +295,7 @@ void CGReputationInfo::SetAtWar(int32_t faction, bool atWar) {
         return;
     }
 
-    if (!atWar && player && (player->Fields().unitFieldFlags & UNIT_FLAGS::UNIT_FLAG_IN_COMBAT)) {
+    if (!atWar && player && (player.Fields().unitFieldFlags & UNIT_FLAGS::UNIT_FLAG_IN_COMBAT)) {
         CGGameUI::DisplayError(ERR_NOT_IN_COMBAT);
         return;
     }
@@ -312,9 +317,9 @@ void CGReputationInfo::SetAtWar(int32_t faction, bool atWar) {
 void CGReputationInfo::SetWatchedFaction(int32_t faction) {
     FactionRec* rec = g_factionDB.GetRecord(faction);
     int32_t index = rec ? rec->m_reputationIndex : -1;
-    CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
+    Player player = ClntObjMgrGetActivePlayerObj();
 
-    if (player && index != player->m_player->m_playerFieldWatchedFactionIndex) {
+    if (player && index != player.PlayerData().m_playerFieldWatchedFactionIndex) {
         CDataStore msg;
         msg.Put(static_cast<uint32_t>(CMSG_SET_WATCHED_FACTION));
         msg.Put(static_cast<uint32_t>(index));
@@ -326,19 +331,19 @@ void CGReputationInfo::SetWatchedFaction(int32_t faction) {
 static BOOL IsPlayerWatchingFaction(int32_t faction) {
     FactionRec* rec = g_factionDB.GetRecord(faction);
     int32_t index = rec ? rec->m_reputationIndex : -1;
-    CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
-    return player && player->m_player->m_playerFieldWatchedFactionIndex == index;
+    Player player = ClntObjMgrGetActivePlayerObj();
+    return player && player.PlayerData().m_playerFieldWatchedFactionIndex == index;
 }
 
 static bool FactionHasReputationForPlayer(const FactionRec* faction) {
-    CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
+    Player player = ClntObjMgrGetActivePlayerObj();
 
     if (!player) {
         return false;
     }
 
-    uint8_t classId = player->Fields().classId;
-    uint8_t race = player->Fields().raceID;
+    uint8_t classId = player.Fields().classId;
+    uint8_t race = player.Fields().raceID;
 
     for (uint32_t i = 0; i < NUM_FACTION_REPUTATION_ENTRIES; i++) {
         int32_t raceMask = faction->m_reputationRaceMask[i];
@@ -663,15 +668,15 @@ void CGReputationInfo::CollapseHeader(uint32_t index, int32_t collapse) {
 }
 
 void CGReputationInfo::EnterWorld() {
-    CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
+    Player player = ClntObjMgrGetActivePlayerObj();
 
     if (!player) {
         return;
     }
 
     CGReputationInfo::m_factions.InternalClear(0);
-    uint8_t race = player->Fields().raceID;
-    uint8_t classId = player->Fields().classId;
+    uint8_t race = player.Fields().raceID;
+    uint8_t classId = player.Fields().classId;
     CGReputationInfo::m_collapsedHeaders = 0xFFFFFFFF;
     CGReputationInfo::m_numFactions = 0;
     CGReputationInfo::m_numShownFactions = 0;
@@ -787,7 +792,7 @@ int32_t CGReputationInfo::Packet_SMSG_SET_FACTION_ATWAR(void* param, NETMESSAGE 
     CGReputationInfo::m_factionStandings[repListId].m_flags = (flags & FACTION_FLAG_AT_WAR) ? (current | FACTION_FLAG_AT_WAR) : (current & ~FACTION_FLAG_AT_WAR);
     FrameScript_SignalEvent(SCRIPT_EVENT_UPDATE_FACTION, nullptr);
 
-    CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
+    Player player = ClntObjMgrGetActivePlayerObj();
 
     if (player) {
         Units::UpdateReaction(player, false);
@@ -823,7 +828,7 @@ int32_t CGReputationInfo::Packet_SMSG_SET_FORCED_REACTIONS(void* param, NETMESSA
         }
     }
 
-    CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
+    Player player = ClntObjMgrGetActivePlayerObj();
 
     if (player) {
         Units::UpdateReaction(player, false);
@@ -962,7 +967,7 @@ int32_t CGReputationInfo::Packet_SMSG_SET_FACTION_STANDING(void* param, NETMESSA
         CGReputationInfo::SortFactions();
     }
 
-    CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
+    Player player = ClntObjMgrGetActivePlayerObj();
 
     if (updateQuests) {
         CGQuestLog::Update(0);
@@ -981,7 +986,7 @@ int32_t CGReputationInfo::Packet_SMSG_SET_FACTION_STANDING(void* param, NETMESSA
         effect->Release();
     }
 
-    if (player && static_cast<int32_t>(player->Fields().unitFieldLevel) >= 10) {
+    if (player && static_cast<int32_t>(player.Fields().unitFieldLevel) >= 10) {
         CGTutorial::TriggerTutorial(TUTORIAL::TUTORIAL_REPUTATION);
     }
 
@@ -1247,12 +1252,12 @@ static int32_t Script_GetFactionInfoByID(lua_State* L) {
 }
 
 static int32_t Script_GetWatchedFactionInfo(lua_State* L) {
-    CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
+    Player player = ClntObjMgrGetActivePlayerObj();
     FactionRec* rec = nullptr;
     int32_t faction = 0;
 
     if (player) {
-        uint32_t index = player->m_player->m_playerFieldWatchedFactionIndex;
+        uint32_t index = player.PlayerData().m_playerFieldWatchedFactionIndex;
         faction = index >= MAX_REPUTATION_FACTIONS ? 0 : CGReputationInfo::m_factionStandings[index].m_factionId;
         rec = g_factionDB.GetRecord(faction);
     }

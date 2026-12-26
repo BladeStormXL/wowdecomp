@@ -2,22 +2,30 @@
 
 #include <algorithm>
 #include <cctype>
+#include <chrono>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
+#include <cstring>
 #include <map>
 #include <memory>
 #include <span>
 #include <string>
 #include <vector>
+#include "engine/base/Coordinate.h"
 #include "engine/base/Status.h"
+#include "engine/event/Event.h"
 #include "engine/graphics/device/CGxDevice.h"
 #include "engine/graphics/device/Gx.h"
+#include "engine/graphics/device/GxPerf.h"
 #include "engine/graphics/device/gpu-resources/CGxTex.h"
 #include "engine/graphics/device/gpu-resources/CGxTexFlags.h"
 #include "engine/graphics/textures/Texture.h"
+#include "engine/models/ExtraModel.h"
 #include "engine/models/M2Model.h"
+#include "engine/models/M2Scene.h"
 #include "engine/models/M2Shared.h"
+#include "engine/models/ModelGeometry.h"
 #include "engine/models/data/ModelData.h"
 #include "engine/services/WorldFileNames.h"
 #include "game/data/db/DBClient.h"
@@ -41,6 +49,7 @@
 #include "game/ui/character-select/CharacterSelection.h"
 #include "game/ui/character-select/CharacterSelectionDisplay.h"
 #include "game/ui/framework/GameUI.h"
+#include "game/ui/framework/WorldFrame.h"
 #include "tools/scripted-world/Fields.h"
 
 // "characters": players of the races and the sexes of -people stand in front of the character, a row of them, and their
@@ -55,6 +64,12 @@
 // has these choices of the newer files, those that are of its model. -dying 1: they die half way through -hold. -swimming 1: they
 // swim, first on the spot, then forward in the last seconds of -hold; there is no water here and the client stops who swims
 // without, so they fly, with the same sequences. -ahead, -apart, -hold: as in "creature-looks".
+// -extra <model>/<model>...: each and its corpse has these extra models, each the number of a file, the sections it shows and its
+// textures by kind: file:section,section:kind=file:kind=file. -extra parts: those of its look. -extra-then: half way through -hold
+// they have this list instead. -point 1: the mouse goes to what stands out the most of their extra models. -emote <Emotes>: what they do all the time.
+// -alone 1: they show nothing but their extra models. -abreast <n>: they stand in rows of n. -opacity <0 to 1>: half way through
+// -hold they fade to it. -bodiless 1: half way through -hold the server hides their bodies. -measure <n>: how long a frame takes,
+// from n of them.
 
 static ArgumentEntry s_people("people");
 static ArgumentEntry s_dressed("dressed");
@@ -67,6 +82,16 @@ static ArgumentEntry s_thenWears("then-wears");
 static ArgumentEntry s_turned("turned");
 static ArgumentEntry s_given("given");
 static ArgumentEntry s_dying("dying");
+static ArgumentEntry s_extra("extra");
+static ArgumentEntry s_extraThen("extra-then");
+static ArgumentEntry s_emote("emote");
+static ArgumentEntry s_point("point");
+static ArgumentEntry s_bones("bones");
+static ArgumentEntry s_alone("alone");
+static ArgumentEntry s_abreast("abreast");
+static ArgumentEntry s_opacity("opacity");
+static ArgumentEntry s_bodiless("bodiless");
+static ArgumentEntry s_measure("measure");
 static ArgumentEntry s_swimming("swimming");
 
 static const float SPOT[4] = { -8833.38f, 628.63f, 94.01f, 0.6f };
@@ -95,7 +120,9 @@ static Thing MakePerson(uint32_t low, const char* text, float x, float y, float 
     snprintf(name, sizeof(name), "%s%u", sex ? "Female" : "Male", race);
     Thing person = MakePlayer(low, name, x, y, SPOT[2], facing);
     const ChrRacesRec* rec = g_chrRacesDB.GetRecord(static_cast<int32_t>(race));
-    const uint32_t display = !rec ? 49 : static_cast<uint32_t>(sex ? rec->m_FemaleDisplayId : rec->m_MaleDisplayId);
+    // A race that only the newer files have is shown by its look there.
+    const CharacterModelRow* const newer = rec ? nullptr : CharacterLooks::Find(race, sex);
+    const uint32_t display = rec ? static_cast<uint32_t>(sex ? rec->m_FemaleDisplayId : rec->m_MaleDisplayId) : newer ? newer->displayId : 49;
     person.Set(F_UNIT_DISPLAYID, display).Set(F_UNIT_NATIVEDISPLAYID, display);
     person.SetBytes(F_UNIT_BYTES_0, static_cast<uint8_t>(race), static_cast<uint8_t>(classId), static_cast<uint8_t>(sex), 1);
     person.SetBytes(F_PLAYER_BYTES, static_cast<uint8_t>(skin), static_cast<uint8_t>(face), static_cast<uint8_t>(hair), static_cast<uint8_t>(color));
@@ -177,6 +204,174 @@ static void TraceSequences() {
         CM2Model* model = corpse ? corpse.Object()->m_worldModel : nullptr;
         Trace("%s plays %u", thing.name.c_str(), model ? model->GetBoneSequenceId(0xFFFFFFFF) : 0);
     }
+}
+
+/// The models of -extra or -extra-then for a person.
+static std::vector<ExtraModel> ExtraModelsOf(const char* option, const CCharacterComponent& component) {
+    std::vector<ExtraModel> models;
+    const std::string text = Option(option, "");
+
+    if (text == "parts") {
+        uint32_t version;
+        const CharacterParts* const parts = component.GetParts(version);
+
+        for (const CharacterExtraModel& one : parts ? parts->models : std::vector<CharacterExtraModel>()) {
+            ExtraModel& model = models.emplace_back(ExtraModel{ one.file, one.geosets, {} });
+
+            for (const CharacterExtraTexture& texture : one.textures) {
+                model.textures.push_back({ texture.type, texture.file });
+            }
+        }
+
+        return models;
+    }
+
+    for (const char* at = text.c_str(); *at;) {
+        char* end;
+        ExtraModel& model = models.emplace_back();
+        model.file = strtoul(at, &end, 10);
+
+        while (*end == ':' || *end == ',') {
+            const uint32_t number = strtoul(end + 1, &end, 10);
+
+            if (*end == '=') {
+                char name[260];
+                WorldFileNames::Find(strtoul(end + 1, &end, 10), "blp", name, sizeof(name));
+                model.textures.push_back({ number, name });
+            } else {
+                model.sections.push_back(number);
+            }
+        }
+
+        at = *end == '/' ? end + 1 : "";
+    }
+
+    return models;
+}
+
+/// The extra models a model has, by the number of their file.
+static std::multimap<uint32_t, const CM2Model*> ExtraModelsOn(const CM2Model& model) {
+    std::multimap<uint32_t, const CM2Model*> found;
+
+    for (const CM2Model* child = model.m_attachList; child; child = child->m_attachNext) {
+        if (child->IsExtraModel()) {
+            found.emplace(child->m_onBody->model.file, child);
+        }
+    }
+
+    return found;
+}
+
+/// Gives all the people and their corpses the extra models of an option.
+static void GiveExtraModels(const char* option) {
+    for (size_t i = 0; i < s_persons.size() + s_corpses.size(); i++) {
+        const Thing& person = s_persons[i % s_persons.size()];
+        const uint64_t guid = i < s_persons.size() ? person.guid : s_corpses[i - s_persons.size()].guid;
+        CGObject_C* const object = ClntObjMgrObjectPtr(WOWGUID{ guid }, TYPE_OBJECT, __FILE__, __LINE__);
+        const CCharacterComponent* const component = ComponentOf(person.guid);
+        CM2Model* const model = object ? object->GetObjectModel() : nullptr;
+
+        if (!model || !component) {
+            Check(false, "somebody to give the extra models to is there");
+            continue;
+        }
+
+        const std::vector<ExtraModel> wanted = ExtraModelsOf(option, *component);
+        const std::multimap<uint32_t, const CM2Model*> before = ExtraModelsOn(*model);
+        model->SetExtraModels(wanted);
+        const std::multimap<uint32_t, const CM2Model*> after = ExtraModelsOn(*model);
+        Check(after.size() == wanted.size(), "%u extra models of %u", static_cast<uint32_t>(after.size()), static_cast<uint32_t>(wanted.size()));
+        Trace("%u of them stayed", static_cast<uint32_t>(std::ranges::count_if(after, [&before](const auto& one) { return std::ranges::any_of(before, [&one](const auto& other) { return other.second == one.second; }); })));
+    }
+}
+
+/// What the extra models of the people are, once they are read.
+static void TraceExtraModels() {
+    for (const Thing& person : s_persons) {
+        const CM2Model& body = *ComponentOf(person.guid)->m_data.model2;
+
+        for (const auto& [file, model] : ExtraModelsOn(body)) {
+            const bool ready = (model->m_runtimeFlags & M2_FLAGS::M2_INITIALIZED) && model->m_onBody->bones;
+            Check(ready, "the extra model %s is read, and has its bones", model->m_shared->m_fileName);
+
+            if (!ready) {
+                continue;
+            }
+
+            std::string all;
+            std::string kinds;
+
+            for (const ModelSection& section : model->m_shared->GetSkin()->sections) {
+                all += " " + std::to_string(section.id);
+            }
+
+            for (size_t i = 0; i < model->m_shared->Model().textures.size(); i++) {
+                kinds += " " + std::to_string(model->m_shared->Model().textures[i].kind) + (!model->m_textures[i] ? " (none)" : model->m_textures[i] == model->m_shared->m_textures[i] ? " (the one of a model that is given none)" : "");
+            }
+
+            const std::vector<uint16_t>& bones = model->m_onBody->bones->ofBody;
+            const ModelBones& own = model->m_shared->Model().skeleton->bones;
+            const ModelBones& ofBody = body.m_shared->Model().skeleton->bones;
+            uint32_t apart = 0;
+
+            for (size_t i = 0; i < bones.size(); i++) {
+                const bool isNamesake = bones[i] != ExtraModelBones::BODY && own.nameHash[i] == ofBody.nameHash[bones[i]] && std::memcmp(&model->m_boneMatrices[i], &body.m_boneMatrices[bones[i]], sizeof(C44Matrix)) == 0;
+                apart += !isNamesake;
+
+                if (Option("bones", nullptr)) {
+                    Trace("bone %zu of %08X, of the body %u of %08X, %s", i, own.nameHash[i], bones[i], ofBody.nameHash[bones[i]], isNamesake ? "together" : "APART");
+                }
+            }
+
+            Check(!apart, "%u bones are not where the one with their name is", apart);
+            Trace("%s: meshes %s of%s; textures of kinds%s; %zu bones, %zu follow the body itself%s; %s", model->m_shared->m_fileName, MeshesOf(*model).c_str(), all.c_str(), kinds.c_str(), bones.size(), static_cast<size_t>(std::ranges::count(bones, ExtraModelBones::BODY)), model->m_onBody->bones->isSameOrder ? ", in the order of the body" : "",
+                model->m_bonePlace.first == body.m_bonePlace.first ? "drawn with the bones of the body" : "with bones of its own");
+        }
+    }
+}
+
+/// The mouse goes to the triangle of a model that is the farthest from the middle of those it shows.
+static void PointAt(const CM2Model& model) {
+    const std::span<const ModelVertex> vertices = model.m_shared->GetGeometry()->Vertices();
+    const std::span<const uint16_t> indices = model.m_shared->GetGeometry()->Indices();
+    const std::span<const ModelSection> sections = model.m_shared->GetSkin()->sections;
+    std::vector<C3Vector> places;
+    C3Vector middle(0.0f, 0.0f, 0.0f);
+
+    for (size_t i = 0; i < sections.size(); i++) {
+        for (uint32_t j = 0; model.m_skinSections[i] && j + 2 < sections[i].indexCount; j += 3) {
+            C3Vector place(0.0f, 0.0f, 0.0f);
+
+            for (uint32_t k = 0; k < 3; k++) {
+                const ModelVertex& vertex = vertices[indices[sections[i].firstIndex + j + k]];
+
+                for (uint32_t one = 0; one < 4; one++) {
+                    place = place + vertex.position * model.m_boneMatrices[vertex.bones[one]] * model.m_scene->m_viewInv * (static_cast<float>(vertex.weights[one]) / (3.0f * 255.0f));
+                }
+            }
+
+            places.push_back(place);
+            middle = middle + place;
+        }
+    }
+
+    if (places.empty()) {
+        Check(false, "the model shows something to point at");
+        return;
+    }
+
+    middle = middle * (1.0f / static_cast<float>(places.size()));
+    const auto distance = [&middle](const C3Vector& place) { return std::hypot(place.x - middle.x, place.y - middle.y, place.z - middle.z); };
+    const C3Vector place = *std::ranges::max_element(places, {}, distance);
+    C3Vector screen(0.0f, 0.0f, 0.0f);
+    uint32_t bounds = 0;
+    Check(CGWorldFrame::GetActive()->GetScreenCoordinates(place, &screen, &bounds), "it is on the screen");
+    EVENT_DATA_MOUSE data = {};
+    data.mode = MOUSE_MODE_NORMAL;
+    data.button = MOUSE_BUTTON_NONE;
+    DDCToNDC(screen.x, screen.y, &data.x, &data.y);
+    data.time = ClockNow();
+    EventQueuePost(nullptr, EVENT_ID_MOUSEMOVE, &data, sizeof(data));
 }
 
 /// The server says that they all fly: on the spot, or forward.
@@ -316,6 +511,51 @@ static void TakeLook(Thing& person, const Thing& other, bool all) {
     }
 }
 
+/// The choices of -given.
+static std::vector<GivenChoice> GivenChoices() {
+    std::vector<GivenChoice> given;
+
+    for (const char* choice = Option("given", nullptr); choice; choice = strchr(choice, '/')) {
+        choice += *choice == '/' ? 1 : 0;
+        given.push_back({ 0, static_cast<uint32_t>(strtoul(choice, nullptr, 10)) });
+    }
+
+    return given;
+}
+
+/// Counts the time of the frames of -measure: all of it, that of the main thread on the processor, and that of the card.
+static void MeasureFrames(Script& script) {
+    struct Times {
+        std::chrono::steady_clock::time_point start;
+        double startOfThread = 0.0;
+        double card = 0.0;
+        uint64_t draws = 0;
+        uint32_t frames = 0;
+    };
+
+    const auto ofThread = [] {
+        FILETIME made, ended, kernel, user;
+        GetThreadTimes(GetCurrentThread(), &made, &ended, &kernel, &user);
+        const auto ms = [](const FILETIME& time) { return static_cast<double>(static_cast<uint64_t>(time.dwHighDateTime) << 32 | time.dwLowDateTime) / 10000.0; };
+        return ms(kernel) + ms(user);
+    };
+    const auto times = std::make_shared<Times>();
+    script.After(2000, "their frames are counted", [times, ofThread] {
+        times->start = std::chrono::steady_clock::now();
+        times->startOfThread = ofThread();
+    });
+    script.When("enough of them", [times] {
+#ifdef WOWDECOMP_DEBUG_FEATURES
+        times->card += GxPerfCounter(GxPerf_GpuMicroseconds) / 1000.0;
+        times->draws += GxPerfCounter(GxPerf_Batches);
+#endif
+        return ++times->frames >= static_cast<uint32_t>(atoi(Option("measure", "1")));
+    }, 600000, [times, ofThread] {
+        const double all = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - times->start).count();
+        Trace("%u frames of %zu people: %.3f ms each, the main thread at work %.3f, the card %.3f, %llu draws", times->frames, s_persons.size(), all / times->frames, (ofThread() - times->startOfThread) / times->frames, times->card / times->frames, static_cast<unsigned long long>(times->draws / times->frames));
+    });
+}
+
 /// The character targets each of the people of -people.
 static void TargetInTurn(Script& script) {
     if (!atoi(Option("in-turn", "0"))) {
@@ -351,25 +591,22 @@ static void SceneCharacters(Script& script) {
         const float ahead[2] = { std::cos(SPOT[3]), std::sin(SPOT[3]) };
         const float distance = static_cast<float>(atof(Option("ahead", "4")));
 
+        const float apart = static_cast<float>(atof(Option("apart", "1.5")));
+        const size_t abreast = Option("abreast", nullptr) ? std::max(atoi(Option("abreast", "1")), 1) : texts.size();
+
         for (size_t i = 0; i < texts.size(); i++) {
-            const float side = (static_cast<float>(i) - static_cast<float>(texts.size() - 1) * 0.5f) * static_cast<float>(atof(Option("apart", "1.5")));
+            const float side = (static_cast<float>(i % abreast) - static_cast<float>(abreast - 1) * 0.5f) * apart;
             const auto at = [&](float far) { return std::pair(SPOT[0] + ahead[0] * far - ahead[1] * side, SPOT[1] + ahead[1] * far + ahead[0] * side); };
-            const auto [x, y] = at(distance);
+            const auto [x, y] = at(distance + static_cast<float>(i / abreast) * apart);
             s_persons.push_back(MakePerson(700 + static_cast<uint32_t>(i), texts[i], x, y, SPOT[3] + 3.14159f + static_cast<float>(atof(Option("turned", "0")))));
+            s_persons.back().Set(F_UNIT_NPC_EMOTESTATE, static_cast<uint32_t>(atoi(Option("emote", "0"))));
 
             if (const char* items = Option("wears", nullptr)) {
                 Wear(s_persons.back(), items, i);
             }
 
             update.Create(s_persons.back());
-            std::vector<GivenChoice> given;
-
-            for (const char* choice = Option("given", nullptr); choice; choice = strchr(choice, '/')) {
-                choice += *choice == '/' ? 1 : 0;
-                given.push_back({ 0, static_cast<uint32_t>(strtoul(choice, nullptr, 10)) });
-            }
-
-            if (!given.empty()) {
+            if (const std::vector<GivenChoice> given = GivenChoices(); !given.empty()) {
                 CharacterChoices::Set(s_persons.back().guid, given.data(), static_cast<uint32_t>(given.size()));
             }
 
@@ -401,8 +638,77 @@ static void SceneCharacters(Script& script) {
 
         TraceSequences();
     });
+
+    if (Option("extra", nullptr)) {
+        script.After(100, "they take extra models", [] {
+            GiveExtraModels("extra");
+
+            for (size_t i = 0; atoi(Option("alone", "0")) && i < s_persons.size(); i++) {
+                ComponentOf(s_persons[i].guid)->m_data.model2->SetGeometryVisible(0, UINT32_MAX, 0);
+            }
+        });
+        script.After(1500, "they have them", TraceExtraModels);
+
+        for (size_t i = 0; atoi(Option("point", "0")) && i < 1 + static_cast<size_t>(std::ranges::count(std::string(Option("people", "1:0/1:1")), '/')); i++) {
+            const auto first = [i] { return ExtraModelsOn(*ComponentOf(s_persons[i].guid)->m_data.model2).begin()->second; };
+            const auto shown = std::make_shared<std::vector<uint32_t>>();
+            script.After(100, "the mouse goes to an extra model of a body that shows nothing itself", [i, first, shown] {
+                CM2Model& body = *ComponentOf(s_persons[i].guid)->m_data.model2;
+                const std::span<const ModelSection> sections = body.m_shared->GetSkin()->sections;
+
+                for (size_t one = 0; one < sections.size(); one++) {
+                    if (body.m_skinSections[one]) {
+                        shown->push_back(sections[one].id);
+                    }
+                }
+
+                body.SetGeometryVisible(0, UINT32_MAX, 0);
+                PointAt(*first());
+            });
+            script.After(300, "the mouse is over it", [i, shown] {
+                Check(CGWorldFrame::GetActive()->m_hitGuid == WOWGUID{ s_persons[i].guid }, "the mouse is over %s by its extra model", s_persons[i].name.c_str());
+
+                for (const uint32_t section : *shown) {
+                    ComponentOf(s_persons[i].guid)->m_data.model2->SetGeometryVisible(section, section, 1);
+                }
+            });
+        }
+    }
+
+    if (Option("measure", nullptr)) {
+        MeasureFrames(script);
+    }
+
     TargetInTurn(script);
     const uint32_t hold = static_cast<uint32_t>(atoi(Option("hold", "6000")));
+
+    if (Option("opacity", nullptr)) {
+        script.After(hold / 2, "they fade", [] {
+            for (const Thing& person : s_persons) {
+                ClntObjMgrObjectPtr(WOWGUID{ person.guid }, TYPE_OBJECT, __FILE__, __LINE__)->DoFade(static_cast<float>(atof(Option("opacity", "1"))), 1000);
+            }
+        });
+    }
+
+    if (atoi(Option("bodiless", "0"))) {
+        script.After(hold / 2, "their bodies are hidden", [] {
+            constexpr uint16_t FLAGS = F_UNIT + CGUnitData::UNIT_FIELD_FLAGS_2;
+            Update update;
+
+            for (Thing& person : s_persons) {
+                person.Set(FLAGS, UNIT_FLAGS2::UNIT_FLAG2_HIDE_BODY);
+                update.Values(person, { FLAGS });
+            }
+
+            update.Send();
+        });
+    }
+
+    if (Option("extra-then", nullptr)) {
+        script.After(hold / 2, "they take other extra models", [] { GiveExtraModels("extra-then"); });
+        script.After(500, "they have those", TraceExtraModels);
+        TargetInTurn(script);
+    }
 
     if (Option("becomes", nullptr)) {
         script.After(hold / 2, "they take another look", [] {

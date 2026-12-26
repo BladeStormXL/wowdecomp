@@ -22,7 +22,9 @@
 #include "engine/math/C3Vector.h"
 #include "game/network/Types.h"
 #include "game/entities/movement/Movement.h"
-#include "game/entities/players/Player_C.h"
+#include "game/entities/players/Player.h"
+#include "game/entities/players/PlayerState.h"
+#include "game/entities/players/Players.h"
 #include "game/entities/manager/ObjectMgrClient.h"
 #include "game/ui/framework/WorldFrame.h"
 #include "game/world/World.h"
@@ -68,7 +70,7 @@ void GameClientCommands::Uninstall() {
 static int32_t TeleportCheat(const char* arguments, int32_t charm) {
     C3Vector position;
     const char whitespace[] = "\t\r\n\" ,";
-    CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
+    Player player = ClntObjMgrGetActivePlayerObj();
 
     if (!player) {
         return 1;
@@ -129,7 +131,7 @@ int32_t CCommand_CharmTeleport(const char* command, const char* arguments) {
 
 int32_t CCommand_WorldTeleport(const char* command, const char* arguments) {
     const char whitespace[] = "\t\r\n\" ";
-    CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
+    Player player = ClntObjMgrGetActivePlayerObj();
 
     if (!player) {
         return 1;
@@ -220,7 +222,7 @@ int32_t CCommand_WorldTeleport(const char* command, const char* arguments) {
 int32_t CCommand_SetRawPos(const char* command, const char* arguments) {
     C3Vector rawPosition;
     const char whitespace[] = "\t\r\n\" ,";
-    CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
+    Player player = ClntObjMgrGetActivePlayerObj();
 
     if (!player) {
         return 1;
@@ -249,7 +251,7 @@ int32_t CCommand_SetRawPos(const char* command, const char* arguments) {
     SStrTokenize(&arguments, token, sizeof(token), whitespace, nullptr);
     rawPosition.z = token[0] ? SStrToFloat(token) : 0.0f;
 
-    C3Vector position = player->State().m_movement->GetPosition(rawPosition);
+    C3Vector position = player.State().m_movement->GetPosition(rawPosition);
 
     if (!World::IsValidPosition(position, 0.0f)) {
         ConsoleWrite("Coordinates out of range\n", DEFAULT_COLOR);
@@ -269,12 +271,12 @@ int32_t CCommand_SetRawPos(const char* command, const char* arguments) {
 }
 
 int32_t CCommand_ToggleHelm(const char* command, const char* arguments) {
-    CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
+    Player player = ClntObjMgrGetActivePlayerObj();
 
     if (player) {
         CDataStore msg;
         msg.Put(static_cast<uint32_t>(CMSG_SHOWING_HELM));
-        msg.Put(static_cast<uint8_t>((player->m_player->playerFlags & PLAYER_FLAGS::PLAYER_FLAG_HIDE_HELM) != 0));
+        msg.Put(static_cast<uint8_t>((player.PlayerData().playerFlags & PLAYER_FLAGS::PLAYER_FLAG_HIDE_HELM) != 0));
         msg.Finalize();
         ClientServices::SendPacket(&msg);
     }
@@ -283,12 +285,12 @@ int32_t CCommand_ToggleHelm(const char* command, const char* arguments) {
 }
 
 int32_t CCommand_ToggleCloak(const char* command, const char* arguments) {
-    CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
+    Player player = ClntObjMgrGetActivePlayerObj();
 
     if (player) {
         CDataStore msg;
         msg.Put(static_cast<uint32_t>(CMSG_SHOWING_CLOAK));
-        msg.Put(static_cast<uint8_t>((player->m_player->playerFlags & PLAYER_FLAGS::PLAYER_FLAG_HIDE_CLOAK) != 0));
+        msg.Put(static_cast<uint8_t>((player.PlayerData().playerFlags & PLAYER_FLAGS::PLAYER_FLAG_HIDE_CLOAK) != 0));
         msg.Finalize();
         ClientServices::SendPacket(&msg);
     }

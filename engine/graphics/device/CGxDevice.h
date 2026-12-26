@@ -41,6 +41,7 @@ class ModelRenderer;
 class FileParticleRenderer;
 class GroundRenderer;
 class ScreenPassRenderer;
+class EdgeSmoothingRenderer;
 class SkyRenderer;
 class WaterRenderer;
 class WorldRenderer;
@@ -285,6 +286,8 @@ class CGxDevice {
     virtual BuildingRenderer* Buildings();
     /// What draws the passes over the screen that these programs read (ScreenPassRenderer.h), as World.
     virtual ScreenPassRenderer* ScreenPasses();
+    /// What smooths the edges of the back buffer with these programs (EdgeSmoothingRenderer.h), as World.
+    virtual EdgeSmoothingRenderer* EdgeSmoothing();
     /// What draws the newer models with the programs of the player's files (ModelRenderer.h), as World.
     virtual ModelRenderer* Models();
     /// What draws the particles of the newer models with the programs of the player's files (FileParticleRenderer.h), as World.

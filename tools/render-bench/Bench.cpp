@@ -18,6 +18,7 @@
 #include "engine/event/Event.h"
 #include "engine/ui/script/FrameScript.h"
 #include "engine/graphics/device/BuildingRenderer.h"
+#include "engine/graphics/device/EdgeSmoothingRenderer.h"
 #include "engine/graphics/device/ScreenPassRenderer.h"
 #include "engine/graphics/device/ModelRenderer.h"
 #include "engine/models/M2Model.h"
@@ -124,6 +125,7 @@ static const char USAGE[] =
     "                     squares of every tile of the map of each scene\n"
     "  -player <x>,<y>,<z>,<facing>  where the feet of a character stand, in the world and in degrees: its light is drawn, not\n"
     "                     the character\n"
+    "  -bearer 1          the first creature of each scene stands for the character: it is not lit by that light; 2: it is\n"
     "  -fly <x>,<y>       with -chunks 1, 2 or 4: once a scene is loaded, the camera flies that many yards along the\n"
     "                     world's x and y\n"
     "  -queries <count>   asks the world that many points around the camera of each scene, once it is loaded, and writes\n"
@@ -456,6 +458,8 @@ static UnreadyDraws s_unready;
 static BuildingCounts s_buildings;
 /** What the passes over the screen took and drew, in the last frame. */
 static ScreenPassUse s_passes;
+/** What the smoothing of the edges took, in the last frame. */
+static EdgeSmoothingUse s_smoothing;
 
 /// The newer models of the last frame: the draws of its three passes, and when the count of those that wait last changed.
 static ModelFilePrograms::Counts s_models;
@@ -654,6 +658,10 @@ static void WriteResults(const Scene& scene) {
 
     if (s_passes.bytes) {
         printf("; passes over the screen: %u draws of the occlusion, %u of the mask, %u lamps, %.1f MB", s_passes.occlusionDraws, s_passes.maskDraws, s_passes.lamps, static_cast<double>(s_passes.bytes) / (1024.0 * 1024.0));
+    }
+
+    if (s_smoothing.bytes) {
+        printf("; edges smoothed in %llu pictures, %.1f MB", static_cast<unsigned long long>(s_smoothing.pictures), static_cast<double>(s_smoothing.bytes) / (1024.0 * 1024.0));
     }
 
     putchar('\n');
@@ -958,7 +966,7 @@ static bool WaitsForDraws() {
     // The models whose programs are on their way are drawn as before meanwhile: the picture waits for them, but not for ever.
     constexpr double MODELS_SEC = 30.0;
     const bool models = s_modelsLate && ClockRealSeconds() - s_modelsSince < MODELS_SEC;
-    return models || (!s_options.unready && (s_unready.plainer || s_unready.leftOut || ground || s_passes.waiting || s_buildings.loading));
+    return models || (!s_options.unready && (s_unready.plainer || s_unready.leftOut || ground || s_passes.waiting || s_smoothing.waiting || s_buildings.loading));
 }
 
 /** Puts the camera where the path of -move has it on this frame. */
@@ -1358,6 +1366,7 @@ void __wrap__Z14GxScenePresentv() {
     s_unready = g_theGxDevicePtr->World() ? g_theGxDevicePtr->World()->Unready() : UnreadyDraws();
     s_buildings = s_options.playersBuildings && g_theGxDevicePtr->Buildings() ? g_theGxDevicePtr->Buildings()->Counts() : BuildingCounts();
     s_passes = g_theGxDevicePtr->ScreenPasses() ? g_theGxDevicePtr->ScreenPasses()->Use() : ScreenPassUse();
+    s_smoothing = g_theGxDevicePtr->EdgeSmoothing() ? g_theGxDevicePtr->EdgeSmoothing()->Use() : EdgeSmoothingUse();
     s_models = ModelFilePrograms::FrameCounts();
     s_particles = ModelFileParticles::FrameCounts();
 
@@ -2209,6 +2218,8 @@ static int Run(int argc, char** argv) {
             if (sscanf(value, "%f,%f,%f,%f", &feet.x, &feet.y, &feet.z, &facing) == 4) {
                 PlayerLamp::StandAt(feet, facing * DEG_TO_RAD);
             }
+        } else if (option == "-bearer") {
+            EntitiesBearLamp(atoi(value) == 1 ? LampBearer::First : LampBearer::Beside);
         } else if (option == "-ground") {
             s_options.ground = static_cast<float>(atof(value));
         } else if (option == "-queries") {

@@ -72,16 +72,28 @@ void Join(ModelSkeletonFile& skeleton) {
     if (const uint32_t file = skeleton.own->parentFile; file && file != skeleton.file) {
         std::shared_ptr<const ModelSkeletonFile> parent = ReadEntry(file);
 
-        // A parent that names one too would let two files keep each other alive: no file of the game does.
-        if (parent->own && !parent->own->parentFile) {
+        if (!parent->own) {
+            skeleton.refusal = parent->refusal;
+        } else if (parent->own->parentFile) {
+            // It would let two files keep each other alive: no file of the game does.
+            skeleton.refusal = std::to_string(file) + ": skeleton: a parent that has one itself";
+        } else {
             Formats::ReadReport report;
             report.file = std::to_string(skeleton.file);
             skeleton.joined = JoinSkeletons(*skeleton.own, *parent->own, report);
 
             if (skeleton.joined) {
-                skeleton.parent = std::move(parent);
                 skeleton.data = skeleton.joined.get();
+            } else {
+                skeleton.refusal = report.Text();
+
+                // Its own sequences may still have their keys in the files that only the parent names.
+                if (skeleton.own->keysFiles.empty()) {
+                    skeleton.own->keysFiles = parent->own->keysFiles;
+                }
             }
+
+            skeleton.parent = std::move(parent);
         }
     }
 

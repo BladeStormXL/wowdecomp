@@ -126,6 +126,10 @@ ScreenPassRenderer* CGxDevice::ScreenPasses() {
     return nullptr;
 }
 
+EdgeSmoothingRenderer* CGxDevice::EdgeSmoothing() {
+    return nullptr;
+}
+
 ModelRenderer* CGxDevice::Models() {
     return nullptr;
 }

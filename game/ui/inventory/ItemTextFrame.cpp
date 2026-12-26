@@ -9,7 +9,11 @@
 #include "game/entities/items/Bag_C.h"
 #include "game/entities/game-objects/GameObjects.h"
 #include "game/entities/items/Items.h"
-#include "game/entities/players/Player_C.h"
+#include <windows.h>
+#include "game/entities/objects/WGUID.h"
+#include "game/entities/players/Player.h"
+#include "game/entities/players/PlayerItems.h"
+#include "game/entities/players/PlayerSkills.h"
 #include "game/entities/manager/ObjectMgrClient.h"
 #include "game/ui/chat/ChatFrame.h"
 #include "game/ui/framework/GameUI.h"
@@ -96,10 +100,10 @@ void CGItemText::DisplayText(const WOWGUID& guid, int32_t translate) {
             uint32_t skill = 0;
 
             if (translate) {
-                CGPlayer_C* activePlayer = ClntObjMgrGetActivePlayerObj();
+                Player activePlayer = ClntObjMgrGetActivePlayerObj();
 
                 if (activePlayer) {
-                    activePlayer->GetLanguageSkill(stats->m_languageId, skill);
+                    Players::GetLanguageSkill(activePlayer, stats->m_languageId, skill);
                 }
             }
 
@@ -110,10 +114,10 @@ void CGItemText::DisplayText(const WOWGUID& guid, int32_t translate) {
         uint32_t skill = 0;
 
         if (translate) {
-            CGPlayer_C* activePlayer = ClntObjMgrGetActivePlayerObj();
+            Player activePlayer = ClntObjMgrGetActivePlayerObj();
 
             if (activePlayer) {
-                activePlayer->GetLanguageSkill(language, skill);
+                Players::GetLanguageSkill(activePlayer, language, skill);
             }
         }
 
@@ -181,7 +185,7 @@ void CGItemText::SetItem(const WOWGUID& guid, BOOL refresh) {
         return;
     }
 
-    CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
+    Player player = ClntObjMgrGetActivePlayerObj();
 
     if (!player) {
         return;
@@ -197,7 +201,7 @@ void CGItemText::SetItem(const WOWGUID& guid, BOOL refresh) {
     int32_t slot = container->GetBag()->FindItemSlot(object->m_obj->m_guid);
 
     if (slot >= 0) {
-        player->ReadItem(item.Fields().m_itemFieldContained, slot);
+        Players::ReadItem(player, item.Fields().m_itemFieldContained, slot);
     }
 }
 

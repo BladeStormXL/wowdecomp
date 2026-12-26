@@ -8,14 +8,17 @@
 #include <vector>
 #include "engine/base/Handle.h"
 #include "engine/base/Status.h"
+#include "engine/blizzard-core/files/SFile2-Core.h"
 #include "engine/graphics/device/CGxDevice.h"
 #include "engine/graphics/device/Gx.h"
 #include "engine/graphics/device/gpu-resources/CGxTexFlags.h"
 #include "engine/graphics/textures/Texture.h"
+#include "engine/models/ExtraModel.h"
 #include "engine/models/M2Model.h"
 #include "engine/models/M2Shared.h"
 #include "engine/models/data/ModelData.h"
 #include "engine/models/ModelBoneSets.h"
+#include "engine/services/WorldFileNames.h"
 #include "game/data/db/DBClient.h"
 #include "game/data/records/HelmetGeosetVisDataRec.h"
 #include "game/data/records/ItemDisplayInfoRec.h"
@@ -169,6 +172,7 @@ NewerCharacter::~NewerCharacter() {
     Forget(this->nextWorn);
     Forget(this->pieces);
     Forget(this->nextPieces);
+    Forget(this->choicePieces);
     this->ForgetNextBody();
 
     if (this->baked) {
@@ -381,6 +385,32 @@ void CCharacterComponent::ChooseNewer() {
     for (const uint32_t file : newer.look.parts.boneSets) {
         newer.boneSets.push_back(ModelBoneSetFile::Of(file));
     }
+
+    std::vector<NewerCharacter::Piece> before = std::exchange(newer.choicePieces, {});
+
+    for (const CharacterExtraModel& part : newer.look.parts.models) {
+        NewerCharacter::Piece piece;
+        char path[260];
+        WorldFileNames::Find(part.file, "m2", path, sizeof(path));
+        piece.file = SFile::FileExists(path) ? this->m_data.model2->m_scene->CreateModel(path, CM2Model::INSTANCE_INITIALIZE_ON_DEMAND) : nullptr;
+
+        if (!piece.file) {
+            continue;
+        }
+
+        piece.file->m_runtimeFlags &= ~(M2_FLAGS::M2_DRAW_ENABLED | M2_FLAGS::M2_PARTICLES_ENABLED);
+
+        for (const CharacterExtraTexture& texture : part.textures) {
+            if (HTEXTURE picture = OpenTexture(texture.file.c_str())) {
+                piece.pictures.push_back({ texture.type, picture, {} });
+            }
+        }
+
+        newer.choicePieces.push_back(std::move(piece));
+    }
+
+    // After the next ones: a file of both stays read.
+    NewerCharacter::Forget(before);
 }
 
 bool CCharacterComponent::FilesLoaded(bool wait) {
@@ -425,6 +455,12 @@ bool CCharacterComponent::FilesLoaded(bool wait) {
     for (const NewerCharacter::Piece& one : this->m_newer->nextPieces) {
         read(one.pictures);
         readModel(*one.file, one.path);
+    }
+
+    // The character is shown without one that cannot be read.
+    for (const NewerCharacter::Piece& one : this->m_newer->choicePieces) {
+        read(one.pictures);
+        loaded &= one.file->IsLoaded(wait, 0) != 0 || one.file->m_shared->GetLoadState() == ModelLoadState::Refused;
     }
 
     for (const std::shared_ptr<ModelBoneSetFile>& file : this->m_newer->boneSets) {
@@ -537,6 +573,28 @@ void CCharacterComponent::AskNewerSheets() {
     }
 }
 
+bool CCharacterComponent::HelmetHidesGroup(uint32_t group) const {
+    // The server's number of a sex may be any.
+    const uint32_t sex = this->m_data.preferences.m_sexID ? 1 : 0;
+    uint32_t helmetId = 0;
+    ItemDisplayInfoRec item;
+
+    if (const ItemLook* helmet = this->NewerLook(ITEMSLOT_HEAD)) {
+        helmetId = helmet->row->helmetHides[sex];
+    } else if (this->m_itemDisplayID[ITEMSLOT_HEAD] && g_itemDisplayInfoDB.GetRecord(this->m_itemDisplayID[ITEMSLOT_HEAD], &item)) {
+        helmetId = item.m_helmetGeosetVisID[sex];
+    }
+
+    if (!helmetId) {
+        return false;
+    }
+
+    const uint32_t raceId = this->m_data.preferences.m_raceID;
+    bool known;
+    const bool hides = CharacterLooks::HelmetHides(helmetId, raceId, group, known);
+    return hides || (!known && StockHelmetHides(helmetId, raceId, group));
+}
+
 void CCharacterComponent::ShowNewerGeosets() {
     CM2Model* model = this->m_data.model2;
     const CharacterLook& look = this->m_newer->look;
@@ -569,30 +627,10 @@ void CCharacterComponent::ShowNewerGeosets() {
         Show(model, mesh);
     }
 
-    ItemDisplayInfoRec item;
-
-    uint32_t helmetId = 0;
-
-    // The server's number of a sex may be any.
-    const uint32_t sex = this->m_data.preferences.m_sexID ? 1 : 0;
-
-    if (const ItemLook* helmet = this->NewerLook(ITEMSLOT_HEAD)) {
-        helmetId = helmet->row->helmetHides[sex];
-    } else if (this->m_itemDisplayID[ITEMSLOT_HEAD] && g_itemDisplayInfoDB.GetRecord(this->m_itemDisplayID[ITEMSLOT_HEAD], &item)) {
-        helmetId = item.m_helmetGeosetVisID[sex];
-    }
-
-    if (helmetId) {
-        const uint32_t raceId = this->m_data.preferences.m_raceID;
-
-        for (uint32_t group = 0; group < GROUPS; group++) {
-            bool known;
-            const bool hides = CharacterLooks::HelmetHides(helmetId, raceId, group, known);
-
-            if (hides || (!known && StockHelmetHides(helmetId, raceId, group))) {
-                HideGroup(model, group);
-                Show(model, MeshOf(group, 1));
-            }
+    for (uint32_t group = 0; group < GROUPS; group++) {
+        if (this->HelmetHidesGroup(group)) {
+            HideGroup(model, group);
+            Show(model, MeshOf(group, 1));
         }
     }
 
@@ -991,6 +1029,13 @@ void CCharacterComponent::JoinParts() {
     NewerCharacter& newer = *this->m_newer;
     CharacterParts parts = newer.look.parts;
 
+    // The horns and the blindfold of a choice are under the helmet as the meshes of the body are.
+    for (CharacterExtraModel& model : parts.models) {
+        std::erase_if(model.geosets, [this](uint32_t mesh) { return this->HelmetHidesGroup(mesh / CHARACTER_GEOSET_ID::GROUP_SIZE); });
+    }
+
+    std::erase_if(parts.models, [](const CharacterExtraModel& model) { return model.geosets.empty(); });
+
     for (const NewerCharacter::Piece& piece : newer.nextPieces) {
         if (piece.file->m_shared->GetLoadState() == ModelLoadState::Refused) {
             continue;
@@ -1008,6 +1053,17 @@ void CCharacterComponent::JoinParts() {
     }
 
     PublishParts(newer, std::move(parts));
+    std::vector<ExtraModel> models;
+
+    for (const CharacterExtraModel& one : newer.parts.models) {
+        ExtraModel& model = models.emplace_back(ExtraModel{ one.file, one.geosets, {} });
+
+        for (const CharacterExtraTexture& texture : one.textures) {
+            model.textures.push_back({ texture.type, texture.file });
+        }
+    }
+
+    this->m_data.model2->SetExtraModels(models);
     std::swap(newer.pieces, newer.nextPieces);
     NewerCharacter::Forget(newer.nextPieces);
 }
