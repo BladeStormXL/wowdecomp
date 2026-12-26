@@ -43,6 +43,8 @@ class CMapObjDefGroup : public CMapBaseObj {
     TSLink<CMapObjDefGroup> tableLink;
     TSLink<CMapObjDefGroup> visLink;
     TSLink<CMapObjDefGroup> liquidLink;
+    /// The level of detail the main view draws it at, 0 for the whole group: CMapObj::GetGroupLevel. No other view writes it.
+    uint32_t detailLevel = 0;
 
     void SelectLights(CM2Lighting* lighting) override;
 

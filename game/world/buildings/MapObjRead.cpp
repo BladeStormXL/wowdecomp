@@ -7,6 +7,8 @@
 #include "engine/storm/storm.h"
 #include "engine/graphics/device/BuildingFormulas.h"
 #include "engine/graphics/shader-effects/CShaderEffect.h"
+#include "engine/graphics/textures/Texture.h"
+#include <algorithm>
 #include <cmath>
 #include <memory>
 #include "game/world/map/Types.h"
@@ -58,6 +60,9 @@ struct BuildingGroupLoad {
     BuildingRootFacts facts;
     /// The lamps of a newer root: the group names those that shine in it.
     std::vector<BuildingNewLight> rootLights;
+    /// The level of detail of the file, and, of a lower one, the lamps the whole group names: most files of a lower level name none.
+    uint8_t level = 0;
+    std::vector<uint16_t> wholeLights;
     std::unique_ptr<BuildingGroup> group;
     /// See CMapObjGroup::lampColors.
     std::vector<CImVector> lampColors;
@@ -67,10 +72,14 @@ struct BuildingGroupLoad {
 
     void Parse() {
         if (!this->parsed) {
-            this->group = ReadBuildingGroup(Bytes(this->file.get(), this->size), this->facts, this->report);
+            this->group = ReadBuildingGroup(Bytes(this->file.get(), this->size), this->facts, this->report, this->level);
             this->file.reset();
 
             if (this->group) {
+                if (this->level && this->group->newLights.empty()) {
+                    this->group->newLights = this->wholeLights;
+                }
+
                 this->lampColors = BuildingLampColors(this->rootLights, *this->group);
 
                 // Without the fade toward the doors those of the vertices stay what the file has.
@@ -539,6 +548,51 @@ void CMapObjGroup::Attach(std::unique_ptr<BuildingGroup> read) {
         this->HandleAntiportal();
     }
 
+    this->AttachBatches();
+}
+
+void CMapObjGroup::AttachLevel(std::unique_ptr<BuildingGroup> read) {
+    CMapObj* const mapObj = this->parent;
+    const CMapObjGroup& group = *this->whole;
+    mapObj->m_mapObjGroupList.LinkToTail(this);
+    this->runtimeFlags = (this->runtimeFlags & ~CMapObjGroup::RUNTIME_FLAGS::TRANS_VERTEX_ATTENUATION_HANDLED) | CMapObjGroup::RUNTIME_FLAGS::LOADED;
+
+    if (!read || !read->faces.FitsCorners16() || read->batches.empty()) {
+        return;
+    }
+
+    this->data = std::move(read);
+
+    // The room is the same: its light too, where the file of the level says nothing of it.
+    if (!this->data->hasAmbientColor) {
+        this->data->hasAmbientColor = group.data->hasAmbientColor;
+        this->data->ambientColor = group.data->ambientColor;
+    }
+
+    this->groupName = group.groupName;
+    this->flags = this->data->flags & ~BuildingGroup::F_HAS_LIQUID;
+    this->bbox = group.bbox;
+    this->portalStart = group.portalStart;
+    this->portalCount = group.portalCount;
+    this->transBatchCount = this->data->transBatchCount;
+    this->intBatchCount = this->data->intBatchCount;
+    this->extBatchCount = this->data->extBatchCount;
+    memcpy(this->fogs, group.fogs, sizeof(this->fogs));
+
+    for (const BuildingBatch& batch : this->data->batches) {
+        mapObj->CreateMaterial(batch.material);
+    }
+
+    if (mapObj->root->flags & BuildingRoot::NO_VERTEX_ATTENUATION) {
+        this->runtimeFlags |= CMapObjGroup::RUNTIME_FLAGS::TRANS_VERTEX_ATTENUATION_HANDLED;
+    }
+
+    this->AttachBatches();
+}
+
+void CMapObjGroup::AttachBatches() {
+    const BuildingGroup& group = *this->data;
+    const BuildingRoot& root = *this->parent->root;
     this->runtimeFlags |= CMapObjGroup::RUNTIME_FLAGS::ALL_BATCHES_OPAQUE;
 
     // One format for all the newer groups, whatever their materials: fewer pipelines.
@@ -626,7 +680,17 @@ void CMapObjGroup::AsyncPostloadCallback(void* arg) {
 
     mapObjGroup->lampColors = std::move(load->lampColors);
     mapObjGroup->doorColors = std::move(load->doorColors);
-    mapObjGroup->Attach(std::move(load->group));
+
+    if (mapObjGroup->whole) {
+        // They were lent for the colours of its vertices.
+        if (load->group && !load->wholeLights.empty() && load->group->newLights.data() == load->wholeLights.data()) {
+            load->group->newLights = {};
+        }
+
+        mapObjGroup->AttachLevel(std::move(load->group));
+    } else {
+        mapObjGroup->Attach(std::move(load->group));
+    }
 }
 
 void CMapObj::ReadGroup(uint32_t index) {
@@ -655,24 +719,101 @@ void CMapObj::ReadGroup(uint32_t index) {
         return;
     }
 
-    group->load = new BuildingGroupLoad();
-    group->load->size = SFileGetFileSize(file, nullptr);
-    group->load->file = std::make_unique_for_overwrite<std::byte[]>(group->load->size);
-    group->load->facts = BuildingRootFacts(*this->root);
-    group->load->rootLights.assign(this->root->newLights.begin(), this->root->newLights.end());
     group->parent = this;
+    this->StartRead(*group, file, 0);
+    CMapObj::s_loadedGroups.LinkToTail(group);
+}
 
+void CMapObj::StartRead(CMapObjGroup& group, SFileImpl* file, uint8_t level) {
+    group.load = new BuildingGroupLoad();
+    group.load->size = SFileGetFileSize(file, nullptr);
+    group.load->file = std::make_unique_for_overwrite<std::byte[]>(group.load->size);
+    group.load->facts = BuildingRootFacts(*this->root);
+    group.load->rootLights.assign(this->root->newLights.begin(), this->root->newLights.end());
+    group.load->level = level;
+
+    if (group.whole) {
+        group.load->wholeLights.assign(group.whole->data->newLights.begin(), group.whole->data->newLights.end());
+    }
+
+    // From here on another thread may read the file: the load is whole.
     CAsyncObject* asyncObject = AsyncFileReadAllocObject();
     STORM_ASSERT(asyncObject);
     asyncObject->file = file;
-    asyncObject->buffer = group->load->file.get();
-    asyncObject->size = group->load->size;
-    asyncObject->userArg = group;
+    asyncObject->buffer = group.load->file.get();
+    asyncObject->size = group.load->size;
+    asyncObject->userArg = &group;
     asyncObject->userPostloadCallback = CMapObjGroup::AsyncPostloadCallback;
     asyncObject->userParseCallback = CMapObjGroup::ParseCallback;
-    asyncObject->userParseArg = group->load;
-    group->asyncObject = asyncObject;
+    asyncObject->userParseArg = group.load;
+    group.asyncObject = asyncObject;
     AsyncFileReadObject(asyncObject, 0);
+}
 
-    CMapObj::s_loadedGroups.LinkToTail(group);
+/// Whether all the textures its batches are drawn with are there: a level has textures of its own, and is not shown without them.
+static bool HasTextures(const BuildingRoot& root, const CMapObjGroup& group) {
+    return std::ranges::all_of(group.data->batches, [&root](const BuildingBatch& batch) {
+        const BuildingMaterial& material = root.materials[batch.material];
+        return std::all_of(std::begin(material.textures) + material.FirstTexture(), std::end(material.textures), [](HTEXTURE texture) {
+            return !texture || TextureGetGxTex(texture, 0, nullptr);
+        });
+    });
+}
+
+uint32_t CMapObj::AskGroupLevel(uint32_t index, uint32_t wanted, uint32_t shown) {
+    CMapObjGroup* const group = this->groups[index];
+    STORM_ASSERT(group && group->IsLoaded());
+
+    // An empty group has nothing to show less of.
+    if (!group->VertexCount()) {
+        return 0;
+    }
+
+    for (uint32_t number = std::min<uint32_t>(wanted, this->root->levels - 1); number; number--) {
+        const uint32_t fileId = this->root->GroupFile(index, number).id;
+
+        if (!fileId) {
+            continue;
+        }
+
+        group->levels.resize(std::max<size_t>(group->levels.size(), number));
+        std::unique_ptr<CMapObjGroup>& level = group->levels[number - 1];
+
+        if (!level) {
+            char fileName[260];
+            SFileImpl* file = nullptr;
+            WorldFileNames::Find(fileId, "wmo", fileName, sizeof(fileName));
+            level = std::make_unique<CMapObjGroup>();
+            level->whole = group;
+            level->parent = this;
+
+            if (SFileOpenFile(fileName, &file)) {
+                this->StartRead(*level, file, static_cast<uint8_t>(number));
+            } else {
+                level->AttachLevel(nullptr);
+            }
+        }
+
+        if (!level->asyncObject && !level->VertexCount()) {
+            continue;
+        }
+
+        if (!level->asyncObject && !level->hasTextures) {
+            level->hasTextures = HasTextures(*this->root, *level);
+        }
+
+        // The level it is shown at may be gone too: a group that was freed and read again has none.
+        return level->hasTextures ? number : this->GetGroupLevel(group, shown) != group ? shown : 0;
+    }
+
+    return 0;
+}
+
+CMapObjGroup* CMapObj::GetGroupLevel(CMapObjGroup* group, uint32_t level) const {
+    if (!level || level > group->levels.size()) {
+        return group;
+    }
+
+    CMapObjGroup* const lower = group->levels[level - 1].get();
+    return lower && lower->hasTextures ? lower : group;
 }

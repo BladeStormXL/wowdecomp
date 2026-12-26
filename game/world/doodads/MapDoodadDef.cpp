@@ -405,6 +405,7 @@ void CMapDoodadDef::CreateModel(const char* fileName, CMapDoodadDef* doodadDef, 
         return;
     }
 
+    model->m_detailKind = DetailLevels::Kind::Doodad;
     model->SetWorldTransform(doodadDef->mat);
     doodadDef->model->SetEventCallback(CMapStaticEntity::ModelEventCallback, reinterpret_cast<uintptr_t>(doodadDef));
     doodadDef->model->m_lightingCallback = CMapStaticEntity::ModelLightingCallback;

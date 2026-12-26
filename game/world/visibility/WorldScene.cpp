@@ -40,6 +40,7 @@
 #include "engine/graphics/device/Types.h"
 #include "engine/graphics/util/Gxu.h"
 #include "engine/graphics/util/GxuLight.h"
+#include "engine/models/DetailLevels.h"
 #include "engine/models/M2Cache.h"
 #include "engine/models/M2Light.h"
 #include "engine/models/M2Model.h"
@@ -645,6 +646,33 @@ void CWorldScene::CullHorizon(CRect* rect) {
     g_theGxDevicePtr->XformSetProjection(savedProjection);
 }
 
+/// How high a yard is at one yard, in lines of DetailLevels::REFERENCE_LINES.
+static float s_linesPerYard = DetailLevels::REFERENCE_LINES;
+/// The settings of the levels of detail, read once a frame.
+static DetailLevels::Values s_details = DetailLevels::Defaults();
+/// What fades to less than this is not drawn.
+constexpr float LEAST_SEEN = 0.01f;
+
+float CWorldScene::ShareSeen(const CMapDoodadDef& doodad, float distance) {
+    if (!CMap::s_map.filesByNumber || !(CWorld::enables & Enables::Enable_ObjectFade) || doodad.flags & MAPOBJ_FLAG_BIODOME) {
+        return 1.0f;
+    }
+
+    return DetailLevels::ShareSeen(s_details, 2.0f * doodad.sphere.r, distance, s_linesPerYard);
+}
+
+bool CWorldScene::IsLeftOutForSize(const CMapDoodadDef& doodad, const C3Vector& view, float nearer) {
+    if (!CMap::s_map.filesByNumber) {
+        return false;
+    }
+
+    return CWorldScene::ShareSeen(doodad, CMath::sqrt_((doodad.sphere.c - view).SquaredMag()) - nearer) <= LEAST_SEEN;
+}
+
+bool CWorldScene::IsLeftOut(const CMapDoodadDef& doodad) {
+    return CWorldScene::IsBeyondFadeDistance(doodad.sphere.c, doodad.fadeLevel) || CWorldScene::IsLeftOutForSize(doodad, CWorldScene::s_activeWorldView, 0.0f);
+}
+
 void CWorldScene::AddDoodadDefModelToModelScene(CMapDoodadDef* doodadDef) {
     STORM_ASSERT(doodadDef->model);
 
@@ -679,6 +707,17 @@ void CWorldScene::AddDoodadDefModelToModelScene(CMapDoodadDef* doodadDef) {
             } else if (alpha <= 0.01f) {
                 return;
             }
+        }
+
+        // The newer maps show farther than this rule was made for: there an object goes for its size on the screen too.
+        if (CMap::s_map.filesByNumber) {
+            const float seen = CWorldScene::ShareSeen(*doodadDef, CMath::sqrt_(distSq));
+
+            if (seen <= LEAST_SEEN) {
+                return;
+            }
+
+            alpha = std::min(alpha, seen);
         }
     }
 
@@ -2013,7 +2052,7 @@ void CWorldScene::RenderMapObjDefGroups() {
 
             s_curGroupIsInterior = interior;
             BuildingDraw::SetGroup(*mapObjDef, *group, lighting, highlighted);
-            mapObj->RenderGroup(group->groupNum, mapObjDef->invMat, &group->frustumList);
+            mapObj->RenderGroup(group->groupNum, group->detailLevel, mapObjDef->invMat, &group->frustumList);
         }
     };
 
@@ -3306,6 +3345,11 @@ void CWorldScene::Render(const C3Vector& cameraPos, float time
     CWorldScene::frustumStack[CWorldScene::frustumIndex].CalcPlanesFromCorners(CWorldScene::s_frustumCorners);
     CWorldScene::s_occlusionFarDepth = World::farClip - 33.333332f;
     CWorldScene::s_hasPendingExteriorGroups = CWorldScene::sortTable.moveableMapObjDefGroupList.Head() != nullptr;
+
+    C44Matrix projection;
+    GxXformProjection(projection);
+    s_details = DetailLevels::Read();
+    s_linesPerYard = projection.b1 * 0.5f * DetailLevels::REFERENCE_LINES;
 
     CGCamera* camera = CGWorldFrame::GetActiveCamera();
     CWorldScene::s_fogFovPadding = CWorld::farFog / cosf(camera->FOV() * 0.5f) - CWorld::farFog;

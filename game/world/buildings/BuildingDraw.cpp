@@ -417,9 +417,7 @@ bool FindGlow(WorldRenderer& renderer, BuildingDrawData::Material& drawn, const 
 
 /** @return false while one of them is on its way */
 bool FindTextures(WorldRenderer& renderer, const BuildingMaterial& material, std::array<uint32_t, BuildingMaterial::MAX_TEXTURES>& words) {
-    const bool lacksFirst = material.fileShader == static_cast<uint32_t>(BuildingMaterial::FileShader::NineTextures) && !material.textureFiles[0].id;
-
-    for (uint32_t i = lacksFirst; i < words.size(); i++) {
+    for (uint32_t i = material.FirstTexture(); i < words.size(); i++) {
         if (material.textures[i]) {
             CGxTex* const texture = TextureGetGxTex(material.textures[i], 0, nullptr);
 

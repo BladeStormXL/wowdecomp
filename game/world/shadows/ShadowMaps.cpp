@@ -2,6 +2,7 @@
 #include "game/world/shadows/ShadowMaps.h"
 
 #include <algorithm>
+#include <bit>
 #include <cmath>
 #include <cstdint>
 #include <cstring>
@@ -119,6 +120,8 @@ const float SHADOW_REACH = 0.25f;
 const float ZOOM_STEP = 5.0f;
 /// Going further than this between two frames is a jump, not a move.
 const float JUMP = 10.0f;
+/// How far the camera goes before the doodads too small to be seen are told again.
+const float SIZE_STEP = 8.0f;
 
 /// Set in the address of a doodad that was freed, among the events: never set in the address of an object.
 const uintptr_t FREED = 1;
@@ -195,6 +198,8 @@ struct Gathering {
     C3Vector farthest = C3Vector(0.0f, 0.0f, 0.0f);
     /// The camera, for every step to see the same doodads.
     C3Vector view = C3Vector(0.0f, 0.0f, 0.0f);
+    /// The same, for what is left out for its size: s_sizeView.
+    C3Vector sizeView = C3Vector(0.0f, 0.0f, 0.0f);
     /// A doodad seen from no further than its fade level is all in the map before this one.
     bool covered[5] = {};
     /// Of the doodads visited: one of their shadowTags when it is in steps, since the others go on between them, or their
@@ -233,6 +238,9 @@ uint32_t s_lastTime;
 /// The viewer and the camera on the last frame.
 C3Vector s_lastPos = C3Vector(0.0f, 0.0f, 0.0f);
 C3Vector s_lastView = C3Vector(0.0f, 0.0f, 0.0f);
+/// Where the doodads too small to be seen are told from. It follows the camera by steps, for those that come and go to do so together:
+/// each time has the map drawn again.
+C3Vector s_sizeView = C3Vector(0.0f, 0.0f, 0.0f);
 uint32_t s_generation;
 /// The interior map was cleared and nothing was drawn into it since.
 bool s_interiorClear;
@@ -488,15 +496,23 @@ uint64_t GatherDoodad(CMapDoodadDef* doodad, Gathering& gathering) {
         return 0;
     }
 
+    // The camera may be a step nearer: the shadow goes after the doodad, never before.
+    if (CWorldScene::IsLeftOutForSize(*doodad, gathering.sizeView, SIZE_STEP)) {
+        return 0;
+    }
+
     ShadowQueryBuffers& buffers = CShadowQuery::s_bandBuffers[0];
     const uint32_t untextured = buffers.m_untextured.m_count;
     const uint32_t textured = buffers.m_textured.m_count;
     model->GatherModelBatchesShadowMap(buffers.m_untextured, buffers.m_textured);
-    uint64_t hash = Mix(reinterpret_cast<uintptr_t>(model), buffers.m_untextured.m_count - untextured);
-    hash = Mix(hash, (buffers.m_textured.m_count - textured) | LoadedTextures(buffers.m_textured, textured, gathering.map.lacked) << 32);
+    // What casts nothing, not what casts: another level of detail alone, with fewer batches, does not have the map drawn again.
+    const uint64_t left = model->GetDrawnBatches().size() - (buffers.m_untextured.m_count - untextured) - (buffers.m_textured.m_count - textured);
+    const uint64_t missing = buffers.m_textured.m_count - textured - LoadedTextures(buffers.m_textured, textured, gathering.map.lacked);
+    const uint64_t hash = Mix(Mix(std::bit_cast<uintptr_t>(model), left), missing);
     return Mix(hash, model->m_worldTransform);
 }
 
+/// @param group  the whole one, whatever level of detail of it is drawn: another level alone does not have the map drawn again
 uint64_t GroupSignature(const CMapObjDef* def, CMapObjGroup* group, uint32_t& lacked) {
     uint64_t hash = Mix(reinterpret_cast<uintptr_t>(group), group->BatchCount());
     hash = Mix(hash, def->mat);
@@ -566,7 +582,7 @@ bool GatherMapObjDefs(Gathering& gathering, uint32_t& casters, uint32_t limit) {
 
             if (buffers.m_groupCount < 0x800) {
                 buffers.m_groupMatrices[buffers.m_groupCount] = &def->mat;
-                buffers.m_groups[buffers.m_groupCount++] = group;
+                buffers.m_groups[buffers.m_groupCount++] = def->mapObj->GetGroupLevel(group, defGroup->detailLevel);
                 gathering.map.groups += GroupSignature(def, group, gathering.map.lacked);
             }
 
@@ -645,6 +661,12 @@ void StartGathering(Gathering& gathering, uint32_t index, HTEXTURE texture, cons
     gathering.texture = texture;
     gathering.farthest = farthest;
     gathering.view = CWorldScene::s_activeWorldView;
+
+    if ((gathering.view - s_sizeView).SquaredMag() > SIZE_STEP * SIZE_STEP) {
+        s_sizeView = gathering.view;
+    }
+
+    gathering.sizeView = s_sizeView;
 
     if (gathering.steps) {
         if (!++s_shadowTag) {
@@ -988,7 +1010,7 @@ void DrawMoving(CShadowCacheQueryData& data, uint32_t first) {
             for (const uintptr_t address : s_maps[first + band].animated) {
                 CMapDoodadDef* doodad = reinterpret_cast<CMapDoodadDef*>(address);
 
-                if (!doodad->model || !(doodad->flags & MAPOBJ_FLAG_PREPARED) || CWorldScene::IsBeyondFadeDistance(doodad->sphere.c, doodad->fadeLevel)) {
+                if (!doodad->model || !(doodad->flags & MAPOBJ_FLAG_PREPARED) || CWorldScene::IsLeftOut(*doodad)) {
                     continue;
                 }
 

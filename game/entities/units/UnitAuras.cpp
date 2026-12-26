@@ -127,7 +127,8 @@ int32_t Units::GetAuraIndex(Unit unit, int32_t spellId) {
 }
 
 void Units::UpdateAuraEffectMask(Unit unit) {
-    memset(unit.State().m_auraEffectMask, 0, sizeof(unit.State().m_auraEffectMask));
+    auto& mask = unit.State().m_auraEffectMask;
+    mask.reset();
 
     SpellRec spell;
 
@@ -139,15 +140,19 @@ void Units::UpdateAuraEffectMask(Unit unit) {
         }
 
         for (int32_t effect = 0; effect < NUM_SPELL_EFFECTS; effect++) {
-            if (aura->m_flags & (1 << effect)) {
-                unit.State().m_auraEffectMask[spell.m_effectAura[effect] / 8] |= 1 << (spell.m_effectAura[effect] % 8);
+            const auto kind = static_cast<uint32_t>(spell.m_effectAura[effect]);
+
+            if ((aura->m_flags & (1 << effect)) && kind < mask.size()) {
+                mask.set(kind);
             }
         }
     }
 }
 
 bool Units::HasAuraEffect(Unit unit, SPELL_AURA auraType) {
-    return (unit.State().m_auraEffectMask[auraType / 8] & (1 << (auraType % 8))) != 0;
+    const auto& mask = unit.State().m_auraEffectMask;
+    const auto kind = static_cast<uint32_t>(auraType);
+    return kind < mask.size() && mask[kind];
 }
 
 uint8_t Units::GetAuraLevel(Unit unit, uint32_t index) {

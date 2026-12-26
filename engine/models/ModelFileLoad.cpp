@@ -136,3 +136,26 @@ void ModelFileLoad::ReadSkinFile() {
     // Nothing needs the bytes of the model any more.
     this->modelFile = ModelFileBytes();
 }
+
+ModelLevelLoad::ModelLevelLoad() = default;
+
+ModelLevelLoad::~ModelLevelLoad() = default;
+
+void ModelLevelLoad::Read(void* load) {
+    ModelLevelLoad& level = *static_cast<ModelLevelLoad*>(load);
+    ModelFileBytes modelFile;
+
+    if (!modelFile.Read(level.fileName.c_str())) {
+        level.refusal = level.fileName + ": the file could not be read again";
+        return;
+    }
+
+    Formats::ReadReport report;
+    report.file = level.skinFileName;
+    level.geometry = MakeModelGeometry(level.fileName.c_str());
+    level.skin = ReadModelSkin(level.skinFile.All(), modelFile.All(), *level.model, level.geometry.get(), report);
+
+    if (!level.skin) {
+        level.refusal = report.Text();
+    }
+}

@@ -1,6 +1,8 @@
 # ModelBlob.cpp of this folder belongs to Services (engine/services): a new .cpp must be added to one of the two lists
 # by hand.
 add_library(Model2 STATIC
+    DetailLevels.cpp
+    DetailSettings.cpp
     ExtraModel.cpp
     M2Cache.cpp
     M2ElementSort.cpp
@@ -23,6 +25,7 @@ add_library(Model2 STATIC
     ModelGeometry.cpp
     ModelGroups.cpp
     ModelKeysLoad.cpp
+    ModelLevels.cpp
     ModelMaterials.cpp
     ModelSkeletonFile.cpp
     ModelStockShaders.cpp

@@ -139,6 +139,11 @@ struct BuildingMaterial {
     CImVector diffColor;
     /// Not a colour for a material of NineTextures: the file has a texture there.
     CImVector color2;
+
+    /// The first of `textures` that is one: the file of a material of NineTextures may have none in that place.
+    uint32_t FirstTexture() const {
+        return this->fileShader == static_cast<uint32_t>(FileShader::NineTextures) && !this->textureFiles[0].id;
+    }
 };
 
 struct BuildingGroupInfo {

@@ -16,10 +16,10 @@
 #include "engine/storm/storm.h"
 #include "game/data/cache/CreatureStats.h"
 #include "game/data/cache/CreatureStats_C.h"
+#include "game/data/db2/Animations.h"
 #include "game/data/dbc/DBClient.h"
 #include "game/data/records/CreatureMovementInfoRec.h"
 #include "game/data/records/CreatureSoundDataRec.h"
-#include "game/data/records/EmotesRec.h"
 #include "game/data/records/VehicleRec.h"
 #include "game/data/records/VehicleSeatRec.h"
 #include "game/entities/manager/ObjectMgrClient.h"
@@ -175,9 +175,9 @@ void Units::UpdateSmoothFacing(Unit unit, float* facingOffset) {
     uint32_t emoteState = unit.Fields().unitNpcEmotestate;
 
     if (emoteState) {
-        EmotesRec* emote = g_emotesDB.GetRecord(emoteState);
+        const EmoteRow* emote = Emotes::Find(emoteState);
 
-        if (emote && !(emote->m_EmoteFlags & EMOTE_FLAGS::EMOTE_FLAG_SUPPRESS_STATE_ON_INTERACTION)) {
+        if (emote && !Emotes::Has(*emote, EMOTE_FLAGS::EMOTE_FLAG_SUPPRESS_STATE_ON_INTERACTION)) {
             emoteFacing = true;
         }
     }
