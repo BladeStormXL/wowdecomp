@@ -23,7 +23,7 @@
 #include "game/app/Client.h"
 #include "game/app/ClientCommands.h"
 #include "game/app/console/ConsoleClient.h"
-#include "game/data/db/DBClient.h"
+#include "game/data/dbc/DBClient.h"
 #include "game/data/records/Startup_StringsRec.h"
 #include "game/app/LoadingScreen.h"
 #include "engine/memory/HeapUsage.h"

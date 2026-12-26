@@ -2,9 +2,9 @@
 #include <chrono>
 #include <cstddef>
 #include "engine/base/Profile.h"
-#include "game/data/tables/CharacterLooks.h"
-#include "game/data/tables/CreatureLooks.h"
-#include "game/data/tables/ItemLooks.h"
+#include "game/data/db2/CharacterLooks.h"
+#include "game/data/db2/CreatureLooks.h"
+#include "game/data/db2/ItemLooks.h"
 #include "game/data/Types.h"
 #include <cstdint>
 #include <cmath>
@@ -47,7 +47,7 @@
 #include "game/entities/appearance/CharacterSheet.h"
 #include "game/entities/appearance/NewerCharacter.h"
 #include "game/entities/appearance/TextureCache.h"
-#include "game/data/db/DBClient.h"
+#include "game/data/dbc/DBClient.h"
 #include "game/data/records/CharHairGeosetsRec.h"
 #include "game/data/records/CharSectionsRec.h"
 #include "game/data/records/CharacterFacialHairStylesRec.h"

@@ -1,6 +1,6 @@
-#include "game/data/db/tables.h"
+#include "game/data/dbc/tables.h"
 #include "engine/storm/storm.h"
-#include "game/data/db/DBClient.h"
+#include "game/data/dbc/DBClient.h"
 
 /** One of the tables: the name GameTables.dbc knows its size by, and its values, a column of rows after another. */
 struct GameTable {

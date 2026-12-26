@@ -2,7 +2,7 @@
 #include <cstdint>
 #include "game/sound/SoundInterface2Footsteps.h"
 #include "engine/console/ConsoleVar.h"
-#include "game/data/db/DBClient.h"
+#include "game/data/dbc/DBClient.h"
 #include "engine/math/C3Vector.h"
 #include "engine/storm/stpl.h"
 #include "game/entities/units/Unit.h"

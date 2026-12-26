@@ -49,7 +49,7 @@
 #include "game/data/records/SpellDispelTypeRec.h"
 #include "game/data/records/SpellIconRec.h"
 #include "game/entities/units/AuraData.h"
-#include "game/data/db/DBClient.h"
+#include "game/data/dbc/DBClient.h"
 #include "game/entities/appearance/Types.h"
 #include "game/data/Types.h"
 #include "engine/console/IConsole.h"

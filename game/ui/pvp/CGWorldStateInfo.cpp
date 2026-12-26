@@ -7,7 +7,7 @@
 #include "game/network/client-services/ClientServices.h"
 #include <ctime>
 #include "game/ui/map/MinimapFrame.h"
-#include "game/data/db/DBClient.h"
+#include "game/data/dbc/DBClient.h"
 #include "game/ui/framework/GameUI.h"
 #include "engine/storm/storm.h"
 #include "game/ui/description-text/QuestTextParser.h"

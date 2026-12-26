@@ -6,7 +6,7 @@
 #include <string>
 #include <utility>
 #include <vector>
-#include "game/data/tables/CharacterRows.h"
+#include "game/data/db2/CharacterRows.h"
 
 struct CreatureDisplayRow;
 struct CreatureModelRow;

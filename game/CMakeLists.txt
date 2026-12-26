@@ -76,13 +76,13 @@ add_library(DB STATIC
     data/cache/DBCache.cpp
     data/cache/DBCacheInstances.cpp
     data/cache/GameObjectStats_C.cpp
-    data/db/DBClient.cpp
-    data/db/RecordTable.cpp
-    data/db/sdbItemSubclass.cpp
-    data/tables/CharacterLooks.cpp
-    data/tables/ClientTables.cpp
-    data/tables/CreatureLooks.cpp
-    data/tables/ItemLooks.cpp
+    data/dbc/DBClient.cpp
+    data/dbc/RecordTable.cpp
+    data/dbc/sdbItemSubclass.cpp
+    data/db2/CharacterLooks.cpp
+    data/db2/ClientTables.cpp
+    data/db2/CreatureLooks.cpp
+    data/db2/ItemLooks.cpp
 )
 
 target_include_directories(DB
@@ -142,7 +142,7 @@ file(GLOB GAME_SOURCES CONFIGURE_DEPENDS
 add_library(Game STATIC
     ${GAME_SOURCES}
     app/GameCallback.cpp
-    data/db/tables.cpp
+    data/dbc/tables.cpp
     entities/effects/CDrawBowString.cpp
     entities/effects/ViolenceLevels.cpp
     entities/effects/ViolenceLevels_CVar.cpp

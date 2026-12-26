@@ -8,7 +8,7 @@
 #include "engine/storm/storm.h"
 #include "engine/math/C2Vector.h"
 #include "engine/math/C3Vector.h"
-#include "game/data/db/DBClient.h"
+#include "game/data/dbc/DBClient.h"
 #include "game/data/records/AreaPOIRec.h"
 #include "game/data/records/AreaTableRec.h"
 #include "game/data/records/DungeonMapChunkRec.h"

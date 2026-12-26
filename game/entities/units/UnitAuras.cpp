@@ -9,7 +9,7 @@
 #include "engine/storm/storm.h"
 #include "engine/storm/stpl.h"
 #include "engine/ui/script/FrameScript.h"
-#include "game/data/db/DBClient.h"
+#include "game/data/dbc/DBClient.h"
 #include "game/data/records/SpellDispelTypeRec.h"
 #include "game/data/records/SpellRec.h"
 #include "game/data/records/SpellVisualKitRec.h"

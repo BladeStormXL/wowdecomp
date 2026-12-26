@@ -27,7 +27,7 @@
 #include "engine/math/C44Matrix.h"
 #include "engine/math/geometry/CRect.h"
 #include "game/entities/appearance/TextureCache.h"
-#include "game/data/db/DBClient.h"
+#include "game/data/dbc/DBClient.h"
 #include "game/data/records/FootprintTexturesRec.h"
 #include "game/data/records/MapRec.h"
 #include "game/data/records/TerrainTypeRec.h"

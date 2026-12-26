@@ -1,4 +1,4 @@
-#include "game/data/db/RecordTable.h"
+#include "game/data/dbc/RecordTable.h"
 #include <string>
 #include "engine/blizzard-core/files/SFile2-Core.h"
 #include "engine/storm/storm.h"

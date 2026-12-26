@@ -3,14 +3,14 @@
 #include <string>
 #include <vector>
 #include "engine/formats/tables/Table.h"
-#include "game/data/tables/CharacterRows.h"
-#include "game/data/tables/CreatureRows.h"
-#include "game/data/tables/GroundEffectRows.h"
-#include "game/data/tables/ItemRows.h"
-#include "game/data/tables/LightRows.h"
-#include "game/data/tables/LiquidRows.h"
-#include "game/data/tables/PlacedObjectRows.h"
-#include "game/data/tables/SpellVisualRows.h"
+#include "game/data/db2/CharacterRows.h"
+#include "game/data/db2/CreatureRows.h"
+#include "game/data/db2/GroundEffectRows.h"
+#include "game/data/db2/ItemRows.h"
+#include "game/data/db2/LightRows.h"
+#include "game/data/db2/LiquidRows.h"
+#include "game/data/db2/PlacedObjectRows.h"
+#include "game/data/db2/SpellVisualRows.h"
 
 /**
  * The tables the client reads from its 3.3.5 file (.dbc) and from a newer file (.db2) together, as rows of one type.

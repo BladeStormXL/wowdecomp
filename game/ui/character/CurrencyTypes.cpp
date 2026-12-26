@@ -2,7 +2,7 @@
 #include <cstdlib>
 #include <cstring>
 #include "engine/storm/storm.h"
-#include "game/data/db/DBClient.h"
+#include "game/data/dbc/DBClient.h"
 #include "game/data/records/CurrencyCategoryRec.h"
 #include "engine/console/ConsoleVar.h"
 #include "engine/ui/script/FrameScript.h"

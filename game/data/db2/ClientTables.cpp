@@ -1,11 +1,11 @@
-#include "game/data/tables/ClientTables.h"
+#include "game/data/db2/ClientTables.h"
 #include <algorithm>
 #include <cstring>
 #include "engine/blizzard-core/files/SFile2-Core.h"
 #include "engine/console/ConsoleVar.h"
 #include "engine/console/IConsole.h"
 #include "engine/storm/storm.h"
-#include "game/data/tables/TableRules.h"
+#include "game/data/db2/TableRules.h"
 
 // See ClientTables.h.
 

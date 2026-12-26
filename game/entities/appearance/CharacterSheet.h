@@ -10,7 +10,7 @@
 #include "engine/graphics/device/Types.h"
 #include "engine/graphics/images/Types.h"
 #include "engine/services/Types.h"
-#include "game/data/tables/CharacterLooks.h"
+#include "game/data/db2/CharacterLooks.h"
 #include "game/entities/appearance/TextureCache.h"
 
 /**

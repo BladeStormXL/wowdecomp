@@ -11,7 +11,7 @@
 #include "game/data/cache/DBCacheInstances.h"
 #include "game/data/cache/ItemStats.h"
 #include "game/data/cache/QuestCache.h"
-#include "game/data/db/DBClient.h"
+#include "game/data/dbc/DBClient.h"
 #include "game/data/records/SpellShapeshiftFormRec.h"
 #include "game/entities/corpses/Corpses.h"
 #include "game/entities/manager/ObjectMgrClient.h"

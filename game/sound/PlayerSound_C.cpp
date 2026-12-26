@@ -4,7 +4,7 @@
 #include "game/entities/units/Units.h"
 #include "game/data/Types.h"
 #include "engine/console/ConsoleVar.h"
-#include "game/data/db/DBClient.h"
+#include "game/data/dbc/DBClient.h"
 #include "game/data/records/MaterialRec.h"
 #include "game/entities/items/Items.h"
 #include <cstdint>

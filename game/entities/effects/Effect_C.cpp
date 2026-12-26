@@ -1,7 +1,7 @@
 #include "engine/platform/TimeManager.h"
-#include "game/data/tables/CreatureLooks.h"
+#include "game/data/db2/CreatureLooks.h"
 #include "game/entities/effects/Effect_C.h"
-#include "game/data/tables/SpellVisualRows.h"
+#include "game/data/db2/SpellVisualRows.h"
 #include "game/entities/objects/Types.h"
 #include <bit>
 #include <cstring>
@@ -11,7 +11,7 @@
 #include "engine/models/M2Scene.h"
 #include "engine/models/M2Shared.h"
 #include "engine/graphics/particles/ParticleSystem2.h"
-#include "game/data/db/DBClient.h"
+#include "game/data/dbc/DBClient.h"
 #include "game/entities/objects/Object_C.h"
 #include "game/world/World.h"
 #include <cstdint>

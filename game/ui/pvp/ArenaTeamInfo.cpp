@@ -11,7 +11,7 @@
 #include "engine/platform/TimeManager.h"
 #include <cstdlib>
 #include "engine/storm/storm.h"
-#include "game/data/db/DBClient.h"
+#include "game/data/dbc/DBClient.h"
 #include "game/data/records/ChrClassesRec.h"
 #include "game/ui/framework/ScriptEvents.h"
 #include <cstdint>

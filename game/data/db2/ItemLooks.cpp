@@ -1,4 +1,4 @@
-#include "game/data/tables/ItemLooks.h"
+#include "game/data/db2/ItemLooks.h"
 #include <algorithm>
 #include <memory>
 #include <span>
@@ -10,11 +10,11 @@
 #include "engine/console/IConsole.h"
 #include "engine/formats/names/FileNames.h"
 #include "engine/services/WorldFileNames.h"
-#include "game/data/db/DBClient.h"
+#include "game/data/db2/ClientTables.h"
+#include "game/data/db2/RowLists.h"
+#include "game/data/dbc/DBClient.h"
 #include "game/data/records/ItemDisplayInfoRec.h"
 #include "game/data/records/ItemRec.h"
-#include "game/data/tables/ClientTables.h"
-#include "game/data/tables/RowLists.h"
 
 // See ItemLooks.h.
 

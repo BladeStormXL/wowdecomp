@@ -2,7 +2,7 @@
 
 #include <span>
 #include "engine/formats/tables/Table.h"
-#include "game/data/tables/LightRows.h"
+#include "game/data/db2/LightRows.h"
 
 /**
  * The rules by which the client puts a table together from its files. They read rows and nothing else, so a check can

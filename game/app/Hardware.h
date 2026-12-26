@@ -2,7 +2,7 @@
 
 #include <cstddef>
 #include <cstdint>
-#include "game/data/db/RecordTable.h"
+#include "game/data/dbc/RecordTable.h"
 #include "game/data/records/VideoHardwareRec.h"
 
 struct CpuHardware {

@@ -8,7 +8,7 @@
 #include "engine/math/C3Vector.h"
 #include "engine/math/CImVector.h"
 #include "engine/math/geometry/CRect.h"
-#include "game/data/db/RecordTable.h"
+#include "game/data/dbc/RecordTable.h"
 
 struct BackgroundImage {
     const char* m_path;

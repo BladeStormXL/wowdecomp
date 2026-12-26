@@ -3,7 +3,7 @@
 #include "engine/storm/storm.h"
 #include "third-party/lua-5.1/src/lauxlib.h"
 #include "third-party/lua-5.1/src/lua.h"
-#include "game/data/db/DBClient.h"
+#include "game/data/dbc/DBClient.h"
 #include "engine/ui/script/FrameScript.h"
 #include <windows.h>
 #include "engine/storm/stpl.h"

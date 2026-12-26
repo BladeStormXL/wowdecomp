@@ -2,7 +2,7 @@
 #include "engine/math/Color.h"
 #include "engine/math/CImVector.h"
 #include "engine/math/cmath.h"
-#include "game/data/db/DBClient.h"
+#include "game/data/dbc/DBClient.h"
 #include "game/data/records/LightIntBandRec.h"
 #include "game/world/lighting/LightFromData.h"
 #include "game/world/lighting/DayNight__DNInfo.h"

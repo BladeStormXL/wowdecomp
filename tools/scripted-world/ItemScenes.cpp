@@ -1,7 +1,7 @@
 #include "tools/scripted-world/ScriptedWorld.h"
 
 #include <cmath>
-#include "game/data/db/DBClient.h"
+#include "game/data/dbc/DBClient.h"
 #include "game/ecs/Ecs.h"
 #include "game/entities/items/Items.h"
 #include "game/data/records/StationeryRec.h"

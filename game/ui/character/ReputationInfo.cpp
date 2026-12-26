@@ -7,7 +7,7 @@
 #include <malloc.h>
 #include "engine/ui/script/FrameScript.h"
 #include "engine/storm/storm.h"
-#include "game/data/db/DBClient.h"
+#include "game/data/dbc/DBClient.h"
 #include "game/data/records/FactionRec.h"
 #include <windows.h>
 #include "engine/storm/stpl.h"

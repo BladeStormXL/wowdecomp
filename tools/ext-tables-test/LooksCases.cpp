@@ -20,7 +20,7 @@
 #include "engine/formats/tables/Table.h"
 #include "game/entities/appearance/CharacterComponent.h"
 #undef private
-#include "game/data/tables/ClientTables.h"
+#include "game/data/db2/ClientTables.h"
 #include "game/entities/appearance/CharacterChoices.h"
 #include "game/entities/appearance/NewerCharacter.h"
 #include "game/extensions/Common.h"

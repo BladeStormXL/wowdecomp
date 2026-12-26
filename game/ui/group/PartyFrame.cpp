@@ -6,7 +6,7 @@
 #include "game/entities/objects/Types.h"
 #include "game/entities/manager/ObjectMgrClient.h"
 #include "game/ui/framework/GameUI.h"
-#include "game/data/db/DBClient.h"
+#include "game/data/dbc/DBClient.h"
 #include "game/data/records/LfgDungeonsRec.h"
 #include "game/ui/group/LFGInfo.h"
 #include "engine/ui/script/FrameScript.h"

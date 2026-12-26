@@ -20,7 +20,7 @@
 #include "engine/math/geometry/C3Spline_CatmullRom.h"
 #include "engine/math/CImVector.h"
 #include "engine/math/NTempest.h"
-#include "game/data/db/DBClient.h"
+#include "game/data/dbc/DBClient.h"
 #include "game/data/records/WorldMapAreaRec.h"
 #include "game/ui/framework/GameUI.h"
 #include "game/ui/quests/QuestLog.h"

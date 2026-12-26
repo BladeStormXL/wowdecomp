@@ -27,7 +27,7 @@
 #include "engine/graphics/device/CGxDevice.h"
 #include "engine/math/geometry/CAaBox.h"
 #include "engine/platform/TimeManager.h"
-#include "game/data/db/DBClient.h"
+#include "game/data/dbc/DBClient.h"
 #include "engine/math/cmath.h"
 
 #ifdef WOWDECOMP_DEBUG_FEATURES

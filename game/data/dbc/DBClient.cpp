@@ -1,4 +1,4 @@
-#include "game/data/db/DBClient.h"
+#include "game/data/dbc/DBClient.h"
 #include <algorithm>
 #include <atomic>
 #include <iterator>
@@ -7,9 +7,9 @@
 #include "engine/console/IConsole.h"
 #include "engine/storm/storm.h"
 #include "engine/storm/stpl.h"
+#include "game/data/db2/ClientTables.h"
+#include "game/data/db2/CreatureLooks.h"
 #include "game/data/records/MapDifficultyRec.h"
-#include "game/data/tables/ClientTables.h"
-#include "game/data/tables/CreatureLooks.h"
 
 const char* g_localeNames[NUM_DB_LOCALES] = { "deDE", "enGB", "enUS", "esES", "frFR", "koKR", "zhCN", "zhTW", "enCN", "enTW", "esMX", "ruRU" };
 

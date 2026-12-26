@@ -1,7 +1,7 @@
 #include <array>
 #include <cstdint>
 #include <vector>
-#include "game/data/db/DBClient.h"
+#include "game/data/dbc/DBClient.h"
 
 // For each class of item, its subclasses by their number.
 static std::array<std::vector<const ItemSubClassRec*>, ITEM_CLASS::NUM_ITEM_CLASSES> s_itemSubClasses;

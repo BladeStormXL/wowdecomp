@@ -1,7 +1,7 @@
 #include "game/entities/units/UnitAnimationKinds.h"
 #include <cstdint>
 #include <windows.h>
-#include "game/data/db/DBClient.h"
+#include "game/data/dbc/DBClient.h"
 #include "game/data/records/AnimationDataRec.h"
 #include "game/data/records/SpellVisualKitRec.h"
 #include "game/entities/units/Types.h"

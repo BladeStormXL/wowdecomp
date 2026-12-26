@@ -28,7 +28,7 @@
 #include "engine/ui/script/FrameScript_Object.h"
 #include "third-party/lua-5.1/src/lua.h"
 #include "third-party/lua-5.1/src/lauxlib.h"
-#include "game/data/db/DBClient.h"
+#include "game/data/dbc/DBClient.h"
 #include "game/data/records/ItemExtendedCostRec.h"
 #include "game/data/cache/ItemStats.h"
 #include "engine/base/CDataStore.h"

@@ -1,7 +1,7 @@
 #pragma once
 
-#include "game/data/db/Types.h"
-#include "game/data/db/RecordTable.h"
+#include "game/data/dbc/Types.h"
+#include "game/data/dbc/RecordTable.h"
 #include "game/data/records/AchievementRec.h"
 #include "game/data/records/Achievement_CategoryRec.h"
 #include "game/data/records/Achievement_CriteriaRec.h"
@@ -240,7 +240,7 @@
 #include "game/data/records/gtOCTRegenMPRec.h"
 #include "game/data/records/gtRegenHPPerSptRec.h"
 #include "game/data/records/gtRegenMPPerSptRec.h"
-#include "game/data/tables/ClientTables.h"
+#include "game/data/db2/ClientTables.h"
 
 enum STRINGLOOKUP : uint32_t {
     SLOOKUP_INVENTORYICONPATH = 3,

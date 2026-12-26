@@ -35,7 +35,7 @@
 #include "game/world/map/MapEntity.h"
 #include "engine/base/CDataStore.h"
 #include "engine/math/C2Vector.h"
-#include "game/data/db/DBClient.h"
+#include "game/data/dbc/DBClient.h"
 #include "game/data/records/SpellRec.h"
 #include "game/data/records/SpellMissileRec.h"
 #include "game/data/records/SpellVisualRec.h"

@@ -3,7 +3,7 @@
 #include <cstring>
 #include "game/sound/SoundInterface2Emotes.h"
 #include "engine/storm/stpl.h"
-#include "game/data/db/DBClient.h"
+#include "game/data/dbc/DBClient.h"
 #include "game/sound/SoundInterface2.h"
 #include "game/sound/SoundInterface2Internal.h"
 

@@ -3,7 +3,7 @@
 #include <cstdlib>
 #include <cstring>
 #include "engine/storm/storm.h"
-#include "game/data/db/DBClient.h"
+#include "game/data/dbc/DBClient.h"
 #include "game/data/records/StationeryRec.h"
 #include "game/network/client-services/ClientServices.h"
 #include "engine/ui/script/FrameScript.h"

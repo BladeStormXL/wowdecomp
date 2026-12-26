@@ -1,9 +1,9 @@
 #pragma once
 
 #include <cstdint>
-#include "game/data/db/DBClient.h"
+#include "game/data/db2/ClientTables.h"
+#include "game/data/dbc/DBClient.h"
 #include "game/data/records/LiquidTypeRec.h"
-#include "game/data/tables/ClientTables.h"
 
 /**
  * The liquid a file names, as the client can use it: itself when LiquidType has a row for it, else water. No liquid

@@ -4,7 +4,7 @@
 #include <malloc.h>
 #include <new>
 #include "engine/math/C3Vector.h"
-#include "game/data/db/DBClient.h"
+#include "game/data/dbc/DBClient.h"
 #include "game/data/records/TaxiPathNodeRec.h"
 #include <cmath>
 #include "engine/math/C44Matrix.h"

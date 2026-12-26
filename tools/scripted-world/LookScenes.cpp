@@ -2,7 +2,7 @@
 
 #include "engine/models/M2Model.h"
 #include "engine/models/M2Shared.h"
-#include "game/data/db/DBClient.h"
+#include "game/data/dbc/DBClient.h"
 #include "game/ecs/Ecs.h"
 #include "game/entities/appearance/CharacterComponent.h"
 #include "game/entities/manager/ObjectMgrClient.h"

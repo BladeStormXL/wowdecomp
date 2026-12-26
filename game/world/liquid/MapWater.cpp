@@ -16,7 +16,7 @@
 #include "engine/graphics/device/CGxDevice.h"
 #include "engine/graphics/device/gpu-resources/CGxVertexPCT.h"
 #include "engine/graphics/device/Gx.h"
-#include "game/data/db/DBClient.h"
+#include "game/data/dbc/DBClient.h"
 #include "game/data/records/LiquidTypeRec.h"
 #include "game/world/time/FrameTime.h"
 #include "game/world/World.h"

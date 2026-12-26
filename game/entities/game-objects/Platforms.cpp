@@ -5,7 +5,7 @@
 #include "engine/services/AsyncFile.h"
 #include "engine/storm/storm.h"
 #include "game/app/LoadingScreen.h"
-#include "game/data/db/DBClient.h"
+#include "game/data/dbc/DBClient.h"
 #include "game/data/records/TransportAnimationRec.h"
 #include "game/data/records/TransportRotationRec.h"
 #include "game/entities/effects/ObjectEffect.h"

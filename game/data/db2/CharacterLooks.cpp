@@ -1,4 +1,4 @@
-#include "game/data/tables/CharacterLooks.h"
+#include "game/data/db2/CharacterLooks.h"
 #include <algorithm>
 #include <cctype>
 #include <cstring>
@@ -10,10 +10,10 @@
 #include "engine/console/IConsole.h"
 #include "engine/formats/names/FileNames.h"
 #include "engine/services/WorldFileNames.h"
-#include "game/data/db/DBClient.h"
-#include "game/data/tables/ClientTables.h"
-#include "game/data/tables/CreatureLooks.h"
-#include "game/data/tables/RowLists.h"
+#include "game/data/db2/ClientTables.h"
+#include "game/data/db2/CreatureLooks.h"
+#include "game/data/db2/RowLists.h"
+#include "game/data/dbc/DBClient.h"
 
 // See CharacterLooks.h.
 

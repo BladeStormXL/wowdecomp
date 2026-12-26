@@ -1,7 +1,7 @@
 #include "game/ui/abilities/SkillInfo.h"
 #include "game/entities/units/Units.h"
 #include "engine/storm/storm.h"
-#include "game/data/db/DBClient.h"
+#include "game/data/dbc/DBClient.h"
 #include <cstdlib>
 #include "engine/ui/script/FrameScript.h"
 #include "game/spells/SpellTable.h"

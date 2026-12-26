@@ -4,8 +4,8 @@
 #include <memory>
 #include <string>
 #include <vector>
-#include "game/data/tables/CharacterLooks.h"
-#include "game/data/tables/ItemRows.h"
+#include "game/data/db2/CharacterLooks.h"
+#include "game/data/db2/ItemRows.h"
 
 /**
  * What an item looks like on a newer body, from the tables of the newer files (ItemRows.h).

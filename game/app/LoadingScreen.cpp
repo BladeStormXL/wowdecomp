@@ -38,7 +38,7 @@
 #include "engine/graphics/device/CGxDevice.h"
 #include "engine/math/C2Vector.h"
 #include "engine/math/C3Vector.h"
-#include "game/data/db/DBClient.h"
+#include "game/data/dbc/DBClient.h"
 #include "game/app/LoadingScreen.h"
 #include "game/sound/SoundInterface2.h"
 #include "game/ui/abilities/SpellBookFrame.h"

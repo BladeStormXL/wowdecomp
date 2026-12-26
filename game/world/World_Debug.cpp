@@ -5,7 +5,7 @@
 #include "engine/console/IConsole.h"
 #include "engine/graphics/device/Gx.h"
 #include "engine/storm/storm.h"
-#include "game/data/db/DBClient.h"
+#include "game/data/dbc/DBClient.h"
 #include "game/ui/framework/GameUI.h"
 #include "game/world/map/CMap.h"
 #include "game/world/buildings/CMapObj.h"

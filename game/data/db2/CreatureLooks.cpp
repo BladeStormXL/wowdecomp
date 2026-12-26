@@ -1,4 +1,4 @@
-#include "game/data/tables/CreatureLooks.h"
+#include "game/data/db2/CreatureLooks.h"
 #include <algorithm>
 #include <cctype>
 #include <cstdio>
@@ -14,9 +14,9 @@
 #include "engine/models/M2Shared.h"
 #include "engine/models/ModelFilePrograms.h"
 #include "engine/services/WorldFileNames.h"
-#include "game/data/tables/CharacterLooks.h"
-#include "game/data/tables/ClientTables.h"
-#include "game/data/tables/ItemLooks.h"
+#include "game/data/db2/CharacterLooks.h"
+#include "game/data/db2/ClientTables.h"
+#include "game/data/db2/ItemLooks.h"
 
 // See CreatureLooks.h.
 

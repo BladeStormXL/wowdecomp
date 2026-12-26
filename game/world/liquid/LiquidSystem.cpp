@@ -2,7 +2,7 @@
 #include "engine/storm/storm.h"
 #include "engine/graphics/device/CGxDevice.h"
 #include "engine/services/SysMessage.h"
-#include "game/data/db/RecordTable.h"
+#include "game/data/dbc/RecordTable.h"
 #include "game/data/records/LiquidMaterialRec.h"
 #include "game/data/records/LiquidTypeRec.h"
 #include "engine/base/Handle.h"
