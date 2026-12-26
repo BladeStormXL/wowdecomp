@@ -34,6 +34,7 @@
 #include "game/world/lighting/ViewFrame.h"
 #include "game/world/map/CMap.h"
 #include "game/world/terrain/CMapChunk.h"
+#include "game/world/terrain/GrassRoom.h"
 #include "game/world/terrain/GroundPlants.h"
 #include "game/world/time/FrameTime.h"
 #include "game/world/visibility/SortTable.h"
@@ -56,15 +57,8 @@ constexpr float LAMP_SIZE_DISTANCE = 320.0f;
 constexpr uint32_t LAMP_SIZE_STEP = 64;
 /// Once this many plants were set in a frame, the chunks where grass has started to fade wait for the next one. The nearer ones never do.
 constexpr uint32_t MOST_SET = 4096;
-/// The plants and the chunks that are kept, before those out of view for the longest time go: more than all around the eye has at the highest
-/// settings, 7 MB on the card.
-constexpr uint32_t MOST_KEPT = 1u << 18;
+/// The chunks that are kept, before those out of view for the longest time go; GrassRoom has how many plants.
 constexpr uint32_t MOST_KEPT_CHUNKS = 2048;
-/// Without room for the plants nothing is asked for again for this long, in milliseconds: twice as long each time, up to the last.
-constexpr uint32_t FIRST_HOLD = 30000;
-constexpr uint32_t LONGEST_HOLD = 600000;
-/// The same once chunks out of view went for it: the card is soon done with them.
-constexpr uint32_t SHORT_HOLD = 500;
 /// How far from its middle the size of a plant goes.
 constexpr float SIZE_SPREAD = 0.33f;
 /// The places of the baked shadow of a chunk on a side, a bit each.
@@ -116,6 +110,8 @@ std::vector<Doodad> s_models;
 /// By KeyOf.
 std::unordered_map<uint32_t, Kept> s_kept;
 uint32_t s_keptPlants = 0;
+/// Those of the view.
+uint32_t s_viewPlants = 0;
 uint32_t s_view = 0;
 GrassDraw::Counts s_counts;
 /// GrassRenderer::Memory the ones above are for.
@@ -123,12 +119,7 @@ uint64_t s_memory = 0;
 /// Whether the rows of the newer tables say what grows, and the frame that was found in.
 bool s_takesRows = false;
 int32_t s_takesRowsFrame = -1;
-/// Nothing is asked for before this time, in milliseconds, and for how long the last lack of room held that; 0 for none.
-uint32_t s_heldUntil = 0;
-uint32_t s_heldFor = 0;
-bool s_isHeld = false;
-/// There was none for the view itself: nothing is drawn either.
-bool s_isViewHeld = false;
+GrassRoom s_room;
 
 // Kept from call to call for their memory.
 std::vector<GrassPlant> s_list;
@@ -187,19 +178,6 @@ void ReleaseNewerPlants() {
     }
 
     s_newerPlants.clear();
-}
-
-/// Whether a lack of room still counts.
-bool IsHeld() {
-    s_isHeld = s_isHeld && static_cast<int32_t>(FrameTime::s_curTimeMs - s_heldUntil) < 0;
-    s_isViewHeld = s_isViewHeld && s_isHeld;
-    return s_isHeld;
-}
-
-void Hold() {
-    s_heldFor = std::clamp(s_heldFor * 2, FIRST_HOLD, LONGEST_HOLD);
-    s_heldUntil = FrameTime::s_curTimeMs + s_heldFor;
-    s_isHeld = true;
 }
 
 /// Lets go of chunks out of view, those seen last at the end, until no more plants and chunks than these are kept. @return whether one went
@@ -614,6 +592,7 @@ Planting Plant(GrassRenderer& renderer, const CDetailDoodadInst& inst) {
     kept.plants = planted.plants;
     s_kept[KeyOf(chunk)] = kept;
     s_keptPlants += kept.plants;
+    s_viewPlants += kept.plants;
     return Planting::Done;
 }
 
@@ -624,7 +603,8 @@ Planting Plant(GrassRenderer& renderer, const CDetailDoodadInst& inst) {
  */
 bool PlantMissing(GrassRenderer& renderer, const GrassSettings& settings) {
     std::ranges::stable_sort(s_missing, {}, [](const CDetailDoodadInst* inst) { return inst->chunk->distToCamera; });
-    const bool isHeld = IsHeld();
+    const uint32_t now = FrameTime::s_curTimeMs;
+    const bool isHeld = s_room.IsHeld(now);
     bool hasRoom = !isHeld;
 
     for (const CDetailDoodadInst* const inst : s_missing) {
@@ -642,12 +622,8 @@ bool PlantMissing(GrassRenderer& renderer, const GrassSettings& settings) {
     }
 
     if (!hasRoom && !isHeld) {
-        if (DropUnseen(renderer, 0, 0)) {
-            s_heldUntil = FrameTime::s_curTimeMs + SHORT_HOLD;
-            s_isHeld = true;
-        } else {
-            Hold();
-        }
+        const uint32_t kept = s_keptPlants;
+        s_room.RefusePlants(now, kept, DropUnseen(renderer, 0, 0));
     }
 
     return hasRoom;
@@ -728,8 +704,7 @@ void GrassDraw::Clear() {
 
     s_kept.clear();
     s_keptPlants = 0;
-    s_isHeld = false;
-    s_heldFor = 0;
+    s_room = {};
 }
 
 void GrassDraw::StartView() {
@@ -763,6 +738,7 @@ bool GrassDraw::Draw() {
         ForgetAll();
         ReleaseNewerPlants();
         s_memory = renderer->Memory();
+        s_room.ForgetLimit();
     }
 
     for (CDetailDoodadInst* inst = list.Head(); inst; inst = list.Next(inst)) {
@@ -771,9 +747,37 @@ bool GrassDraw::Draw() {
 
     s_counts.isFormer = s_counts.chunks != 0;
 
-    // Without room the view of an older map is the game's as a whole. What the newer rows name is not in the game: the card draws what it has.
-    if (!list.Head() || !IsWanted() || (IsHeld() && (!s_takesRows || s_isViewHeld))) {
+    if (!list.Head() || !IsWanted()) {
         return false;
+    }
+
+    s_missing.clear();
+    s_viewPlants = 0;
+
+    for (CDetailDoodadInst* inst = list.Head(); inst; inst = list.Next(inst)) {
+        if (const auto kept = s_kept.find(KeyOf(*inst->chunk)); kept != s_kept.end()) {
+            kept->second.seen = s_view;
+            s_viewPlants += kept->second.plants;
+        } else {
+            s_missing.push_back(inst);
+        }
+    }
+
+    const uint32_t now = FrameTime::s_curTimeMs;
+
+    if (s_room.IsHeld(now)) {
+        // What goes out of view leaves its room to what is asked for next.
+        const bool isAnyGone = DropUnseen(*renderer, 0, 0);
+
+        // Without room the view of an older map is the game's as a whole, and stays so. What the newer rows name is not in the game: the card
+        // draws what it has, and what lacks is not to wait.
+        if (isAnyGone && s_takesRows) {
+            s_room.Shorten(now);
+        }
+
+        if (!s_takesRows || s_room.IsViewHeld()) {
+            return false;
+        }
     }
 
     GrassView view;
@@ -790,22 +794,12 @@ bool GrassDraw::Draw() {
         return false;
     }
 
-    s_missing.clear();
-
-    for (CDetailDoodadInst* inst = list.Head(); inst; inst = list.Next(inst)) {
-        if (const auto kept = s_kept.find(KeyOf(*inst->chunk)); kept != s_kept.end()) {
-            kept->second.seen = s_view;
-        } else {
-            s_missing.push_back(inst);
-        }
-    }
-
     if (!s_missing.empty() && !PlantMissing(*renderer, view.settings) && !s_takesRows) {
         return false;
     }
 
-    if (s_keptPlants > MOST_KEPT || s_kept.size() > MOST_KEPT_CHUNKS) {
-        DropUnseen(*renderer, MOST_KEPT / 8 * 7, MOST_KEPT_CHUNKS / 8 * 7);
+    if (const uint32_t most = s_room.MostPlants(s_viewPlants); s_keptPlants > most || s_kept.size() > MOST_KEPT_CHUNKS) {
+        DropUnseen(*renderer, most / 8 * 7, MOST_KEPT_CHUNKS / 8 * 7);
     }
 
     s_shown.clear();
@@ -837,12 +831,14 @@ bool GrassDraw::Draw() {
 
     if (!renderer->Prepare(view)) {
         if (renderer->IsFull()) {
-            Hold();
-            s_isViewHeld = true;
+            DropUnseen(*renderer, 0, 0);
+            s_room.RefuseView(now);
         }
 
         return false;
     }
+
+    s_room.Accept(now, !s_counts.waiting && !s_counts.fadedWaiting);
 
     // The buffers the game has drawn it with, if it did, are of no more use.
     for (CDetailDoodadInst* inst = list.Head(); inst; inst = list.Next(inst)) {

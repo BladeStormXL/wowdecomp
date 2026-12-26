@@ -3,6 +3,7 @@
 # They are compiled here rather than taken from the game library, which needs the whole client.
 add_executable(GroundFogsTest EXCLUDE_FROM_ALL
     GroundFogsTest.cpp
+    ${CMAKE_SOURCE_DIR}/game/world/terrain/GrassRoom.cpp
     ${CMAKE_SOURCE_DIR}/game/world/terrain/GroundFogs.cpp
     ${CMAKE_SOURCE_DIR}/game/world/terrain/GroundPlants.cpp
     ${CMAKE_SOURCE_DIR}/engine/math/C2Vector.cpp
