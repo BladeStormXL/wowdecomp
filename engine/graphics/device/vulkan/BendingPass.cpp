@@ -8,6 +8,7 @@
 #include "engine/graphics/device/modern-programs/Layout.h"
 #include "engine/graphics/device/vulkan/GroundMemory.h"
 #include "engine/graphics/device/vulkan/TranslatedPrograms.h"
+#include "engine/graphics/device/vulkan/ViewportRect.h"
 #include "engine/graphics/device/world-programs/GroundRecords.h"
 
 namespace GxVk {
@@ -17,8 +18,6 @@ namespace {
 namespace Modern = ModernPrograms;
 
 constexpr VkFormat HEIGHTS_FORMAT = VK_FORMAT_R16_SFLOAT;
-/// How far to the right and down the viewport of the draw over the screen moves it, as that of every draw of the client does.
-constexpr float VIEWPORT_SHIFT = 0.5f;
 /// Records of a stage: four views of a submission.
 constexpr uint32_t MOST_RECORDS = 4 * (BendingPass::MOST_TEXTURES + 1) + 1;
 constexpr VkDeviceSize STORAGE_ALIGNMENT = 256;
@@ -471,7 +470,7 @@ bool BendingPass::Fill(const BendingPicture& picture) {
     const BendingScene& scene = picture.scene;
     bool isFilled = Modern::FillBendPlaces(to.first(Modern::BEND_PLACES_BYTES)) && Modern::FillBendSurface(values, to.subspan(SURFACE_AT, Modern::BEND_SURFACE_BYTES))
         && Modern::FillBendScreen(this->m_heightsSize, to.subspan(SCREEN_AT, Modern::BEND_SCREEN_BYTES))
-        && Modern::FillBendApplyVertex(scene.width, scene.height, VIEWPORT_SHIFT, to.subspan(APPLY_VERTEX_AT, Modern::BEND_APPLY_VERTEX_BYTES))
+        && Modern::FillBendApplyVertex(scene.width, scene.height, ViewportRect::HALF_PIXEL, to.subspan(APPLY_VERTEX_AT, Modern::BEND_APPLY_VERTEX_BYTES))
         && Modern::FillBendApplyPixel(this->m_heightsSize, values, to.subspan(APPLY_PIXEL_AT, Modern::BEND_APPLY_PIXEL_BYTES))
         && Modern::FillProjection(picture.frame, to.subspan(PROJECTION_AT, Modern::PROJECTION_BYTES)) && Modern::FillBuildingScene(picture.frame, to.subspan(SCENE_AT, Modern::BUILDING_SCENE_BYTES));
     Modern::BendBlocks places;
@@ -579,7 +578,7 @@ void BendingPass::CopyScene(VkCommandBuffer commands, Image& source, uint32_t la
 void BendingPass::Apply(VkCommandBuffer commands) {
     // Clip space with y up, over a target whose first line is its top.
     const float height = static_cast<float>(this->m_scene.height);
-    const VkViewport viewport = { VIEWPORT_SHIFT, height + VIEWPORT_SHIFT, static_cast<float>(this->m_scene.width), -height, 0.0f, 1.0f };
+    const VkViewport viewport = { ViewportRect::HALF_PIXEL, height + ViewportRect::HALF_PIXEL, static_cast<float>(this->m_scene.width), -height, 0.0f, 1.0f };
     vkCmdSetViewport(commands, 0, 1, &viewport);
     vkCmdSetScissor(commands, 0, 1, &this->m_box);
     vkCmdBindDescriptorSets(commands, VK_PIPELINE_BIND_POINT_GRAPHICS, this->m_bindless->RecordsLayout(), GXVK_RECORDS_SET, 1, &this->m_set, 0, nullptr);
