@@ -266,7 +266,7 @@ uint32_t CM2Scene::SphereTestModels(const C3Vector& start, const C3Vector& dir, 
             bounds = &data.collisionBounds;
             boundsRadius = data.collisionRadius;
         } else if (sequence < sequences.size()) {
-            bounds = &sequences[sequence].bounds;
+            bounds = &data.SequenceBounds(sequence);
             boundsRadius = sequences[sequence].radius;
         }
 

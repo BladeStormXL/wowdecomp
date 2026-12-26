@@ -57,7 +57,8 @@ CCharacterComponent* CharacterOf(uint64_t subject) {
 /// Puts a list in place of the one of the subject, and has its characters follow it.
 uint32_t Change(uint64_t subject, std::span<const GivenChoice> choices) {
     Given& given = s_lists[subject];
-    given.choices.assign(choices.begin(), choices.end());
+    // A new vector: an empty one gives the memory back.
+    given.choices = std::vector<GivenChoice>(choices.begin(), choices.end());
     given.revision = ++s_revision;
 
     for (CCharacterComponent* character : s_characters) {
@@ -165,6 +166,11 @@ uint32_t CharacterChoices::Look(uint64_t subject, GivenChoice* out, uint32_t cap
 
 void CharacterChoices::SetShown(void (*function)(uint64_t subject, uint32_t revision)) {
     s_shown = function;
+}
+
+void CharacterChoices::Forget() {
+    s_lists.clear();
+    s_shown = nullptr;
 }
 
 std::span<const GivenChoice> CharacterChoices::Of(uint64_t subject) {

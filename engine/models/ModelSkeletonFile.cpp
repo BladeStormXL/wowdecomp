@@ -1,6 +1,8 @@
 #include "engine/models/ModelSkeletonFile.h"
 #include <mutex>
+#include <string>
 #include <unordered_map>
+#include <utility>
 #include "engine/models/ModelFileLoad.h"
 #include "engine/models/data/ModelRead.h"
 #include "engine/services/WorldFileNames.h"
@@ -9,11 +11,12 @@
 
 namespace {
 
-/// A skeleton, and whether a thread has read it.
+/// A skeleton, whether a thread has read it, and whether one has given it the sequences of its parent.
 struct Entry : ModelSkeletonFile {
     using ModelSkeletonFile::ModelSkeletonFile;
 
     std::once_flag wasRead;
+    std::once_flag wasJoined;
 };
 
 std::mutex s_lock;
@@ -32,24 +35,15 @@ void Read(ModelSkeletonFile& skeleton) {
 
     Formats::ReadReport report;
     report.file = name;
-    skeleton.data = ReadSkeleton(bytes.All(), report);
+    skeleton.own = ReadSkeleton(bytes.All(), report);
 
-    if (skeleton.data) {
-        skeleton.keys.resize(skeleton.data->sequences.size());
-    } else {
+    if (!skeleton.own) {
         skeleton.refusal = report.Text();
     }
 }
 
-} // namespace
-
-ModelSkeletonFile::ModelSkeletonFile(uint32_t file)
-    : file(file) {
-}
-
-ModelSkeletonFile::~ModelSkeletonFile() = default;
-
-std::shared_ptr<ModelSkeletonFile> GetModelSkeletonFile(uint32_t file) {
+/// The entry of a skeleton, with what its file holds. Its parent is not looked for.
+std::shared_ptr<Entry> ReadEntry(uint32_t file) {
     std::shared_ptr<Entry> skeleton;
 
     {
@@ -64,5 +58,46 @@ std::shared_ptr<ModelSkeletonFile> GetModelSkeletonFile(uint32_t file) {
     }
 
     std::call_once(skeleton->wasRead, [&] { Read(*skeleton); });
+    return skeleton;
+}
+
+/// Gives a skeleton the sequences of its parent. One without a parent that can be read keeps its own.
+void Join(ModelSkeletonFile& skeleton) {
+    if (!skeleton.own) {
+        return;
+    }
+
+    skeleton.data = skeleton.own.get();
+
+    if (const uint32_t file = skeleton.own->parentFile; file && file != skeleton.file) {
+        std::shared_ptr<const ModelSkeletonFile> parent = ReadEntry(file);
+
+        // A parent that names one too would let two files keep each other alive: no file of the game does.
+        if (parent->own && !parent->own->parentFile) {
+            Formats::ReadReport report;
+            report.file = std::to_string(skeleton.file);
+            skeleton.joined = JoinSkeletons(*skeleton.own, *parent->own, report);
+
+            if (skeleton.joined) {
+                skeleton.parent = std::move(parent);
+                skeleton.data = skeleton.joined.get();
+            }
+        }
+    }
+
+    skeleton.keys.resize(skeleton.data->sequences.size());
+}
+
+} // namespace
+
+ModelSkeletonFile::ModelSkeletonFile(uint32_t file)
+    : file(file) {
+}
+
+ModelSkeletonFile::~ModelSkeletonFile() = default;
+
+std::shared_ptr<ModelSkeletonFile> GetModelSkeletonFile(uint32_t file) {
+    const std::shared_ptr<Entry> skeleton = ReadEntry(file);
+    std::call_once(skeleton->wasJoined, [&] { Join(*skeleton); });
     return skeleton;
 }

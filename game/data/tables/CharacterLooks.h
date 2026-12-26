@@ -81,12 +81,25 @@ struct CharacterTexture {
     std::vector<CharacterLayer> layers;
 };
 
-/// Another model the choices of a character add to its own, moved by the same bones.
+/// A texture given to an extra model.
+struct CharacterExtraTexture {
+    /// The kind of texture of the model.
+    uint32_t type = 0;
+    /// The path of its file.
+    std::string file;
+
+    bool operator==(const CharacterExtraTexture&) const = default;
+};
+
+/// Another model a character has beside its own, moved by the same bones. One file may be there several times with other
+/// textures: the file and the textures together say which model it is.
 struct CharacterExtraModel {
     /// The number of its file: WorldFileNames::All() has the path.
     uint32_t file = 0;
     /// The sections it shows, as group * 100 + mesh. The others are hidden.
     std::vector<uint32_t> geosets;
+    /// A kind the model needs and that is not here is the one of the character. Empty for the models of the choices.
+    std::vector<CharacterExtraTexture> textures;
 
     bool operator==(const CharacterExtraModel&) const = default;
 };

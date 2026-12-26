@@ -142,6 +142,17 @@ std::unique_ptr<ModelData> ReadModel(Formats::Bytes file, const ModelReadContext
 std::unique_ptr<SkeletonData> ReadSkeleton(Formats::Bytes file, Formats::ReadReport& report, ModelReadNotes* notes = nullptr);
 
 /**
+ * Makes one skeleton of a skeleton and of its parent (SkeletonData::parentFile). Its own sequences come first, at their places;
+ * those only the parent has, by their id and variation, come after them, on the bones that have the same name hash in both.
+ * The bones themselves, their places and their pivots are those of the skeleton.
+ *
+ * What is made points into both of them: they must outlive it.
+ *
+ * @return    null when the two do not fit in one
+ */
+std::unique_ptr<SkeletonData> JoinSkeletons(const SkeletonData& skeleton, const SkeletonData& parent, Formats::ReadReport& report);
+
+/**
  * Reads a skin: one level of detail of a model.
  *
  * @param modelFile    the bytes of the file of the model, which hold the vertices
