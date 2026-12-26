@@ -32,6 +32,8 @@ class CImVector;
 class CM2Lighting;
 class CM2Model;
 struct CM2SequencePlayBack;
+struct ExtraModel;
+struct ExtraModelOnBody;
 class CParticleEmitter2;
 class CRibbonEmitter;
 class CShaderEffect;
@@ -311,6 +313,8 @@ class CM2Model {
     FilePrograms m_lastFilePrograms;
     /// The poses its look gives to some of its bones: SetBoneSets. Null for a model without any.
     std::unique_ptr<ModelBoneSets> m_boneSets;
+    /// Set while the model is an extra one of the look of its parent: SetExtraModels.
+    std::unique_ptr<ExtraModelOnBody> m_onBody;
 #ifdef WOWDECOMP_DEBUG_FEATURES
     // Debug feature: which bounds the model shows (0.5.3 CModelBase::m_boundsModel, with m_flags bit 1 telling a
     // sphere from a box). Appended after the 3.3.5 layout.
@@ -414,6 +418,28 @@ class CM2Model {
      * @param files    the numbers of the files in their order; none gives the bones back the poses of the model
      */
     void SetBoneSets(std::span<const uint32_t> files);
+    /**
+     * Gives the model others that its bones move, as the look of a character asks. They are attached to it: they fade, are lit, are
+     * hit and cast a shadow with it, and are drawn wherever it is. A copy of the model has them too. On the main thread, whether the
+     * model is loaded or not.
+     *
+     * One that is new is seen at once when its files were read before. A texture this model has no use for itself reaches them only
+     * when it is given after them: ReplaceTexture passes it on.
+     *
+     * @param models    all of them, each with another file or other textures than the rest. Those that are there stay, and show the
+     *                  sections asked for now; those that are not among them go
+     */
+    void SetExtraModels(std::span<const ExtraModel> models);
+    /// Whether it is an extra model of its parent.
+    bool IsExtraModel() const {
+        return this->m_onBody && this->m_attachParent;
+    }
+    /// Whether it is an extra model whose file cannot be used: its parent is whole without it.
+    bool IsRefusedExtraModel() const;
+    /// Finds which bones of its parent move it, once both are initialized.
+    void JoinExtraModel();
+    /// Takes the matrices of the bones of its parent, that has been animated before.
+    void TakeBonesOfBody(uint32_t delta);
     void UnoptimizeVisibleGeometry();
     void Animate();
     void AttachToScene(CM2Scene* scene);

@@ -28,6 +28,7 @@
 #include "engine/graphics/device/gpu-resources/CGxTex.h"
 #include "engine/models/M2Cache.h"
 #include "engine/models/M2ModelLight.h"
+#include "engine/models/ExtraModel.h"
 #include "engine/models/M2Scene.h"
 #include "engine/models/ModelBoneSets.h"
 #include "engine/models/ModelDraws.h"
@@ -36,6 +37,7 @@
 #include "engine/models/ModelMaterials.h"
 #include "engine/models/data/ModelTracks.h"
 #include "engine/services/AsyncFile.h"
+#include "engine/services/WorldFileNames.h"
 #include "engine/graphics/camera/Camera.h"
 #include "engine/graphics/particles/ParticleSystem2.h"
 #include "engine/graphics/particles/RibbonEmitter.h"
@@ -735,7 +737,7 @@ uint32_t CM2Model::IsLoaded(BOOL wait, int32_t attachments) {
     }
 
     for (CM2Model* model = this->m_attachList; model; model = model->m_attachNext) {
-        if (!model->IsLoaded(wait, 1)) {
+        if (!model->IsLoaded(wait, 1) && !model->IsRefusedExtraModel()) {
             return 0;
         }
     }
@@ -771,7 +773,7 @@ BOOL CM2Model::IsDrawable(BOOL wait, int32_t recursive) {
 
     if (recursive && !(this->m_runtimeFlags & M2_FLAGS::M2_ATTACHMENTS_DRAWABLE)) {
         for (CM2Model* model = this->m_attachList; model; model = model->m_attachNext) {
-            if (!model->IsDrawable(wait, 1)) {
+            if (!model->IsDrawable(wait, 1) && !model->IsRefusedExtraModel()) {
                 return 0;
             }
         }
@@ -892,6 +894,12 @@ void CM2Model::ReplaceTexture(uint32_t type, HTEXTURE texture) {
 
         if (number < textures.size() && textures[number].kind == type) {
             this->m_particleEmitters[i]->SetTexture(texture);
+        }
+    }
+
+    for (CM2Model* model = this->m_attachList; model; model = model->m_attachNext) {
+        if (model->IsExtraModel() && std::ranges::find(model->m_onBody->model.textures, type, &ExtraModelTexture::kind) == model->m_onBody->model.textures.end()) {
+            model->ReplaceTexture(type, texture);
         }
     }
 
@@ -1065,6 +1073,12 @@ CAaBox CM2Model::GetMaxBoundingBoxPlusAttachments() {
     for (CM2Model* model = this->m_attachList; model; model = model->m_attachNext) {
         CAaBox child = model->GetMaxBoundingBoxPlusAttachments();
 
+        // It is where the body is.
+        if (model->IsExtraModel()) {
+            box |= child;
+            continue;
+        }
+
         if (child.t.x < child.b.x && child.b.y > child.t.y && child.t.z < child.b.z) {
             continue;
         }
@@ -1094,6 +1108,10 @@ CAaSphere CM2Model::GetMaxBoundingSpherePlusAttachments() {
     float radius = 0.0f;
 
     for (CM2Model* model = this->m_attachList; model; model = model->m_attachNext) {
+        if (model->IsExtraModel()) {
+            continue;
+        }
+
         CAaSphere child = model->GetMaxBoundingSpherePlusAttachments();
 
         if (child.r > radius) {
@@ -1116,6 +1134,11 @@ CAaBox CM2Model::GetCurrentBoundingBox() {
         result.t.y = -FLT_MAX;
         result.t.z = -FLT_MAX;
         return result;
+    }
+
+    // Its own file has the bounds of one pose alone.
+    if (this->IsExtraModel()) {
+        return this->m_attachParent->GetCurrentBoundingBox();
     }
 
     const ModelData& data = this->m_shared->Model();
@@ -1821,6 +1844,108 @@ void CM2Model::SetBoneSets(std::span<const uint32_t> files) {
     }
 
     this->m_boneSets->Ask(files);
+}
+
+namespace {
+
+/// The point the extra models are attached to: none that a file or the game knows, so that only SetExtraModels takes them away.
+constexpr uint32_t EXTRA_MODEL_POINT = 0xFFFFFFFE;
+
+void ShowSections(CM2Model& model, std::span<const uint32_t> sections) {
+    model.SetGeometryVisible(0, UINT32_MAX, 0);
+
+    for (const uint32_t section : sections) {
+        model.SetGeometryVisible(section, section, 1);
+    }
+}
+
+} // namespace
+
+bool CM2Model::IsRefusedExtraModel() const {
+    return this->IsExtraModel() && this->m_shared->GetLoadState() == ModelLoadState::Refused;
+}
+
+void CM2Model::JoinExtraModel() {
+    const uint32_t both = this->m_runtimeFlags & this->m_attachParent->m_runtimeFlags;
+
+    if ((both & M2_FLAGS::M2_INITIALIZED) && !this->m_onBody->bones) {
+        this->m_onBody->bones = ExtraModelBones::Of(*this->m_shared->Model().skeleton, *this->m_attachParent->m_shared->Model().skeleton);
+    }
+}
+
+void CM2Model::SetExtraModels(std::span<const ExtraModel> models) {
+    JOBS_ASSERT_SERIAL();
+
+    for (CM2Model* model = this->m_attachList; model;) {
+        CM2Model* const next = model->m_attachNext;
+
+        if (model->IsExtraModel() && std::ranges::none_of(models, [model](const ExtraModel& wanted) { return wanted.IsSameModel(model->m_onBody->model); })) {
+            model->DetachFromParent();
+        }
+
+        model = next;
+    }
+
+    for (const ExtraModel& wanted : models) {
+        CM2Model* model = this->m_attachList;
+
+        while (model && !(model->IsExtraModel() && wanted.IsSameModel(model->m_onBody->model))) {
+            model = model->m_attachNext;
+        }
+
+        if (model) {
+            if (model->m_onBody->model.sections != wanted.sections) {
+                model->m_onBody->model.sections = wanted.sections;
+                ShowSections(*model, wanted.sections);
+            }
+
+            continue;
+        }
+
+        char name[260];
+        WorldFileNames::Find(wanted.file, "m2", name, sizeof(name));
+
+        if (!SFile::FileExists(name)) {
+            CGxDevice::Log("Extra model refused: %s: the file is not there", name);
+            continue;
+        }
+
+        model = this->m_scene->CreateModel(name, 0);
+
+        if (!model) {
+            continue;
+        }
+
+        model->m_onBody = std::make_unique<ExtraModelOnBody>();
+        model->m_onBody->model = wanted;
+        model->m_shared->FollowOtherBones();
+        ShowSections(*model, wanted.sections);
+
+        if (this->m_runtimeFlags & M2_FLAGS::M2_INITIALIZED) {
+            const std::span<const ModelTexture> textures = this->m_shared->Model().textures;
+
+            for (size_t i = 0; i < textures.size(); i++) {
+                // What the file of the body puts there is no texture of the look.
+                if (textures[i].kind && this->m_textures[i] != this->m_shared->m_textures[i]) {
+                    model->ReplaceTexture(textures[i].kind, this->m_textures[i]);
+                }
+            }
+        }
+
+        for (const ExtraModelTexture& texture : wanted.textures) {
+            CStatus status;
+            const HTEXTURE file = TextureCreate(texture.file.c_str(), CGxTexFlags(GxTex_LinearMipLinear, 1, 1, 0, 0, 0, 1), &status, 0);
+            model->ReplaceTexture(texture.kind, file);
+
+            if (file) {
+                TextureClose(file);
+            }
+        }
+
+        model->AttachToParent(this, EXTRA_MODEL_POINT, nullptr, 1);
+        model->JoinExtraModel();
+        model->Release();
+    }
 }
 
 void CM2Model::SetBoneProceduralTransform(uint32_t boneId, const C44Matrix& matrix) {
@@ -2784,6 +2909,10 @@ CAaSphere CM2Model::GetCurrentBoundingSphere() {
         return result;
     }
 
+    if (this->IsExtraModel()) {
+        return this->m_attachParent->GetCurrentBoundingSphere();
+    }
+
     const ModelData& data = this->m_shared->Model();
     const uint16_t sequence = this->m_bones->sequence.m_sequenceIndex;
 
@@ -3340,6 +3469,40 @@ void CM2Model::AnimateRoot(uint32_t delta) {
     *this->m_boneMatrices = this->m_matrixF4;
 }
 
+void CM2Model::TakeBonesOfBody(uint32_t delta) {
+    const ExtraModelBones& bones = *this->m_onBody->bones;
+    const CM2Model& body = *this->m_attachParent;
+    const ModelData& data = this->m_shared->Model();
+    const size_t boneCount = bones.ofBody.size();
+    this->AnimateRoot(delta);
+
+    for (size_t i = 0; i < boneCount; i++) {
+        this->m_boneMatrices[i] = bones.ofBody[i] == ExtraModelBones::BODY ? this->m_matrixF4 : body.m_boneMatrices[bones.ofBody[i]];
+    }
+
+    // What hangs on a bone reads its time. No bone of its own plays anything.
+    if (!data.lights.empty() || !data.ribbons.empty() || !data.emitters.empty()) {
+        for (size_t i = 1; i < boneCount; i++) {
+            this->m_bones[i].sequence.m_currentTime = this->m_bones->sequence.m_currentTime;
+            this->m_bones[i].sequence.m_animIndex = this->m_bones->sequence.m_animIndex;
+            this->m_bones[i].sequence.m_sourceBoneIndex = this->m_bones->sequence.m_sourceBoneIndex;
+        }
+    }
+
+    // The same matrices may be there for the GPU already: those of the body, or of another piece of this file.
+    if (bones.isSameOrder) {
+        this->m_bonePlace = body.m_bonePlace;
+        return;
+    }
+
+    for (const CM2Model* other = body.m_attachList; other != this; other = other->m_attachNext) {
+        if (other->IsExtraModel() && other->m_shared == this->m_shared && other->m_frameStamp == this->m_scene->m_frameStamp) {
+            this->m_bonePlace = other->m_bonePlace;
+            return;
+        }
+    }
+}
+
 void CM2Model::AnimateMTSimple(const C44Matrix* view, const C3Vector& diffuse, const C3Vector& emissive, float parentEffectiveAlpha, float parentAlpha) {
     uint32_t flags = this->m_runtimeFlags;
 
@@ -3459,7 +3622,7 @@ void CM2Model::AnimateAttachmentsMT() {
                 continue;
             }
 
-            matrix = *this->m_boneMatrices;
+            matrix = child->IsExtraModel() ? this->m_matrixF4 : *this->m_boneMatrices;
         } else {
             if (!this->m_attachments[child->m_attachmentIndex].m_currentValue) {
                 continue;
@@ -3759,11 +3922,16 @@ void CM2Model::AnimateMT(const C44Matrix* view, const C3Vector& diffuse, const C
 
     this->BonesChanged();
 
-    if (!boneCount) {
+    // An extra model has no bones to animate: those of its parent are done.
+    const bool isExtra = this->IsExtraModel() && this->m_onBody->bones;
+
+    if (isExtra) {
+        this->TakeBonesOfBody(delta);
+    } else if (!boneCount) {
         this->AnimateRoot(delta);
     }
 
-    for (uint32_t boneIndex = 0; boneIndex < boneCount; boneIndex++) {
+    for (uint32_t boneIndex = 0; !isExtra && boneIndex < boneCount; boneIndex++) {
         M2ModelBone* bone = &this->m_bones[boneIndex];
         const uint16_t parentIndex = bones.parent[boneIndex];
         const C3Vector& pivot = bones.pivot[boneIndex];
@@ -6037,7 +6205,7 @@ int32_t CM2Model::InitializeLoaded() {
         }
     }
 
-    if (boneCount == 1 && skeleton.sequences.size() <= 1 && model.lights.empty() && model.cameras.empty() && model.ribbons.empty() && model.emitters.empty() && model.colors.empty()) {
+    if (boneCount == 1 && !this->m_onBody && skeleton.sequences.size() <= 1 && model.lights.empty() && model.cameras.empty() && model.ribbons.empty() && model.emitters.empty() && model.colors.empty()) {
         const uint32_t boneFlags = skeleton.bones.Count() ? skeleton.bones.flags[0] : 0;
 
         if (!(boneFlags & (ModelBones::F_MOVES | ModelBones::F_BILLBOARDS))) {
@@ -6046,6 +6214,17 @@ int32_t CM2Model::InitializeLoaded() {
     }
 
     this->m_runtimeFlags = (this->m_runtimeFlags & M2_FLAGS::M2_INITIALIZE_KEEP_MASK) | M2_FLAGS::M2_INITIALIZE_SET_MASK;
+
+    // The bones of the two files are there now: those of an extra model go with those of its body.
+    if (this->IsExtraModel()) {
+        this->JoinExtraModel();
+    }
+
+    for (CM2Model* child = this->m_attachList; child; child = child->m_attachNext) {
+        if (child->IsExtraModel()) {
+            child->JoinExtraModel();
+        }
+    }
 
     M2SequenceFallback fallback;
     STORM_ASSERT(m_scene);
@@ -6300,6 +6479,10 @@ int32_t CM2Model::Initialize(CM2Scene* scene, CM2Shared* shared, CM2Model* sourc
         if (source->m_boneSets) {
             this->m_boneSets = std::make_unique<ModelBoneSets>(*source->m_boneSets);
         }
+
+        if (source->m_onBody) {
+            this->m_onBody = std::make_unique<ExtraModelOnBody>(*source->m_onBody);
+        }
     }
 
     this->m_creationFlags = flags;
@@ -6311,7 +6494,7 @@ int32_t CM2Model::Initialize(CM2Scene* scene, CM2Shared* shared, CM2Model* sourc
             CM2Model* copy = this->m_scene->DuplicateModel(child, 0);
 
             if (copy) {
-                copy->AttachToParent(this, child->m_attachmentId, nullptr, 0);
+                copy->AttachToParent(this, child->m_attachmentId, nullptr, child->IsExtraModel());
 
                 STORM_ASSERT((int) copy->m_refCount > 0);
                 if (copy->m_refCount-- == 1) {

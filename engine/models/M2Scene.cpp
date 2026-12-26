@@ -256,9 +256,11 @@ uint32_t CM2Scene::SphereTestModels(const C3Vector& start, const C3Vector& dir, 
             model->m_matrixF4 = model->m_worldTransform * this->m_view;
         }
 
-        const ModelData& data = model->m_shared->Model();
+        // The file of an extra model has the bounds of one pose alone.
+        const CM2Model& bounded = model->IsExtraModel() ? *model->m_attachParent : *model;
+        const ModelData& data = bounded.m_shared->Model();
         const std::span<const ModelSequence> sequences = data.skeleton->sequences;
-        const uint32_t sequence = model->m_bones->sequence.m_sequenceIndex;
+        const uint32_t sequence = bounded.m_bones->sequence.m_sequenceIndex;
         const CAaBox* bounds = &data.bounds;
         float boundsRadius = data.radius;
 

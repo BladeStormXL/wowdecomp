@@ -423,6 +423,13 @@ int32_t CM2Shared::Load(SFileImpl* file, int32_t flags, CAaBox* boundingBox) {
     return this->Read(file, this->m_load->modelFile, &ModelFileLoad::ReadModelFile, &CM2Shared::LoadSucceededCallback, 126, false);
 }
 
+void CM2Shared::FollowOtherBones() {
+    if (!this->m_followsOtherBones) {
+        this->m_followsOtherBones = true;
+        this->m_fileSurfaces.reset();
+    }
+}
+
 void CM2Shared::CancelAllDeferredSequences() {
     for (CM2SequenceLoad* load = this->m_sequenceLoads.Head(); !this->m_sequenceLoads.IsEnd(load); load = this->m_sequenceLoads.RawNext(load)) {
         if (load->m_asyncObject && !AsyncFile::Cancel(load->m_asyncObject, FreeCancelledKeys)) {
