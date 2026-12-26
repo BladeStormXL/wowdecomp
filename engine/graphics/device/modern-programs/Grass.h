@@ -364,7 +364,14 @@ struct GrassMoment {
     /// The time of the wind, in seconds from any start: it is brought back to one turn of the sway here, in doubles, so
     /// nothing jumps however long it runs. A plant sways once in 6.3 seconds.
     double time = 0.0;
-    /// How strong the wind is: 1 at rest, where a plant still moves by 0.06 of a unit. What a weather should give is not known.
+    /// How strong the wind is. What a weather should give is not known. The program moves a vertex that sways by
+    ///
+    ///     max(0.06 * GrassVertex::sway * GrassVertex::sway * wind, 0.06)
+    ///
+    /// of a unit to each side: 0.06 is its floor, not a rest at 0. A plant of sway 1 so sways as much at 0 as at 1, and more only
+    /// above 1; one of a smaller sway needs a stronger wind to pass the floor. Grass that stands still is a time that does
+    /// not go on: each plant then stays bent by about as much, its own way. Upright and still is GrassVertex::sways at 0,
+    /// which is in the vertices of the model.
     float wind = 1.0f;
     /// Who pushes the plants aside: the place of its feet, in ground space, how strongly and from how far. Without a reach
     /// and a strength above 0: nobody.
