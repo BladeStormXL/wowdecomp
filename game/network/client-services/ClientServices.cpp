@@ -1,6 +1,8 @@
 #include <cstdint>
 #include <cstring>
 #include "game/network/client-services/ClientServices.h"
+#include "game/entities/units/UnitAuras.h"
+#include "game/entities/units/UnitNames.h"
 #include "engine/blizzard-core/files/SFile2-Core.h"
 #include "engine/blizzard-core/mpq/Types.h"
 #include "engine/console/ConsoleCommand.h"
@@ -655,12 +657,12 @@ int32_t SendBugOpcode(uint32_t suggestion, const char* text) {
             CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
 
             if (player) {
-                CGUnitData* unit = player->m_unit;
+                CGUnitData* unit = &player->Fields();
                 ChrRacesRec* race = g_chrRacesDB.GetRecord(unit->raceID);
                 ChrClassesRec* playerClass = g_chrClassesDB.GetRecord(unit->classId);
                 const char* className = playerClass ? playerClass->m_name_lang : "Unknown";
                 const char* raceName = race ? race->m_name_lang : "Unknown";
-                SStrPrintf(line, sizeof(line), "Character:\t%s (level %i %s %s %s)\n", player->GetUnitName(nullptr, 1), player->m_unit->unitFieldLevel, raceName, s_sexNames[player->m_unit->sex], className);
+                SStrPrintf(line, sizeof(line), "Character:\t%s (level %i %s %s %s)\n", Units::GetUnitName(player, nullptr, 1), player->Fields().unitFieldLevel, raceName, s_sexNames[player->Fields().sex], className);
                 SStrPack(info, line, sizeof(info));
                 int32_t mapId = CGPlayer_C::GetNewContinentID();
                 MapRec* map = g_mapDB.GetRecord(mapId);
@@ -690,10 +692,10 @@ int32_t SendBugOpcode(uint32_t suggestion, const char* text) {
                 SStrPack(info, line, sizeof(info));
 
                 if (CGGameUI::m_lockedTarget) {
-                    CGUnit_C* target = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(CGGameUI::m_lockedTarget, TYPE_UNIT, __FILE__, __LINE__));
+                    Unit target = Unit::Find(CGGameUI::m_lockedTarget);
 
                     if (target) {
-                        SStrPrintf(line, sizeof(line), "Target:\t%s\n", target->GetUnitName(nullptr, 1));
+                        SStrPrintf(line, sizeof(line), "Target:\t%s\n", Units::GetUnitName(target, nullptr, 1));
                         SStrPack(info, line, sizeof(info));
                     }
                 }
@@ -702,8 +704,8 @@ int32_t SendBugOpcode(uint32_t suggestion, const char* text) {
                 SStrPack(info, line, sizeof(info));
                 SpellRec spell;
 
-                for (uint32_t i = 0; i < player->GetAuraCount(); i++) {
-                    int32_t spellId = player->GetAuraSpellId(i);
+                for (uint32_t i = 0; i < Units::GetAuraCount(player); i++) {
+                    int32_t spellId = Units::GetAuraSpellId(player, i);
 
                     if (!spellId) {
                         continue;

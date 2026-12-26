@@ -17,7 +17,7 @@
 #include "engine/math/geometry/CRect.h"
 
 class GameObject;
-class CGUnit_C;
+class Unit;
 class Corpse;
 class CGCamera;
 class CGObject_C;
@@ -262,8 +262,8 @@ class CGWorldFrame : public CSimpleFrame {
     void MoveToFreeList(TSList<CModelRecord, TSGetLink<CModelRecord> >* objList);
     int32_t HitTestPoint(float x, float y, int32_t unknown3, HITTESTRESULT* result);
     static void __stdcall CursorTrackObject(GameObject object);
-    static void __stdcall CursorTrackUnit(CGUnit_C* unit);
-    BOOL IsUnitLegalSelection(CGUnit_C* unit, uint32_t hitFilter);
+    static void __stdcall CursorTrackUnit(Unit unit);
+    BOOL IsUnitLegalSelection(Unit unit, uint32_t hitFilter);
     BOOL IsLegalSelection(CGObject_C* object, uint32_t flags);
     uint32_t GetHitTestFilterFlags(int32_t unknown1) const;
     int32_t HitTest(const C3Vector& start, const C3Vector& end, uint32_t flags, HITTESTRESULT* result);

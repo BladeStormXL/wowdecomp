@@ -17,6 +17,7 @@
 #include "game/entities/players/Player_C.h"
 #include "game/entities/players/Player.h"
 #include "game/entities/manager/ObjectMgrClient.h"
+#include "game/entities/units/UnitAppearance.h"
 #include "game/ui/framework/GameUI.h"
 #include <cstdint>
 #include "engine/ui/script/FrameScript.h"
@@ -87,8 +88,8 @@ void EmblemTextureUpdate(EGxTexCommand command, uint32_t width, uint32_t height,
 void CGTabardModelFrame::ApplyGuildColorFromPlayer() {
     CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
 
-    if (player && player->m_appearance->m_characterComponent) {
-        player->m_appearance->m_characterComponent->ApplyGuildColor(this->m_variations[0], this->m_variations[1], this->m_variations[2], this->m_variations[3], this->m_variations[4]);
+    if (player && player->State().m_appearance->m_characterComponent) {
+        player->State().m_appearance->m_characterComponent->ApplyGuildColor(this->m_variations[0], this->m_variations[1], this->m_variations[2], this->m_variations[3], this->m_variations[4]);
     }
 }
 
@@ -151,8 +152,8 @@ void CGTabardModelFrame::InitializeTabardColors(CGPlayer_C* player) {
 
     CGPlayer_C* activePlayer = ClntObjMgrGetActivePlayerObj();
 
-    if (activePlayer && activePlayer->m_appearance->m_characterComponent) {
-        activePlayer->m_appearance->m_characterComponent->ApplyGuildColor(this->m_variations[0], this->m_variations[1], this->m_variations[2], this->m_variations[3], this->m_variations[4]);
+    if (activePlayer && activePlayer->State().m_appearance->m_characterComponent) {
+        activePlayer->State().m_appearance->m_characterComponent->ApplyGuildColor(this->m_variations[0], this->m_variations[1], this->m_variations[2], this->m_variations[3], this->m_variations[4]);
     }
 }
 

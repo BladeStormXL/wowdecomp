@@ -8,7 +8,7 @@
 #include "engine/services/Types.h"
 
 class CGPartyPetState;
-class CGUnit_C;
+class Unit;
 class CSimpleTexture;
 
 struct PORTRAITCACHE {
@@ -55,8 +55,8 @@ void UpdatePendingPortraits();
 void SetPortraitTexture(CSimpleTexture* texture, const char* fileName);
 void SetPortraitTexture(CSimpleTexture* texture, uint32_t race, uint32_t sex, WOWGUID guid);
 void SetPortraitTexture(CSimpleTexture* texture, uint32_t displayId, CGPartyPetState* petState);
-void RenderPortraitTexture(CSimpleTexture* texture, CGUnit_C* unit);
+void RenderPortraitTexture(CSimpleTexture* texture, Unit unit);
 
-int32_t ReadyModelForUI(CGUnit_C* unit, uint32_t flags);
+int32_t ReadyModelForUI(Unit unit, uint32_t flags);
 
 extern const char* s_sexNames[3];

@@ -14,7 +14,18 @@
 #include "game/spells/Spell_C.h"
 #include "game/data/cache/ItemStats.h"
 #include "game/entities/players/Player_C.h"
-#include "game/entities/units/Unit_C.h"
+#include <cstdint>
+#include <windows.h>
+#include "engine/base/Types.h"
+#include "game/entities/units/Types.h"
+#include "game/entities/units/Unit.h"
+#include "game/entities/units/UnitAuras.h"
+#include "game/entities/units/UnitNames.h"
+#include "game/entities/units/UnitPower.h"
+#include "game/entities/units/UnitSpellRules.h"
+#include "game/entities/units/UnitWeapons.h"
+#include "game/entities/units/Units.h"
+#include "game/spells/SpellEnums.h"
 #include "game/entities/items/VisibleItem_C.h"
 #include "game/entities/manager/ObjectMgrClient.h"
 #include "game/ui/description-text/MathState.h"
@@ -41,7 +52,7 @@ static CFormula s_mathState;
 
 static int32_t SpellParserReplaceText(const SpellRec* spell, char* buffer, uint32_t size, int32_t parsePet, int32_t parseUnit, int32_t spellLevel, int32_t scale, int32_t noModifiers, const char** cursor);
 
-void GenderConditional(char* buffer, uint32_t size, int32_t gender, const CGUnit_C* unit, const NameCache* name, const char** cursor) {
+void GenderConditional(char* buffer, uint32_t size, int32_t gender, Unit unit, const NameCache* name, const char** cursor) {
     while (**cursor == ' ') {
         (*cursor)++;
     }
@@ -71,12 +82,12 @@ void GenderConditional(char* buffer, uint32_t size, int32_t gender, const CGUnit
             switch (selector[1]) {
                 case 'C':
                 case 'c':
-                    gender = CGUnit_C::GetDisplayClassGender(unit, name);
+                    gender = Units::GetDisplayClassGender(unit, name);
                     break;
 
                 case 'R':
                 case 'r':
-                    gender = CGUnit_C::GetDisplayRaceGender(unit, name);
+                    gender = Units::GetDisplayRaceGender(unit, name);
                     break;
             }
         }
@@ -312,7 +323,7 @@ void CFormula::GetVariableValue(uint32_t op, CFloatStack* stack, const SpellRec*
             case MATHOP_STAT_STAMINA:
             case MATHOP_STAT_INTELLECT:
             case MATHOP_STAT_SPIRIT:
-                value = static_cast<float>(player->GetEffectiveStat(op - MATHOP_STAT_STRENGTH));
+                value = static_cast<float>(Units::GetEffectiveStat(player, op - MATHOP_STAT_STRENGTH));
                 break;
 
             case MATHOP_BASE_STAT_STRENGTH:
@@ -320,7 +331,7 @@ void CFormula::GetVariableValue(uint32_t op, CFloatStack* stack, const SpellRec*
             case MATHOP_BASE_STAT_STAMINA:
             case MATHOP_BASE_STAT_INTELLECT:
             case MATHOP_BASE_STAT_SPIRIT:
-                value = static_cast<float>(player->m_unit->unitFieldStat[op - MATHOP_BASE_STAT_STRENGTH] - player->m_unit->unitFieldPosstat[op - MATHOP_BASE_STAT_STRENGTH] - player->m_unit->unitFieldNegstat[op - MATHOP_BASE_STAT_STRENGTH]);
+                value = static_cast<float>(player->Fields().unitFieldStat[op - MATHOP_BASE_STAT_STRENGTH] - player->Fields().unitFieldPosstat[op - MATHOP_BASE_STAT_STRENGTH] - player->Fields().unitFieldNegstat[op - MATHOP_BASE_STAT_STRENGTH]);
                 break;
 
             case MATHOP_MIN_POINTS_1:
@@ -377,12 +388,12 @@ void CFormula::GetVariableValue(uint32_t op, CFloatStack* stack, const SpellRec*
 
             case MATHOP_POWER_COST:
             case MATHOP_POWER_COST_UPPER: {
-                CGUnit_C* unit;
+                Unit unit;
 
                 if (parseUnit) {
-                    unit = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(CGCharacterInfo::m_inspectTarget, TYPE_UNIT, __FILE__, __LINE__));
+                    unit = Unit::Find(CGCharacterInfo::m_inspectTarget);
                 } else if (parsePet) {
-                    unit = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(CGPetInfo::GetPet(0), TYPE_UNIT, __FILE__, __LINE__));
+                    unit = Unit::Find(CGPetInfo::GetPet(0));
                 } else {
                     unit = player;
                 }
@@ -393,12 +404,12 @@ void CFormula::GetVariableValue(uint32_t op, CFloatStack* stack, const SpellRec*
 
             case MATHOP_POWER_COST_PER_SECOND:
             case MATHOP_POWER_COST_PER_SECOND_UPPER: {
-                CGUnit_C* unit;
+                Unit unit;
 
                 if (parseUnit) {
-                    unit = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(CGCharacterInfo::m_inspectTarget, TYPE_UNIT, __FILE__, __LINE__));
+                    unit = Unit::Find(CGCharacterInfo::m_inspectTarget);
                 } else if (parsePet) {
-                    unit = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(CGPetInfo::GetPet(0), TYPE_UNIT, __FILE__, __LINE__));
+                    unit = Unit::Find(CGPetInfo::GetPet(0));
                 } else {
                     unit = player;
                 }
@@ -548,24 +559,24 @@ void CFormula::GetVariableValue(uint32_t op, CFloatStack* stack, const SpellRec*
             }
 
             case MATHOP_ATTACK_POWER:
-                value = static_cast<float>(player->m_unit->unitFieldAttackPower);
+                value = static_cast<float>(player->Fields().unitFieldAttackPower);
                 value = 0.0f >= value ? 0.0f : value;
                 break;
 
             case MATHOP_ATTACK_POWER_EFFECTIVE: {
-                CGUnitData* data = player->m_unit;
+                CGUnitData* data = &player->Fields();
                 value = static_cast<float>(data->unitFieldAttackPower + data->unitFieldAttackPowerMods[0] + data->unitFieldAttackPowerMods[1]) * (data->unitFieldAttackPowerMultiplier + 1.0f);
                 value = 0.0f >= value ? 0.0f : value;
                 break;
             }
 
             case MATHOP_RANGED_ATTACK_POWER:
-                value = static_cast<float>(player->m_unit->unitFieldRangedAttackPower);
+                value = static_cast<float>(player->Fields().unitFieldRangedAttackPower);
                 value = 0.0f >= value ? 0.0f : value;
                 break;
 
             case MATHOP_RANGED_ATTACK_POWER_EFFECTIVE: {
-                CGUnitData* data = player->m_unit;
+                CGUnitData* data = &player->Fields();
                 value = static_cast<float>(data->unitFieldRangedAttackPower + data->unitFieldRangedAttackPowerMods[0] + data->unitFieldRangedAttackPowerMods[1]) * (data->unitFieldRangedAttackPowerMultiplier + 1.0f);
                 value = 0.0f >= value ? 0.0f : value;
                 break;
@@ -596,7 +607,7 @@ void CFormula::GetVariableValue(uint32_t op, CFloatStack* stack, const SpellRec*
             case MATHOP_MAIN_HAND_DAMAGE_MIN:
             case MATHOP_OFF_HAND_DAMAGE_MIN:
             case MATHOP_RANGED_DAMAGE_MIN: {
-                float damage = op == MATHOP_MAIN_HAND_DAMAGE_MIN ? player->m_unit->unitFieldMindamage : op == MATHOP_OFF_HAND_DAMAGE_MIN ? player->m_unit->unitFieldMinoffhanddamage : player->m_unit->unitFieldMinrangeddamage;
+                float damage = op == MATHOP_MAIN_HAND_DAMAGE_MIN ? player->Fields().unitFieldMindamage : op == MATHOP_OFF_HAND_DAMAGE_MIN ? player->Fields().unitFieldMinoffhanddamage : player->Fields().unitFieldMinrangeddamage;
                 value = static_cast<float>(floor(damage));
                 value = 1.0f >= value ? 1.0f : value;
                 break;
@@ -605,7 +616,7 @@ void CFormula::GetVariableValue(uint32_t op, CFloatStack* stack, const SpellRec*
             case MATHOP_MAIN_HAND_DAMAGE_MAX:
             case MATHOP_OFF_HAND_DAMAGE_MAX:
             case MATHOP_RANGED_DAMAGE_MAX: {
-                float damage = op == MATHOP_MAIN_HAND_DAMAGE_MAX ? player->m_unit->unitFieldMaxdamage : op == MATHOP_OFF_HAND_DAMAGE_MAX ? player->m_unit->unitFieldMaxoffhanddamage : player->m_unit->unitFieldMaxrangeddamage;
+                float damage = op == MATHOP_MAIN_HAND_DAMAGE_MAX ? player->Fields().unitFieldMaxdamage : op == MATHOP_OFF_HAND_DAMAGE_MAX ? player->Fields().unitFieldMaxoffhanddamage : player->Fields().unitFieldMaxrangeddamage;
                 value = ceilf(damage) > 1.0f ? ceilf(damage) : 1.0f;
                 break;
             }
@@ -616,7 +627,7 @@ void CFormula::GetVariableValue(uint32_t op, CFloatStack* stack, const SpellRec*
                 int32_t effective = 0;
                 int32_t positive = 0;
                 int32_t negative = 0;
-                player->GetResistanceAndBuffs(GetPhysicalDamageClassID(), &baseValue, &total, &effective, &positive, &negative);
+                Units::GetResistanceAndBuffs(player, GetPhysicalDamageClassID(), &baseValue, &total, &effective, &positive, &negative);
                 value = static_cast<float>(baseValue);
                 break;
             }
@@ -627,34 +638,34 @@ void CFormula::GetVariableValue(uint32_t op, CFloatStack* stack, const SpellRec*
                 int32_t effective = 0;
                 int32_t positive = 0;
                 int32_t negative = 0;
-                player->GetResistanceAndBuffs(GetPhysicalDamageClassID(), &baseValue, &total, &effective, &positive, &negative);
+                Units::GetResistanceAndBuffs(player, GetPhysicalDamageClassID(), &baseValue, &total, &effective, &positive, &negative);
                 value = static_cast<float>(effective);
                 break;
             }
 
             case MATHOP_MAIN_HAND_SPEED:
             case MATHOP_MAIN_HAND_SPEED_UPPER:
-                value = static_cast<float>(player->m_unit->unitFieldBaseattacktime[0]) * TIME_SECONDS_PER_MILLISECOND_FLOAT;
+                value = static_cast<float>(player->Fields().unitFieldBaseattacktime[0]) * TIME_SECONDS_PER_MILLISECOND_FLOAT;
                 break;
 
             case MATHOP_OFF_HAND_SPEED:
             case MATHOP_OFF_HAND_SPEED_UPPER:
-                value = static_cast<float>(player->m_unit->unitFieldBaseattacktime[1]) * TIME_SECONDS_PER_MILLISECOND_FLOAT;
+                value = static_cast<float>(player->Fields().unitFieldBaseattacktime[1]) * TIME_SECONDS_PER_MILLISECOND_FLOAT;
                 break;
 
             case MATHOP_RANGED_SPEED:
             case MATHOP_RANGED_SPEED_UPPER:
-                value = static_cast<float>(player->m_unit->unitFieldRangedattacktime) * TIME_SECONDS_PER_MILLISECOND_FLOAT;
+                value = static_cast<float>(player->Fields().unitFieldRangedattacktime) * TIME_SECONDS_PER_MILLISECOND_FLOAT;
                 break;
 
             case MATHOP_LEVEL:
             case MATHOP_LEVEL_UPPER:
-                value = static_cast<float>(static_cast<int32_t>(player->m_unit->unitFieldLevel));
+                value = static_cast<float>(static_cast<int32_t>(player->Fields().unitFieldLevel));
                 break;
 
             case MATHOP_HANDS:
             case MATHOP_HANDS_UPPER:
-                value = CGUnit_C::IsTwoHanded(player->GetVirtualItem(VIRTUAL_MONSTER_SLOT_MAINHAND, false)) ? 2.0f : 1.0f;
+                value = Units::IsTwoHanded(Units::GetVirtualItem(player, VIRTUAL_MONSTER_SLOT_MAINHAND, false)) ? 2.0f : 1.0f;
                 break;
 
             case MATHOP_SPELL_POWER:
@@ -831,7 +842,7 @@ float CFormula::Evaluate(const SpellRec* spell, int32_t spellLevel, int32_t scal
 static bool SpellParserGetCondition(const char** cursor) {
     char type = **cursor;
     (*cursor)++;
-    CGUnit_C* player = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
+    Unit player = Unit::From(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
     int32_t count = 0;
 
     while ((*cursor)[count] >= '0' && (*cursor)[count] <= '9') {
@@ -852,11 +863,11 @@ static bool SpellParserGetCondition(const char** cursor) {
     switch (type) {
         case 'A':
         case 'a':
-            return player && player->HasAuraBySpellId(spellId);
+            return player && Units::HasAuraBySpellId(player, spellId);
 
         case 'S':
         case 's':
-            return player && player->IsSpellKnown(spellId);
+            return player && Units::IsSpellKnown(player, spellId);
     }
 
     return false;
@@ -1164,7 +1175,7 @@ static int32_t SpellParserReplaceText(const SpellRec* spell, char* buffer, uint3
             CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
 
             if (player) {
-                spellLevel = player->m_unit->unitFieldLevel;
+                spellLevel = player->Fields().unitFieldLevel;
             }
         }
 
@@ -1222,12 +1233,12 @@ static int32_t SpellParserReplaceText(const SpellRec* spell, char* buffer, uint3
 
         case 'C':
         case 'c': {
-            CGUnit_C* unit;
+            Unit unit;
 
             if (parseUnit) {
-                unit = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(CGCharacterInfo::m_inspectTarget, TYPE_UNIT, __FILE__, __LINE__));
+                unit = Unit::Find(CGCharacterInfo::m_inspectTarget);
             } else if (parsePet) {
-                unit = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(CGPetInfo::GetPet(0), TYPE_UNIT, __FILE__, __LINE__));
+                unit = Unit::Find(CGPetInfo::GetPet(0));
             } else {
                 unit = ClntObjMgrGetActivePlayerObj();
             }
@@ -1283,7 +1294,7 @@ static int32_t SpellParserReplaceText(const SpellRec* spell, char* buffer, uint3
                 return 0;
             }
 
-            int32_t gender = player->m_unit->sex;
+            int32_t gender = player->Fields().sex;
 
             if (gender == UNITSEX_NONE) {
                 gender = player->m_player->sex;
@@ -1433,12 +1444,12 @@ static int32_t SpellParserReplaceText(const SpellRec* spell, char* buffer, uint3
 
         case 'P':
         case 'p': {
-            CGUnit_C* unit;
+            Unit unit;
 
             if (parseUnit) {
-                unit = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(CGCharacterInfo::m_inspectTarget, TYPE_UNIT, __FILE__, __LINE__));
+                unit = Unit::Find(CGCharacterInfo::m_inspectTarget);
             } else if (parsePet) {
-                unit = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(CGPetInfo::GetPet(0), TYPE_UNIT, __FILE__, __LINE__));
+                unit = Unit::Find(CGPetInfo::GetPet(0));
             } else {
                 unit = ClntObjMgrGetActivePlayerObj();
             }
@@ -1486,8 +1497,8 @@ static int32_t SpellParserReplaceText(const SpellRec* spell, char* buffer, uint3
                         if ((spell->m_attributesExE & SPELL_ATTR5::SPELL_ATTR5_SPELL_HASTE_AFFECTS_PERIODIC) && !(spell->m_attributesExC & SPELL_ATTR3::SPELL_ATTR3_IGNORE_CASTER_MODIFIERS)) {
                             CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
 
-                            if (player && player->m_unit->unitModCastSpeed >= 0.001f) {
-                                period = CMath::fint_(period * player->m_unit->unitModCastSpeed);
+                            if (player && player->Fields().unitModCastSpeed >= 0.001f) {
+                                period = CMath::fint_(period * player->Fields().unitModCastSpeed);
                             }
                         }
 
@@ -1621,7 +1632,7 @@ int32_t QuestParserParseText(const char* text, char* buffer, uint32_t size, cons
     STORM_ASSERT(text);
 
     bool failed = false;
-    CGUnit_C* unit = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(guid, TYPE_UNIT, __FILE__, __LINE__));
+    Unit unit = Unit::Find(guid);
     NameCache* record;
 
     if (unit) {
@@ -1680,7 +1691,7 @@ void ParseCountDownTimerText(char* buffer, uint32_t size, int32_t time) {
     SStrPack(buffer, text, size);
 }
 
-bool QuestParserParseToken(char* buffer, uint32_t size, const NameCache* record, const char* name, int32_t achievement, WOWGUID guid, const CGUnit_C* unit, const char** cursor) {
+bool QuestParserParseToken(char* buffer, uint32_t size, const NameCache* record, const char* name, int32_t achievement, WOWGUID guid, Unit unit, const char** cursor) {
     char number[8] = "";
     uint32_t digits = 0;
 
@@ -1723,7 +1734,7 @@ bool QuestParserParseToken(char* buffer, uint32_t size, const NameCache* record,
 
         case 'C':
         case 'c': {
-            const char* className = CGUnit_C::GetDisplayClassName(unit, record);
+            const char* className = Units::GetDisplayClassName(unit, record);
 
             if (!className) {
                 return false;
@@ -1778,10 +1789,10 @@ bool QuestParserParseToken(char* buffer, uint32_t size, const NameCache* record,
                 (*cursor)++;
             }
 
-            int32_t gender = unit ? unit->m_unit->sex : record->m_sex;
+            int32_t gender = unit ? unit.Fields().sex : record->m_sex;
 
-            if (gender == UNITSEX_NONE && unit && const_cast<CGUnit_C*>(unit)->IsActivePlayer()) {
-                gender = static_cast<const CGPlayer_C*>(unit)->m_player->sex;
+            if (gender == UNITSEX_NONE && unit && Units::IsActivePlayer(unit)) {
+                gender = static_cast<const CGPlayer_C*>(unit.Object())->m_player->sex;
             }
 
             GenderConditional(buffer, size, gender, unit, record, cursor);
@@ -1804,7 +1815,7 @@ bool QuestParserParseToken(char* buffer, uint32_t size, const NameCache* record,
             } else if (name) {
                 SStrPack(buffer, name, size);
             } else if (unit) {
-                SStrPack(buffer, const_cast<CGUnit_C*>(unit)->GetUnitName(nullptr, 1), size);
+                SStrPack(buffer, Units::GetUnitName(unit, nullptr, 1), size);
             } else {
                 SStrPack(buffer, record->m_name, size);
             }
@@ -1813,7 +1824,7 @@ bool QuestParserParseToken(char* buffer, uint32_t size, const NameCache* record,
 
         case 'R':
         case 'r': {
-            const char* raceName = CGUnit_C::GetDisplayRaceName(unit, record);
+            const char* raceName = Units::GetDisplayRaceName(unit, record);
 
             if (!raceName) {
                 return false;
@@ -1868,7 +1879,7 @@ bool QuestParserParseToken(char* buffer, uint32_t size, const NameCache* record,
 
             if (unit) {
                 if (unit->m_obj->m_type & TYPE_PLAYER) {
-                    const CGPlayer_C* player = static_cast<const CGPlayer_C*>(unit);
+                    const CGPlayer_C* player = static_cast<const CGPlayer_C*>(unit.Object());
                     uint8_t rank = player->m_player->m_maxPvpRank;
                     SStrPrintf(label, sizeof(label), "PVP_RANK_%d_%d", rank, player->GetPVPFactionIndex());
                     const char* rankName = FrameScript_GetText(label, -1, GENDER_NOT_APPLICABLE);
@@ -1888,7 +1899,7 @@ bool QuestParserParseToken(char* buffer, uint32_t size, const NameCache* record,
                     }
                 }
 
-                gender = unit->m_unit->sex;
+                gender = unit.Fields().sex;
             } else {
                 gender = record->m_sex;
             }

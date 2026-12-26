@@ -86,7 +86,7 @@ void ModelFileLoad::ReadModelFile() {
 
     if (facts.skeletonFile) {
         this->skeletonFile = GetModelSkeletonFile(facts.skeletonFile);
-        context.skeleton = this->skeletonFile->data.get();
+        context.skeleton = this->skeletonFile->data;
 
         if (!context.skeleton) {
             this->refusal = this->fileName + ": its skeleton: " + this->skeletonFile->refusal;
@@ -101,13 +101,6 @@ void ModelFileLoad::ReadModelFile() {
     if (!this->model) {
         this->refusal = report.Text();
         return;
-    }
-
-    const SkeletonData& skeleton = *this->model->skeleton;
-
-    if (skeleton.parentFile && this->model->keysFiles.empty() && skeleton.keysFiles.empty()) {
-        // One that is missing leaves the model without the files of its keys: it has those it holds.
-        this->keysSkeletonFile = GetModelSkeletonFile(skeleton.parentFile);
     }
 
     const bool stock = facts.version == Formats::Models::STOCK_VERSION;

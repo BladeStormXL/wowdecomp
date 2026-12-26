@@ -26,7 +26,11 @@
 #include "game/entities/game-objects/GameObjects.h"
 #include "game/entities/movement/Movement_C.h"
 #include "game/entities/players/Player_C.h"
-#include "game/entities/units/Unit_C.h"
+#include <cstdint>
+#include <windows.h>
+#include "engine/math/C3Vector.h"
+#include "game/entities/units/Unit.h"
+#include "game/entities/units/UnitMoves.h"
 #include "game/entities/vehicles/Vehicle_C.h"
 #include "game/entities/vehicles/VehiclePassenger_C.h"
 #include "game/entities/manager/CClientObjCreate.h"
@@ -117,8 +121,8 @@ static BOOL IsSurfaceTooSteep(uint32_t facet) {
     return s_moveFacets.facets.m_data[facet].plane.n.z <= 0.64278764f;
 }
 
-static BOOL IsTooSteepForUnit(const CGUnit_C* unit, uint32_t facet) {
-    if (unit->IsClientControlled()) {
+static BOOL IsTooSteepForUnit(Unit unit, uint32_t facet) {
+    if (Units::IsClientControlled(unit)) {
         return !(s_moveFacets.facets.m_data[facet].plane.n.z > 0.64278764f);
     }
 
@@ -711,7 +715,7 @@ uint32_t CMovement_C::UseWalkableRedirection(uint32_t facet, int32_t* cleared) {
         *cleared = 0;
     }
 
-    float threshold = this->m_unit->IsClientControlled() ? 0.64278764f : 0.17364818f;
+    float threshold = Units::IsClientControlled(this->m_unit) ? 0.64278764f : 0.17364818f;
 
     if (threshold < s_moveFacets.facets.m_data[facet].plane.n.z) {
         if (WalkableFacetEnclosesPoint(facet, this->m_position)) {
@@ -748,7 +752,7 @@ BOOL CMovement_C::IsFacetWall(uint32_t facet) const {
 
 BOOL CMovement_C::IsSlopeFallable(uint32_t facet, const C3Vector& move) const {
     C3Vector point(this->m_position.x + move.x, this->m_position.y + move.y, this->m_position.z + move.z);
-    float threshold = this->m_unit->IsClientControlled() ? 0.64278764f : 0.17364818f;
+    float threshold = Units::IsClientControlled(this->m_unit) ? 0.64278764f : 0.17364818f;
     return threshold < s_moveFacets.facets.m_data[facet].plane.n.z && WalkableFacetEnclosesPoint(facet, point);
 }
 
@@ -1111,11 +1115,11 @@ C3Vector CMovement_C::CalcRunWalkBlockingObstaclePush(const C3Vector& move, floa
 uint32_t CMovement_C::GetFacetQueryFlags() const {
     uint32_t flags = WORLD_QUERY_COLLISION_MASK;
 
-    if (!this->m_unit->IsClientControlled()) {
+    if (!Units::IsClientControlled(this->m_unit)) {
         flags = WORLD_QUERY_COLLISION_MASK | WORLD_QUERY_UNKNOWN_0x2000;
     }
 
-    if (this->m_unit->IsLocalClientControlled()) {
+    if (Units::IsLocalClientControlled(this->m_unit)) {
         flags |= WORLD_QUERY_UNLOADED_AS_BOUNDS;
     }
 
@@ -1133,9 +1137,9 @@ uint32_t CMovement_C::GetFacetQueryFlags() const {
         }
     }
 
-    CGUnit_C* unit = this->m_unit;
+    Unit unit = this->m_unit;
 
-    if ((unit->m_obj->m_type & TYPE_PLAYER) && (static_cast<CGPlayer_C*>(unit)->m_player->playerFlags & PLAYER_FLAGS::PLAYER_FLAG_GHOST)) {
+    if ((unit->m_obj->m_type & TYPE_PLAYER) && (static_cast<CGPlayer_C*>(unit.Object())->m_player->playerFlags & PLAYER_FLAGS::PLAYER_FLAG_GHOST)) {
         flags |= WORLD_QUERY_IGNORE_DOORS;
     }
 
@@ -1744,10 +1748,10 @@ void CMovement_C::PassengerMove(uint32_t time, uint32_t elapsed, float distance,
     moved.t.y = box.t.y + direction.y * distance;
     moved.t.z = box.t.z + direction.z * distance;
     s_queryBox |= moved;
-    uint32_t flags = this->m_unit->IsClientControlled() ? (WORLD_QUERY_M2_COLLISION | WORLD_QUERY_WMO_COLLISION | WORLD_QUERY_TERRAIN) : (WORLD_QUERY_M2_COLLISION | WORLD_QUERY_WMO_COLLISION | WORLD_QUERY_TERRAIN | WORLD_QUERY_UNKNOWN_0x2000);
-    CGUnit_C* unit = this->m_unit;
+    uint32_t flags = Units::IsClientControlled(this->m_unit) ? (WORLD_QUERY_M2_COLLISION | WORLD_QUERY_WMO_COLLISION | WORLD_QUERY_TERRAIN) : (WORLD_QUERY_M2_COLLISION | WORLD_QUERY_WMO_COLLISION | WORLD_QUERY_TERRAIN | WORLD_QUERY_UNKNOWN_0x2000);
+    Unit unit = this->m_unit;
 
-    if ((unit->m_obj->m_type & TYPE_PLAYER) && (static_cast<CGPlayer_C*>(unit)->m_player->playerFlags & PLAYER_FLAGS::PLAYER_FLAG_GHOST)) {
+    if ((unit->m_obj->m_type & TYPE_PLAYER) && (static_cast<CGPlayer_C*>(unit.Object())->m_player->playerFlags & PLAYER_FLAGS::PLAYER_FLAG_GHOST)) {
         flags |= WORLD_QUERY_IGNORE_DOORS;
     }
 

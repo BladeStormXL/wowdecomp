@@ -135,7 +135,7 @@ void CGPetitionVendorInfo::BuyPetition(uint32_t index, const char* name) {
     }
 
     if (CGPetitionVendorInfo::m_petitionItems[index].m_charterType == CGPetition::STATIC_TYPE_ARENA) {
-        int32_t level = player->m_unit->unitFieldLevel;
+        int32_t level = player->Fields().unitFieldLevel;
 
         if (level != 60 && level != 70 && level != 80) {
             int32_t required = 70;

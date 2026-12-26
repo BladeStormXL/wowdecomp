@@ -27,7 +27,8 @@
 #include "engine/ui/xml/LoadXML.h"
 #include "game/ui/framework/GameUI.h"
 #include "game/data/cache/GuildStats.h"
-#include "game/entities/units/Unit_C.h"
+#include <windows.h>
+#include "game/entities/units/UnitNames.h"
 
 GuildEventLogEntry CGGuildInfo::m_eventLog[100];
 
@@ -985,7 +986,7 @@ static int32_t Script_GetGuildRosterInfo(lua_State* L) {
     lua_pushnumber(L, member->m_rank);
     lua_pushnumber(L, member->m_level);
     ChrClassesRec* chrClass = g_chrClassesDB.GetRecord(member->m_class);
-    const char* className = CGUnit_C::GetDisplayClassNameFromRecord(chrClass, member->m_gender, nullptr);
+    const char* className = Units::GetDisplayClassNameFromRecord(chrClass, member->m_gender, nullptr);
 
     if (className) {
         lua_pushstring(L, className);

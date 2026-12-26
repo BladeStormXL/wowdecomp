@@ -10,10 +10,10 @@
 #include "game/entities/movement/CPlayerMoveEvent.h"
 #include "game/entities/movement/MovementShared.h"
 #include "game/entities/objects/Types.h"
+#include "game/entities/units/Unit.h"
 
 class CAaBox;
 class C4Plane;
-class CGUnit_C;
 struct CClientMoveUpdate;
 class CDataStore;
 struct CClientObjCreate;
@@ -64,9 +64,9 @@ class CMovement_C : public CMovementShared {
     uint32_t m_interpolation;
     uint32_t m_moveStartDelay;
     CPlayerMoveQueue m_moveQueue;
-    CGUnit_C* m_unit;
+    Unit m_unit;
 
-    CMovement_C(const C3Vector& position, float facing, const WOWGUID& ownerGuid, CGUnit_C* unit);
+    CMovement_C(const C3Vector& position, float facing, const WOWGUID& ownerGuid, Unit unit);
     ~CMovement_C();
     void SetUpdateInfo(uint32_t time, const CClientMoveUpdate& init, int32_t activePlayer);
     void AddPlayerChangeSeatsEvent(uint32_t eventTime, MoveEventId eventType, bool needAck, WOWGUID transport, uint8_t seat);

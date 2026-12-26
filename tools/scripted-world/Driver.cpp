@@ -28,7 +28,14 @@
 #include "game/entities/game-objects/GameObjects.h"
 #include "game/entities/players/Player_C.h"
 #include "game/entities/units/AuraData.h"
-#include "game/entities/units/Unit_C.h"
+#include <cstdint>
+#include "engine/math/C3Vector.h"
+#include "game/entities/units/Types.h"
+#include "game/entities/units/Unit.h"
+#include "game/entities/units/UnitAppearance.h"
+#include "game/entities/units/UnitAuras.h"
+#include "game/entities/units/UnitState.h"
+#include "game/entities/units/Units.h"
 #include "game/network/client-services/ClientServices.h"
 #include "game/ui/character-select/CharacterSelection.h"
 #include "game/ui/login/CGlueMgr.h"
@@ -428,11 +435,11 @@ std::vector<AuraSlot> ClientAuras(uint64_t guid) {
         return auras;
     }
 
-    CGUnit_C* unit = static_cast<CGUnit_C*>(object);
+    Unit unit = Unit::From(object);
 
-    // The index of an aura in the unit is its slot (CGUnit_C::OnAuraUpdate).
-    for (uint32_t i = 0; i < unit->GetAuraCount(); i++) {
-        const AuraData* aura = unit->GetAura(i);
+    // The index of an aura in the unit is its slot (Units::OnAuraUpdate).
+    for (uint32_t i = 0; i < Units::GetAuraCount(unit); i++) {
+        const AuraData* aura = Units::GetAura(unit, i);
 
         if (aura && aura->m_spellId) {
             auras.push_back({ static_cast<uint8_t>(i), static_cast<uint32_t>(aura->m_spellId), aura->m_flags, aura->m_level, aura->m_stackCount, aura->m_creator.m_guid, static_cast<uint32_t>(aura->m_duration) });
@@ -479,7 +486,7 @@ uint32_t ClientModelDisplay(uint64_t guid) {
         return 0;
     }
 
-    const CreatureDisplayRow* display = static_cast<CGUnit_C*>(object)->m_appearance->m_displayInfo;
+    const CreatureDisplayRow* display = Unit::From(object).State().m_appearance->m_displayInfo;
     return display ? display->id : 0;
 }
 
@@ -491,7 +498,7 @@ std::string ClientModelFile(uint64_t guid) {
         return {};
     }
 
-    const CM2Model* model = static_cast<CGUnit_C*>(object)->m_worldModel;
+    const CM2Model* model = Unit::From(object)->m_worldModel;
     return model && model->m_shared ? model->m_shared->m_fileName : "";
 }
 
@@ -503,7 +510,7 @@ bool ClientModelLoaded(uint64_t guid) {
         return false;
     }
 
-    CM2Model* model = static_cast<CGUnit_C*>(object)->m_worldModel;
+    CM2Model* model = Unit::From(object)->m_worldModel;
     return model && model->IsLoaded(0, 1);
 }
 
@@ -514,7 +521,7 @@ int32_t ClientDisplayState(uint64_t guid) {
 
 bool ClientDead(uint64_t guid) {
     CGObject_C* object = FindObject(guid);
-    return object && (object->m_typeId == ID_UNIT || object->m_typeId == ID_PLAYER) && static_cast<CGUnit_C*>(object)->IsDeadOrGhost();
+    return object && (object->m_typeId == ID_UNIT || object->m_typeId == ID_PLAYER) && Units::IsDeadOrGhost(Unit::From(object));
 }
 
 uint32_t ObjectsInManager() {

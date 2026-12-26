@@ -28,8 +28,6 @@ class CGObject {
     void* m_objMirror;
     uint32_t m_heapIndex;
     OBJECT_TYPE_ID m_typeId;
-
-    virtual ~CGObject();
 };
 
 class CGObjectData {

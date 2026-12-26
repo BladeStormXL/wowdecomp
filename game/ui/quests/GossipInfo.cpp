@@ -13,7 +13,13 @@
 #include "game/data/cache/DBCacheInstances.h"
 #include "game/data/cache/NPCText.h"
 #include "game/entities/players/Player_C.h"
-#include "game/entities/units/Unit_C.h"
+#include <windows.h>
+#include "game/entities/objects/Object_C.h"
+#include "game/entities/units/Types.h"
+#include "game/entities/units/Unit.h"
+#include "game/entities/units/UnitAnimation.h"
+#include "game/entities/units/UnitInteraction.h"
+#include "game/entities/units/UnitState.h"
 #include "game/entities/manager/ObjectMgrClient.h"
 #include "game/ui/chat/ChatFrame.h"
 #include "game/network/Types.h"
@@ -121,7 +127,7 @@ void CGGossipInfo::SetGossipText(int32_t textId) {
     int32_t female;
 
     if (object->m_obj->m_type & TYPE_UNIT) {
-        female = static_cast<CGUnit_C*>(object)->m_unit->sex == UNITSEX_FEMALE;
+        female = Unit::From(object).Fields().sex == UNITSEX_FEMALE;
     } else {
         female = text->m_text[0][0] == nullptr;
     }
@@ -175,10 +181,10 @@ void CGGossipInfo::SetGossipText(int32_t textId) {
             emotes.m_nodes[i].delay = text->m_emoteDelay[index][i];
         }
 
-        CGUnit_C* unit = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(s_gossip, TYPE_UNIT, __FILE__, __LINE__));
+        Unit unit = Unit::Find(s_gossip);
 
         if (unit) {
-            unit->PlayEmotes(emotes);
+            Units::PlayEmotes(unit, emotes);
         }
     }
 
@@ -356,9 +362,9 @@ BOOL CGQuestInfo::IsLowLevel(int32_t level) {
         return 0;
     }
 
-    uint32_t band = static_cast<int32_t>(static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__))->m_unit->unitFieldLevel) / 5;
+    uint32_t band = static_cast<int32_t>(static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__))->Fields().unitFieldLevel) / 5;
     int32_t range = band < 20 ? s_questGreenRange[band] : 8;
-    return level + range < static_cast<int32_t>(static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__))->m_unit->unitFieldLevel);
+    return level + range < static_cast<int32_t>(static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__))->Fields().unitFieldLevel);
 }
 
 void CGGossipInfo::SelectGossipOption(int32_t index, const char* code, int32_t confirmed) {
@@ -521,10 +527,10 @@ static int32_t Script_GetNumGossipOptions(lua_State* L) {
 
 static int32_t Script_ForceGossip(lua_State* L) {
     bool force = false;
-    CGUnit_C* unit = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(CGGossipInfo::s_gossip, TYPE_UNIT, __FILE__, __LINE__));
+    Unit unit = Unit::Find(CGGossipInfo::s_gossip);
 
     if (unit) {
-        force = unit->IsForceGossip();
+        force = Units::IsForceGossip(unit);
     }
 
     lua_pushboolean(L, force);

@@ -30,7 +30,11 @@
 #include "game/entities/corpses/Corpse.h"
 #include "game/entities/corpses/Corpses.h"
 #include "game/entities/manager/ObjectMgrClient.h"
-#include "game/entities/units/Unit_C.h"
+#include <cstdint>
+#include "game/entities/units/Types.h"
+#include "game/entities/units/Unit.h"
+#include "game/entities/units/UnitAppearance.h"
+#include "game/entities/units/UnitState.h"
 #include "game/ui/character-select/CharacterCreation.h"
 #include "game/ui/character-select/CharacterSelection.h"
 #include "game/ui/character-select/CharacterSelectionDisplay.h"
@@ -43,7 +47,10 @@
 // corpse with the same look and the same clothes before it. -self <one>: the character has this look. -becomes <one>: half way
 // through -hold, the server gives all of them the skin, the face, the hair and the beard of this look; a client takes the face
 // only with a new player. -in-turn 1: the character targets each of them, half a second one after the other, and again after
-// -becomes, for an addon that shows the target. -ahead, -apart, -hold: as in "creature-looks".
+// -becomes, for an addon that shows the target. -given <choice>/<choice>...: each has these choices of the newer files, those
+// that are of its model. -dying 1: they die half way through -hold. -swimming 1: they swim, first on the spot, then forward
+// in the last seconds of -hold; there is no water here and the client stops who swims without, so they fly, with the same
+// sequences. -ahead, -apart, -hold: as in "creature-looks".
 
 static ArgumentEntry s_people("people");
 static ArgumentEntry s_dressed("dressed");
@@ -51,6 +58,9 @@ static ArgumentEntry s_withCorpses("corpses");
 static ArgumentEntry s_self("self");
 static ArgumentEntry s_becomes("becomes");
 static ArgumentEntry s_inTurn("in-turn");
+static ArgumentEntry s_given("given");
+static ArgumentEntry s_dying("dying");
+static ArgumentEntry s_swimming("swimming");
 
 static const float SPOT[4] = { -8833.38f, 628.63f, 94.01f, 0.6f };
 static std::vector<Thing> s_persons;
@@ -124,8 +134,8 @@ static Thing MakeCorpse(uint32_t low, const Thing& person, float x, float y) {
 }
 
 static const CCharacterComponent* ComponentOf(uint64_t guid) {
-    const CGUnit_C* unit = static_cast<const CGUnit_C*>(ClntObjMgrObjectPtr(WOWGUID{ guid }, TYPE_UNIT, __FILE__, __LINE__));
-    return unit ? unit->m_appearance->m_characterComponent : nullptr;
+    Unit unit = Unit::Find(WOWGUID{ guid });
+    return unit ? unit.State().m_appearance->m_characterComponent : nullptr;
 }
 
 static bool IsDressed(const Thing& person) {
@@ -145,6 +155,40 @@ static std::string MeshesOf(const CM2Model& model) {
     }
 
     return text;
+}
+
+/// The animation each person, and each corpse, plays.
+static void TraceSequences() {
+    for (const Thing& person : s_persons) {
+        CM2Model& model = *ComponentOf(person.guid)->m_data.model2;
+        uint32_t variation = 0;
+        Trace("%s plays %u, %u of %zu sequences", person.name.c_str(), model.GetBoneSequenceId(0xFFFFFFFF), model.GetBoneSequenceAnimId(0xFFFFFFFF, &variation), model.m_shared->Model().skeleton->sequences.size());
+    }
+
+    for (const Thing& thing : s_corpses) {
+        const Corpse corpse = Corpse::Find(WOWGUID{ thing.guid });
+        CM2Model* model = corpse ? corpse.Object()->m_worldModel : nullptr;
+        Trace("%s plays %u", thing.name.c_str(), model ? model->GetBoneSequenceId(0xFFFFFFFF) : 0);
+    }
+}
+
+/// The server says that they all fly: on the spot, or forward.
+static void Fly(uint16_t opcode, uint32_t flags) {
+    for (const Thing& person : s_persons) {
+        Out out;
+        out.Packed(person.guid).U32(MOVEMENTFLAG_CAN_FLY | MOVEMENTFLAG_FLYING | flags).U16(0).U32(ClockNow());
+        out.F32(person.place.x).F32(person.place.y).F32(person.place.z + 1.0f).F32(person.place.facing);
+        // The pitch, and the time of a fall.
+        out.F32(0.0f).U32(0).Send(opcode);
+    }
+}
+
+/// Whether each of them plays this sequence.
+static void CheckSequence(uint32_t id, const char* what) {
+    for (const Thing& person : s_persons) {
+        const uint32_t played = ComponentOf(person.guid)->m_data.model2->GetBoneSequenceId(0xFFFFFFFF);
+        Check(played == id, "%s %s: plays %u, %u is wanted", person.name.c_str(), what, played, id);
+    }
 }
 
 /// The files that pose the bones of its face.
@@ -214,6 +258,16 @@ static void SceneCharacters(Script& script) {
             const auto [x, y] = at(distance);
             s_persons.push_back(MakePerson(700 + static_cast<uint32_t>(i), texts[i], x, y, SPOT[3] + 3.14159f));
             update.Create(s_persons.back());
+            std::vector<GivenChoice> given;
+
+            for (const char* choice = Option("given", nullptr); choice; choice = strchr(choice, '/')) {
+                choice += *choice == '/' ? 1 : 0;
+                given.push_back({ 0, static_cast<uint32_t>(strtoul(choice, nullptr, 10)) });
+            }
+
+            if (!given.empty()) {
+                CharacterChoices::Set(s_persons.back().guid, given.data(), static_cast<uint32_t>(given.size()));
+            }
 
             if (atoi(Option("corpses", "0"))) {
                 const auto [corpseX, corpseY] = at(distance - 2.0f);
@@ -236,6 +290,8 @@ static void SceneCharacters(Script& script) {
         for (const Thing& corpse : s_corpses) {
             Check(HasObject(corpse.guid), "%s is there", corpse.name.c_str());
         }
+
+        TraceSequences();
     });
     TargetInTurn(script);
     const uint32_t hold = static_cast<uint32_t>(atoi(Option("hold", "6000")));
@@ -260,7 +316,37 @@ static void SceneCharacters(Script& script) {
         TargetInTurn(script);
     }
 
-    script.After(Option("becomes", nullptr) ? hold - hold / 2 : hold, "they go", [] {
+    if (atoi(Option("swimming", "0"))) {
+        script.After(0, "they swim on the spot", [] { Fly(MSG_MOVE_HEARTBEAT, 0); });
+        script.After(hold - 1500, "they still do", [] {
+            TraceSequences();
+            CheckSequence(ANIM_SWIM_IDLE, "swims on the spot");
+            Fly(MSG_MOVE_START_FORWARD, MOVEMENTFLAG_FORWARD);
+        });
+        script.After(1000, "they swim forward", [] {
+            TraceSequences();
+            CheckSequence(ANIM_SWIM, "swims forward");
+        });
+    }
+
+    const bool dying = atoi(Option("dying", "0"));
+
+    if (dying) {
+        script.After(hold / 2, "they die", [] {
+            Update update;
+
+            for (Thing& person : s_persons) {
+                person.Set(F_UNIT_HEALTH, 0);
+                update.Values(person, { F_UNIT_HEALTH });
+            }
+
+            update.Send();
+        });
+        script.After(500, "they fall", [] { TraceSequences(); });
+        script.After(3500, "they lie", [] { TraceSequences(); });
+    }
+
+    script.After(Option("becomes", nullptr) || dying ? hold - hold / 2 : hold, "they go", [] {
         std::vector<uint64_t> guids;
 
         for (const std::vector<Thing>* things : { &s_persons, &s_corpses }) {
@@ -416,7 +502,7 @@ bool s_skinWasFirst = false;
 /// Gives the dead a look and a colour of hair. The pictures of its new skin are read already, and what else the look needs has to
 /// wait for many others: a skin that is shown as soon as it is made is then seen on the old look.
 void Become(const std::vector<GivenChoice>& choices, uint32_t hairColor) {
-    CCharacterComponent* component = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(WOWGUID{ s_dead.guid }, TYPE_UNIT, __FILE__, __LINE__))->m_appearance->m_characterComponent;
+    CCharacterComponent* component = Unit::Find(WOWGUID{ s_dead.guid }).State().m_appearance->m_characterComponent;
     CharacterValues values = CharacterChoices::ValuesOf(component->m_data.preferences);
     values.hairColor = hairColor;
     const CharacterLook look = CharacterLooks::Choose(*component->GetNewerModel(), values, choices);
