@@ -39,7 +39,10 @@
 #include "third-party/lua-5.1/src/lua.h"
 #include "game/data/records/FactionGroupRec.h"
 #include "game/data/records/FactionTemplateRec.h"
-#include "game/entities/units/Unit_C.h"
+#include "engine/math/C3Vector.h"
+#include "engine/storm/stpl.h"
+#include "game/entities/units/Types.h"
+#include "game/entities/units/UnitNames.h"
 #include "game/ui/character/BarberShop.h"
 #include "game/ui/group/LFGInfo.h"
 #include "engine/math/cmath.h"
@@ -956,7 +959,7 @@ static int32_t Script_SetCharCustomizeBackground(lua_State* L) {
 
 static int32_t Script_GetNameForRace(lua_State* L) {
     ChrRacesRec* raceRec = g_chrRacesDB.GetRecord(CCharacterCreation::m_character->m_data.preferences.m_raceID);
-    const char* name = CGUnit_C::GetDisplayRaceNameFromRecord(raceRec, CCharacterCreation::m_character->m_data.preferences.m_sexID, nullptr);
+    const char* name = Units::GetDisplayRaceNameFromRecord(raceRec, CCharacterCreation::m_character->m_data.preferences.m_sexID, nullptr);
 
     if (raceRec && name) {
         lua_pushstring(L, name);
@@ -1005,7 +1008,7 @@ static int32_t Script_GetAvailableClasses(lua_State* L) {
 
     for (int32_t i = 0; i < count; i++) {
         ChrClassesRec* classRec = g_chrClassesDB.GetRecordByIndex(i);
-        const char* name = CGUnit_C::GetDisplayClassNameFromRecord(classRec, CCharacterCreation::m_character->m_data.preferences.m_sexID, nullptr);
+        const char* name = Units::GetDisplayClassNameFromRecord(classRec, CCharacterCreation::m_character->m_data.preferences.m_sexID, nullptr);
         bool available = ClientServices::Connection()->m_accountExpansion >= classRec->m_requiredExpansion;
 
         if (name) {
@@ -1066,7 +1069,7 @@ static int32_t Script_GetSelectedClass(lua_State* L) {
         return 0;
     }
 
-    lua_pushstring(L, CGUnit_C::GetDisplayClassNameFromRecord(classRec, CCharacterCreation::m_character->m_data.preferences.m_sexID, nullptr));
+    lua_pushstring(L, Units::GetDisplayClassNameFromRecord(classRec, CCharacterCreation::m_character->m_data.preferences.m_sexID, nullptr));
     lua_pushstring(L, classRec->m_filename);
 
     int32_t index = 0;
@@ -1198,7 +1201,7 @@ static int32_t Script_GetAvailableRaces(lua_State* L) {
     uint32_t count = CCharacterCreation::m_races.Count();
 
     for (uint32_t i = 0; i < count; i++) {
-        lua_pushstring(L, CGUnit_C::GetDisplayRaceNameFromRecord(g_chrRacesDB.GetRecord(CCharacterCreation::m_races.m_data[i]), CCharacterCreation::m_character->m_data.preferences.m_sexID, nullptr));
+        lua_pushstring(L, Units::GetDisplayRaceNameFromRecord(g_chrRacesDB.GetRecord(CCharacterCreation::m_races.m_data[i]), CCharacterCreation::m_character->m_data.preferences.m_sexID, nullptr));
 
         ChrRacesRec* raceRec = g_chrRacesDB.GetRecord(CCharacterCreation::m_races.m_data[i]);
         lua_pushstring(L, raceRec ? raceRec->m_clientFileString : nullptr);
@@ -1216,7 +1219,7 @@ static int32_t Script_GetClassesForRace(lua_State* L) {
 
     for (uint32_t i = 0; i < count; i++) {
         ChrClassesRec* classRec = i < CCharacterCreation::m_classes.Count() ? CCharacterCreation::m_classes.m_data[i] : nullptr;
-        const char* name = CGUnit_C::GetDisplayClassNameFromRecord(classRec, CCharacterCreation::m_character->m_data.preferences.m_sexID, nullptr);
+        const char* name = Units::GetDisplayClassNameFromRecord(classRec, CCharacterCreation::m_character->m_data.preferences.m_sexID, nullptr);
         bool available = ClientServices::Connection()->m_accountExpansion >= classRec->m_requiredExpansion;
 
         if (name) {

@@ -54,7 +54,7 @@ enum SPELL_INVISIBILITY_DETECT_SUBTYPE : int32_t {
 constexpr int32_t NUM_SPELL_EFFECTS = 3;
 constexpr int32_t NUM_SPELL_REAGENTS = 8;
 
-// CGUnit_C::GetSpellRank (0x0071AA70) represents each level as five rank points.
+// Units::GetSpellRank (0x0071AA70) represents each level as five rank points.
 constexpr int32_t SPELL_RANK_POINTS_PER_LEVEL = 5;
 constexpr int32_t SPELL_RANGED_CAST_TIME_EXTRA_MS = 500;
 

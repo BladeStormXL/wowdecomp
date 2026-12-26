@@ -5,10 +5,10 @@
 #include "game/entities/objects/WGUID.h"
 
 #include "engine/math/C2Vector.h"
+#include "game/entities/units/Unit.h"
 
 class C3Vector;
 class CAaSphere;
-class CGUnit_C;
 class SpellMissileRec;
 class CMissileCollision;
 
@@ -27,12 +27,12 @@ class CMissileCollision {
 
     static void InitSystem();
     static CMissileCollision* Alloc();
-    static void RemoveUnitFromSystem(CGUnit_C* unit);
-    static void MaybeAddUnitToSystem(CGUnit_C* unit);
+    static void RemoveUnitFromSystem(Unit unit);
+    static void MaybeAddUnitToSystem(Unit unit);
     static int32_t MaybeAddUnitToWorkingList(WOWGUID guid, void* param);
 
     uint32_t m_memHandle;
-    CGUnit_C* m_units [16];
+    Unit m_units [16];
     C2Vector m_start;
     C2Vector m_end;
     C2Vector m_dir;
@@ -46,8 +46,8 @@ class CMissileCollision {
 
     CMissileCollision();
     void Free();
-    int32_t Init(const C3Vector* start, const C3Vector* end, float pitch, float speed, const SpellMissileRec* missile, CGUnit_C* caster);
+    int32_t Init(const C3Vector* start, const C3Vector* end, float pitch, float speed, const SpellMissileRec* missile, Unit caster);
     float ComputeSegmentImpactTime(const C3Vector* start, const C3Vector* end);
-    float ComputeUnitRank(CGUnit_C* unit);
+    float ComputeUnitRank(Unit unit);
     void ComputeHitSpheres(CAaSphere* spheres);
 };

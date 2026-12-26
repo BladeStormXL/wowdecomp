@@ -172,13 +172,15 @@ struct ModelTextureTransform {
 struct ModelState {
     /// Multiplies the textures, 0 to 1. For what adds light of its own see ModelPlacement::highlight.
     Vector3 colour = { 1.0f, 1.0f, 1.0f };
-    /// The opacity of the whole batch: that of the model, of the colour and of the weight of the first texture, multiplied. It
-    /// shows through the blending, so nowhere on an opaque or a cut out batch, on AddedWhole and on the two that multiply.
+    /// The opacity of the whole batch: that of the model, of the colour and of the weight of the first texture, multiplied. Not
+    /// the weight for pixel numbers 26 and 28, where it leads from one picture to the next: in the opacity too, the batch would
+    /// vanish while its second picture is shown. It shows through the blending, so nowhere on an opaque or a cut out batch, on
+    /// AddedWhole and on the two that multiply.
     float alpha = 1.0f;
     /// The weights of the textures: that the programs mean these by the numbers they read here is a guess. The first is in
-    /// the opacity above already, and pixel number 24 alone takes it a second time. Numbers 20 and 23 take the second; 15,
-    /// 25, 26 and 28 those of the second or the third. In 26 and 28 they lead from the first picture to the second and from
-    /// there to the third.
+    /// the opacity above already, but for numbers 26 and 28, and pixel number 24 alone takes it a second time. Numbers 20 and
+    /// 23 take the second; 15, 25, 26 and 28 those of the second or the third. In 26 and 28 they lead from the first picture to
+    /// the second and from there to the third.
     std::array<float, 3> weights = { 1.0f, 1.0f, 1.0f };
     /// The first moves the first set of coordinates, the second the second. The programs have no more, so which texture of the
     /// batch gives its own to which depends on the shader: ModelMovedPictures.

@@ -5,7 +5,8 @@
 #include "game/entities/objects/WGUID.h"
 #include <cstdarg>
 #include <cstdio>
-#include "game/entities/units/Unit_C.h"
+#include <cstdint>
+#include "game/entities/units/UnitMoves.h"
 #include "game/world/World.h"
 #include "engine/graphics/device/Gx.h"
 #include "engine/graphics/device/gpu-resources/CGxVertexPC.h"
@@ -202,7 +203,7 @@ int32_t ToggleCollisionInfo() {
     s_debugCollision = !s_debugCollision;
 
     if (s_debugCollision) {
-        watch = CGUnit_C::s_activeMover;
+        watch = Units::s_activeMover;
 
         if (!watch) {
             s_debugCollision = 0;

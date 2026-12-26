@@ -6,7 +6,10 @@
 #include "game/entities/objects/Types.h"
 #include "game/entities/units/AuraData.h"
 #include "game/entities/units/Types.h"
-#include "game/entities/units/Unit_C.h"
+#include <cstdint>
+#include "game/entities/units/Unit.h"
+#include "game/entities/units/UnitSpellRules.h"
+#include "game/entities/units/UnitState.h"
 #include "game/network/Types.h"
 #include "game/spells/PendingSpellCastData.h"
 #include "game/spells/SpellEnums.h"
@@ -720,9 +723,9 @@ static const ext_cast* CastOf(uint64_t guid) {
 // What the client itself answers for the cast of a unit: the number of its cast and whether it shows as one that cannot
 // be interrupted, as an extension is to read them.
 static bool SameCastState(const ext_cast* cast, uint64_t guid) {
-    const CGUnit_C* unit = static_cast<const CGUnit_C*>(ClntObjMgrObjectPtr(WOWGUID{ guid }, TYPE_UNIT, __FILE__, __LINE__));
-    return cast && unit && cast->cast_count == (cast->spell ? unit->m_castCount : 0)
-        && cast->flags == ((cast->spell || cast->channel_spell) && unit->IsCastNotInterruptible() ? EXT_CAST_NOT_INTERRUPTIBLE : 0) && cast->reserved == 0;
+    Unit unit = Unit::Find(WOWGUID{ guid });
+    return cast && unit && cast->cast_count == (cast->spell ? unit.State().m_spells.m_castCount : 0)
+        && cast->flags == ((cast->spell || cast->channel_spell) && Units::IsCastNotInterruptible(unit) ? EXT_CAST_NOT_INTERRUPTIBLE : 0) && cast->reserved == 0;
 }
 
 static void OpenCopies(const char* name) {

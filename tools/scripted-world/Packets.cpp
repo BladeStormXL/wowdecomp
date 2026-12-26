@@ -354,7 +354,7 @@ void SendDestroy(uint64_t guid, bool death) {
     out.Send(SMSG_DESTROY_OBJECT);
 }
 
-// CGUnit_C::HandleMonsterMovePacket and OnMonsterMove: the GUID, a byte, the start, the spline id, the facing type (0:
+// Units::HandleMonsterMovePacket and OnMonsterMove: the GUID, a byte, the start, the spline id, the facing type (0:
 // none), the spline flags (0: a run on the ground, straight lines), the time, the count of points, the end.
 void SendMonsterMove(const Thing& unit, float fromX, float fromY, float fromZ, float x, float y, float z, uint32_t durationMs, uint32_t splineId) {
     if (g_server.drop == "moves") {
@@ -369,7 +369,7 @@ void SendMonsterMove(const Thing& unit, float fromX, float fromY, float fromZ, f
     out.Send(SMSG_ON_MONSTER_MOVE);
 }
 
-// CGUnit_C::HandleMovementPacket and OnMoveEvent: the GUID, then a movement status.
+// Units::HandleMovementPacket and OnMoveEvent: the GUID, then a movement status.
 void SendPlayerMove(uint16_t opcode, const Thing& player, uint32_t moveFlags, float x, float y, float z, float facing) {
     if (g_server.drop == "moves") {
         return;

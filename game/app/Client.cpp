@@ -93,7 +93,14 @@
 #include "game/entities/effects/ObjectEffect.h"
 #include "game/entities/players/Player_C.h"
 #include "game/ui/trade/Trade_C.h"
-#include "game/entities/units/Unit_C.h"
+#include <windows.h>
+#include "engine/base/Types.h"
+#include "game/entities/objects/Object_C.h"
+#include "game/entities/units/UnitEffects.h"
+#include "game/entities/units/UnitMissiles.h"
+#include "game/entities/units/UnitState.h"
+#include "game/entities/units/Units.h"
+#include "game/spells/SpellTable.h"
 #include "engine/memory/HeapUsage.h"
 #include "engine/memory/ObjectAlloc.h"
 #include "game/entities/manager/ObjectMgrClient.h"
@@ -216,7 +223,6 @@ static uint32_t s_firstBaseArchive;
 CRndSeed g_rndSeed(0);
 
 static TSGrowableArray<SArchive*> s_archiveHandles;
-#line 253
 
 static char s_iniLocale[5];
 static const EGxTexFilter s_textureFilterModes[] = { GxTex_LinearMipNearest, GxTex_LinearMipLinear, GxTex_Anisotropic, GxTex_Anisotropic, GxTex_Anisotropic, GxTex_Anisotropic };
@@ -745,7 +751,7 @@ static int32_t LoadNewWorld(const void* data, void* param) {
         CGWorldFrame::GetActive()->UnitClear();
     }
 
-    CGUnit_C::StopMissileTrajectoryTargeting();
+    Units::StopMissileTrajectoryTargeting();
     World::UnloadMap();
 
     if (World::s_weather) {
@@ -973,7 +979,6 @@ static bool OpenArchiveWithRetry(const char* name, int32_t priority, uint32_t sl
 }
 
 static void CloseAllArchives() {
-#line 1174
     for (uint32_t i = s_archiveHandles.Count(); i; i--) {
         if (s_archiveHandles[i - 1]) {
             SFile::CloseArchive(s_archiveHandles[i - 1]);
@@ -1005,7 +1010,7 @@ int32_t STORMAPI WowLogHeader(char* buffer, uint32_t bufferchars) {
             LogZoneInfo(player, buffer, bufferchars);
             LogObjectInfo(player, "Local Player", buffer, bufferchars);
 
-            CGObject_C* object = ClntObjMgrObjectPtr(static_cast<CGPlayer_C*>(player)->m_combat.m_attacking, TYPE_OBJECT, __FILE__, __LINE__);
+            CGObject_C* object = ClntObjMgrObjectPtr(static_cast<CGPlayer_C*>(player)->State().m_fight.m_combat.m_attacking, TYPE_OBJECT, __FILE__, __LINE__);
 
             if (object) {
                 LogObjectInfo(object, "Attacking Target", buffer, bufferchars);
@@ -1111,7 +1116,7 @@ void ClientInitializeGame(uint32_t mapId, C3Vector position) {
     ClntObjMgrInitializeShared();
     ClntObjMgrInitializeStd(mapId);
     Ecs::WorldEnter(mapId);
-    CGUnit_C::ClientInitialize();
+    Units::ClientInitialize();
     SI2::InitZoneSoundsHandler();
     SI2::InitZoneIntros();
     LootInitialize();
@@ -1122,7 +1127,7 @@ void ClientInitializeGame(uint32_t mapId, C3Vector position) {
     WeaponTrailsInitialize();
     CGObject_C::Initialize();
     SpellTableInitialize();
-    CGUnit_C::Initialize();
+    Units::Initialize();
     GameObjects::Initialize();
     PlayerClientInitialize();
     CGPlayer_C::Initialize();
@@ -1412,7 +1417,7 @@ void ClientDestroyGame(int32_t charSelect, int32_t resumeGlue, int32_t loginErro
     PlayerClientShutdown();
     LootDestroy();
     SpellTableDestroy();
-    CGUnit_C::Shutdown();
+    Units::Shutdown();
     GameObjects::Shutdown();
     CGObject_C::Shutdown();
     MovementDestroy();
@@ -1420,7 +1425,7 @@ void ClientDestroyGame(int32_t charSelect, int32_t resumeGlue, int32_t loginErro
     EventUnregister(EVENT_ID_IDLE, MovementIdleMoveUnits);
     Spell_C_StopTargeting();
     ClntObjMgrDestroy();
-    CGUnit_C::PostShutdown();
+    Units::PostShutdown();
     SpellVisualsClear();
     CEffect::Destroy();
     CGWorldFrame::SetScreenEffect(SCREEN_EFFECT_ID_NONE);
@@ -1559,7 +1564,6 @@ bool InitializeGlobal() {
     // Port: the extension host may still decide what is mounted.
     Ecs::ExtensionHostStage(EXT_HOST_STAGE_ARCHIVES);
     OpenArchives();
-#line 1760
 
     CVar* affinity = CVar::Register("processAffinityMask", "Sets which core(s) WoW may execute on - changes require restart to take effect", CVAR_FLAGS::CVAR_LATCH, "0", ProcessAffinityMaskCallback, CATEGORY_DEBUG, false, nullptr, false);
     CVar* videoOptionsVersion = CVar::Lookup("videoOptionsVersion");
@@ -1862,7 +1866,7 @@ static void ClientEndTaxiBenchmarkMode(BOOL silent) {
 
     CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
 
-    if (!player || player->IsDeadOrGhost()) {
+    if (!player || Units::IsDeadOrGhost(player)) {
         return;
     }
 
@@ -1884,10 +1888,10 @@ void ClientUpdateTaxiBenchmarkMode() {
     }
 
     if (s_clientTaxiBenchIsOnTaxi) {
-        if (!(player->m_unit->unitFieldFlags & UNIT_FLAGS::UNIT_FLAG_ON_TAXI) || !(player->m_player->playerFlags & PLAYER_FLAGS::PLAYER_FLAG_TAXI_BENCHMARK)) {
+        if (!(player->Fields().unitFieldFlags & UNIT_FLAGS::UNIT_FLAG_ON_TAXI) || !(player->m_player->playerFlags & PLAYER_FLAGS::PLAYER_FLAG_TAXI_BENCHMARK)) {
             ClientEndTaxiBenchmarkMode(0);
         }
-    } else if ((player->m_unit->unitFieldFlags & UNIT_FLAGS::UNIT_FLAG_ON_TAXI) && (player->m_player->playerFlags & PLAYER_FLAGS::PLAYER_FLAG_TAXI_BENCHMARK)) {
+    } else if ((player->Fields().unitFieldFlags & UNIT_FLAGS::UNIT_FLAG_ON_TAXI) && (player->m_player->playerFlags & PLAYER_FLAGS::PLAYER_FLAG_TAXI_BENCHMARK)) {
         ClientBeginTaxiBenchmarkMode();
     }
 

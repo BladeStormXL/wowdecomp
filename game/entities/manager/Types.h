@@ -6,14 +6,8 @@
 
 class CGObject_C;
 class CGPlayer_C;
-class CGUnit_C;
+class Unit;
 class ObjectMgr;
-
-union CGObjectUnion {
-    CGObject_C* m_obj;
-    CGUnit_C* m_unit;
-    CGPlayer_C* m_player;
-};
 
 enum TypeID {
     TYPEID_OBJECT = 0,

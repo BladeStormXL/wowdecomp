@@ -45,11 +45,11 @@ void CollisionInfoAddVector(const C3Vector& start, const C3Vector& end);
 int32_t ToggleCollisionInfo();
 void RenderCollisionInfo();
 
-// game/entities/units/Unit_C_Debug.cpp: the DebugTargetPath ground circles queued this frame (from
+// game/entities/units/UnitDebug.cpp: the DebugTargetPath ground circles queued this frame (from
 // CGWorldFrame::OnWorldRender, after the selection circles).
 void RenderDebugPathingCircles();
 
-// game/entities/units/Unit_C_Debug.cpp
+// game/entities/units/UnitDebug.cpp
 void UnitDebugRegisterConsoleCommands();
 void UnitCombatDebugLogEnable(BOOL enable);
 void UnitDebugCombatLogOnEnable(BOOL enable);
