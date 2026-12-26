@@ -58,6 +58,9 @@ VkFormat FormatOf(Modern::PictureFormat format) {
     }
 }
 
+// Every program reads the lamps where the set of the records has them.
+static_assert(TranslatedPrograms::CHOICES.grassLampsBinding == Bindless::LAMPS_BINDING && Bindless::LAMP_CELLS_BINDING == Bindless::LAMPS_BINDING + 1);
+
 /// The fog over the screen comes after the plants, and the sun reaches one no more than the shadow its map file holds lets through.
 constexpr Modern::GrassWays WAYS = { false, false, true };
 
@@ -72,45 +75,6 @@ void ShowWrites(VkCommandBuffer commands) {
     dependency.memoryBarrierCount = 1;
     dependency.pMemoryBarriers = &barrier;
     vkCmdPipelineBarrier2(commands, &dependency);
-}
-
-/// The places the two lists of the lamps have in the second step, and those they have in the set of the records.
-constexpr uint32_t LAMP_BINDINGS[][2] = { { Modern::GRASS_LAMPS_BINDING, Bindless::LAMPS_BINDING }, { Modern::GRASS_LAMP_CELLS_BINDING, Bindless::LAMP_CELLS_BINDING } };
-
-/// Moves what a module reads in the set of the records from one binding to another.
-std::vector<uint32_t> MoveBindings(std::span<const uint32_t> spirv) {
-    constexpr size_t HEADER_WORDS = 5;
-    constexpr uint32_t DECORATE = 71;
-    constexpr uint32_t BINDING = 33;
-    constexpr uint32_t DESCRIPTOR_SET = 34;
-    std::vector<uint32_t> words(spirv.begin(), spirv.end());
-    std::vector<uint32_t> inSet;
-
-    const auto walk = [&words](uint32_t decoration, const auto& each) {
-        for (size_t at = HEADER_WORDS; at < words.size();) {
-            const uint32_t length = std::max(words[at] >> 16, 1u);
-
-            if ((words[at] & 0xFFFF) == DECORATE && length == 4 && at + length <= words.size() && words[at + 2] == decoration) {
-                each(words[at + 1], words[at + 3]);
-            }
-
-            at += length;
-        }
-    };
-
-    walk(DESCRIPTOR_SET, [&inSet](uint32_t variable, uint32_t set) {
-        if (set == GXVK_RECORDS_SET) {
-            inSet.push_back(variable);
-        }
-    });
-    walk(BINDING, [&inSet](uint32_t variable, uint32_t& binding) {
-        const auto move = std::ranges::find(LAMP_BINDINGS, binding, [](const uint32_t (&pair)[2]) { return pair[0]; });
-
-        if (move != std::end(LAMP_BINDINGS) && std::ranges::find(inSet, variable) != inSet.end()) {
-            binding = (*move)[1];
-        }
-    });
-    return words;
 }
 
 /// The sides of a view, for places in the space of the matrix.
@@ -196,7 +160,6 @@ void Grass::Destroy() {
     this->m_pool = VK_NULL_HANDLE;
     this->m_sets.clear();
     this->m_made.clear();
-    this->m_lampWords.clear();
     this->m_cullers = {};
     this->m_models.clear();
     this->m_chunks.clear();
@@ -323,20 +286,6 @@ void Grass::WaitOnce() {
 // The programs
 // ---------------------------------------------------------------------------------------------------------------
 
-std::optional<std::span<const uint32_t>> Grass::FindLampWords(const Modern::ProgramName& name) {
-    if (this->m_lampWords.empty()) {
-        const auto words = this->m_programs->Find(name);
-
-        if (!words || words->empty()) {
-            return words;
-        }
-
-        this->m_lampWords = MoveBindings(*words);
-    }
-
-    return std::span<const uint32_t>(this->m_lampWords);
-}
-
 VkPipeline Grass::FindPipeline(Work work, const Modern::ProgramPair& names, const TargetFormats& targets, bool& isRefused) {
     auto made = std::ranges::find_if(this->m_made, [&](const Made& one) { return one.names == names && one.targets == targets; });
 
@@ -345,23 +294,8 @@ VkPipeline Grass::FindPipeline(Work work, const Modern::ProgramPair& names, cons
         made = this->m_made.end() - 1;
     }
 
-    if (made->found.state == FoundPrograms::State::Later && work != Work::Lamps) {
+    if (made->found.state == FoundPrograms::State::Later) {
         made->found = FindPlayerPrograms(*this->m_programs, this->m_maker, names);
-    } else if (made->found.state == FoundPrograms::State::Later) {
-        // Both are asked for before one of them is looked at.
-        const auto vertexWords = this->m_programs->Find(names.vertex);
-        const auto pixelWords = this->FindLampWords(names.pixel);
-        const auto find = [this](const std::optional<std::span<const uint32_t>>& words) -> std::optional<const Program*> {
-            return !words ? std::nullopt : words->empty() ? std::optional<const Program*>(nullptr) : this->m_maker.GetProgram(*words);
-        };
-        const std::optional<const Program*> vertex = find(vertexWords);
-        const std::optional<const Program*> pixel = find(pixelWords);
-
-        if ((vertex && !*vertex) || (pixel && !*pixel)) {
-            made->found = {};
-        } else if (vertex && pixel) {
-            made->found = { FoundPrograms::State::Ready, *vertex, *pixel };
-        }
     }
 
     made->isRefused |= made->found.state == FoundPrograms::State::Never;
