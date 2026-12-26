@@ -36,6 +36,8 @@ bool MayDraw(const CMapChunk& chunk);
 /** A new culling starts. */
 void StartView();
 void KeepChunk(CMapChunk& chunk);
+/// Keeps a chunk aside that the far ground is to stand in for. @return false where it does not
+bool KeepAside(CMapChunk& chunk);
 
 /**
  * The culling keeps a chunk for drawing.
@@ -43,7 +45,15 @@ void KeepChunk(CMapChunk& chunk);
  * @return false for one that is to be drawn as before
  */
 inline bool Keep(CMapChunk& chunk) {
-    if (!g_on || !MayDraw(chunk)) {
+    if (!g_on) {
+        return false;
+    }
+
+    if (KeepAside(chunk)) {
+        return true;
+    }
+
+    if (!MayDraw(chunk)) {
         return false;
     }
 
@@ -75,6 +85,10 @@ struct Counts {
     uint32_t left = 0;
     /// Never kept: without layers, or while something is shown that only the drawing as before knows.
     uint32_t others = 0;
+    /// Where the far ground is drawn instead (CoarseGroundDraw.h), and how many tiles and squares of it are.
+    uint32_t replaced = 0;
+    uint32_t farTiles = 0;
+    uint32_t farSquares = 0;
 };
 
 const Counts& LastView();

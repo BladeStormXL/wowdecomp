@@ -118,6 +118,10 @@ GroundRenderer* CGxDevice::Ground() {
     return nullptr;
 }
 
+FarGroundRenderer* CGxDevice::FarGround() {
+    return nullptr;
+}
+
 BuildingRenderer* CGxDevice::Buildings() {
     return nullptr;
 }

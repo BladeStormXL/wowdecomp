@@ -18,6 +18,7 @@ class BuildingRendererVulkan;
 class EdgeSmoothingRendererVulkan;
 class ModelRendererVulkan;
 class FileParticleRendererVulkan;
+class FarGroundRendererVulkan;
 class GroundRendererVulkan;
 class ScreenPassRendererVulkan;
 class ScreenFogRendererVulkan;
@@ -480,6 +481,7 @@ class CGxDeviceVulkan : public CGxDevice {
     void DrawBones(CGxBatch* batch, const uint32_t* firstBones, uint32_t instances) override;
     WorldRenderer* World() override;
     GroundRenderer* Ground() override;
+    FarGroundRenderer* FarGround() override;
     BuildingRenderer* Buildings() override;
     ScreenPassRenderer* ScreenPasses() override;
     ScreenFogRenderer* ScreenFog() override;
@@ -531,6 +533,7 @@ class CGxDeviceVulkan : public CGxDevice {
     std::shared_ptr<GxVk::TranslatedPrograms> m_translated;
     std::unique_ptr<WorldRendererVulkan> m_world;
     std::unique_ptr<GroundRendererVulkan> m_ground;
+    std::unique_ptr<FarGroundRendererVulkan> m_farGround;
     std::unique_ptr<BuildingRendererVulkan> m_buildings;
     std::unique_ptr<ScreenPassRendererVulkan> m_screenPasses;
     std::unique_ptr<ScreenFogRendererVulkan> m_screenFog;

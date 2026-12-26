@@ -11,6 +11,7 @@ add_executable(GxVulkanTest EXCLUDE_FROM_ALL
     Blends.cpp
     Buildings.cpp
     Decals.cpp
+    FarGround.cpp
     GamePipelines.cpp
     Ground.cpp
     Layouts.cpp
@@ -29,6 +30,7 @@ add_executable(GxVulkanTest EXCLUDE_FROM_ALL
     ${GX_VULKAN}/Bindless.cpp
     ${GX_VULKAN}/Buildings.cpp
     ${GX_VULKAN}/Context.cpp
+    ${GX_VULKAN}/FarGround.cpp
     ${GX_VULKAN}/Frames.cpp
     ${GX_VULKAN}/GamePipelines.cpp
     ${GX_VULKAN}/Grass.cpp

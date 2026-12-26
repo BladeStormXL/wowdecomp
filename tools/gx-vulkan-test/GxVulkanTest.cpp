@@ -609,6 +609,7 @@ int main(int count, char** arguments) {
         CheckSmoothing(test, count > 1 ? arguments[1] : nullptr);
         CheckBending(test, count > 1 ? arguments[1] : nullptr);
         CheckDecals(test, count > 1 ? arguments[1] : nullptr);
+        CheckFarGround(test, count > 1 ? arguments[1] : nullptr);
         CheckWaterPlaces(test);
         CheckDrawCost(test);
         LeaveWorldTables(test, tables);

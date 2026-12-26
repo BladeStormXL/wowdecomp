@@ -209,6 +209,7 @@ CVar* CWorldParam::cvar_objectFadeZFill;
 CVar* CWorldParam::cvar_environmentDetail;
 
 CVar* CWorldParam::cvar_modernGround;
+CVar* CWorldParam::cvar_modernFarGround;
 CVar* CWorldParam::cvar_modernModels;
 CVar* CWorldParam::cvar_modernStockModels;
 CVar* CWorldParam::cvar_modernStockMaps;
@@ -712,6 +713,7 @@ void CWorldParam::Initialize() {
     CWorldParam::cvar_projectedTextures = CVar::Register("projectedTextures", "Projected Textures", CVAR_FLAGS::CVAR_ARCHIVE, "0", CWorldParam::ProjectedTexturesCallback, CATEGORY_GRAPHICS, false, nullptr, false);
     CWorldParam::cvar_gxTextureCacheSize = CVar::Register("gxTextureCacheSize", "GX Texture Cache Size", CVAR_FLAGS::CVAR_ARCHIVE, "0", CWorldParam::GxTextureCacheSizeCallback, CATEGORY_GRAPHICS, false, nullptr, false);
     CWorldParam::cvar_modernGround = CVar::Register("modernGround", "Draws the ground of the newer maps from the card (0-1), from the next map loaded on", CVAR_FLAGS::CVAR_ARCHIVE, "1", nullptr, CATEGORY_GRAPHICS, false, nullptr, false);
+    CWorldParam::cvar_modernFarGround = CVar::Register("modernFarGround", "Draws the ground of the newer maps from its own coarse files where it is far (0-1)", CVAR_FLAGS::CVAR_ARCHIVE, "1", nullptr, CATEGORY_GRAPHICS, false, nullptr, false);
     CWorldParam::cvar_modernGroundLightScale = CVar::Register("modernGroundLightScale", "The size of the pictures that give the programs of the newer client the shadows and the lamps, to that of the screen (0.25-1)", CVAR_FLAGS::CVAR_ARCHIVE, "1", nullptr, CATEGORY_GRAPHICS, false, nullptr, false);
     ScreenPassDraw::Register();
     ScreenFogDraw::Register();

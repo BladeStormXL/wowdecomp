@@ -108,6 +108,7 @@
 #include "game/world/buildings/MapObjGroup.h"
 #include "game/world/terrain/FarGround.h"
 #include "game/world/terrain/MapRenderChunk.h"
+#include "game/world/terrain/CoarseGroundDraw.h"
 #include "game/world/terrain/GroundDraw.h"
 #include "game/world/terrain/TerrainChunkNumbers.h"
 #include "game/world/weather/MapWeather.h"
@@ -1939,7 +1940,9 @@ void CWorldScene::RenderHorizon() {
         s_areas.clear();
 
         for (CMapAreaLow* area = CWorldScene::sortTable.visLowDetailAreaList.Head(); area; area = CWorldScene::sortTable.visLowDetailAreaList.Next(area)) {
-            s_areas.push_back(area);
+            if (!CoarseGroundDraw::Main().Covers(*area)) {
+                s_areas.push_back(area);
+            }
         }
 
         FarGround::Update(s_areas);
@@ -1949,7 +1952,11 @@ void CWorldScene::RenderHorizon() {
 
     for (CMapAreaLow* area = CWorldScene::sortTable.visLowDetailAreaList.Head(); area; area = nextArea) {
         nextArea = CWorldScene::sortTable.visLowDetailAreaList.Next(area);
-        CMap::RenderLowDetail(area);
+
+        if (!CoarseGroundDraw::Main().Covers(*area)) {
+            CMap::RenderLowDetail(area);
+        }
+
         area->horizonLink.Unlink();
     }
 
@@ -3315,6 +3322,7 @@ void CWorldScene::CullSortTable(CRect* rect) {
         entry++;
     }
 
+    CoarseGroundDraw::Main().Cull();
     CWorldScene::CullHorizon(rect);
     STORM_ASSERT(frustumIndex > 0);
     CWorldScene::frustumIndex--;
@@ -3339,6 +3347,7 @@ void CWorldScene::Render(const C3Vector& cameraPos, float time
     CWorldScene::s_chunksRendered = 0;
     TerrainChunkNumbers::StartView();
     GroundDraw::StartView();
+    CoarseGroundDraw::Main().Choose(CWorldScene::s_activeWorldView, 0, true);
     GrassDraw::StartView();
     CWorldScene::nDoodadsRendered = 0;
     CWorldScene::s_unused_CD8624 = 0;

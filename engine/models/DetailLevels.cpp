@@ -25,8 +25,8 @@ constexpr Setting SETTINGS[] = {
     { "lodObjectSizeScale", "Scales the size of all objects when they are left out for their size", &Values::lodObjectSizeScale, 1.0f },
     { "wmoLodDist", "The yards within which a newer building is whole", &Values::wmoLodDist, 300.0f, VIEW_DISTANCE, { 250, 250, 300, 300, 350, 350, 400, 400, 400, 400 } },
     { "wmoLodDistScale", "Scales wmoLodDist", &Values::wmoLodDistScale, 1.0f },
-    { "terrainLodDist", "The yards within which the ground of a newer map is whole. Nothing draws the coarse ground yet", &Values::terrainLodDist, 400.0f, VIEW_DISTANCE, { 200, 225, 250, 350, 400, 500, 500, 600, 650, 650 } },
-    { "TerrainLodDiv", "How far the coarse ground of a newer map keeps its detail. Nothing draws the coarse ground yet", &Values::terrainLodDiv, 768.0f, VIEW_DISTANCE, { 384, 384, 384, 512, 512, 512, 512, 768, 768, 768 } },
+    { "terrainLodDist", "The yards within which the ground of a newer map is whole", &Values::terrainLodDist, 400.0f, VIEW_DISTANCE, { 200, 225, 250, 350, 400, 500, 500, 600, 650, 650 } },
+    { "TerrainLodDiv", "How far the coarse ground of a newer map keeps its detail", &Values::terrainLodDiv, 768.0f, VIEW_DISTANCE, { 384, 384, 384, 512, 512, 512, 512, 768, 768, 768 } },
 };
 
 /// The density of a model whose factor is 1, and how far a factor goes.

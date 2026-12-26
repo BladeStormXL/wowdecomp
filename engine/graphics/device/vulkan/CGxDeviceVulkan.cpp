@@ -9,6 +9,7 @@
 #include "engine/graphics/device/vulkan/BendingRendererVulkan.h"
 #include "engine/graphics/device/vulkan/BuildingRendererVulkan.h"
 #include "engine/graphics/device/vulkan/EdgeSmoothingRendererVulkan.h"
+#include "engine/graphics/device/vulkan/FarGroundRendererVulkan.h"
 #include "engine/graphics/device/vulkan/FileParticleRendererVulkan.h"
 #include "engine/graphics/device/vulkan/ModelRendererVulkan.h"
 #include "engine/graphics/device/vulkan/GameFile.h"
@@ -36,7 +37,7 @@ CGxDevice* CreateCGxDeviceVulkan() {
     return new (mem) CGxDeviceVulkan();
 }
 
-CGxDeviceVulkan::CGxDeviceVulkan() : m_translated(std::make_shared<GxVk::TranslatedPrograms>(GxVk::ReadGameFile, GxVk::PLAYER_PROGRAM_FOLDER, GxVk::TranslatedPrograms::Translate(), GxVk::GetPlayerProgramPack())), m_world(std::make_unique<WorldRendererVulkan>(*this)), m_ground(std::make_unique<GroundRendererVulkan>(*this)), m_buildings(std::make_unique<BuildingRendererVulkan>(*this)), m_screenPasses(std::make_unique<ScreenPassRendererVulkan>(*this)), m_screenFog(std::make_unique<ScreenFogRendererVulkan>(*this)), m_smoothing(std::make_unique<EdgeSmoothingRendererVulkan>(*this)), m_models(std::make_unique<ModelRendererVulkan>(*this)), m_fileParticles(std::make_unique<FileParticleRendererVulkan>(*this)), m_bending(std::make_unique<BendingRendererVulkan>(*this)), m_sky(std::make_unique<SkyRendererVulkan>(*this)), m_grass(std::make_unique<GrassRendererVulkan>(*this)), m_water(std::make_unique<WaterRendererVulkan>(*this)) {
+CGxDeviceVulkan::CGxDeviceVulkan() : m_translated(std::make_shared<GxVk::TranslatedPrograms>(GxVk::ReadGameFile, GxVk::PLAYER_PROGRAM_FOLDER, GxVk::TranslatedPrograms::Translate(), GxVk::GetPlayerProgramPack())), m_world(std::make_unique<WorldRendererVulkan>(*this)), m_ground(std::make_unique<GroundRendererVulkan>(*this)), m_farGround(std::make_unique<FarGroundRendererVulkan>(*this)), m_buildings(std::make_unique<BuildingRendererVulkan>(*this)), m_screenPasses(std::make_unique<ScreenPassRendererVulkan>(*this)), m_screenFog(std::make_unique<ScreenFogRendererVulkan>(*this)), m_smoothing(std::make_unique<EdgeSmoothingRendererVulkan>(*this)), m_models(std::make_unique<ModelRendererVulkan>(*this)), m_fileParticles(std::make_unique<FileParticleRendererVulkan>(*this)), m_bending(std::make_unique<BendingRendererVulkan>(*this)), m_sky(std::make_unique<SkyRendererVulkan>(*this)), m_grass(std::make_unique<GrassRendererVulkan>(*this)), m_water(std::make_unique<WaterRendererVulkan>(*this)) {
     this->m_caps.m_colorFormat = GxCF_argb;
     this->m_caps.m_buffering = 1;
     this->DeviceCreatePools();
@@ -277,6 +278,7 @@ int32_t CGxDeviceVulkan::ICreateDevice(const CGxFormat& format) {
     }
 
     this->m_ground->Create();
+    this->m_farGround->Create();
     this->m_buildings->Create();
     this->m_screenPasses->Create();
     this->m_screenFog->Create();
@@ -334,6 +336,7 @@ void CGxDeviceVulkan::IDestroyDevice() {
         this->m_smoothing->Destroy();
         this->m_models->Destroy();
         this->m_buildings->Destroy();
+        this->m_farGround->Destroy();
         this->m_ground->Destroy();
         this->m_world->Destroy();
     }
@@ -737,6 +740,7 @@ void CGxDeviceVulkan::ScenePresent() {
     if (this->m_context) {
         this->ICheckVideoMemory();
         this->m_ground->Update();
+        this->m_farGround->Update();
         this->m_buildings->Update();
         this->m_screenPasses->Update();
         this->m_screenFog->Update();
@@ -785,6 +789,10 @@ WorldRenderer* CGxDeviceVulkan::World() {
 
 GroundRenderer* CGxDeviceVulkan::Ground() {
     return this->m_ground.get();
+}
+
+FarGroundRenderer* CGxDeviceVulkan::FarGround() {
+    return this->m_farGround.get();
 }
 
 BuildingRenderer* CGxDeviceVulkan::Buildings() {

@@ -174,6 +174,12 @@ class GroundRenderer {
     virtual uint32_t Generation() const = 0;
 
     /**
+     * Has the pictures of chunks loaded that no view shows yet, but may soon: they are then drawn from their first frame on. Asked in every
+     * frame, it takes nothing.
+     */
+    virtual void Expect(std::span<const uint32_t> numbers) = 0;
+
+    /**
      * Makes a view ready. It may close the pass under way: so before the first draw of the view. All that `view` points to is read
      * during the call alone, and so is `visible`, before FindTexture is called for the first time.
      *

@@ -94,6 +94,8 @@ class Ground {
      * @param view  null for none
      */
     void SetScreenPicture(GroundScreenPicture picture, VkImageView view);
+    /// The slot of one, for others that draw ground: the same as long as the device lives. 0 before the first chunk.
+    uint32_t ScreenPictureSlot(GroundScreenPicture picture) const { return this->m_recordsPool ? this->m_frame.screenPictures[static_cast<uint32_t>(picture)] : 0; }
 
     /// GroundRenderer.
     std::span<uint8_t> Squares(uint32_t count);
@@ -106,6 +108,9 @@ class Ground {
      * another one, which would ask for it again.
      */
     void Update(std::chrono::steady_clock::time_point now);
+
+    /// GroundRenderer::Expect.
+    void Expect(std::span<const uint32_t> numbers) { this->WantPictures(numbers, false); }
 
     /**
      * GroundRenderer::Prepare. No pass may be open when HasViewInSubmission.

@@ -40,6 +40,7 @@ class BuildingRenderer;
 class ModelRenderer;
 class BendingRenderer;
 class FileParticleRenderer;
+class FarGroundRenderer;
 class GroundRenderer;
 class ScreenPassRenderer;
 class ScreenFogRenderer;
@@ -285,6 +286,8 @@ class CGxDevice {
     virtual WorldRenderer* World();
     /// What draws the ground of the newer maps (GroundRenderer.h), as World.
     virtual GroundRenderer* Ground();
+    /// What draws that ground from far (FarGroundRenderer.h), as World.
+    virtual FarGroundRenderer* FarGround();
     /// What draws the newer buildings with the programs of the player's files (BuildingRenderer.h), as World.
     virtual BuildingRenderer* Buildings();
     /// What draws the passes over the screen that these programs read (ScreenPassRenderer.h), as World.

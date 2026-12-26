@@ -642,6 +642,11 @@ static void WriteResults(const Scene& scene) {
     // Of the last frame too.
     if (const GroundDraw::Counts& ground = GroundDraw::LastView(); ground.visible) {
         printf("; ground: %u chunks in view, %u drawn from the card, %u given back, %u for the older drawing", ground.visible, ground.drawn, ground.left, ground.others);
+
+        if (ground.farSquares) {
+            printf(", %u with %u squares of the far ground in their place, from %u tiles", ground.replaced, ground.farSquares, ground.farTiles);
+        }
+
 #ifdef WOWDECOMP_DEBUG_FEATURES
         printf(", %u faults so far", GroundDraw::Faults());
 #endif

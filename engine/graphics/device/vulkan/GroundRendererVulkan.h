@@ -31,6 +31,7 @@ class GroundRendererVulkan final : public GroundRenderer {
     void ChunkGone(uint32_t number) override;
     void Clear() override;
     uint32_t Generation() const override { return this->m_ground.Generation(); }
+    void Expect(std::span<const uint32_t> numbers) override;
     std::span<const uint32_t> Prepare(const GroundView& view, std::span<const uint32_t> visible) override;
     [[nodiscard]] bool Draw(bool afterPrepass = false) override;
     bool CanDraw() const override;

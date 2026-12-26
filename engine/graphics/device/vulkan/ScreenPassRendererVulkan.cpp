@@ -4,6 +4,7 @@
 #include "engine/base/Jobs.h"
 #include "engine/graphics/device/vulkan/BuildingRendererVulkan.h"
 #include "engine/graphics/device/vulkan/CGxDeviceVulkan.h"
+#include "engine/graphics/device/vulkan/FarGroundRendererVulkan.h"
 #include "engine/graphics/device/vulkan/GroundRendererVulkan.h"
 #include "engine/graphics/device/vulkan/PlayerPrograms.h"
 #include "engine/graphics/device/vulkan/WorldRendererVulkan.h"
@@ -58,6 +59,10 @@ bool ScreenPassRendererVulkan::Prepare(const ModernPrograms::PassSettings& setti
         isReady = false;
     }
 
+    if (isReady) {
+        device.m_farGround->SetPrepassTargets(device.IPrepassFormats(this->m_passes));
+    }
+
     device.m_ground->SetPassPictures(this->m_passes.MaskView(), this->m_passes.LightView());
     return isReady;
 }
@@ -75,6 +80,7 @@ bool ScreenPassRendererVulkan::Begin() {
 
     this->m_device.IPrepassOpen(this->m_passes);
     this->m_device.m_ground->DrawPrepass();
+    this->m_device.m_farGround->DrawPrepass();
     return true;
 }
 

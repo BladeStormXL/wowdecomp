@@ -18,6 +18,7 @@
 #include "engine/math/C44Matrix.h"
 #include "engine/math/c4vector.h"
 #include "engine/math/geometry/CRect.h"
+#include "engine/models/DetailLevels.h"
 #include "engine/models/M2Light.h"
 #include "engine/models/M2Scene.h"
 #include "game/world/World.h"
@@ -28,6 +29,7 @@
 #include "game/world/map/CMap.h"
 #include "game/world/map/Types.h"
 #include "game/world/terrain/CMapChunk.h"
+#include "game/world/terrain/CoarseGroundDraw.h"
 #include "game/world/terrain/MapRenderChunk.h"
 #include "game/world/terrain/TerrainChunkNotices.h"
 #include "game/world/visibility/ScreenFogDraw.h"
@@ -49,6 +51,8 @@ constexpr size_t MOST_LIGHTS = 32;
 constexpr float LEAST_LIGHTING_SCALE = 0.25f;
 /// In yards. Nothing that moves goes that far from one frame to the next: the camera was put elsewhere.
 constexpr float CAMERA_JUMP = 100.0f;
+/// In yards past where the ground is whole: some seconds of the fastest flight.
+constexpr float EXPECTED_WITHIN = 150.0f;
 
 /** Hands the notices of the world over to the device. */
 class Teller final : public TerrainChunkListener {
@@ -70,10 +74,14 @@ bool s_bakedShadows;
 std::vector<uint32_t> s_kept;
 std::vector<CMapChunk*> s_byNumber;
 std::vector<CMapChunk*> s_left;
+/// Those the far ground stands in for.
+std::vector<CMapChunk*> s_aside;
 GroundDraw::Counts s_counts;
 
 /// The colours of the last view wait for DrawWaiting.
 bool s_waits;
+/// The same of the far ground.
+bool s_farWaits;
 
 /// Of the last frame, when it had a view of this map.
 bool s_hasLastCamera;
@@ -221,6 +229,21 @@ size_t FindLights(std::span<GxVk::LocalLightGpu, MOST_LIGHTS> locals, uint32_t l
     return count;
 }
 
+/** The full chunks that are about to come out from behind the far ground have their pictures loaded. */
+void ExpectAside(GroundRenderer& renderer) {
+    static std::vector<uint32_t> s_numbers;
+    s_numbers.clear();
+    const float reach = DetailLevels::Read().terrainLodDist + EXPECTED_WITHIN;
+
+    for (const CMapChunk* const chunk : s_aside) {
+        if (chunk->distToCamera < reach && GroundDraw::MayDraw(*chunk)) {
+            s_numbers.push_back(chunk->number);
+        }
+    }
+
+    renderer.Expect(s_numbers);
+}
+
 /** The camera, with the turn alone of the view. */
 GroundCamera MakeCamera(const C44Matrix& toView) {
     GroundCamera camera;
@@ -302,12 +325,34 @@ bool MakeView(GroundView& view) {
     return view.view && view.light;
 }
 
+void SayUndrawn() {
+    static bool s_said = false;
+
+    if (!s_said) {
+        s_said = true;
+        ConsoleWriteA("The ground of a frame could not be drawn after its prepass", WARNING_COLOR);
+    }
+}
+
 /** Gives a chunk of the view back, once. */
 void Leave(uint32_t number) {
     if (number < s_byNumber.size() && s_byNumber[number]) {
         s_left.push_back(s_byNumber[number]);
         s_byNumber[number] = nullptr;
     }
+}
+
+/** Without the far ground, for this frame: what it was to stand in for is drawn as ever. */
+void TakeAsideBack() {
+    for (CMapChunk* const chunk : s_aside) {
+        if (GroundDraw::MayDraw(*chunk)) {
+            GroundDraw::KeepChunk(*chunk);
+        } else {
+            s_left.push_back(chunk);
+        }
+    }
+
+    s_aside.clear();
 }
 
 } // namespace
@@ -341,6 +386,7 @@ void GroundDraw::Unload() {
     std::vector<uint32_t>().swap(s_kept);
     std::vector<CMapChunk*>().swap(s_byNumber);
     std::vector<CMapChunk*>().swap(s_left);
+    std::vector<CMapChunk*>().swap(s_aside);
 
     if (GroundRenderer* const renderer = Renderer()) {
         renderer->Clear();
@@ -355,6 +401,16 @@ bool GroundDraw::MayDraw(const CMapChunk& chunk) {
 
 void GroundDraw::StartView() {
     s_kept.clear();
+    s_aside.clear();
+}
+
+bool GroundDraw::KeepAside(CMapChunk& chunk) {
+    if (!CoarseGroundDraw::Main().Replaces(chunk)) {
+        return false;
+    }
+
+    s_aside.push_back(&chunk);
+    return true;
 }
 
 void GroundDraw::KeepChunk(CMapChunk& chunk) {
@@ -375,12 +431,13 @@ std::span<CMapChunk* const> GroundDraw::Draw() {
 
     s_counts = {};
     s_counts.visible = static_cast<uint32_t>(TerrainChunkNotices::Visible().size());
-    s_counts.others = s_counts.visible - static_cast<uint32_t>(s_kept.size());
+    s_counts.others = s_counts.visible - static_cast<uint32_t>(s_kept.size() + s_aside.size());
     GroundRenderer* const renderer = Renderer();
 
     // Without the programs of the newer client, or where the card refuses them, a stock map has the drawing that was made for it, not the one
     // that stands in for theirs. The chunks of this view are given back a last time, and those of the next ones are not kept.
     if (!CMap::s_map.filesByNumber && renderer && !renderer->HasProgramsForStock()) {
+        TakeAsideBack();
         std::ranges::for_each(s_kept, Leave);
         s_kept.clear();
         TerrainChunkNotices::Remove(s_teller);
@@ -398,6 +455,7 @@ std::span<CMapChunk* const> GroundDraw::Draw() {
     // With the ground not shown there is nothing to draw, by anyone.
     if (!(CWorld::enables & Enables::Enable_Chunks)) {
         s_kept.clear();
+        s_aside.clear();
     }
 
     GroundView view;
@@ -408,12 +466,25 @@ std::span<CMapChunk* const> GroundDraw::Draw() {
         ScreenFogDraw::Open();
     }
 
-    const bool hasView = !s_kept.empty() && renderer && MakeView(view);
+    CoarseGroundDraw::View& farView = CoarseGroundDraw::Main();
+    const bool hasView = (!s_kept.empty() || farView.HasPieces()) && renderer && MakeView(view);
+    view.screenPasses = passes;
+    // It says no before anything of the view is drawn, or not at all.
+    const bool drawsFar = hasView && farView.Prepare(view);
     bool drawn = false;
     s_waits = false;
+    s_farWaits = drawsFar && passes;
+
+    if (drawsFar) {
+        s_counts.farTiles = farView.Tiles();
+        s_counts.farSquares = farView.Pieces();
+    } else if (farView.HasPieces()) {
+        TakeAsideBack();
+    }
 
     if (hasView) {
-        view.screenPasses = passes;
+        ExpectAside(*renderer);
+
         // What Prepare makes ready is for the submission of now: nothing may come between the two.
         const std::span<const uint32_t> left = renderer->Prepare(view, s_kept);
 
@@ -422,6 +493,10 @@ std::span<CMapChunk* const> GroundDraw::Draw() {
             drawn = s_waits = renderer->CanDraw();
         } else {
             drawn = renderer->Draw();
+
+            if (drawsFar && !farView.Draw(false)) {
+                SayUndrawn();
+            }
         }
 
         std::ranges::for_each(left, Leave);
@@ -438,7 +513,12 @@ std::span<CMapChunk* const> GroundDraw::Draw() {
 
 #ifdef WOWDECOMP_DEBUG_FEATURES
     s_timesDrawn.assign(TerrainChunkNotices::NumberEnd(), 0);
+
+    for (const CMapChunk* const chunk : s_aside) {
+        s_timesDrawn[chunk->number]++;
+    }
 #endif
+    s_counts.replaced = static_cast<uint32_t>(s_aside.size());
 
     for (uint32_t number : s_kept) {
         if (CMapChunk* const chunk = s_byNumber[number]) {
@@ -461,20 +541,19 @@ std::span<CMapChunk* const> GroundDraw::Draw() {
 void GroundDraw::DrawWaiting(bool afterPrepass) {
     GroundRenderer* const renderer = Renderer();
 
-    if (!s_waits || !renderer) {
+    if ((!s_waits && !s_farWaits) || !renderer) {
         return;
     }
 
-    s_waits = false;
-
     // Something between the two may have ended what the view was made ready in.
-    if (!renderer->CanDraw() || !renderer->Draw(afterPrepass)) {
-        static bool s_said = false;
+    const bool isNearDrawn = !s_waits || (renderer->CanDraw() && renderer->Draw(afterPrepass));
+    // After it: it is behind.
+    const bool isFarDrawn = !s_farWaits || CoarseGroundDraw::Main().Draw(afterPrepass);
+    s_waits = false;
+    s_farWaits = false;
 
-        if (!s_said) {
-            s_said = true;
-            ConsoleWriteA("The ground of a frame could not be drawn after its prepass", WARNING_COLOR);
-        }
+    if (!isNearDrawn || !isFarDrawn) {
+        SayUndrawn();
     }
 }
 

@@ -69,6 +69,11 @@ void GroundRendererVulkan::Clear() {
     this->m_ground.Clear();
 }
 
+void GroundRendererVulkan::Expect(std::span<const uint32_t> numbers) {
+    JOBS_ASSERT_SERIAL();
+    this->m_ground.Expect(numbers);
+}
+
 std::span<const uint32_t> GroundRendererVulkan::Prepare(const GroundView& view, std::span<const uint32_t> visible) {
     JOBS_ASSERT_SERIAL();
     GroundTables tables;
