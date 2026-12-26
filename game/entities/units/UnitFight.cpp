@@ -24,7 +24,9 @@
 #include "game/entities/objects/Object_C.h"
 #include "game/entities/objects/Types.h"
 #include "game/entities/objects/WGUID.h"
-#include "game/entities/players/Player_C.h"
+#include "game/entities/players/Player.h"
+#include "game/entities/players/PlayerSkills.h"
+#include "game/entities/players/PlayerState.h"
 #include "game/entities/units/Types.h"
 #include "game/entities/units/Unit.h"
 #include "game/entities/units/UnitAnimation.h"
@@ -82,7 +84,7 @@ BOOL Units::IsInCombat(Unit unit) {
 
 void Units::GetRangedAttackSkillRank(Unit unit, int32_t& rank, int32_t& bonus) {
     if (unit->m_obj->m_type & TYPE_PLAYER) {
-        static_cast<CGPlayer_C*>(unit.Object())->GetRangedAttackSkillRank(rank, bonus);
+        Players::GetRangedAttackSkillRank(Player::From(unit), rank, bonus);
         return;
     }
 

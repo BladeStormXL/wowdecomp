@@ -15,7 +15,11 @@
 #include "game/spells/Spell_C.h"
 #include "game/entities/effects/Effect_C.h"
 #include "game/entities/objects/Object_C.h"
-#include "game/entities/players/Player_C.h"
+#include "game/entities/objects/WGUID.h"
+#include "game/entities/players/Player.h"
+#include "game/entities/players/PlayerCombat.h"
+#include "game/entities/players/PlayerSpells.h"
+#include "game/entities/players/PlayerState.h"
 #include "game/entities/units/UnitCombatLog_C.h"
 #include <cstdint>
 #include <windows.h>
@@ -266,7 +270,7 @@ void Units::OnDeathAnimate(Unit unit) {
 
     Units::PlayDeathAnimation(unit, 0);
 
-    if (!(unit->m_obj->m_type & TYPE_PLAYER) || !(static_cast<CGPlayer_C*>(unit.Object())->m_player->playerFlags & PLAYER_FLAGS::PLAYER_FLAG_OUT_OF_BOUNDS)) {
+    if (!(unit->m_obj->m_type & TYPE_PLAYER) || !(Player::From(unit).PlayerData().playerFlags & PLAYER_FLAGS::PLAYER_FLAG_OUT_OF_BOUNDS)) {
         Units::OnAiReaction(unit, AI_REACTION_SOUND_DEATH);
     }
 
@@ -710,7 +714,7 @@ void Units::HandleCombatAnimEvent(Unit unit, uint32_t eventId, uint32_t data, co
                 }
             } else if (!target) {
                 if (unit->m_obj->m_type & TYPE_PLAYER) {
-                    Units::HandleSpellEventSound(static_cast<CGPlayer_C*>(unit.Object()));
+                    Units::HandleSpellEventSound(unit);
                 } else {
                     const CreatureSoundDataRec* soundData = Units::GetSoundData(unit);
 
@@ -894,13 +898,13 @@ int32_t Packet_Group_29(void* param, NETMESSAGE msgId, uint32_t time, CDataStore
             return 0;
         case SMSG_ATTACKSWING_DEADTARGET:
         case SMSG_ATTACKSWING_CANT_ATTACK: {
-            CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
+            Player player = ClntObjMgrGetActivePlayerObj();
 
             if (!player) {
                 return 0;
             }
 
-            player->SetCombatMode();
+            Players::SetCombatMode(player);
             return 0;
         }
         case SMSG_ATTACKER_STATE_UPDATE: {
@@ -919,7 +923,7 @@ int32_t Packet_Group_29(void* param, NETMESSAGE msgId, uint32_t time, CDataStore
                 Unit victim = Unit::Find(info.victim);
 
                 if (Units::IsActivePlayer(attacker) && victim) {
-                    static_cast<CGPlayer_C*>(attacker.Object())->UpdateAttackPosition(victim);
+                    Players::UpdateAttackPosition(Player::From(attacker), victim);
                 }
 
                 Units::PlayAttackerRound(attacker, info);

@@ -8,7 +8,8 @@
 #include "engine/storm/stpl.h"
 #include "game/data/db/DBClient.h"
 #include "game/data/records/LiquidTypeRec.h"
-#include "game/entities/players/Player_C.h"
+#include "engine/math/C3Vector.h"
+#include "game/entities/players/Player.h"
 #include "game/entities/manager/ObjectMgrClient.h"
 #include "game/sound/SoundInterface2.h"
 #include "game/ui/framework/GameUI.h"
@@ -73,7 +74,7 @@ static int32_t _OkToQueryLiquidSounds() {
         return 0;
     }
 
-    CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
+    Player player = ClntObjMgrGetActivePlayerObj();
 
     if (!player || !player->m_worldObject) {
         return 0;
@@ -98,7 +99,7 @@ int32_t SI2::HandleWaterSounds(const void* data, void* param) {
         return 1;
     }
 
-    CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
+    Player player = ClntObjMgrGetActivePlayerObj();
 
     if (!player || !player->m_worldObject || !_OkToQueryLiquidSounds()) {
         return 1;

@@ -34,7 +34,11 @@
 #include "game/entities/objects/Object_C.h"
 #include "game/entities/objects/Types.h"
 #include "game/entities/objects/WGUID.h"
-#include "game/entities/players/Player_C.h"
+#include "game/entities/players/Player.h"
+#include "game/entities/players/PlayerItems.h"
+#include "game/entities/players/PlayerLook.h"
+#include "game/entities/players/PlayerSpells.h"
+#include "game/entities/players/PlayerState.h"
 #include "game/entities/units/Types.h"
 #include "game/entities/units/Unit.h"
 #include "game/entities/units/UnitAnimationKinds.h"
@@ -611,7 +615,7 @@ BOOL Units::ShowRangedWeapon(Unit unit, bool sheathed, bool* rightHand) {
         if (sheathed) {
             unit.State().m_appearance->m_characterComponent->RemoveItem(ITEMSLOT_11);
         } else if (!isRightHand) {
-            Item ammo = static_cast<CGPlayer_C*>(unit.Object())->m_bag.FindItemOfClass(ITEM_CLASS_QUIVER, 0, BAG_SEARCH_BAG_SLOTS);
+            Item ammo = Player::From(unit).State().m_items.m_bag.FindItemOfClass(ITEM_CLASS_QUIVER, 0, BAG_SEARCH_BAG_SLOTS);
 
             if (ammo) {
                 unit.State().m_appearance->m_characterComponent->AddItem(ITEMSLOT_11, Items::GetDisplayID(ammo), 0);
@@ -1011,7 +1015,7 @@ void Units::ExchangeSheathedWeapon(Unit unit, const C3Vector* position, uint32_t
 void Units::RefreshComponentItem(Unit unit, int32_t slot) {
     STORM_ASSERT(slot < NUM_ITEM_SLOT);
     if (Units::CanEquipItemsInThisForm(unit) && (unit->m_obj->m_type & TYPE_PLAYER)) {
-        CGPlayer_C* playerPtr = static_cast<CGPlayer_C*>(unit.Object());
+        Player playerPtr = Player::From(unit);
         STORM_ASSERT(playerPtr);
 
         if (!playerPtr->GetBag()) {
@@ -1025,10 +1029,10 @@ void Units::RefreshComponentItem(Unit unit, int32_t slot) {
         }
 
         unit.State().m_appearance->m_characterComponent->RemoveItem(static_cast<ITEM_SLOT>(slot));
-        const VisibleItem_C* item = playerPtr->GetVisibleItem(invSlot);
+        const VisibleItem_C* item = Players::GetVisibleItem(playerPtr, invSlot);
 
         if (item && abs(item->m_itemId)) {
-            playerPtr->EquipVisibleItem(item, invSlot);
+            Players::EquipVisibleItem(playerPtr, item, invSlot);
         }
     } else if (unit.State().m_appearance->m_characterComponent && unit.State().m_appearance->m_displayInfoExtra) {
         unit.State().m_appearance->m_characterComponent->RemoveItem(static_cast<ITEM_SLOT>(slot));
@@ -1154,7 +1158,7 @@ void Units::AddHandItem(Unit unit, int32_t hand) {
 
     if (unit->m_obj->m_type & TYPE_PLAYER) {
         MODEL_ATTACHMENT_ID visualLink = sheathed ? CCharacterComponent::GetSheatheLink(static_cast<SHEATHE_TYPE>(item->m_sheatheType), mainHand) : static_cast<MODEL_ATTACHMENT_ID>(attachId);
-        static_cast<CGPlayer_C*>(unit.Object())->UpdateHandItemVisual(visualLink, hand);
+        Players::UpdateHandItemVisual(Player::From(unit), visualLink, hand);
     }
 
     if (model) {

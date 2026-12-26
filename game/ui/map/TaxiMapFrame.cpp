@@ -17,7 +17,14 @@
 #include "game/data/records/FactionTemplateRec.h"
 #include "game/data/records/MapRec.h"
 #include "game/data/records/WorldMapContinentRec.h"
-#include "game/entities/players/Player_C.h"
+#include "engine/storm/stpl.h"
+#include "game/entities/objects/WGUID.h"
+#include "game/entities/players/Player.h"
+#include "game/entities/players/PlayerStance.h"
+#include "game/entities/players/PlayerTravel.h"
+#include "game/entities/players/Players.h"
+#include "game/entities/units/Types.h"
+#include "game/entities/units/Unit.h"
 #include "game/entities/manager/ObjectMgrClient.h"
 #include "game/ui/framework/GameUI.h"
 #include "game/ui/support/Tutorial.h"
@@ -163,7 +170,7 @@ const char* CGTaxiMap::TaxiNodeType(uint32_t index) {
 }
 
 int32_t TaxiNodeCost(uint32_t index) {
-    CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
+    Player player = ClntObjMgrGetActivePlayerObj();
 
     if (!player) {
         return 0;
@@ -205,7 +212,7 @@ void CGTaxiMap::TakeTaxiNode(uint32_t index) {
         return;
     }
 
-    CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
+    Player player = ClntObjMgrGetActivePlayerObj();
 
     if (Units::IsMounted(player)) {
         CGGameUI::DisplayError(ERR_TAXIPLAYERALREADYMOUNTED);
@@ -219,10 +226,10 @@ void CGTaxiMap::TakeTaxiNode(uint32_t index) {
     if (source == destination) {
         CGGameUI::DisplayError(ERR_TAXISAMENODE);
     } else if (TaxiRouteExists(source, destination)) {
-        player->StartTaxi(CGTaxiMap::m_unit, source, destination);
+        Players::StartTaxi(player, CGTaxiMap::m_unit, source, destination);
     } else if (node.m_noDirectPath && node.m_piPath) {
-        if (static_cast<uint32_t>(TaxiNodeCost(index)) <= player->GetCoinage()) {
-            player->StartTaxiExpress(CGTaxiMap::m_unit, node.m_piPath, node.m_numHops);
+        if (static_cast<uint32_t>(TaxiNodeCost(index)) <= Players::GetCoinage(player)) {
+            Players::StartTaxiExpress(player, CGTaxiMap::m_unit, node.m_piPath, node.m_numHops);
         } else {
             CGGameUI::DisplayError(ERR_TAXINOTENOUGHMONEY);
         }
@@ -349,11 +356,11 @@ static bool IsAllianceTaxiMount(int32_t creatureId) {
 }
 
 void CGTaxiMap::RecursePath(uint32_t iToNode, uint32_t parent, int32_t cost) {
-    CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
+    Player player = ClntObjMgrGetActivePlayerObj();
     TaxiNodesRec* node = s_taxiNodes.m_data[iToNode].m_rec;
 
     if (node && player) {
-        FactionTemplateRec* factionTemplate = g_factionTemplateDB.GetRecord(player->Fields().unitFieldFactiontemplate);
+        FactionTemplateRec* factionTemplate = g_factionTemplateDB.GetRecord(player.Fields().unitFieldFactiontemplate);
 
         if (factionTemplate) {
             int32_t mount0 = node->m_mountCreatureID[0];
@@ -584,14 +591,14 @@ void CGTaxiMap::SetupMap(const WOWGUID& unit, int32_t node, const uint64_t* node
         return;
     }
 
-    CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
+    Player player = ClntObjMgrGetActivePlayerObj();
 
     if (!player) {
         return;
     }
 
     if ((Units::GetClientStandState(player) != UNIT_STANDING)) {
-        player->ChangeStandState(UNIT_STANDING);
+        Players::ChangeStandState(player, UNIT_STANDING);
     }
 
     if (Units::IsMounted(player)) {

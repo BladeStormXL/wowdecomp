@@ -6,7 +6,9 @@
 #include "game/data/records/SpellRec.h"
 #include "game/data/records/SpellRuneCostRec.h"
 #include "game/spells/Spell_C.h"
-#include "game/entities/players/Player_C.h"
+#include <cstdint>
+#include "game/entities/players/Player.h"
+#include "game/entities/players/PlayerSpells.h"
 #include "game/entities/manager/ObjectMgrClient.h"
 #include "engine/base/CDataStore.h"
 #include "engine/ui/script/FrameScript.h"
@@ -98,7 +100,7 @@ int32_t CGRuneInfo::CountPredictedRunesOfType(int32_t type) {
 }
 
 bool CGRuneInfo::HasRunesForSpell(int32_t spellId, int32_t* needed) {
-    CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
+    Player player = ClntObjMgrGetActivePlayerObj();
 
     if (!player) {
         return false;
@@ -312,13 +314,13 @@ uint32_t CGRuneInfo::GetRuneLastUsedTime(int32_t i) {
 void CGRuneInfo::ComputeRuneRechargeTime(int32_t rune, float progress) {
     STORM_ASSERT(rune >= 0 && rune < 8);
 
-    CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
+    Player player = ClntObjMgrGetActivePlayerObj();
 
     if (!player) {
         return;
     }
 
-    float rate = player->GetRuneRegen(CGRuneInfo::m_runes[rune]);
+    float rate = Players::GetRuneRegen(player, CGRuneInfo::m_runes[rune]);
 
     if (rate >= 0.01f) {
         CGRuneInfo::m_runeCooldowns[rune] = OsGetAsyncTimeMs() - static_cast<int32_t>(1.0f / rate * (1.0f - progress) * -TIME_MILLISECONDS_PER_SECOND_FLOAT);

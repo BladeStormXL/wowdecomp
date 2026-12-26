@@ -9,7 +9,10 @@
 #include "game/ui/framework/Types.h"
 #include <ctime>
 #include <malloc.h>
-#include "game/entities/players/Player_C.h"
+#include <windows.h>
+#include "engine/math/C3Vector.h"
+#include "game/entities/players/Player.h"
+#include "game/entities/players/PlayerTravel.h"
 #include "game/entities/manager/ObjectMgrClient.h"
 #include "game/ui/chat/ChatFrame.h"
 #include <cstdint>
@@ -68,14 +71,14 @@ void CGGMTicketInfo::CreateTicket(const char* text, BOOL needResponse, uint32_t 
         return;
     }
 
-    CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
+    Player player = ClntObjMgrGetActivePlayerObj();
 
     if (!player || !IsTicketTextValid(text)) {
         return;
     }
 
     C3Vector position = player->GetPosition();
-    int32_t continent = CGPlayer_C::GetNewContinentID();
+    int32_t continent = Players::GetNewContinentID();
     CDataStore msg;
     msg.Put(static_cast<uint32_t>(CMSG_GM_TICKET_CREATE));
     msg.Put(static_cast<uint32_t>(continent));
@@ -161,14 +164,14 @@ void SendGMResponseResolve() {
 }
 
 void CGGMReportLag::Submit(int32_t type) {
-    CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
+    Player player = ClntObjMgrGetActivePlayerObj();
 
     if (!player) {
         return;
     }
 
     C3Vector position = player->GetPosition();
-    int32_t continent = CGPlayer_C::GetNewContinentID();
+    int32_t continent = Players::GetNewContinentID();
     CDataStore msg;
     msg.Put(static_cast<uint32_t>(CMSG_GM_LAG_REPORT));
     msg.Put(static_cast<uint32_t>(type - 1));
