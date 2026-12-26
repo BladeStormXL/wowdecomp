@@ -7,9 +7,9 @@
 #include "engine/platform/TimeManager.h"
 #include "engine/storm/storm.h"
 #include "game/app/Client.h"
+#include "game/data/db2/Animations.h"
 #include "game/data/dbc/DBClient.h"
 #include "game/data/records/DanceMovesRec.h"
-#include "game/data/records/EmotesRec.h"
 #include "game/data/records/EmotesTextRec.h"
 #include "game/data/records/SpellRec.h"
 #include "game/data/records/SpellVisualKitRec.h"
@@ -150,7 +150,7 @@ void Players::SendTextEmote(Player player, const EmotesTextRec* emote, WOWGUID t
         return;
     }
 
-    EmotesRec* rec = g_emotesDB.GetRecord(emote->m_emoteID);
+    const EmoteRow* rec = Emotes::Find(emote->m_emoteID);
 
     if (!rec) {
         return;
@@ -158,7 +158,7 @@ void Players::SendTextEmote(Player player, const EmotesTextRec* emote, WOWGUID t
 
     int32_t standUp;
 
-    if (!Units::CanPlayEmote(player, rec->m_EmoteFlags, 1, &standUp)) {
+    if (!Units::CanPlayEmote(player, *rec, 1, &standUp)) {
         return;
     }
 
@@ -167,7 +167,7 @@ void Players::SendTextEmote(Player player, const EmotesTextRec* emote, WOWGUID t
         return;
     }
 
-    if (Units::GetClientStandState(player) == UNIT_SLEEPING && rec->m_EmoteSpecProc != EMOTESPECPROC_STANDSTATEHANDLER) {
+    if (Units::GetClientStandState(player) == UNIT_SLEEPING && Emotes::ProcedureOf(*rec) != EMOTESPECPROC_STANDSTATEHANDLER) {
         return;
     }
 
@@ -177,10 +177,14 @@ void Players::SendTextEmote(Player player, const EmotesTextRec* emote, WOWGUID t
 
     Units::SetSheatheState(player, WEAPONMODE_SHEATHEDMODE, TRUE, FALSE);
 
-    if (rec->m_EmoteSpecProc == EMOTESPECPROC_STANDSTATEHANDLER && ((1 << rec->m_EmoteSpecProcParam) & s_textEmoteStandStates)) {
-        Players::ChangeStandState(player, static_cast<UNITSTANDSTATE>(rec->m_EmoteSpecProcParam));
-    } else if (rec->m_animID && Units::CanPlayEmoteAnim(player)) {
-        Units::PlayBaseAnimation(player, rec->m_animID, ANIM_PLAY_FLAGS::PLAY_NONE);
+    if (Emotes::ProcedureOf(*rec) == EMOTESPECPROC_STANDSTATEHANDLER && ((1 << rec->specProcParam) & s_textEmoteStandStates)) {
+        Players::ChangeStandState(player, static_cast<UNITSTANDSTATE>(rec->specProcParam));
+    } else if ((Emotes::AnimationOf(*rec) || rec->visualKitId) && Units::CanPlayEmoteAnim(player)) {
+        if (Emotes::AnimationOf(*rec)) {
+            Units::PlayBaseAnimation(player, Emotes::AnimationOf(*rec), ANIM_PLAY_FLAGS::PLAY_NONE);
+        }
+
+        Units::ShowEmoteKitOnce(player, *rec);
     }
 
     CDataStore msg;

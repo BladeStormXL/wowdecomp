@@ -1,14 +1,12 @@
 #include "game/entities/units/UnitAnimationKinds.h"
 #include <cstdint>
 #include <windows.h>
-#include "game/data/dbc/DBClient.h"
-#include "game/data/records/AnimationDataRec.h"
+#include "game/data/db2/Animations.h"
 #include "game/data/records/SpellVisualKitRec.h"
 #include "game/entities/units/Types.h"
 
 BOOL IsEmoteAnim(uint32_t animId) {
-    AnimationDataRec* rec = g_animationDataDB.GetRecord(animId);
-    int32_t behavior = rec ? rec->m_behaviorID : ANIM_COUNT;
+    int32_t behavior = Animations::BehaviorOf(animId);
 
     switch (behavior) {
         case ANIM_EMOTE_TALK:
@@ -49,8 +47,7 @@ BOOL IsEmoteAnim(uint32_t animId) {
 }
 
 BOOL IsSpellCastAnim(uint32_t animId) {
-    AnimationDataRec* rec = g_animationDataDB.GetRecord(animId);
-    int32_t behavior = rec ? rec->m_behaviorID : ANIM_COUNT;
+    int32_t behavior = Animations::BehaviorOf(animId);
 
     switch (behavior) {
         case ANIM_SPELL:
@@ -65,50 +62,22 @@ BOOL IsSpellCastAnim(uint32_t animId) {
 }
 
 BOOL IsThrownWeaponAnim(uint32_t animId) {
-    AnimationDataRec* rec = g_animationDataDB.GetRecord(animId);
-
-    if (rec) {
-        int32_t behavior = rec->m_behaviorID;
-
-        if (behavior == ANIM_ATTACK_THROWN || (behavior > ANIM_HOLD_RIFLE && behavior <= ANIM_LOAD_THROWN)) {
-            return TRUE;
-        }
-    }
-
-    return FALSE;
+    int32_t behavior = Animations::BehaviorOf(animId);
+    return behavior == ANIM_ATTACK_THROWN || (behavior > ANIM_HOLD_RIFLE && behavior <= ANIM_LOAD_THROWN) || Animations::IsNewerOfKind(animId, Animations::Kind::Thrown);
 }
 
 BOOL IsBowAnim(uint32_t animId) {
-    AnimationDataRec* rec = g_animationDataDB.GetRecord(animId);
-
-    if (rec) {
-        int32_t behavior = rec->m_behaviorID;
-
-        if (behavior == ANIM_ATTACK_BOW || behavior == ANIM_LOAD_BOW || behavior == ANIM_HOLD_BOW) {
-            return TRUE;
-        }
-    }
-
-    return FALSE;
+    int32_t behavior = Animations::BehaviorOf(animId);
+    return behavior == ANIM_ATTACK_BOW || behavior == ANIM_LOAD_BOW || behavior == ANIM_HOLD_BOW || Animations::IsNewerOfKind(animId, Animations::Kind::Bow);
 }
 
 BOOL IsRifleAnim(uint32_t animId) {
-    AnimationDataRec* rec = g_animationDataDB.GetRecord(animId);
-
-    if (rec) {
-        int32_t behavior = rec->m_behaviorID;
-
-        if (behavior == ANIM_ATTACK_RIFLE || behavior == ANIM_LOAD_RIFLE || behavior == ANIM_HOLD_RIFLE) {
-            return TRUE;
-        }
-    }
-
-    return FALSE;
+    int32_t behavior = Animations::BehaviorOf(animId);
+    return behavior == ANIM_ATTACK_RIFLE || behavior == ANIM_LOAD_RIFLE || behavior == ANIM_HOLD_RIFLE || Animations::IsNewerOfKind(animId, Animations::Kind::Rifle);
 }
 
 BOOL IsMeleeAttackAnim(uint32_t animId) {
-    AnimationDataRec* rec = g_animationDataDB.GetRecord(animId);
-    int32_t behavior = rec ? rec->m_behaviorID : ANIM_COUNT;
+    int32_t behavior = Animations::BehaviorOf(animId);
 
     switch (behavior) {
         case ANIM_COMBAT_CRITICAL:
@@ -146,7 +115,7 @@ BOOL IsMeleeAttackAnim(uint32_t animId) {
         case ANIM_MUTILATE:
             return TRUE;
         default:
-            return FALSE;
+            return Animations::IsNewerOfKind(animId, Animations::Kind::MeleeAttack);
     }
 }
 
@@ -173,13 +142,7 @@ void ApplyKitAnimFlags(SpellVisualKitRec::KIT_FLAGS kitFlags, uint32_t* playback
 }
 
 BOOL IsFullBodyAnim(uint32_t animId) {
-    AnimationDataRec* rec = g_animationDataDB.GetRecord(animId);
-
-    if (!rec) {
-        return FALSE;
-    }
-
-    switch (rec->m_behaviorID) {
+    switch (Animations::BehaviorOf(animId)) {
         case ANIM_STAND:
         case ANIM_DEATH:
         case ANIM_STOP:
@@ -250,13 +213,7 @@ BOOL IsMeleeOrReadyAnim(uint32_t animId) {
         return TRUE;
     }
 
-    AnimationDataRec* rec = g_animationDataDB.GetRecord(animId);
-
-    if (!rec) {
-        return FALSE;
-    }
-
-    int32_t behavior = rec->m_behaviorID;
+    int32_t behavior = Animations::BehaviorOf(animId);
 
     if (behavior < ANIM_READY_UNARMED || behavior > ANIM_READY_BOW) {
         return FALSE;
@@ -270,13 +227,7 @@ BOOL IsSpellCastOrPrecastAnim(uint32_t animId) {
         return TRUE;
     }
 
-    AnimationDataRec* rec = g_animationDataDB.GetRecord(animId);
-
-    if (!rec) {
-        return FALSE;
-    }
-
-    int32_t behavior = rec->m_behaviorID;
+    int32_t behavior = Animations::BehaviorOf(animId);
 
     if (behavior < ANIM_READY_SPELL_DIRECTED || behavior > ANIM_READY_SPELL_OMNI) {
         return FALSE;
@@ -286,22 +237,12 @@ BOOL IsSpellCastOrPrecastAnim(uint32_t animId) {
 }
 
 BOOL IsSpellPrecastAnim(uint32_t animId) {
-    AnimationDataRec* rec = g_animationDataDB.GetRecord(animId);
-
-    if (rec) {
-        int32_t behavior = rec->m_behaviorID;
-
-        if (behavior >= ANIM_READY_SPELL_DIRECTED && behavior <= ANIM_READY_SPELL_OMNI) {
-            return TRUE;
-        }
-    }
-
-    return FALSE;
+    int32_t behavior = Animations::BehaviorOf(animId);
+    return behavior >= ANIM_READY_SPELL_DIRECTED && behavior <= ANIM_READY_SPELL_OMNI;
 }
 
 BOOL IsUpperBodyAnim(uint32_t animId) {
-    AnimationDataRec* rec = g_animationDataDB.GetRecord(animId);
-    int32_t behavior = rec ? rec->m_behaviorID : ANIM_COUNT;
+    int32_t behavior = Animations::BehaviorOf(animId);
 
     switch (behavior) {
         case ANIM_SPELL:
@@ -416,83 +357,37 @@ BOOL IsUpperBodyAnim(uint32_t animId) {
         case ANIM_COWER:
             return TRUE;
         default:
-            return FALSE;
+            return Animations::IsNewerOfKind(animId, Animations::Kind::UpperBody);
     }
 }
 
 BOOL IsWeaponReadyAnim(uint32_t animId) {
-    AnimationDataRec* rec = g_animationDataDB.GetRecord(animId);
-
-    if (rec) {
-        int32_t behavior = rec->m_behaviorID;
-
-        if (behavior >= ANIM_READY_UNARMED && behavior <= ANIM_READY_BOW) {
-            return TRUE;
-        }
-    }
-
-    return FALSE;
+    int32_t behavior = Animations::BehaviorOf(animId);
+    return behavior >= ANIM_READY_UNARMED && behavior <= ANIM_READY_BOW;
 }
 
 BOOL IsWeaponSpecialAnim(uint32_t animId) {
-    AnimationDataRec* rec = g_animationDataDB.GetRecord(animId);
-
-    if (rec) {
-        int32_t behavior = rec->m_behaviorID;
-
-        if (behavior >= ANIM_SPECIAL_1H && (behavior <= ANIM_SPECIAL_2H || behavior == ANIM_SPECIAL_UNARMED)) {
-            return TRUE;
-        }
-    }
-
-    return FALSE;
+    int32_t behavior = Animations::BehaviorOf(animId);
+    return (behavior >= ANIM_SPECIAL_1H && (behavior <= ANIM_SPECIAL_2H || behavior == ANIM_SPECIAL_UNARMED)) || Animations::IsNewerOfKind(animId, Animations::Kind::WeaponSpecial);
 }
 
 BOOL IsJumpAnim(uint32_t animId) {
-    AnimationDataRec* rec = g_animationDataDB.GetRecord(animId);
-
-    if (rec) {
-        int32_t behavior = rec->m_behaviorID;
-
-        if (behavior >= ANIM_JUMP_START && (behavior <= ANIM_JUMP_END || behavior == ANIM_JUMP_LAND_RUN)) {
-            return TRUE;
-        }
-    }
-
-    return FALSE;
+    int32_t behavior = Animations::BehaviorOf(animId);
+    return behavior >= ANIM_JUMP_START && (behavior <= ANIM_JUMP_END || behavior == ANIM_JUMP_LAND_RUN);
 }
 
 BOOL IsJumpLandAnim(uint32_t animId) {
-    AnimationDataRec* rec = g_animationDataDB.GetRecord(animId);
-
-    if (rec) {
-        int32_t behavior = rec->m_behaviorID;
-
-        if (behavior == ANIM_JUMP_END || behavior == ANIM_JUMP_LAND_RUN) {
-            return TRUE;
-        }
-    }
-
-    return FALSE;
+    int32_t behavior = Animations::BehaviorOf(animId);
+    return behavior == ANIM_JUMP_END || behavior == ANIM_JUMP_LAND_RUN;
 }
 
 BOOL IsFishingAnim(uint32_t animId) {
-    AnimationDataRec* rec = g_animationDataDB.GetRecord(animId);
-
-    if (rec) {
-        int32_t behavior = rec->m_behaviorID;
-
-        if (behavior >= ANIM_FISHING_CAST && behavior <= ANIM_FISHING_LOOP) {
-            return TRUE;
-        }
-    }
-
-    return FALSE;
+    int32_t behavior = Animations::BehaviorOf(animId);
+    return behavior >= ANIM_FISHING_CAST && behavior <= ANIM_FISHING_LOOP;
 }
 
 BOOL IsRangedWeaponAnim(uint32_t animId) {
-    AnimationDataRec* rec = g_animationDataDB.GetRecord(animId);
-    int32_t behavior = rec ? rec->m_behaviorID : ANIM_COUNT;
+    int32_t behavior = Animations::BehaviorOf(animId);
 
     switch (behavior) {
         case ANIM_ATTACK_BOW:
@@ -507,83 +402,22 @@ BOOL IsRangedWeaponAnim(uint32_t animId) {
         case ANIM_LOAD_THROWN:
             return TRUE;
         default:
-            return FALSE;
+            return Animations::IsNewerOfKind(animId, Animations::Kind::Bow) || Animations::IsNewerOfKind(animId, Animations::Kind::Rifle) || Animations::IsNewerOfKind(animId, Animations::Kind::Thrown);
     }
-}
-
-int32_t AnimationData::FindIdByBehaviorAndTier(uint32_t behavior, int32_t tier, uint32_t* anim) {
-    int32_t count = g_animationDataDB.GetNumRecords();
-
-    if (static_cast<int32_t>(behavior) >= count) {
-        return 0;
-    }
-
-    AnimationDataRec* records = g_animationDataDB.GetRecordByIndex(0);
-
-    if (!tier && static_cast<int32_t>(behavior) >= 0) {
-        AnimationDataRec* rec = &records[behavior];
-
-        if (rec && rec->m_behaviorID == static_cast<int32_t>(behavior) && !rec->m_behaviorTier) {
-            *anim = rec->m_id;
-            return 1;
-        }
-    }
-
-    AnimationDataRec* rec = g_animationDataDB.GetRecord(behavior);
-
-    if (rec && rec->m_behaviorTier) {
-        *anim = behavior;
-        return 1;
-    }
-
-    for (int32_t i = 0; i < count; i++) {
-        AnimationDataRec* candidate = (i < 0 || i >= count) ? nullptr : &records[i];
-
-        if (candidate->m_behaviorID == static_cast<int32_t>(behavior) && candidate->m_behaviorTier == tier) {
-            *anim = candidate->m_id;
-            return 1;
-        }
-    }
-
-    return 0;
 }
 
 BOOL IsBirthAnim(uint32_t animId) {
-    AnimationDataRec* rec = g_animationDataDB.GetRecord(animId);
-
-    if (rec) {
-        int32_t behavior = rec->m_behaviorID;
-
-        if (behavior == ANIM_BIRTH || (behavior > ANIM_LAND && behavior <= ANIM_SUBMERGED)) {
-            return TRUE;
-        }
-    }
-
-    return FALSE;
+    int32_t behavior = Animations::BehaviorOf(animId);
+    return behavior == ANIM_BIRTH || (behavior > ANIM_LAND && behavior <= ANIM_SUBMERGED);
 }
 
 BOOL IsSubmergedDeathAnim(uint32_t animId) {
-    AnimationDataRec* rec = g_animationDataDB.GetRecord(animId);
-
-    if (rec) {
-        int32_t behavior = rec->m_behaviorID;
-
-        if (behavior >= ANIM_DEATH_START && (behavior <= ANIM_DEATH_END || behavior == ANIM_DEATH_END_HOLD)) {
-            return TRUE;
-        }
-    }
-
-    return FALSE;
+    int32_t behavior = Animations::BehaviorOf(animId);
+    return behavior >= ANIM_DEATH_START && (behavior <= ANIM_DEATH_END || behavior == ANIM_DEATH_END_HOLD);
 }
 
 BOOL IsCorpseAnim(uint32_t animId) {
-    AnimationDataRec* rec = g_animationDataDB.GetRecord(animId);
-
-    if (!rec) {
-        return FALSE;
-    }
-
-    int32_t behavior = rec->m_behaviorID;
+    int32_t behavior = Animations::BehaviorOf(animId);
 
     if (behavior > ANIM_DEATH_END) {
         return behavior == ANIM_DEATH_END_HOLD;
@@ -597,27 +431,12 @@ BOOL IsCorpseAnim(uint32_t animId) {
 }
 
 BOOL IsAirborneAnim(uint32_t animId) {
-    AnimationDataRec* rec = g_animationDataDB.GetRecord(animId);
-
-    if (rec) {
-        int32_t behavior = rec->m_behaviorID;
-
-        if (behavior >= ANIM_JUMP_START && (behavior <= ANIM_FALL || behavior == ANIM_DEATH_LOOP)) {
-            return TRUE;
-        }
-    }
-
-    return FALSE;
+    int32_t behavior = Animations::BehaviorOf(animId);
+    return behavior >= ANIM_JUMP_START && (behavior <= ANIM_FALL || behavior == ANIM_DEATH_LOOP);
 }
 
 BOOL IsDyingAnim(uint32_t animId) {
-    AnimationDataRec* rec = g_animationDataDB.GetRecord(animId);
-
-    if (!rec) {
-        return FALSE;
-    }
-
-    int32_t behavior = rec->m_behaviorID;
+    int32_t behavior = Animations::BehaviorOf(animId);
 
     if (behavior > ANIM_DROWN) {
         if (behavior < ANIM_DEATH_START || behavior > ANIM_DEATH_LOOP) {
@@ -631,17 +450,11 @@ BOOL IsDyingAnim(uint32_t animId) {
 }
 
 BOOL IsDeadOrDyingAnim(uint32_t animId) {
-    AnimationDataRec* rec = g_animationDataDB.GetRecord(animId);
-
-    if (!rec) {
-        return FALSE;
-    }
-
-    int32_t behavior = rec->m_behaviorID;
+    int32_t behavior = Animations::BehaviorOf(animId);
 
     if (behavior > ANIM_DROWNED) {
         if (behavior < ANIM_DEATH_START || (behavior > ANIM_DEATH_END && behavior != ANIM_DEATH_END_HOLD)) {
-            return FALSE;
+            return Animations::IsNewerOfKind(animId, Animations::Kind::DeadOrDying);
         }
     } else if (behavior < ANIM_DROWN && behavior != ANIM_DEATH && behavior != ANIM_DEAD) {
         return FALSE;
@@ -651,23 +464,16 @@ BOOL IsDeadOrDyingAnim(uint32_t animId) {
 }
 
 int32_t GetAnimBehaviorId(uint32_t animId) {
-    AnimationDataRec* rec = g_animationDataDB.GetRecord(animId);
-
-    if (rec) {
-        return rec->m_behaviorID;
-    }
-
-    return ANIM_COUNT;
+    return Animations::BehaviorOf(animId);
 }
 
 BOOL Units::IsWoundAnim(int32_t animId) {
-    AnimationDataRec* anim = g_animationDataDB.GetRecord(animId);
-    return anim && anim->m_behaviorID >= ANIM_STAND_WOUND && anim->m_behaviorID <= ANIM_COMBAT_CRITICAL;
+    int32_t behavior = Animations::BehaviorOf(animId);
+    return (behavior >= ANIM_STAND_WOUND && behavior <= ANIM_COMBAT_CRITICAL) || Animations::IsNewerOfKind(animId, Animations::Kind::Wound);
 }
 
 BOOL IsUnarmedAnim(uint32_t animId) {
-    AnimationDataRec* rec = g_animationDataDB.GetRecord(animId);
-    int32_t behavior = rec ? rec->m_behaviorID : ANIM_COUNT;
+    int32_t behavior = Animations::BehaviorOf(animId);
 
     switch (behavior) {
         case ANIM_ATTACK_UNARMED:
@@ -678,13 +484,12 @@ BOOL IsUnarmedAnim(uint32_t animId) {
             return TRUE;
 
         default:
-            return FALSE;
+            return Animations::IsNewerOfKind(animId, Animations::Kind::Unarmed);
     }
 }
 
 BOOL Units::IsWeaponAnimBehavior(uint32_t animId) {
-    AnimationDataRec* animation = g_animationDataDB.GetRecord(animId);
-    int32_t behavior = animation ? animation->m_behaviorID : ANIM_COUNT;
+    int32_t behavior = Animations::BehaviorOf(animId);
 
     switch (behavior) {
         case ANIM_ATTACK_UNARMED:
@@ -695,7 +500,7 @@ BOOL Units::IsWeaponAnimBehavior(uint32_t animId) {
             return TRUE;
 
         default:
-            return FALSE;
+            return Animations::IsNewerOfKind(animId, Animations::Kind::Unarmed);
     }
 }
 
@@ -704,17 +509,6 @@ BOOL IsSpecialIdleAnim(uint32_t animId) {
         return TRUE;
     }
 
-    AnimationDataRec* rec = g_animationDataDB.GetRecord(animId);
-
-    if (rec && rec->m_behaviorID == ANIM_ATTACK_THROWN) {
-        return TRUE;
-    }
-
-    rec = g_animationDataDB.GetRecord(animId);
-
-    if (rec && rec->m_behaviorID == ANIM_ATTACK_BOW) {
-        return TRUE;
-    }
-
-    return GetAnimBehaviorId(animId) == ANIM_ATTACK_RIFLE;
+    int32_t behavior = Animations::BehaviorOf(animId);
+    return behavior == ANIM_ATTACK_THROWN || behavior == ANIM_ATTACK_BOW || behavior == ANIM_ATTACK_RIFLE;
 }

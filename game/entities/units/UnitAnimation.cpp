@@ -10,8 +10,9 @@
 #include "engine/models/M2Scene.h"
 #include "engine/platform/TimeManager.h"
 #include "engine/storm/storm.h"
+#include "game/data/db2/Animations.h"
+#include "game/data/db2/ClientTables.h"
 #include "game/data/dbc/DBClient.h"
-#include "game/data/records/AnimationDataRec.h"
 #include "game/data/records/EmotesRec.h"
 #include "game/data/records/SpellRec.h"
 #include "game/data/records/SpellVisualKitRec.h"
@@ -58,7 +59,7 @@
 #include "game/world/camera/Camera.h"
 #include "game/world/camera/VehicleCamera_C.h"
 
-static EmotesRec* s_talkEmotes[TALKANIM_NUMTALKANIMS];
+static const EmoteRow* s_talkEmotes[TALKANIM_NUMTALKANIMS];
 
 static const int32_t s_animCategoryFallbacks[ANIM_TIER_COUNT] = { ANIM_TIER_GROUND, ANIM_TIER_GROUND, ANIM_TIER_FLY, ANIM_TIER_GROUND, ANIM_TIER_GROUND };
 
@@ -107,14 +108,16 @@ void Units::ProcessEmoteQueue(Unit unit) {
         return;
     }
 
-    EmotesRec* emote = g_emotesDB.GetRecord(unit.State().m_animation.m_emoteQueue[index].emoteID);
-    Units::PlayBaseAnimation(unit, emote->m_animID, ANIM_PLAY_FLAGS::PLAY_NONE);
+    const EmoteRow* emote = Emotes::Find(unit.State().m_animation.m_emoteQueue[index].emoteID);
+    const int32_t anim = Emotes::AnimationOf(*emote);
+    Units::PlayBaseAnimation(unit, anim, ANIM_PLAY_FLAGS::PLAY_NONE);
+    Units::ShowEmoteKitOnce(unit, *emote);
     unit.State().m_animation.m_emoteQueue[index].emoteID = 0;
 
     if (index < 3 && unit.State().m_animation.m_emoteQueue[index + 1].emoteID) {
         M2SequenceInfo info;
         info.Clear();
-        unit->m_worldModel->GetSequenceInfo(emote->m_animID, 0, info);
+        unit->m_worldModel->GetSequenceInfo(anim, 0, info);
         unit.State().m_animation.m_emoteQueue[index + 1].delay += OsGetAsyncTimeMs() + info.m_duration + 500;
     } else {
         unit.State().m_animation.m_animFlags |= UNIT_ANIM_FLAGS::UNIT_ANIM_FLAG_RESTORE_SHEATHE_ON_ANIM_END;
@@ -598,27 +601,24 @@ uint32_t Units::ResolveAnimForModel(Unit unit, uint32_t animId, CM2Model* model)
     }
 
     uint32_t result = static_cast<uint16_t>(animId);
-    int32_t visited[ANIM_COUNT];
-    memset(visited, 0, sizeof(visited));
-    uint32_t current = animId;
+    Animations::Fallbacks fallbacks(animId);
 
-    while (!AnimationData::FindIdByBehaviorAndTier(current, currentTier, &result) || !model->IsSequenceLoaded(result)) {
-        AnimationDataRec* rec = g_animationDataDB.GetRecord(current);
-
-        if (current >= ANIM_COUNT || visited[current] || !rec || static_cast<int32_t>(current) == rec->m_fallback) {
-            if (Units::FindDefaultAnimForTier(unit, currentTier, &result)) {
-                return result;
-            }
-
-            STORM_ASSERT(currentTier != s_animCategoryFallbacks[currentTier]);
-            currentTier = s_animCategoryFallbacks[currentTier];
-            memset(visited, 0, sizeof(visited));
-            current = animId;
+    while (!Animations::FindForm(fallbacks.Id(), currentTier, &result) || !model->IsSequenceLoaded(result)) {
+        if (fallbacks.Next()) {
             continue;
         }
 
-        visited[current] = 1;
-        current = rec->m_fallback;
+        if (Units::FindDefaultAnimForTier(unit, currentTier, &result)) {
+            return result;
+        }
+
+        // A model that cannot even stand on the ground: it plays what it has in place of standing.
+        if (currentTier == s_animCategoryFallbacks[currentTier]) {
+            return ANIM_STAND;
+        }
+
+        currentTier = s_animCategoryFallbacks[currentTier];
+        fallbacks = Animations::Fallbacks(animId);
     }
 
     return result;
@@ -970,24 +970,11 @@ void Units::PlayBaseAnimation(Unit unit, uint32_t animId, int32_t playbackFlags)
 }
 
 void Units::CacheEmoteRecords() {
-    int32_t index = g_emotesDB.GetNumRecords();
-
-    while (index--) {
-        EmotesRec* rec = g_emotesDB.GetRecordByIndex(index);
-        STORM_ASSERT(rec);
-
-        if (rec->m_EmoteFlags & EMOTE_FLAGS::EMOTE_FLAG_TALK) {
-            s_talkEmotes[TALKANIM_TALK] = rec;
-        } else if (rec->m_EmoteFlags & EMOTE_FLAGS::EMOTE_FLAG_QUESTION) {
-            s_talkEmotes[TALKANIM_QUESTION] = rec;
-        } else if (rec->m_EmoteFlags & EMOTE_FLAGS::EMOTE_FLAG_EXCLAMATION) {
-            s_talkEmotes[TALKANIM_EXCLAMATION] = rec;
-        } else if (rec->m_EmoteFlags & EMOTE_FLAGS::EMOTE_FLAG_SHOUT) {
-            s_talkEmotes[TALKANIM_SHOUT] = rec;
-        } else if (rec->m_EmoteFlags & EMOTE_FLAGS::EMOTE_FLAG_LAUGH) {
-            s_talkEmotes[TALKANIM_LAUGH] = rec;
-        }
-    }
+    s_talkEmotes[TALKANIM_TALK] = Emotes::FirstTalk(EMOTE_FLAGS::EMOTE_FLAG_TALK);
+    s_talkEmotes[TALKANIM_QUESTION] = Emotes::FirstTalk(EMOTE_FLAGS::EMOTE_FLAG_QUESTION);
+    s_talkEmotes[TALKANIM_EXCLAMATION] = Emotes::FirstTalk(EMOTE_FLAGS::EMOTE_FLAG_EXCLAMATION);
+    s_talkEmotes[TALKANIM_SHOUT] = Emotes::FirstTalk(EMOTE_FLAGS::EMOTE_FLAG_SHOUT);
+    s_talkEmotes[TALKANIM_LAUGH] = Emotes::FirstTalk(EMOTE_FLAGS::EMOTE_FLAG_LAUGH);
 }
 
 BOOL Units::ChooseRangedLoadAnim(Unit unit, uint32_t selectionMask, uint32_t* anim) {
@@ -1073,6 +1060,18 @@ BOOL Units::ChooseSpecialIdleAnim(Unit unit, uint32_t selectionMask, uint32_t* a
     return TRUE;
 }
 
+/// The emote of the state the unit is in; null when it has none, or drops it while the player talks to it.
+static const EmoteRow* StateInForce(Unit unit) {
+    const uint32_t state = unit.Fields().unitNpcEmotestate;
+    const EmoteRow* emote = state ? Emotes::Find(state) : nullptr;
+
+    if (emote && CGGameUI::m_interactTarget == unit->m_obj->m_guid && Emotes::Has(*emote, EMOTE_FLAGS::EMOTE_FLAG_SUPPRESS_STATE_ON_INTERACTION)) {
+        return nullptr;
+    }
+
+    return emote;
+}
+
 BOOL Units::ChooseEmoteAnim(Unit unit, uint32_t selectionMask, uint32_t* anim) {
     uint32_t state = unit.State().m_animation.m_animFlags;
 
@@ -1080,62 +1079,105 @@ BOOL Units::ChooseEmoteAnim(Unit unit, uint32_t selectionMask, uint32_t* anim) {
         return (selectionMask & ANIM_SELECTION_FLAGS::EMOTE) == 0;
     }
 
-    int32_t emoteState = unit.Fields().unitNpcEmotestate;
+    const EmoteRow* emote = StateInForce(unit);
 
-    if (!emoteState) {
-        return (selectionMask & ANIM_SELECTION_FLAGS::EMOTE) == 0;
-    }
-
-    EmotesRec* emote = g_emotesDB.GetRecord(emoteState);
-
-    if (!emote || (CGGameUI::m_interactTarget == unit->m_obj->m_guid && (emote->m_EmoteFlags & EMOTE_FLAGS::EMOTE_FLAG_SUPPRESS_STATE_ON_INTERACTION))) {
+    if (!emote) {
         return (selectionMask & ANIM_SELECTION_FLAGS::EMOTE) == 0;
     }
 
     if (selectionMask & ANIM_SELECTION_FLAGS::EMOTE) {
-        *anim = emote->m_animID;
+        *anim = Emotes::AnimationOf(*emote);
+        uint32_t ofKit;
+
+        // The kit may name the animation that goes with what it puts in the hands, for the models that have it.
+        if (emote->visualKitId && NewerVisuals::KitAnim(emote->visualKitId, &ofKit) && unit->m_worldModel && unit->m_worldModel->IsLoaded(0, 0) && unit->m_worldModel->HasSequence(ofKit)) {
+            *anim = ofKit;
+        }
     }
 
     return TRUE;
 }
 
-int32_t Units::FindDefaultAnimForTier(Unit unit, int32_t tier, uint32_t* anim) {
-    if (g_animationDataDB.GetNumRecords() <= 0) {
-        return 0;
+/// Whether the unit can show what an emote names: an emote is over for who dies, is shown as dead or fights.
+static bool CanShowEmoteKit(Unit unit) {
+    return unit->m_worldModel && unit->m_worldModel->IsLoaded(0, 0) && !Units::IsDeadOrAttachmentDying(unit) && !(unit.Fields().unitDynamicFlags & UNIT_DYNAMIC_FLAGS::UNIT_DYNFLAG_DEAD) && !Units::IsInCombat(unit)
+        && !(unit.Fields().unitFieldFlags & UNIT_FLAGS::UNIT_FLAG_IN_COMBAT);
+}
+
+/// How long the animation of the torso lasts, in the variation the model took.
+static uint32_t TorsoAnimLength(Unit unit) {
+    CM2Model* model = unit->m_worldModel;
+    const int32_t split = unit.State().m_animation.m_splitBone;
+    const uint32_t bone = split != -1 && model->GetBoneSequenceId(split) != INVALID_ANIMATION ? static_cast<uint32_t>(split) : M2_KEY_BONE_NONE;
+    uint32_t variation = 0;
+    uint32_t taken = model->GetBoneSequenceAnimId(bone, &variation);
+
+    if (taken == INVALID_ANIMATION) {
+        taken = model->GetBoneSequenceId(bone);
     }
 
-    AnimationDataRec* rec = g_animationDataDB.GetRecordByIndex(0);
+    M2SequenceInfo info;
+    info.Clear();
+    model->GetSequenceInfo(taken, variation, info);
+    return info.m_duration;
+}
+
+void Units::ShowEmoteKitOnce(Unit unit, const EmoteRow& emote) {
+    if (!emote.visualKitId || g_spellVisualKitTable.Rows().empty() || !CanShowEmoteKit(unit)) {
+        return;
+    }
+
+    // A model may take the animation up a few frames later, and the unit may have refused it: UpdateEmoteKit sees it play.
+    constexpr uint32_t TAKEN_UP_MS = 500;
+    RunningNewerVisuals::Emotes shown = NewerVisuals::EmotesOf(unit);
+    shown.next = emote.visualKitId;
+    shown.nextAnim = Units::ResolveAnimForModel(unit, Emotes::AnimationOf(emote), nullptr);
+    shown.nextUntil = OsGetAsyncTimeMs() + TAKEN_UP_MS;
+    shown.model = unit->m_worldModel;
+    NewerVisuals::ShowEmotes(unit, shown);
+}
+
+void Units::UpdateEmoteKit(Unit unit) {
+    if (g_spellVisualKitTable.Rows().empty()) {
+        return;
+    }
+
+    RunningNewerVisuals::Emotes shown = NewerVisuals::EmotesOf(unit);
+
+    if (!unit.Fields().unitNpcEmotestate && shown.Nothing()) {
+        return;
+    }
+
+    const bool can = CanShowEmoteKit(unit);
+    const EmoteRow* emote = can ? StateInForce(unit) : nullptr;
+    shown.held = emote ? emote->visualKitId : 0;
+
+    const uint32_t playing = Units::GetCurrentTorsoAnimId(unit);
+    const uint32_t now = OsGetAsyncTimeMs();
+
+    if (!can || (shown.next && playing != shown.nextAnim && static_cast<int32_t>(now - shown.nextUntil) >= 0)) {
+        shown.next = 0;
+    }
+
+    if (shown.next && playing == shown.nextAnim) {
+        shown.once = shown.next;
+        shown.onceAnim = playing;
+        shown.onceUntil = now + TorsoAnimLength(unit);
+        shown.next = 0;
+    } else if (!can || (shown.once != shown.next && (playing != shown.onceAnim || static_cast<int32_t>(now - shown.onceUntil) >= 0))) {
+        // It is over with its animation. One that stands for an animation the model lacks may go on for ever: its own
+        // length ends it. The next emote with the same kit takes it over as it is.
+        shown.once = 0;
+    }
+
+    shown.model = unit->m_worldModel;
+    NewerVisuals::ShowEmotes(unit, shown);
+}
+
+int32_t Units::FindDefaultAnimForTier(Unit unit, int32_t tier, uint32_t* anim) {
     uint32_t id;
 
-    if (!tier && rec && !rec->m_behaviorID && !rec->m_behaviorTier) {
-        id = rec->m_id;
-    } else {
-        AnimationDataRec* stand = g_animationDataDB.GetRecord(ANIM_STAND);
-
-        if (stand && stand->m_behaviorTier) {
-            id = ANIM_STAND;
-        } else {
-            int32_t i = 0;
-
-            while (true) {
-                AnimationDataRec* candidate = (i < 0 || i >= g_animationDataDB.GetNumRecords()) ? nullptr : rec;
-
-                if (!candidate->m_behaviorID && candidate->m_behaviorTier == tier) {
-                    id = candidate->m_id;
-                    break;
-                }
-
-                i++;
-                rec++;
-
-                if (i >= g_animationDataDB.GetNumRecords()) {
-                    return 0;
-                }
-            }
-        }
-    }
-
-    if (!unit->m_worldModel->HasSequence(id)) {
+    if (!Animations::FindForm(ANIM_STAND, tier, &id) || !unit->m_worldModel->HasSequence(id)) {
         return 0;
     }
 
@@ -1231,7 +1273,7 @@ bool Units::AnimSuppressesMovement(Unit unit) {
         return false;
     }
 
-    return (g_animationDataDB.GetRecord(Units::GetCurrentTorsoAnimId(unit))->m_bodyflags & AnimationDataRec::ANIM_BODY_FLAG_SUPPRESS_MOVEMENT) != 0;
+    return Animations::StopsMovement(Units::GetCurrentTorsoAnimId(unit));
 }
 
 BOOL Units::ChooseSubmergeAnim(Unit unit, uint32_t selectionMask, uint32_t* anim) {
@@ -1330,18 +1372,18 @@ void Units::SetEmoteQueue(Unit unit, const QUESTGIVEREMOTENODE* list, uint32_t n
 
     for (uint32_t i = 0; i < num; i++) {
         if (list[i].emoteID) {
-            EmotesRec* emote = g_emotesDB.GetRecord(list[i].emoteID);
+            const EmoteRow* emote = Emotes::Find(list[i].emoteID);
 
-            if (emote && emote->m_EmoteSpecProc == EMOTESPECPROC_NONE) {
+            if (emote && Emotes::ProcedureOf(*emote) == EMOTESPECPROC_NONE) {
                 unit.State().m_animation.m_emoteQueue[queued].delay = list[i].delay;
                 unit.State().m_animation.m_emoteQueue[queued].emoteID = list[i].emoteID;
                 queued++;
             }
         }
 
-        EmotesRec* current = g_emotesDB.GetRecord(unit.State().m_animation.m_emoteQueue[i].emoteID);
+        const EmoteRow* current = Emotes::Find(unit.State().m_animation.m_emoteQueue[i].emoteID);
 
-        if (current && current->m_animID) {
+        if (current && Emotes::AnimationOf(*current)) {
             unit.State().m_animation.m_animFlags &= ~UNIT_ANIM_FLAGS::UNIT_ANIM_FLAG_RESTORE_SHEATHE_ON_ANIM_END;
             unit.State().m_appearance->m_previousSheatheState = unit.State().m_appearance->m_sheatheState;
         }
@@ -1404,19 +1446,21 @@ BOOL Packet_SMSG_STANDSTATE_UPDATE(void* param, NETMESSAGE msgId, uint32_t time,
 }
 
 void Units::PlayEmoteAnimation(Unit unit, uint32_t emote) {
-    EmotesRec* rec = g_emotesDB.GetRecord(emote);
+    const EmoteRow* rec = Emotes::Find(emote);
 
     if (!rec) {
         return;
     }
 
-    int32_t anim = rec->m_animID;
+    int32_t anim = Emotes::AnimationOf(*rec);
 
     if (anim < 0 || anim >= ANIM_COUNT) {
         return;
     }
 
     if (Units::GetCurrentTorsoAnimId(unit) == static_cast<uint32_t>(anim)) {
+        // Nothing to play: the unit stands and so does the emote, or it plays this already. Its kit is still to be shown.
+        Units::ShowEmoteKitOnce(unit, *rec);
         return;
     }
 
@@ -1431,6 +1475,7 @@ void Units::PlayEmoteAnimation(Unit unit, uint32_t emote) {
     }
 
     Units::PlayBaseAnimation(unit, anim, ANIM_PLAY_FLAGS::PLAY_NONE);
+    Units::ShowEmoteKitOnce(unit, *rec);
 }
 
 void Units::RequestTalkEmote(Unit unit, TALKANIMATION talkAnim) {
@@ -1448,7 +1493,7 @@ void Units::RequestTalkEmote(Unit unit, TALKANIMATION talkAnim) {
         return;
     }
 
-    Units::PlayEmoteAnimation(unit, s_talkEmotes[talkAnim]->m_ID);
+    Units::PlayEmoteAnimation(unit, s_talkEmotes[talkAnim]->id);
 }
 
 void Units::PlayEmotes(Unit unit, const QUESTGIVEREMOTEQUEUE& emotes) {
@@ -1485,22 +1530,22 @@ BOOL Units::CanPlayEmoteAnim(Unit unit) {
     return (Units::GetClientStandState(unit) == UNIT_STANDING) && (unit.State().m_animation.m_animStandState == UNIT_STANDING);
 }
 
-BOOL Units::CanPlayEmote(Unit unit, EMOTE_FLAGS emoteFlags, int32_t targeted, int32_t* standUp) {
+BOOL Units::CanPlayEmote(Unit unit, const EmoteRow& emote, int32_t targeted, int32_t* standUp) {
     *standUp = 0;
 
-    if (targeted && (emoteFlags & EMOTE_FLAGS::EMOTE_FLAG_DISALLOW_TARGETED)) {
+    if (targeted && Emotes::Has(emote, EMOTE_FLAGS::EMOTE_FLAG_DISALLOW_TARGETED)) {
         return 0;
     }
 
-    if ((emoteFlags & EMOTE_FLAGS::EMOTE_FLAG_REQUIRES_STANDING) && (unit.Fields().standState != UNIT_STANDING)) {
+    if (Emotes::Has(emote, EMOTE_FLAGS::EMOTE_FLAG_REQUIRES_STANDING) && (unit.Fields().standState != UNIT_STANDING)) {
         return 0;
     }
 
-    if ((emoteFlags & EMOTE_FLAGS::EMOTE_FLAG_DISALLOW_SWIMMING) && (unit.State().m_movement->m_flags & MOVEMENTFLAG_SWIMMING)) {
+    if (Emotes::Has(emote, EMOTE_FLAGS::EMOTE_FLAG_DISALLOW_SWIMMING) && (unit.State().m_movement->m_flags & MOVEMENTFLAG_SWIMMING)) {
         return 0;
     }
 
-    if (emoteFlags & EMOTE_FLAGS::EMOTE_FLAG_DISALLOW_FLYING) {
+    if (Emotes::Has(emote, EMOTE_FLAGS::EMOTE_FLAG_DISALLOW_FLYING)) {
         CMoveSpline* spline = unit.State().m_movement->m_spline;
 
         if (spline && !(spline->flags & SPLINEFLAG_NO_SPLINE) && (spline->flags & SPLINEFLAG_FLYING)) {
@@ -1512,7 +1557,7 @@ BOOL Units::CanPlayEmote(Unit unit, EMOTE_FLAGS emoteFlags, int32_t targeted, in
         }
     }
 
-    if (!(emoteFlags & EMOTE_FLAGS::EMOTE_FLAG_ALLOW_SLEEPING_OR_DEAD)) {
+    if (!Emotes::Has(emote, EMOTE_FLAGS::EMOTE_FLAG_ALLOW_SLEEPING_OR_DEAD)) {
         uint8_t standState = unit.Fields().standState;
 
         if (standState == UNIT_SLEEPING || standState == UNIT_DEAD) {
@@ -1520,7 +1565,7 @@ BOOL Units::CanPlayEmote(Unit unit, EMOTE_FLAGS emoteFlags, int32_t targeted, in
         }
     }
 
-    if ((emoteFlags & EMOTE_FLAGS::EMOTE_FLAG_STAND_UP_ON_ACTIVE_MOVEMENT) && (unit.State().m_movement->m_flags & MOVEMENTFLAG_ACTIVE_MASK)) {
+    if (Emotes::Has(emote, EMOTE_FLAGS::EMOTE_FLAG_STAND_UP_ON_ACTIVE_MOVEMENT) && (unit.State().m_movement->m_flags & MOVEMENTFLAG_ACTIVE_MASK)) {
         *standUp = 1;
     }
 

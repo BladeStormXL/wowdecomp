@@ -1,5 +1,6 @@
 #pragma once
 
+#include <bitset>
 #include <cfloat>
 #include <cstdint>
 #include <windows.h>
@@ -167,7 +168,7 @@ struct UnitState : ObjectState {
     float m_mountScale = 1.0f; // of the display of the last mount whose model was made: it stays when the unit is on foot again
     uint32_t m_scriptRegistration = 0;
     CGChatBubbleFrame* m_chatBubble = nullptr;
-    uint8_t m_auraEffectMask [(TOTAL_AURAS + 7) / 8] = {}; // one bit for each SPELL_AURA it has
+    std::bitset<512> m_auraEffectMask; // one bit for each SPELL_AURA it has; the data has kinds past TOTAL_AURAS
 
     UnitWater m_water;
     UnitSteps m_steps;

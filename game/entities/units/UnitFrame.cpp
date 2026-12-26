@@ -394,6 +394,7 @@ void UnitBase::PreAnimate(CGObject_C& object, CGWorldFrame* worldFrame) {
     }
 
     Units::ProcessEmoteQueue(unit);
+    Units::UpdateEmoteKit(unit);
     Units::CreateRipple(unit, RIPPLE_TRIGGER_UPDATE);
 
     const VehicleRec* vehicleRec = unit.State().m_vehicle ? unit.State().m_vehicle->m_vehicleRec : nullptr;

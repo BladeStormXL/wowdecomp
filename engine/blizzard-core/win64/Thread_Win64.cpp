@@ -77,21 +77,28 @@ bool System_Thread::GetPriorityLevel(Blizzard::Thread::ThreadRecord* thread, int
     switch (GetThreadPriority(thread->m_handle)) {
         case THREAD_PRIORITY_IDLE:
             *level = 0;
+            return true;
         case THREAD_PRIORITY_LOWEST:
             *level = 1;
+            return true;
         case THREAD_PRIORITY_BELOW_NORMAL:
             *level = 2;
+            return true;
         case THREAD_PRIORITY_NORMAL:
             *level = 3;
+            return true;
         case THREAD_PRIORITY_ABOVE_NORMAL:
             *level = 4;
+            return true;
         case THREAD_PRIORITY_HIGHEST:
             *level = 5;
+            return true;
         case THREAD_PRIORITY_TIME_CRITICAL:
             *level = 6;
+            return true;
+        default:
+            return false;
     }
-
-    return false;
 }
 
 void System_Thread::ShutdownThreadLocalStorage() {

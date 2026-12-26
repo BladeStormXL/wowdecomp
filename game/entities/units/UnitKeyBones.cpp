@@ -7,8 +7,8 @@
 #include "engine/math/C3Vector.h"
 #include "engine/models/M2Model.h"
 #include "engine/storm/storm.h"
+#include "game/data/db2/Animations.h"
 #include "game/data/dbc/DBClient.h"
-#include "game/data/records/AnimationDataRec.h"
 #include "game/data/records/CreatureModelDataRec.h"
 #include "game/data/records/VehicleSeatRec.h"
 #include "game/entities/appearance/CharacterChoices.h"
@@ -129,9 +129,7 @@ void Units::ProcessAnimationEvent(Unit unit, M2BoneSequenceInfo* slot, uint32_t 
     bool casting = unit.Fields().unitChannelSpell || (unit.State().m_animation.m_animFlags & UNIT_ANIM_FLAGS::UNIT_ANIM_FLAG_CASTING);
 
     if (unit.State().m_fight.m_combat.m_attacking.m_guid || casting || IsSpellCastOrPrecastAnim(previousAnim) || IsMeleeOrReadyAnim(previousAnim)) {
-        AnimationDataRec* rec = g_animationDataDB.GetRecord(anim);
-
-        if ((rec && rec->m_behaviorID >= ANIM_READY_UNARMED && rec->m_behaviorID <= ANIM_READY_BOW) || !anim) {
+        if (IsWeaponReadyAnim(anim) || !anim) {
             slot->m_variationIndex = 0;
         }
     }
@@ -643,8 +641,7 @@ void Units::AnimEndHandler(Unit unit, CM2Model* model, uint32_t boneId, uint32_t
         unit.State().m_animation.m_awaitingEndAnimId = INVALID_ANIMATION;
     }
 
-    AnimationDataRec* anim = g_animationDataDB.GetRecord(sequenceId);
-    int32_t behavior = anim ? anim->m_behaviorID : ANIM_COUNT;
+    int32_t behavior = Animations::BehaviorOf(sequenceId);
 
     if (behavior == ANIM_DEATH || behavior == ANIM_DROWN || behavior == ANIM_DEATH_END) {
         if (!unit.State().m_loot.m_lootableTime) {
@@ -688,9 +685,7 @@ void Units::AnimEndHandler(Unit unit, CM2Model* model, uint32_t boneId, uint32_t
         unit.State().m_animation.m_animFlags &= ~UNIT_ANIM_FLAGS::UNIT_ANIM_FLAG_JUMP_START;
     }
 
-    AnimationDataRec* ended = g_animationDataDB.GetRecord(sequenceId);
-
-    if (ended && ended->m_behaviorID >= ANIM_TO_FLY && ended->m_behaviorID <= ANIM_TO_GROUND) {
+    if (behavior >= ANIM_TO_FLY && behavior <= ANIM_TO_GROUND) {
         unit.State().m_animation.m_animFlags &= ~UNIT_ANIM_FLAGS::UNIT_ANIM_FLAG_ANIM_TIER_TRANSITION;
     }
 
@@ -778,8 +773,7 @@ void Units::OnBaseAnimEnd(Unit unit, CM2Model* model, uint32_t boneId, uint32_t 
     }
 
     uint32_t next = ANIM_COUNT;
-    AnimationDataRec* anim = g_animationDataDB.GetRecord(sequenceId);
-    int32_t behavior = anim ? anim->m_behaviorID : ANIM_COUNT;
+    int32_t behavior = Animations::BehaviorOf(sequenceId);
 
     if (behavior >= ANIM_TO_FLY && behavior <= ANIM_TO_GROUND) {
         Units::PlayBaseAnimation(unit, ANIM_SETTLE, ANIM_PLAY_FLAGS::PLAY_SEQUENCE_ENDED);

@@ -14,8 +14,8 @@
 #include "engine/storm/storm.h"
 #include "game/data/cache/CreatureStats.h"
 #include "game/data/cache/CreatureStats_C.h"
+#include "game/data/db2/Animations.h"
 #include "game/data/dbc/DBClient.h"
-#include "game/data/records/AnimationDataRec.h"
 #include "game/data/records/ChrClassesRec.h"
 #include "game/data/records/ChrRacesRec.h"
 #include "game/data/records/CreatureModelDataRec.h"
@@ -86,9 +86,9 @@ void Units::UpdateHandItemAnimEffects(Unit unit, bool force) {
         sequence = INVALID_ANIMATION;
     }
 
-    AnimationDataRec* rec = g_animationDataDB.GetRecord(sequence);
+    const Animations::Weapons weapons = Animations::WeaponsOf(sequence);
 
-    if (rec && (rec->m_weaponflags & AnimationDataRec::ANIM_WEAPON_FLAG_UNKNOWN_2) && !force) {
+    if (weapons.awayAtOnce && !force) {
         Units::SetSheatheState(unit, WEAPONMODE_SHEATHEDMODE, TRUE, FALSE);
 
         if (unit.State().m_clientFlags & UNIT_CLIENT_FLAGS::UNIT_CLIENT_FLAG_HAND_ITEM_SPELL_EFFECTS_VISIBLE) {
@@ -104,10 +104,10 @@ void Units::UpdateHandItemAnimEffects(Unit unit, bool force) {
             Units::SetSheatheState(unit, WEAPONMODE_RANGEDMODE, TRUE, FALSE);
         }
 
-        if (sequence != ANIM_LOAD_BOW && sequence != ANIM_LOAD_RIFLE && sequence != ANIM_LOAD_THROWN && !IsRangedWeaponAnim(sequence) && rec) {
-            if (rec->m_weaponflags & AnimationDataRec::ANIM_WEAPON_FLAG_SHEATHE) {
+        if (sequence != ANIM_LOAD_BOW && sequence != ANIM_LOAD_RIFLE && sequence != ANIM_LOAD_THROWN && !IsRangedWeaponAnim(sequence)) {
+            if (weapons.away) {
                 Units::SetSheatheState(unit, WEAPONMODE_SHEATHEDMODE, TRUE, FALSE);
-            } else if (rec->m_weaponflags & AnimationDataRec::ANIM_WEAPON_FLAG_UNSHEATHE) {
+            } else if (weapons.drawn) {
                 Units::SetSheatheState(unit, WEAPONMODE_NORMALMODE, TRUE, FALSE);
             }
         }
@@ -141,18 +141,14 @@ void Units::UpdateHandItemAnimEffects(Unit unit, bool force) {
         return;
     }
 
-    if (rec) {
-        int32_t weaponFlags = rec->m_weaponflags;
+    if (weapons.away && !force) {
+        Units::SetSheatheState(unit, WEAPONMODE_SHEATHEDMODE, TRUE, FALSE);
+        return;
+    }
 
-        if ((weaponFlags & AnimationDataRec::ANIM_WEAPON_FLAG_SHEATHE) && !force) {
-            Units::SetSheatheState(unit, WEAPONMODE_SHEATHEDMODE, TRUE, FALSE);
-            return;
-        }
-
-        if (weaponFlags & AnimationDataRec::ANIM_WEAPON_FLAG_UNSHEATHE) {
-            Units::SetSheatheState(unit, WEAPONMODE_NORMALMODE, TRUE, FALSE);
-            return;
-        }
+    if (weapons.drawn) {
+        Units::SetSheatheState(unit, WEAPONMODE_NORMALMODE, TRUE, FALSE);
+        return;
     }
 
     if (unit.State().m_fight.m_combat.m_attacking.m_guid) {
