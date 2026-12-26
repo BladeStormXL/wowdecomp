@@ -61,8 +61,6 @@ constexpr uint32_t MOST_SET = 4096;
 constexpr uint32_t MOST_KEPT_CHUNKS = 2048;
 /// How far from its middle the size of a plant goes.
 constexpr float SIZE_SPREAD = 0.33f;
-/// The places of the baked shadow of a chunk on a side, a bit each.
-constexpr uint32_t SHADOW_PLACES = 64;
 
 /** A model with its picture, which only a map of the newer rows asks for. */
 struct NewerPlant {
@@ -495,13 +493,6 @@ void ListNewerPlants(const CMapChunk& chunk, const GrassChunk& ground, Doodads& 
     }
 }
 
-/// Whether a place, from the corner of the chunk down its rows and across its columns, lies in the shadow its file holds.
-bool IsInBakedShadow(const CMapChunk& chunk, float down, float across) {
-    const auto place = [](float along) { return static_cast<uint32_t>(std::clamp(along * (SHADOW_PLACES / GRASS_CHUNK_SIDE), 0.0f, SHADOW_PLACES - 1.0f)); };
-    const uint32_t column = place(across);
-    return chunk.shadowMap && (chunk.shadowMap[place(down) * (SHADOW_PLACES / 8) + column / 8] >> (column % 8) & 1) != 0;
-}
-
 /// Gives the card the plants of a chunk, which it does not have.
 Planting Plant(GrassRenderer& renderer, const CDetailDoodadInst& inst) {
     const CMapChunk& chunk = *inst.chunk;
@@ -565,8 +556,11 @@ Planting Plant(GrassRenderer& renderer, const CDetailDoodadInst& inst) {
         doodad.push = named.isNewer ? s_newerPlants[named.row].push : 0.0f;
     }
 
+    // The ground shows the shadow of its file only with the flag, and the plants are lit as it is.
+    const uint8_t* const shadow = chunk.data->flags & TerrainChunk::F_SHADOWS ? chunk.shadowMap : nullptr;
+
     for (GrassPlant& plant : s_list) {
-        const bool isShaded = IsInBakedShadow(chunk, static_cast<float>(plant.row) * GRASS_CELL_SIDE + plant.down, static_cast<float>(plant.column) * GRASS_CELL_SIDE + plant.across);
+        const bool isShaded = IsInStoredShadow(shadow, chunk.tile->weightsShift, static_cast<float>(plant.row) * GRASS_CELL_SIDE + plant.down, static_cast<float>(plant.column) * GRASS_CELL_SIDE + plant.across);
         plant.sun = isShaded ? 0.0f : 1.0f;
     }
 
