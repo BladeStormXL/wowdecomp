@@ -487,8 +487,7 @@ bool WaterRendererVulkan::Fill(const WaterPicture& picture, const std::array<Mod
     const std::span<std::byte> to = std::as_writable_bytes(std::span(slice.data, bytes));
     std::ranges::fill(to.subspan(ZEROS_AT, ZERO_BYTES), std::byte(0));
     bool isFilled = Modern::FillBuildingScene(this->m_frame, to.first(Modern::BUILDING_SCENE_BYTES)) && Modern::FillScreen(this->m_frame, to.subspan(SCREEN_AT, Modern::SCREEN_BYTES));
-    Modern::WaterView view = picture.view;
-    view.clipUpIsPictureTop = false;
+    Modern::WaterView view = WaterOnTargets(picture.view);
     view.fogGrid = this->m_hasLitFog;
 
     for (size_t i = 0; i < vertexBlocks.size(); i++) {

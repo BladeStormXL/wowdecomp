@@ -107,6 +107,8 @@ static const char USAGE[] =
     "  -move <f>,<l>,<u>,<t>  moves the camera from the warm-up on: yards a second forward, left and up of where it looks at\n"
     "                     first, and degrees a second to the left. It goes for 3 s, comes back, and starts again\n"
     "  -pictures <count>  that many pictures of each scene, 10 frames apart, the last at the end of the warm-up\n"
+    "  -still 1           the time of the world stands still from the first of these pictures on: with -move they differ by the\n"
+    "                     place of the camera alone\n"
     "  -limit <seconds>   gives up when a scene takes longer (default 180)\n"
     "  -restart <W>x<H>   changes the window's size with gxRestart, halfway through the first warm-up: the pictures then\n"
     "                     compare with those of a run that starts at that size\n"
@@ -408,6 +410,8 @@ struct Options {
     float fadeFar = 1.0f;
     /// Yards a second forward, left and up, degrees a second to the left.
     float move[4] = {};
+    /// The time of the world stands still from the first picture of a scene on.
+    bool still = false;
 };
 
 enum STEP {
@@ -1385,8 +1389,12 @@ static void PaintScene(void* param, const RECTF* rect, const RECTF* visible, flo
     }
 
     if (worldSec > 0.0f) {
-        // 17, 17, 16 ms: 1/60 s.
-        ClockAdvance(s_stepFrames % 3 ? 17 : 16);
+        if (s_options.still && (s_step == STEP_MEASURE || s_stepFrames + (s_options.pictures - 1) * PICTURE_FRAMES > s_options.warmup)) {
+            worldSec = 0.0f;
+        } else {
+            // 17, 17, 16 ms: 1/60 s.
+            ClockAdvance(s_stepFrames % 3 ? 17 : 16);
+        }
 
         if (std::any_of(std::begin(s_options.move), std::end(s_options.move), [](float speed) { return speed != 0.0f; })) {
             MoveCamera();
@@ -2273,6 +2281,8 @@ static int Run(int argc, char** argv) {
             s_options.seen = atoi(value) != 0;
         } else if (option == "-pictures") {
             s_options.pictures = static_cast<uint32_t>(std::max(atoi(value), 1));
+        } else if (option == "-still") {
+            s_options.still = atoi(value) != 0;
         } else if (option == "-players-buildings") {
             s_options.playersBuildings = atoi(value) != 0;
         } else if (option == "-players-models") {

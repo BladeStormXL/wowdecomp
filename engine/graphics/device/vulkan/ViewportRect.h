@@ -10,6 +10,10 @@
  * The client's viewport in whole pixels of a target, before the half pixel a draw adds.
  */
 struct ViewportRect {
+    /// How far to the right and down a draw is moved, in pixels, for its pixel centres to be those of Direct3D 9. A program that finds its pixel
+    /// from the clip space has to add it again: without it the place is the edge between two pixels.
+    static constexpr float HALF_PIXEL = 0.5f;
+
     float x;
     float y;
     float width;
@@ -34,6 +38,9 @@ struct ViewportRect {
             this->y = std::floor(viewport.y.l * h);
         }
     }
+
+    /// What a draw is given.
+    VkViewport ForDraws(float nearDepth, float farDepth) const { return { this->x + HALF_PIXEL, this->y + HALF_PIXEL, this->width, this->height, nearDepth, farDepth }; }
 
     /**
      * The part of it inside a target.
