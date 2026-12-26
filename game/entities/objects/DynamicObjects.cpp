@@ -12,7 +12,15 @@
 #include "game/ecs/Ecs.h"
 #include "game/entities/manager/CClientObjCreate.h"
 #include "game/entities/manager/ObjectMgrClient.h"
-#include "game/entities/players/Player_C.h"
+#include <cstdint>
+#include "engine/math/C3Vector.h"
+#include "game/entities/objects/Object_C.h"
+#include "game/entities/objects/WGUID.h"
+#include "game/entities/players/Player.h"
+#include "game/entities/players/PlayerState.h"
+#include "game/entities/players/Players.h"
+#include "game/entities/units/Types.h"
+#include "game/entities/units/UnitSound.h"
 #include "game/spells/NewerVisuals.h"
 #include "game/spells/SpellVisuals.h"
 #include "game/spells/Spell_C.h"
@@ -220,10 +228,10 @@ void DynamicObjects::PostInit(DynamicObject area, uint32_t time, const CClientOb
         return;
     }
 
-    CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
+    Player player = ClntObjMgrGetActivePlayerObj();
 
-    if (player && area.Guid().m_guid == player->GetFarSightGuid()) {
-        player->SetFarSightFocus(object);
+    if (player && area.Guid().m_guid == Players::GetFarSightGuid(player)) {
+        Players::SetFarSightFocus(player, object);
     }
 }
 

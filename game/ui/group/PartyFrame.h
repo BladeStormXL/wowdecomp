@@ -9,7 +9,7 @@
 #include "engine/storm/storm.h"
 
 class CDataStore;
-class CGPlayer_C;
+class Player;
 struct lua_State;
 
 // SMSG_PARTY_COMMAND_RESULT result word, separate from its operation and value.
@@ -231,7 +231,7 @@ class CGPartyInfo {
     static int32_t SetLootMethod(LOOT_METHOD method, WOWGUID master, int32_t threshold, BOOL force);
     static void UpdateRealStats(uint32_t count, WOWGUID leader);
     static void SetOptOutOfLoot(int32_t optOut);
-    static void EnableMember(CGPlayer_C* player, BOOL enable);
+    static void EnableMember(Player player, BOOL enable);
     static BOOL IsMemberPet(const WOWGUID& guid, int32_t* index);
     static CGPartyMemberState* GetRemoteStats(const WOWGUID& guid);
     static void ClearRecruitAFriend(WOWGUID guid);

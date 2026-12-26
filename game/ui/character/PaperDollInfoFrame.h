@@ -9,7 +9,7 @@
 
 struct lua_State;
 
-class CGPlayer_C;
+class Player;
 class Item;
 class ItemStats_C;
 
@@ -34,11 +34,11 @@ class CGCharacterInfo {
     static uint8_t m_inspectLifetimeHighestRank;
     static uint16_t m_inspectTodayHonorableKills;
     static InspectArenaTeam m_inspectArenaTeams[MAX_ARENA_TEAMS];
-    static int32_t CalculateInventoryAlertStatus(CGPlayer_C* player, uint32_t slot);
+    static int32_t CalculateInventoryAlertStatus(Player player, uint32_t slot);
     static void RegisterMirrorHandlers(WOWGUID guid);
     static WOWGUID m_inspectTarget;
-    static BOOL CanInspect(const CGPlayer_C* unit);
-    static int32_t GetActivePlayerAmmoID(const CGPlayer_C* player);
+    static BOOL CanInspect(Player unit);
+    static int32_t GetActivePlayerAmmoID(Player player);
     static void PickupInventoryItem(int32_t slot);
     static int32_t PutItemInBag(uint32_t slot);
     static void EnterWorld();

@@ -7,7 +7,10 @@
 #include "game/entities/items/Bag_C.h"
 #include "game/entities/game-objects/GameObjects.h"
 #include "game/entities/items/Items.h"
-#include "game/entities/players/Player_C.h"
+#include "game/entities/objects/WGUID.h"
+#include "game/entities/players/Player.h"
+#include "game/entities/players/PlayerLoot.h"
+#include "game/entities/players/PlayerState.h"
 #include <windows.h>
 #include "game/entities/objects/Object_C.h"
 #include "game/entities/units/Unit.h"
@@ -288,7 +291,7 @@ void CGLootInfo::DoAutoLoot(BOOL closing) {
         return;
     }
 
-    CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
+    Player player = ClntObjMgrGetActivePlayerObj();
 
     if (!player) {
         FrameScript_SignalEvent(SCRIPT_EVENT_LOOT_OPENED, "%d", 1);
@@ -296,7 +299,7 @@ void CGLootInfo::DoAutoLoot(BOOL closing) {
     }
 
     if (CGLootInfo::m_coins) {
-        player->LootMoney();
+        Players::LootMoney(player);
     }
 
     int32_t confirmShown = 0;
@@ -308,7 +311,7 @@ void CGLootInfo::DoAutoLoot(BOOL closing) {
             continue;
         }
 
-        int32_t slotType = CGPlayer_C::GetLootItemSlotType(slot.m_slot);
+        int32_t slotType = Players::GetLootItemSlotType(slot.m_slot);
 
         if (slotType != LOOT_SLOT_TYPE_ALLOW_LOOT && slotType != LOOT_SLOT_TYPE_UNKNOWN_4) {
             continue;
@@ -318,7 +321,7 @@ void CGLootInfo::DoAutoLoot(BOOL closing) {
 
         if (stats->m_bonding != ITEM_BINDING::ITEM_BINDING_ON_PICKUP || stats->m_quality < ITEM_QUALITY::ITEM_QUALITY_UNCOMMON || (stats->m_flags[0] & ITEM_STATIC_FLAGS::ITEM_FLAG_MULTI_DROP) || slotType == LOOT_SLOT_TYPE_UNKNOWN_4) {
             SI2::PlayItemSound(ITEMSOUND_PICKUP, stats->m_displayId);
-            CGPlayer_C::AutoStoreLootItem(slot.m_slot);
+            Players::AutoStoreLootItem(slot.m_slot);
         } else if (!confirmShown) {
             FrameScript_SignalEvent(SCRIPT_EVENT_LOOT_BIND_CONFIRM, "%u", CGLootInfo::m_coins ? i + 2 : i + 1);
             s_bindConfirmSlot = i;
@@ -326,7 +329,7 @@ void CGLootInfo::DoAutoLoot(BOOL closing) {
         }
     }
 
-    player->SetAutoLoot(0);
+    Players::SetAutoLoot(player, 0);
     CGLootInfo::m_autolooted = 1;
 
     if (!CGLootInfo::HasLoot()) {
@@ -339,7 +342,7 @@ void CGLootInfo::DoAutoLoot(BOOL closing) {
     }
 }
 
-void CGPlayer_C::OnLootClearMoney() {
+void Players::OnLootClearMoney() {
     if (CGLootInfo::m_coins > 0) {
         CGLootInfo::m_coins = -1;
         FrameScript_SignalEvent(SCRIPT_EVENT_LOOT_SLOT_CLEARED, "%d", 1);
@@ -351,7 +354,7 @@ void CGPlayer_C::OnLootClearMoney() {
 }
 
 void CGLootInfo::LootSlot(uint32_t slot) {
-    CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
+    Player player = ClntObjMgrGetActivePlayerObj();
 
     if (!player) {
         return;
@@ -360,7 +363,7 @@ void CGLootInfo::LootSlot(uint32_t slot) {
     if (CGLootInfo::m_coins) {
         if (!slot) {
             if (CGLootInfo::m_coins > 0) {
-                player->LootMoney();
+                Players::LootMoney(player);
                 CGLootInfo::m_coins = -1;
                 FrameScript_SignalEvent(SCRIPT_EVENT_LOOT_SLOT_CLEARED, "%d", 1);
 
@@ -380,7 +383,7 @@ void CGLootInfo::LootSlot(uint32_t slot) {
     }
 
     ::LootSlot& entry = CGLootInfo::m_slots[slot];
-    int32_t slotType = CGPlayer_C::GetLootItemSlotType(entry.m_slot);
+    int32_t slotType = Players::GetLootItemSlotType(entry.m_slot);
 
     switch (slotType) {
     case LOOT_SLOT_TYPE_ROLL_PENDING:
@@ -406,7 +409,7 @@ void CGLootInfo::LootSlot(uint32_t slot) {
 
         if (stats->m_bonding != ITEM_BINDING::ITEM_BINDING_ON_PICKUP || stats->m_quality < ITEM_QUALITY::ITEM_QUALITY_UNCOMMON || (stats->m_flags[0] & ITEM_STATIC_FLAGS::ITEM_FLAG_MULTI_DROP) || slotType == LOOT_SLOT_TYPE_UNKNOWN_4) {
             SI2::PlayItemSound(ITEMSOUND_PICKUP, stats->m_displayId);
-            CGPlayer_C::AutoStoreLootItem(entry.m_slot);
+            Players::AutoStoreLootItem(entry.m_slot);
         } else if (player->GetBag()->ItemCountValid(entry.m_itemID, stats, entry.m_count, true)) {
             FrameScript_SignalEvent(SCRIPT_EVENT_LOOT_BIND_CONFIRM, "%u", CGLootInfo::m_coins ? slot + 2 : slot + 1);
             s_bindConfirmSlot = slot;
@@ -436,7 +439,7 @@ void CGLootInfo::ConfirmLootSlot(uint32_t slot) {
 
     ItemStats_C* stats = g_itemDBCache.GetRecord(CGLootInfo::m_slots[slot].m_itemID, CGLootInfo::m_lootObj, nullptr, nullptr, false);
     SI2::PlayItemSound(ITEMSOUND_PICKUP, stats->m_displayId);
-    CGPlayer_C::AutoStoreLootItem(CGLootInfo::m_slots[slot].m_slot);
+    Players::AutoStoreLootItem(CGLootInfo::m_slots[slot].m_slot);
     s_bindConfirmSlot = -1;
 }
 
@@ -449,7 +452,7 @@ void CGLootInfo::GiveMasterLoot(uint32_t slot, WOWGUID target) {
         slot--;
     }
 
-    if (slot >= NUM_LOOT_SLOTS || !CGLootInfo::m_slots[slot].m_itemID || CGPlayer_C::GetLootItemSlotType(CGLootInfo::m_slots[slot].m_slot) != LOOT_SLOT_TYPE_MASTER) {
+    if (slot >= NUM_LOOT_SLOTS || !CGLootInfo::m_slots[slot].m_itemID || Players::GetLootItemSlotType(CGLootInfo::m_slots[slot].m_slot) != LOOT_SLOT_TYPE_MASTER) {
         return;
     }
 
@@ -483,9 +486,9 @@ void CGLootInfo::LootButtonItemStatsCallback(int32_t id, const WOWGUID& guid, vo
         return;
     }
 
-    CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
+    Player player = ClntObjMgrGetActivePlayerObj();
 
-    if (player && player->m_autoLoot) {
+    if (player && player.State().m_looting.m_autoLoot) {
         CGLootInfo::DoAutoLoot(0);
     } else {
         FrameScript_SignalEvent(SCRIPT_EVENT_LOOT_OPENED, "%d", 0);
@@ -538,7 +541,7 @@ void CGLootInfo::SetObject(CGObject_C* object, int32_t coins, LOOT_ACQUIRE lootA
     memset(CGLootInfo::m_slots, 0, sizeof(CGLootInfo::m_slots));
 
     for (uint32_t i = 0; i < NUM_LOOT_SLOTS; i++) {
-        int32_t itemId = CGPlayer_C::GetLootItem(i);
+        int32_t itemId = Players::GetLootItem(i);
 
         if (!itemId) {
             continue;
@@ -546,12 +549,12 @@ void CGLootInfo::SetObject(CGObject_C* object, int32_t coins, LOOT_ACQUIRE lootA
 
         ::LootSlot& slot = CGLootInfo::m_slots[count++];
         slot.m_itemID = itemId;
-        slot.m_displayId = CGPlayer_C::GetLootItemDisplayId(i);
-        slot.m_count = CGPlayer_C::GetLootItemCount(i);
-        slot.m_randomSuffix = CGPlayer_C::GetLootItemRandomSuffix(i);
-        slot.m_randomPropertyId = CGPlayer_C::GetLootItemRandomPropertyId(i);
+        slot.m_displayId = Players::GetLootItemDisplayId(i);
+        slot.m_count = Players::GetLootItemCount(i);
+        slot.m_randomSuffix = Players::GetLootItemRandomSuffix(i);
+        slot.m_randomPropertyId = Players::GetLootItemRandomPropertyId(i);
         slot.m_slot = static_cast<uint8_t>(i);
-        slot.m_slotType = CGPlayer_C::GetLootItemSlotType(i);
+        slot.m_slotType = Players::GetLootItemSlotType(i);
     }
 
     for (uint32_t i = 0; i < count; i++) {
@@ -567,9 +570,9 @@ void CGLootInfo::SetObject(CGObject_C* object, int32_t coins, LOOT_ACQUIRE lootA
         return;
     }
 
-    CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
+    Player player = ClntObjMgrGetActivePlayerObj();
 
-    if (player && player->m_autoLoot) {
+    if (player && player.State().m_looting.m_autoLoot) {
         CGLootInfo::DoAutoLoot(0);
     } else {
         FrameScript_SignalEvent(SCRIPT_EVENT_LOOT_OPENED, "%d", 0);
@@ -626,13 +629,13 @@ void CGLootInfo::OnLootSlotChanged(uint8_t slot) {
     }
 
     ::LootSlot& entry = CGLootInfo::m_slots[index];
-    entry.m_itemID = CGPlayer_C::GetLootItem(slot);
-    entry.m_displayId = CGPlayer_C::GetLootItemDisplayId(slot);
-    entry.m_count = CGPlayer_C::GetLootItemCount(slot);
-    entry.m_randomSuffix = CGPlayer_C::GetLootItemRandomSuffix(slot);
-    entry.m_randomPropertyId = CGPlayer_C::GetLootItemRandomPropertyId(slot);
+    entry.m_itemID = Players::GetLootItem(slot);
+    entry.m_displayId = Players::GetLootItemDisplayId(slot);
+    entry.m_count = Players::GetLootItemCount(slot);
+    entry.m_randomSuffix = Players::GetLootItemRandomSuffix(slot);
+    entry.m_randomPropertyId = Players::GetLootItemRandomPropertyId(slot);
     entry.m_slot = slot;
-    entry.m_slotType = CGPlayer_C::GetLootItemSlotType(slot);
+    entry.m_slotType = Players::GetLootItemSlotType(slot);
 
     if (g_itemDBCache.GetRecord(entry.m_itemID, CGLootInfo::m_lootObj, CGLootInfo::LootButtonItemStatsCallback, nullptr, false)) {
         entry.m_pending = 0;

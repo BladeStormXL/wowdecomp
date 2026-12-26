@@ -11,7 +11,7 @@
 class CDataStore;
 struct lua_State;
 
-class CGPlayer_C;
+class Player;
 
 struct CommentatorInstanceKey {
     uint32_t unk_0000;
@@ -80,7 +80,7 @@ class CGCommentator {
         int32_t unused_0014;
     };
 
-    static void PostInit(CGPlayer_C* player);
+    static void PostInit(Player player);
     static CGCommentator s_Commentator;
 
     static void InitializeGame();

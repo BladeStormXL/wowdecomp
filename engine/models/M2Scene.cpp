@@ -256,9 +256,11 @@ uint32_t CM2Scene::SphereTestModels(const C3Vector& start, const C3Vector& dir, 
             model->m_matrixF4 = model->m_worldTransform * this->m_view;
         }
 
-        const ModelData& data = model->m_shared->Model();
+        // The file of an extra model has the bounds of one pose alone.
+        const CM2Model& bounded = model->IsExtraModel() ? *model->m_attachParent : *model;
+        const ModelData& data = bounded.m_shared->Model();
         const std::span<const ModelSequence> sequences = data.skeleton->sequences;
-        const uint32_t sequence = model->m_bones->sequence.m_sequenceIndex;
+        const uint32_t sequence = bounded.m_bones->sequence.m_sequenceIndex;
         const CAaBox* bounds = &data.bounds;
         float boundsRadius = data.radius;
 
@@ -1284,8 +1286,11 @@ void CM2Scene::MakeElements(uint32_t& additiveCount) {
         model->m_drawPrev = nullptr;
         model->m_drawNext = nullptr;
 
+        // Extra models are part of their body: hidden with it, while what else is attached to it stays.
+        const CM2Model& body = model->IsExtraModel() ? *model->m_attachParent : *model;
+
         // It may ask for the textures of the model: not for the threads.
-        if (!model->IsDrawable(0, 0) || (model->m_runtimeFlags & M2_FLAGS::M2_UNKNOWN_4000)) {
+        if (!model->IsDrawable(0, 0) || (body.m_runtimeFlags & M2_FLAGS::M2_UNKNOWN_4000)) {
             continue;
         }
 

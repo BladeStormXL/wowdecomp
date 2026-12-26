@@ -9,7 +9,15 @@
 #include <cstring>
 #include "game/network/client-services/ClientServices.h"
 #include "game/entities/items/Items.h"
-#include "game/entities/players/Player_C.h"
+#include <windows.h>
+#include "engine/storm/stpl.h"
+#include "game/entities/appearance/Types.h"
+#include "game/entities/objects/Object_C.h"
+#include "game/entities/objects/WGUID.h"
+#include "game/entities/players/Player.h"
+#include "game/entities/players/PlayerItems.h"
+#include "game/entities/players/PlayerState.h"
+#include "game/network/Types.h"
 #include "game/entities/manager/ObjectMgrClient.h"
 #include "game/ui/inventory/CGBankInfo.h"
 #include "game/ui/inventory/ContainerFrame.h"
@@ -375,7 +383,7 @@ int32_t CGEquipmentManager::SetUsesLockedSlots(const EQUIPMENT_SET* set) {
         return 0;
     }
 
-    CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
+    Player player = ClntObjMgrGetActivePlayerObj();
 
     if (!player) {
         return 0;
@@ -386,7 +394,7 @@ int32_t CGEquipmentManager::SetUsesLockedSlots(const EQUIPMENT_SET* set) {
             continue;
         }
 
-        Item item = player->m_bag.GetItemPointer(slot);
+        Item item = player.State().m_items.m_bag.GetItemPointer(slot);
 
         if (item && item.State().m_locked) {
             return 1;
@@ -478,7 +486,7 @@ int32_t Packet_SMSG_EQUIPMENT_SET_USE_RESULT(void* param, NETMESSAGE msgId, uint
 }
 
 bool CGEquipmentManager::UseEquipmentSet(const EQUIPMENT_SET* set) {
-    CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
+    Player player = ClntObjMgrGetActivePlayerObj();
 
     if (!player) {
         return false;
@@ -502,7 +510,7 @@ bool CGEquipmentManager::UseEquipmentSet(const EQUIPMENT_SET* set) {
 
     WDataStore msg;
     msg.Put(static_cast<uint32_t>(CMSG_EQUIPMENT_SET_USE));
-    bool inCombat = (player->Fields().unitFieldFlags & UNIT_FLAGS::UNIT_FLAG_IN_COMBAT) != 0;
+    bool inCombat = (player.Fields().unitFieldFlags & UNIT_FLAGS::UNIT_FLAG_IN_COMBAT) != 0;
     bool combatWarned = false;
     bool missingWarned = false;
     char buffer[3000];
@@ -515,7 +523,7 @@ bool CGEquipmentManager::UseEquipmentSet(const EQUIPMENT_SET* set) {
         uint8_t bagSlot = 0;
 
         if ((inCombat && slot != INVSLOT_MAINHAND && slot != INVSLOT_OFFHAND && slot != INVSLOT_RANGED) || guid.m_guid == 1) {
-            if (inCombat && !combatWarned && guid.m_guid != 1 && guid.m_guid != player->m_bag.GetItemGuid(slot)) {
+            if (inCombat && !combatWarned && guid.m_guid != 1 && guid.m_guid != player.State().m_items.m_bag.GetItemGuid(slot)) {
                 SStrPrintf(buffer, sizeof(buffer), FrameScript_GetFormat("EQUIPMENT_MANAGER_COMBAT_SWAP", -1, GENDER_NOT_APPLICABLE), set->m_name);
                 FrameScript_SignalEvent(SCRIPT_EVENT_UI_ERROR_MESSAGE, "%s", buffer);
                 combatWarned = true;
@@ -526,7 +534,7 @@ bool CGEquipmentManager::UseEquipmentSet(const EQUIPMENT_SET* set) {
             Item item = Item::Find(guid);
 
             if (item) {
-                bagSlot = CGPlayer_C::FindItemSlot(ClntObjMgrGetActivePlayer(), item);
+                bagSlot = Players::FindItemSlot(ClntObjMgrGetActivePlayer(), item);
 
                 if (static_cast<uint8_t>(bagSlot - BUYBACK_FIRST) <= BUYBACK_LAST - BUYBACK_FIRST) {
                     bagSlot = 0;
@@ -540,7 +548,7 @@ bool CGEquipmentManager::UseEquipmentSet(const EQUIPMENT_SET* set) {
                         WOWGUID container = GetBagAtIndex(i - INVSLOT_BAG0);
 
                         if (container) {
-                            bagSlot = CGPlayer_C::FindItemSlot(container, item);
+                            bagSlot = Players::FindItemSlot(container, item);
 
                             if (bagSlot != INVENTORY_SLOT_INVALID) {
                                 bag = static_cast<uint8_t>(i);
@@ -555,7 +563,7 @@ bool CGEquipmentManager::UseEquipmentSet(const EQUIPMENT_SET* set) {
                             WOWGUID container = GetBagAtIndex(i - BANKBAG_FIRST + NUM_BAG_SLOTS);
 
                             if (container) {
-                                bagSlot = CGPlayer_C::FindItemSlot(container, item);
+                                bagSlot = Players::FindItemSlot(container, item);
 
                                 if (bagSlot != INVENTORY_SLOT_INVALID) {
                                     bag = static_cast<uint8_t>(i);
@@ -596,7 +604,7 @@ void CGEquipmentManager::SaveSet(EQUIPMENT_SET* set, const char* name, const cha
 
     SStrCopy(set->m_name, name, STORM_MAX_STR);
     SStrCopy(set->m_icon, icon, STORM_MAX_STR);
-    CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
+    Player player = ClntObjMgrGetActivePlayerObj();
 
     if (!player) {
         return;
@@ -606,7 +614,7 @@ void CGEquipmentManager::SaveSet(EQUIPMENT_SET* set, const char* name, const cha
         if (CGEquipmentManager::m_ignoredSlots[slot]) {
             set->m_items[slot].m_guid = 1;
         } else {
-            Item item = player->m_bag.GetItemPointer(slot);
+            Item item = player.State().m_items.m_bag.GetItemPointer(slot);
             set->m_items[slot] = item ? item.Guid() : WOWGUID();
         }
     }
@@ -730,7 +738,7 @@ static int32_t Script_GetEquipmentSetLocations(lua_State* L) {
         return 0;
     }
 
-    CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
+    Player player = ClntObjMgrGetActivePlayerObj();
 
     if (!player) {
         return 0;
@@ -1165,11 +1173,11 @@ static int32_t Script_SaveEquipmentSet(lua_State* L) {
         int32_t slot = abs(iconIndex) - 1;
 
         if (slot <= EQUIPPED_LAST) {
-            CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
+            Player player = ClntObjMgrGetActivePlayerObj();
 
             if (player) {
                 uint32_t displayId = 0;
-                const VisibleItem_C* visible = player->GetVisibleItem(slot);
+                const VisibleItem_C* visible = Players::GetVisibleItem(player, slot);
 
                 if (visible && abs(visible->m_itemId)) {
                     displayId = const_cast<VisibleItem_C*>(visible)->GetDisplayID();

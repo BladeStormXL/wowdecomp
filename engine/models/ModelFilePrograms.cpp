@@ -171,7 +171,7 @@ bool IsStill(const ModelBones& bones, uint32_t bone) {
     return true;
 }
 
-ModelFileBatch MakeBatch(const ModelData& data, const ModelSkin& skin, const ModelDrawnBatches& drawn, const ModelDrawnBatch& drawnBatch, std::span<const ModelVertex> vertices) {
+ModelFileBatch MakeBatch(const ModelData& data, const ModelSkin& skin, const ModelDrawnBatches& drawn, const ModelDrawnBatch& drawnBatch, std::span<const ModelVertex> vertices, bool followsOtherBones) {
     const ModelBatch& batch = drawnBatch.batch;
     const ModelSection& section = skin.sections[batch.section];
     const std::span<const ModelTextureStage> stages = drawn.Stages(batch);
@@ -190,10 +190,10 @@ ModelFileBatch MakeBatch(const ModelData& data, const ModelSkin& skin, const Mod
     // The bones of its vertices, and whether any of them moves.
     const ModelBones& bones = data.skeleton->bones;
     const uint32_t influences = std::min<uint32_t>(section.boneInfluences, 4);
-    bool isStill = true;
+    bool isStill = !followsOtherBones;
 
     if (!influences) {
-        isStill = IsStill(bones, section.bone);
+        isStill &= IsStill(bones, section.bone);
         made.bone = section.bone;
     } else {
         std::array<bool, 256> seen = {};
@@ -298,7 +298,7 @@ void FillFile(CM2Shared& shared, ModelFileSurfaces& file) {
         const std::span<const ModelVertex> vertices = shared.GetGeometry()->Vertices();
 
         for (const ModelDrawnBatch& batch : drawn.batches) {
-            file.batches.push_back(MakeBatch(data, *shared.GetSkin(), drawn, batch, vertices));
+            file.batches.push_back(MakeBatch(data, *shared.GetSkin(), drawn, batch, vertices, shared.m_followsOtherBones));
         }
 
         file.hasGivenTextures = std::ranges::any_of(data.textures, [](const ModelTexture& texture) { return texture.kind != 0; });

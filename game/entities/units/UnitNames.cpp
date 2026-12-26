@@ -19,7 +19,9 @@
 #include "game/entities/objects/Object_C.h"
 #include "game/entities/objects/Types.h"
 #include "game/entities/objects/WGUID.h"
-#include "game/entities/players/Player_C.h"
+#include "game/entities/players/Player.h"
+#include "game/entities/players/PlayerGuild.h"
+#include "game/entities/players/PlayerState.h"
 #include "game/entities/units/AuraData.h"
 #include "game/entities/units/Types.h"
 #include "game/entities/units/Unit.h"
@@ -86,7 +88,7 @@ void UnitBase::ObjectNameVisibilityChanged(CGObject_C& object) {
 BOOL UnitBase::ShouldRenderObjectName(const CGObject_C& object, uint32_t flags) {
     Unit unit = Unit::Of(object);
 
-    CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
+    Player player = ClntObjMgrGetActivePlayerObj();
     const WOWGUID* controllerGuid = unit.Fields().unitFieldCharmedby.m_guid ? &unit.Fields().unitFieldCharmedby : &unit.Fields().unitFieldCreatedby;
     Unit controller = nullptr;
 
@@ -371,18 +373,18 @@ char* Units::GetUnitChosenTitle(Unit unit, char* buffer, uint32_t size, BOOL sho
         *lines = 1;
     }
 
-    if (!(unit->m_obj->m_type & TYPE_PLAYER) || !showTitle || static_cast<int32_t>(static_cast<CGPlayer_C*>(unit.Object())->m_player->playerChosenTitle) <= 0) {
+    if (!(unit->m_obj->m_type & TYPE_PLAYER) || !showTitle || static_cast<int32_t>(Player::From(unit).PlayerData().playerChosenTitle) <= 0) {
         SStrCopy(buffer, Units::GetUnitName(unit, nullptr, 1), size);
         return buffer;
     }
 
-    CharTitlesRec* title = g_charTitlesDB.GetRecord(Units::GetRecordForTitle(static_cast<CGPlayer_C*>(unit.Object())->m_player->playerChosenTitle));
+    CharTitlesRec* title = g_charTitlesDB.GetRecord(Units::GetRecordForTitle(Player::From(unit).PlayerData().playerChosenTitle));
 
     if (!title) {
         return buffer;
     }
 
-    uint32_t sex = Units::IsActivePlayer(unit) ? static_cast<CGPlayer_C*>(unit.Object())->m_player->sex : unit.Fields().sex;
+    uint32_t sex = Units::IsActivePlayer(unit) ? Player::From(unit).PlayerData().sex : unit.Fields().sex;
     char format[400];
 
     if (sex == UNITSEX_FEMALE) {
@@ -393,7 +395,7 @@ char* Units::GetUnitChosenTitle(Unit unit, char* buffer, uint32_t size, BOOL sho
 
     SStrPrintf(buffer, size, format, Units::GetUnitName(unit, nullptr, 1));
 
-    uint8_t medal = static_cast<CGPlayer_C*>(unit.Object())->m_player->pvpMedal;
+    uint8_t medal = Player::From(unit).PlayerData().pvpMedal;
 
     if (medal) {
         char token[32];
@@ -610,7 +612,7 @@ int32_t Units::UpdateObjectNameStringForUnit(Unit unit, int32_t flags, char* buf
 
     if (unit->m_obj->m_type & TYPE_PLAYER) {
         if (flags & OBJECT_NAME_PLAYER_GUILD) {
-            const char* guildName = static_cast<CGPlayer_C*>(unit.Object())->GetPlayerGuildNameText();
+            const char* guildName = Players::GetPlayerGuildNameText(Player::From(unit));
 
             if (guildName && *guildName) {
                 SStrPrintf(guildText, sizeof(guildText), "\n<%s>", guildName);

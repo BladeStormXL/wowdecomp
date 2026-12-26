@@ -6,7 +6,7 @@
 
 class SFileImpl;
 
-// DanceMoves.dbc m_type, by what CGPlayer_C::PlayDanceMove does with m_param;
+// DanceMoves.dbc m_type, by what Players::PlayDanceMove does with m_param;
 // HOLD and REPEAT follow the records' "Hold - N Sec" / "Repeat - N Sec" names.
 enum DANCE_MOVE_TYPE : int32_t {
     DANCE_MOVE_ANIMATION        = 0, // m_param is an animation ID

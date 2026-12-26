@@ -17,7 +17,8 @@
 #include "game/entities/objects/Object_C.h"
 #include "game/entities/objects/Types.h"
 #include "game/entities/objects/WGUID.h"
-#include "game/entities/players/Player_C.h"
+#include "game/entities/players/Player.h"
+#include "game/entities/players/PlayerState.h"
 #include "game/entities/units/Unit.h"
 #include "game/entities/units/UnitBehaviour.h"
 #include "game/entities/units/UnitCast.h"
@@ -166,7 +167,7 @@ void Units::ChatBubbleShow(Unit unit, int32_t type, const char* text) {
                 return;
             }
 
-            CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
+            Player player = ClntObjMgrGetActivePlayerObj();
 
             if (!player) {
                 return;
@@ -397,7 +398,7 @@ BOOL Units::ShouldShowNamePlate(Unit unit, CGWorldFrame* worldFrame, C3Vector* p
         return FALSE;
     }
 
-    CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
+    Player player = ClntObjMgrGetActivePlayerObj();
 
     if (!player) {
         return FALSE;

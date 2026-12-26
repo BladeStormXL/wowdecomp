@@ -6,7 +6,8 @@
 #include "engine/models/M2Model.h"
 #include "engine/models/ModelFilePrograms.h"
 #include "game/entities/manager/ObjectMgrClient.h"
-#include "game/entities/players/Player_C.h"
+#include "engine/math/C3Vector.h"
+#include "game/entities/players/Player.h"
 #include "game/world/WorldParam.h"
 #include "game/world/map/CMap.h"
 
@@ -23,7 +24,7 @@ CM2Model* s_body = nullptr;
 
 /// The feet of the character and the way the lamp is held.
 bool FindBearer(C3Vector& feet, float& facing) {
-    const CGPlayer_C* const player = ClntObjMgrGetActivePlayerObj();
+    Player const player = ClntObjMgrGetActivePlayerObj();
 
     if (player) {
         feet = player->GetPosition();

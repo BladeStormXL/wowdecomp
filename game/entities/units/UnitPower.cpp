@@ -16,7 +16,8 @@
 #include "game/entities/manager/ObjectMgrClient.h"
 #include "game/entities/objects/Types.h"
 #include "game/entities/objects/WGUID.h"
-#include "game/entities/players/Player_C.h"
+#include "game/entities/players/Player.h"
+#include "game/entities/players/PlayerState.h"
 #include "game/entities/units/Unit.h"
 #include "game/entities/units/UnitAuras.h"
 #include "game/entities/units/UnitState.h"
@@ -171,7 +172,7 @@ BOOL Packet_SMSG_POWER_UPDATE(void* param, NETMESSAGE msgId, uint32_t time, CDat
 }
 
 void Units::DoPowerRegen(Unit unit, POWER_TYPE powerType, uint32_t elapsed) {
-    if (Units::IsActivePlayer(unit) && (static_cast<CGPlayer_C*>(unit.Object())->m_player->m_powerRegenDisabledMask & (1 << powerType))) {
+    if (Units::IsActivePlayer(unit) && (Player::From(unit).PlayerData().m_powerRegenDisabledMask & (1 << powerType))) {
         return;
     }
 

@@ -69,4 +69,12 @@ namespace Units {
     extern WOWGUID s_pendingUseObject;
     extern WOWGUID s_pendingLootTarget;
     extern WOWGUID s_pendingAttackTarget;
+
+    // What a click asks of the active mover, which may be a creature the own character leads.
+
+    bool ClickToMove(Unit unit, int32_t type, const WOWGUID* guid, const C3Vector* position, float facing);
+    bool CTMFace(Unit unit, float facing);
+    bool CTMClickTerrain(Unit unit, const C3Vector& position);
+    bool CTMInteractGO(Unit unit, const WOWGUID& guid, float range);
+    bool CTMAttackUnit(Unit unit, Unit other);
 }

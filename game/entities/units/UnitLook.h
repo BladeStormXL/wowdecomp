@@ -7,7 +7,7 @@
 #include "game/network/Types.h"
 
 class CDataStore;
-class CGPlayer_C;
+class Player;
 class CM2Model;
 class CreatureSoundDataRec;
 struct CharacterSubject;
@@ -19,7 +19,7 @@ BOOL Packet_SMSG_MIRRORIMAGE_DATA(void* param, NETMESSAGE msgId, uint32_t time, 
 
 /** The body of a unit: the model its shape, its race or its costume means, its size, its parts. */
 namespace Units {
-    int32_t InitializeExtendedDisplay(Unit unit, CGPlayer_C* player, BOOL hasDisplayInfo);
+    int32_t InitializeExtendedDisplay(Unit unit, Player player, BOOL hasDisplayInfo);
     void ApplyGuildTabard(int32_t guildId, const WOWGUID& guid, void* param, bool apply);
     void OnReceiveMirrorImageDataFromServer(Unit unit, CDataStore* msg);
     BOOL HasBakedNpcTexture(Unit unit);

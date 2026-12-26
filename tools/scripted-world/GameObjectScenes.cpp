@@ -29,7 +29,10 @@
 #include "game/entities/objects/ObjectFade.h"
 #include "game/entities/objects/Object_C.h"
 #include "game/entities/objects/Types.h"
-#include "game/entities/players/Player_C.h"
+#include "game/entities/objects/WGUID.h"
+#include "game/entities/players/Player.h"
+#include "game/entities/players/PlayerLoot.h"
+#include "game/entities/players/PlayerState.h"
 #include <cstdint>
 #include "engine/math/C3Vector.h"
 #include "engine/math/geometry/CAaBox.h"
@@ -913,8 +916,8 @@ static void StepsUse(Script& script) {
     });
     Meet(script, "the mouse goes over the chest that can be picked", s_things[TYPE_CHEST], 0.3f);
     script.After(100, "the server opens the loot of the chest", [] {
-        if (CGPlayer_C* player = ClntObjMgrGetActivePlayerObj()) {
-            player->OnLootGameObject(WOWGUID{ s_things[TYPE_CHEST].guid });
+        if (Player player = ClntObjMgrGetActivePlayerObj()) {
+            Players::OnLootGameObject(player, WOWGUID{ s_things[TYPE_CHEST].guid });
         }
 
         Change(s_things[TYPE_CHEST], F_GAMEOBJECT_BYTES_1, TYPE_CHEST << 8 | 0xFF000000u);

@@ -27,7 +27,17 @@
 #include "game/entities/effects/Effect_C.h"
 #include "game/ecs/Ecs.h"
 #include "game/entities/items/Items.h"
-#include "game/entities/players/Player_C.h"
+#include <cstdint>
+#include <windows.h>
+#include "engine/math/C3Vector.h"
+#include "game/entities/appearance/Types.h"
+#include "game/entities/objects/Object_C.h"
+#include "game/entities/objects/WGUID.h"
+#include "game/entities/players/Player.h"
+#include "game/entities/players/PlayerLoot.h"
+#include "game/entities/players/PlayerStance.h"
+#include "game/entities/players/PlayerState.h"
+#include "game/entities/units/Types.h"
 #include "game/entities/manager/CClientObjCreate.h"
 #include "game/entities/manager/ObjectMgrClient.h"
 #include "game/ui/framework/GameUI.h"
@@ -309,15 +319,18 @@ static void Dress(Corpse corpse) {
 
     for (uint32_t slot = 0; slot <= EQUIPPED_LAST; slot++) {
         const INVENTORY_SLOTS place = static_cast<INVENTORY_SLOTS>(slot);
-        ItemDisplayInfoRec rec;
-
         // The display of the item, the kind of its place in the high byte.
-        if (!g_itemDisplayInfoDB.GetRecord(fields.m_corpseFieldItem[slot] & 0xFFFFFF, &rec) || place == INVSLOT_RANGED) {
+        const uint32_t displayId = fields.m_corpseFieldItem[slot] & 0xFFFFFF;
+        ItemDisplayInfoRec rec;
+        // A newer body wears what only the newer files have too.
+        const bool isKnown = g_itemDisplayInfoDB.GetRecord(displayId, &rec);
+
+        if (!displayId || place == INVSLOT_RANGED) {
             continue;
         }
 
         if (place == INVSLOT_MAINHAND || place == INVSLOT_OFFHAND) {
-            if (Item item = Item::Find(WOWGUID{ fields.m_corpseFieldItem[slot] })) {
+            if (Item item = isKnown ? Item::Find(WOWGUID{ fields.m_corpseFieldItem[slot] }) : Item()) {
                 bool shield = Items::GetInventoryType(item) == INVTYPE_SHIELD;
                 CCharacterComponent::AddHandItem(corpse.Object()->m_worldModel, &rec, place, Items::GetSheatheType(item), false, shield, false, 0);
             }
@@ -329,9 +342,9 @@ static void Dress(Corpse corpse) {
             continue;
         }
 
-        component->AddItemBySlot(place, rec.m_ID, 0);
+        component->AddItemBySlot(place, displayId, 0);
 
-        if (place == INVSLOT_TABARD && (rec.m_flags & ItemDisplayInfoRec::DISPLAY_FLAGS::GUILD_TABARD)) {
+        if (isKnown && place == INVSLOT_TABARD && (rec.m_flags & ItemDisplayInfoRec::DISPLAY_FLAGS::GUILD_TABARD)) {
             ApplyGuildColor(corpse, true);
         }
     }
@@ -625,7 +638,7 @@ static int32_t Animate(CGObject_C& object, float elapsed) {
 // ---- A click
 
 static void OnRightClick(CGObject_C& object) {
-    CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
+    Player player = ClntObjMgrGetActivePlayerObj();
 
     if (!player) {
         return;
@@ -633,7 +646,7 @@ static void OnRightClick(CGObject_C& object) {
 
     Corpse corpse = Corpse::From(&object);
 
-    if ((Units::Mount(player).m_displayId <= 0 || (player->State().m_clientFlags & UNIT_CLIENT_FLAGS::UNIT_CLIENT_FLAG_DISMOUNT_PENDING)) && corpse.Fields().IsLootable()) {
+    if ((Units::Mount(player).m_displayId <= 0 || (player.State().m_clientFlags & UNIT_CLIENT_FLAGS::UNIT_CLIENT_FLAG_DISMOUNT_PENDING)) && corpse.Fields().IsLootable()) {
         if (player->m_obj->m_guid != Units::s_activeMover) {
             return;
         }
@@ -644,13 +657,13 @@ static void OnRightClick(CGObject_C& object) {
                 return;
             }
 
-            player->ChangeStandState(UNIT_STANDING);
+            Players::ChangeStandState(player, UNIT_STANDING);
         }
 
-        player->SetAutoLoot(CGGameUI::IsAutoLooting());
-        player->LootCorpse(corpse, Units::CanAutoInteract(player));
+        Players::SetAutoLoot(player, CGGameUI::IsAutoLooting());
+        Players::LootCorpse(player, corpse, Units::CanAutoInteract(player));
     } else if (corpse.Fields().IsSkinnable() && CGSpellBook::GetSkinningSpell(&object) && !Units::CanAssist(player, corpse)) {
-        player->HandleSkinning(&object, Units::CanAutoInteract(player), true);
+        Players::HandleSkinning(player, &object, Units::CanAutoInteract(player), true);
     }
 }
 

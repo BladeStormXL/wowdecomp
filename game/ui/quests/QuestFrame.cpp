@@ -9,7 +9,12 @@
 #include "game/network/client-services/ClientServices.h"
 #include <cstring>
 #include "engine/storm/storm.h"
-#include "game/entities/players/Player_C.h"
+#include "game/entities/items/Bag_C.h"
+#include "game/entities/objects/WGUID.h"
+#include "game/entities/players/PlayerItems.h"
+#include "game/entities/players/PlayerQuests.h"
+#include "game/entities/players/PlayerState.h"
+#include "game/entities/players/PlayerTalk.h"
 #include "game/ui/chat/ChatFrame.h"
 #include <cstdlib>
 #include "game/data/db/DBClient.h"
@@ -139,7 +144,7 @@ void CGQuestInfo::QuestGiverFinished(BOOL keepOpen, uint32_t questId, BOOL notif
         msg.Put(static_cast<uint32_t>(MSG_QUEST_PUSH_RESULT));
         msg.Put(CGQuestInfo::m_npcInform ? CGQuestInfo::m_npcInform.m_guid : CGQuestInfo::m_npc.m_guid);
         msg.Put(questId);
-        msg.Put(static_cast<uint8_t>(CGPlayer_C::QUEST_PUSH_RESULT::QP_RESULT_UI_DECLINED));
+        msg.Put(static_cast<uint8_t>(Players::QUEST_PUSH_RESULT::QP_RESULT_UI_DECLINED));
         msg.Finalize();
         ClientServices::Send2(&msg);
     }
@@ -317,9 +322,9 @@ void CGQuestInfo::AddReward(const char* title, const uint32_t* choiceItems, cons
         CGQuestInfo::m_requiredMoney = 0;
     }
 
-    CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
+    Player player = ClntObjMgrGetActivePlayerObj();
 
-    if (player && static_cast<int32_t>(player->Fields().unitFieldLevel) < static_cast<int32_t>(player->m_player->m_playerFieldMaxLevel)) {
+    if (player && static_cast<int32_t>(player.Fields().unitFieldLevel) < static_cast<int32_t>(player.PlayerData().m_playerFieldMaxLevel)) {
         CGQuestInfo::m_rewardXP = xp;
     } else {
         CGQuestInfo::m_rewardXP = 0;
@@ -623,7 +628,7 @@ BOOL CGQuestInfo::IsCompletable() {
         return 0;
     }
 
-    CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
+    Player player = ClntObjMgrGetActivePlayerObj();
 
     if (!player) {
         return 0;
@@ -636,7 +641,7 @@ BOOL CGQuestInfo::IsCompletable() {
             return 1;
         }
 
-        if (player->m_bag.GetItemTypeCount(itemId, BAG_SEARCH_BANK) < CGQuestInfo::m_questItems[i].m_required.count) {
+        if (player.State().m_items.m_bag.GetItemTypeCount(itemId, BAG_SEARCH_BANK) < CGQuestInfo::m_questItems[i].m_required.count) {
             return 0;
         }
     }
@@ -654,9 +659,9 @@ void CGQuestInfo::QueryQuest(uint32_t index) {
     }
 
     if (CGQuestInfo::m_availableQuests[index].m_turnIn) {
-        CGPlayer_C::CompleteQuest(CGQuestInfo::m_npc, CGQuestInfo::m_availableQuests[index].m_questID);
+        Players::CompleteQuest(CGQuestInfo::m_npc, CGQuestInfo::m_availableQuests[index].m_questID);
     } else {
-        CGPlayer_C::QueryQuest(CGQuestInfo::m_npc, CGQuestInfo::m_availableQuests[index].m_questID);
+        Players::QueryQuest(CGQuestInfo::m_npc, CGQuestInfo::m_availableQuests[index].m_questID);
     }
 
     CGQuestInfo::m_responseSent = 1;
@@ -672,7 +677,7 @@ void CGQuestInfo::CompleteQuest(uint32_t index) {
     }
 
     CGTutorial::TriggerTutorial(TUTORIAL::TUTORIAL_QUEST_COMPLETION);
-    CGPlayer_C::CompleteQuest(CGQuestInfo::m_npc, CGQuestInfo::m_inProgressQuests[index].m_questID);
+    Players::CompleteQuest(CGQuestInfo::m_npc, CGQuestInfo::m_inProgressQuests[index].m_questID);
     CGQuestInfo::m_responseSent = 1;
 }
 
@@ -685,7 +690,7 @@ void CGQuestInfo::AcceptQuest() {
         return;
     }
 
-    CGPlayer_C::AcceptQuest(CGQuestInfo::m_npcInform ? CGQuestInfo::m_npcInform : CGQuestInfo::m_npc, CGQuestInfo::m_currentQuest, CGQuestInfo::m_startQuestCheat);
+    Players::AcceptQuest(CGQuestInfo::m_npcInform ? CGQuestInfo::m_npcInform : CGQuestInfo::m_npc, CGQuestInfo::m_currentQuest, CGQuestInfo::m_startQuestCheat);
     CGQuestInfo::m_startQuestCheat = 0;
     CGQuestInfo::m_responseSent = 1;
 
@@ -716,7 +721,7 @@ void CGQuestInfo::DeclineQuest() {
     }
 
     if ((object->m_obj->m_type & TYPE_UNIT) && (Unit::From(object).Fields().unitNpcFlags & UNIT_NPC_FLAGS::UNIT_NPC_FLAG_GOSSIP) && ClntObjMgrGetActivePlayerObj()) {
-        CGPlayer_C::TalkToGossip(CGQuestInfo::m_npc);
+        Players::TalkToGossip(CGQuestInfo::m_npc);
         CGQuestInfo::m_responseSent = 1;
         return;
     }
@@ -751,7 +756,7 @@ void CGQuestInfo::GiveQuestItems() {
     }
 
     CGTutorial::TriggerTutorial(TUTORIAL::TUTORIAL_QUEST_COMPLETION);
-    CGPlayer_C::GiveQuestItems(CGQuestInfo::m_npc, CGQuestInfo::m_currentQuest);
+    Players::GiveQuestItems(CGQuestInfo::m_npc, CGQuestInfo::m_currentQuest);
     CGQuestInfo::m_responseSent = 1;
 }
 
@@ -775,7 +780,7 @@ int32_t CGQuestInfo::GetReward(int32_t choice) {
     }
 
     CGTutorial::TriggerTutorial(TUTORIAL::TUTORIAL_QUEST_COMPLETION);
-    CGPlayer_C::GetQuestReward(CGQuestInfo::m_npc, CGQuestInfo::m_currentQuest, choice <= 0 ? 0 : choice);
+    Players::GetQuestReward(CGQuestInfo::m_npc, CGQuestInfo::m_currentQuest, choice <= 0 ? 0 : choice);
     CGQuestInfo::m_responseSent = 1;
     return 1;
 }
@@ -820,10 +825,10 @@ int32_t CGQuestInfo::QuestItemInfo(const char* type, uint32_t index, char* name,
     Items::GetInventoryArtPath(s_questItemTexture, sizeof(s_questItemTexture), displayId);
     SStrCopy(texture, s_questItemTexture, textureSize);
 
-    CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
+    Player player = ClntObjMgrGetActivePlayerObj();
     int32_t error;
 
-    if (player && stats && !player->CanUseItem(stats, error)) {
+    if (player && stats && !Players::CanUseItem(player, stats, error)) {
         *usable = 0;
     }
 
@@ -1094,12 +1099,12 @@ static int32_t Script_GetActiveLevel(lua_State* L) {
 }
 
 static int32_t Script_GetDailyQuestsCompleted(lua_State* L) {
-    CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
+    Player player = ClntObjMgrGetActivePlayerObj();
     int32_t count = 0;
 
     if (player) {
         for (uint32_t i = 0; i < MAX_DAILY_QUESTS; i++) {
-            if (player->m_player->m_playerFieldDailyQuests1[i]) {
+            if (player.PlayerData().m_playerFieldDailyQuests1[i]) {
                 count++;
             }
         }
@@ -1334,7 +1339,7 @@ static int32_t Script_GetRewardSpell(lua_State* L) {
 
 static int32_t Script_GetRewardTitle(lua_State* L) {
     int32_t titleId = CGQuestInfo::m_rewardTitle;
-    CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
+    Player player = ClntObjMgrGetActivePlayerObj();
     CharTitlesRec* title = g_charTitlesDB.GetRecord(titleId);
 
     if (!title) {
@@ -1342,7 +1347,7 @@ static int32_t Script_GetRewardTitle(lua_State* L) {
         return 1;
     }
 
-    int32_t gender = player ? player->m_player->sex : UNITSEX_MALE;
+    int32_t gender = player ? player.PlayerData().sex : UNITSEX_MALE;
     char format[256];
     format[0] = 0;
 

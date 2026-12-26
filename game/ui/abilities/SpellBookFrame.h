@@ -42,7 +42,7 @@ struct SPELLSBYNAME : public TSHashObject<SPELLSBYNAME, HASHKEY_UTF8I> {
     ~SPELLSBYNAME();
 };
 
-class CGPlayer_C;
+class Player;
 class SpellRec;
 class SpellVisualRec;
 
@@ -56,7 +56,6 @@ enum COMPANION_TYPE : int32_t {
 };
 
 class CGSpellBook {
-    friend class CGPlayer_C; // (inferred) uses m_languageSpells
     public:
     static void GetAppropriateSpellRank(uint32_t* spellId, Unit caster, Unit target);
     static const char* GetSpellTexture(int32_t slot, int32_t petSpell);
@@ -66,6 +65,7 @@ class CGSpellBook {
     static void UpdateCooldowns();
     static BOOL IsTrackingSpell(int32_t spellId);
     static TSGrowableArray<int32_t> m_unlearnedSpells;
+    static TSFixedArray<int32_t> m_languageSpells;
     static int32_t m_duelSpell;
     static int32_t m_stuckSpell;
     static uint32_t m_numPetSpells;
@@ -125,7 +125,6 @@ class CGSpellBook {
 
     friend int32_t GetSpellSlot(int32_t spellId, int32_t petSpell); // (inferred)
     friend int32_t GetSpellIdBySlot(int32_t slot, int32_t petSpell); // (inferred)
-    static TSFixedArray<int32_t> m_languageSpells;
 };
 
 int32_t IsValidSpell(const char* name, int32_t* petSpell);
@@ -144,7 +143,7 @@ void PrefetchSpellVisuals(int32_t spellId);
 void SpellBookRegisterScriptFunctions();
 void SpellBookUnregisterScriptFunctions();
 
-int32_t GetActionBarPageOffset(const CGPlayer_C* player, const SpellRec* spell);
+int32_t GetActionBarPageOffset(Player player, const SpellRec* spell);
 int __cdecl SortSpellUsableInfo(const void* a, const void* b);
 
 int __cdecl SortSkillInfoByName(const void* a, const void* b);
