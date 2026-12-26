@@ -75,7 +75,7 @@ int32_t Animations::BehaviorOf(uint32_t id) {
 bool Animations::FindForm(uint32_t behavior, int32_t tier, uint32_t* id) {
     const AnimationRow* row = Find(behavior);
 
-    if (row && (row->behaviorTier || (!tier && row->behaviorId == static_cast<int32_t>(behavior)))) {
+    if (row && (row->behaviorTier || (!tier && (behavior >= STOCK_COUNT || row->behaviorId == static_cast<int32_t>(behavior))))) {
         *id = behavior;
         return true;
     }
