@@ -500,7 +500,7 @@ void AskFog(Names& names) {
 
 /// The grass: every setting and way against each other, and the picture of the lamps over three frames, the last with another view.
 void AskGrass(Names& names) {
-    for (uint32_t bits = 0; bits < 1u << 10; bits++) {
+    for (uint32_t bits = 0; bits < 1u << 11; bits++) {
         GrassSettings settings;
         settings.groundEffectDensity = Bit(bits, 0) ? 0 : 256;
         settings.groundEffectDist = Bit(bits, 1) ? 0.0f : 320.0f;
@@ -511,6 +511,7 @@ void AskGrass(Names& names) {
         GrassWays ways;
         ways.depthTarget = Bit(bits, 5);
         ways.fogGrid = Bit(bits, 6);
+        ways.bakedShadow = Bit(bits, 10);
 
         SceneWays scene;
         scene.shadowMaps = Bit(bits, 7);

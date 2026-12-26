@@ -58,7 +58,8 @@ static_assert(sizeof(FadeBlock) == GRASS_FADE_BYTES);
 
 /// Pixel stage, register 1.
 struct SurfaceRows {
-    /// z not 0: the shadow of the sun is held under the alpha of the plant's colour; w not 0: no shadow at all.
+    /// z not 0: what the sun gives is held under the alpha of the plant's colour. w not 0: the sun gives all it has, and its
+    /// shadow takes up to three tenths off the whole colour instead.
     Row shadow;
 };
 
@@ -245,7 +246,7 @@ GrassInstance MakeInstance(const GrassChunk& chunk, const GrassPlanting& plantin
         }
     }
 
-    plant.colour[3] = 255;
+    plant.colour[3] = Byte(set.sun);
 
     // The turn as a quaternion: about the vertical first.
     float w = std::cos(set.turn / 2.0f);
@@ -522,8 +523,10 @@ bool FillGrassFade(const GrassSettings& settings, std::span<std::byte> to) {
     return Give(block, to);
 }
 
-bool FillGrassSurface(std::span<std::byte> to) {
-    return Give(SurfaceRows(), to);
+bool FillGrassSurface(const GrassWays& ways, std::span<std::byte> to) {
+    SurfaceRows block;
+    block.shadow.z = ways.bakedShadow ? SWITCH_ON : 0.0f;
+    return Give(block, to);
 }
 
 bool FillGrassFogChoice(const SceneFrame& frame, const GrassWays& ways, std::span<std::byte> to) {

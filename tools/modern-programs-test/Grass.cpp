@@ -239,6 +239,22 @@ void CheckPlanting() {
         const Planted held = Plant(made.chunk, odd, low);
         Expect(drawn(held, low, 60) == 1 && drawn(held, low, 64) == odd.size(), "densities out of their order are held");
 
+        // The sun of a plant is its alpha, and nothing else of it.
+        std::vector<GrassPlant> shaded = Lawn(1);
+        shaded[0].sun = 0.0f;
+        shaded[1].sun = 0.5f;
+        shaded[2].sun = std::numeric_limits<float>::quiet_NaN();
+        shaded[3].sun = 7.0f;
+        Planted shade = Plant(made.chunk, shaded);
+        Expect(PlantsOf(shade, 40)[0].colour[3] == 0 && PlantsOf(shade, 10)[0].colour[3] == 128 && PlantsOf(shade, 30)[0].colour[3] == 0 && PlantsOf(shade, 20)[0].colour[3] == 255,
+            "the sun of a plant is the alpha of its colour");
+
+        for (GrassInstance& plant : shade.plants) {
+            plant.colour[3] = 255;
+        }
+
+        Expect(SameBytes(shade.plants, Plant(made.chunk, Lawn(1)).plants), "the sun of a plant changes nothing else of it");
+
         low.density = 0;
         Expect(Plant(made.chunk, lawn, low).whole && Plant(made.chunk, lawn, low).plants.empty(), "a density of 0 plants nothing");
     }
@@ -537,8 +553,11 @@ void CheckBlocks() {
 
     // The surface and the choice of fogs.
     {
-        const Bytes surface = Filled(GRASS_SURFACE_BYTES, [&](std::span<std::byte> to) { return FillGrassSurface(to); }, "the surface");
+        const Bytes surface = Filled(GRASS_SURFACE_BYTES, [&](std::span<std::byte> to) { return FillGrassSurface({}, to); }, "the surface");
         Expect(RowsAreZero(surface, 0, 0), "no baked shadow and no switch");
+        Bytes held(GRASS_SURFACE_BYTES);
+        FillGrassSurface({ false, false, true }, held);
+        Expect(RowIs(held, 0, 0.0f, 0.0f, 1.0f, 0.0f), "the plants held under the sun they are given");
 
         std::array<Fog, 3> fogs;
         SceneFrame foggy = frame;

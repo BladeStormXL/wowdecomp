@@ -118,6 +118,9 @@ struct GrassWays {
     /// The plants read the grid of lit fog themselves (Frame::fogGrid): for a caller that draws them after the fog over
     /// the screen. Before it, as in the order above, off: that draw fogs them.
     bool fogGrid = false;
+    /// The sun reaches no plant more than its GrassPlant::sun says: for a caller that gives it, from the shadow its map stores.
+    /// Off, that number is not read. On, plants that are all left at 1 look as they do with it off.
+    bool bakedShadow = false;
 
     bool operator==(const GrassWays&) const = default;
 };
@@ -217,6 +220,11 @@ struct GrassPlant {
     float turn = 0.0f;
     /// 0 to 2: a size is kept as a byte of half of it, and a greater one is held to 2.
     float size = 1.0f;
+    /// The most of the sun that may reach it, 0 for none to 1 for all: the shadow the map stores for the ground under it. Read
+    /// with GrassWays::bakedShadow alone. The light of the sun is multiplied by the lower of this and of what the maps of the
+    /// sun and the clouds let through, so a plant in both shadows is no darker than in the deeper one; the light of the sky
+    /// and of the lamps stays whole.
+    float sun = 1.0f;
 };
 
 /// Which way the ground under a place of a cell faces, one long, as PlantGrass gives it to a plant there: for a caller that
@@ -243,7 +251,7 @@ struct GrassPlanting {
  *     byte  0  location 7   three floats: the place, relative to GrassChunk::corner, in the axes of the world
  *     byte 12  location 4   four bytes, 0 to 1: the normal of the ground times 0.5 plus 0.5, then GrassDoodad::push / 4,
  *                           a guess
- *     byte 16  location 5   four bytes, 0 to 1: red, green, blue of the ground under it, doubled by the program; 255
+ *     byte 16  location 5   four bytes, 0 to 1: red, green, blue of the ground under it, doubled by the program; GrassPlant::sun
  *              location 6   the same bytes: the program names the input and does not read it
  *     byte 20  location 8   four bytes, 0 to 1: the axis it is turned about times 0.5 plus 0.5, then the angle / pi
  *     byte 24  location 9   four bytes, 0 to 1: its size / 2, its phase in the wind / 2 pi, two unused
@@ -399,8 +407,8 @@ bool FillGrassPlaces(const SceneFrame& frame, const Vector3& corner, const Grass
 /// Vertex stage, one for a view: where the plants fade.
 bool FillGrassFade(const GrassSettings& settings, std::span<std::byte> to);
 
-/// Pixel stage, one for all: no baked shadow and no ramp of colours, which nothing here feeds.
-bool FillGrassSurface(std::span<std::byte> to);
+/// Pixel stage, one for all plants of the same ways: whether they are held under GrassPlant::sun.
+bool FillGrassSurface(const GrassWays& ways, std::span<std::byte> to);
 
 /// Pixel stage, one for a view: which fogs of the scene block the plants mix, and whether they read the grid.
 bool FillGrassFogChoice(const SceneFrame& frame, const GrassWays& ways, std::span<std::byte> to);
