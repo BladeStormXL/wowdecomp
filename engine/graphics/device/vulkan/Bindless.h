@@ -92,6 +92,9 @@ class Bindless {
 
     /// The pipeline layout of every pipeline: this set, and the push constants of engine/graphics/device/shader-translator/Interface.h.
     VkPipelineLayout Layout() const { return this->m_layout; }
+    /// The first set of that layout and its push constants, for another layout they stay bound with.
+    VkDescriptorSetLayout SetLayout() const { return this->m_setLayout; }
+    static constexpr VkPushConstantRange PushRange() { return { PUSH_STAGES, 0, sizeof(Push) }; }
     /**
      * The layout of the pipelines whose draws find what they read in arrays of records: Layout, and behind it a set with one storage
      * buffer a stage (GroundRecords.h) and the two of the lamps. Whoever has no program that reads the lamps leaves theirs unwritten. The first set and the push constants are the same, so they stay bound from one to the other.

@@ -29,6 +29,9 @@ static bool HasCapability(const Features& features, spv::Capability capability) 
             return true;
         case spv::Capability::SampledImageArrayDynamicIndexing:
             return features.dynamicImageIndexing;
+        case spv::Capability::StorageImageReadWithoutFormat:
+        case spv::Capability::StorageImageWriteWithoutFormat:
+            return features.storageWithoutFormat;
         default:
             return false;
     }

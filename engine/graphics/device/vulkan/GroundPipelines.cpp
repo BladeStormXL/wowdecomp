@@ -76,16 +76,23 @@ VkPipeline GroundPipelines::Get(const PipelineDesc& desc, bool* refused, bool ah
     return pipeline;
 }
 
-VkPipeline GroundPipelines::GetCompute(const Program* program) {
+VkPipeline GroundPipelines::GetCompute(const Program* program, const ComputeOptions& options, bool* refused) {
     auto entry = std::find_if(this->m_entries.begin(), this->m_entries.end(), [program](const Entry& other) { return other.compute == program; });
 
     if (entry == this->m_entries.end()) {
         this->m_entries.emplace_back().compute = program;
+        this->m_entries.back().options = options;
         this->Ask(this->m_entries.back());
         return VK_NULL_HANDLE;
     }
 
-    return this->Take(*entry);
+    const VkPipeline pipeline = this->Take(*entry);
+
+    if (refused) {
+        *refused = entry->refused;
+    }
+
+    return pipeline;
 }
 
 std::optional<const Program*> GroundPipelines::GetProgram(std::span<const uint32_t> spirv) {
@@ -131,7 +138,8 @@ VkPipeline GroundPipelines::Take(Entry& entry) {
 
         if (entry.ready && entry.compute) {
             this->m_pipelines->AddCompute(entry.compute, entry.result);
-            entry.pipeline = this->m_pipelines->GetCompute(entry.compute);
+            entry.pipeline = this->m_pipelines->GetCompute(entry.compute, entry.options);
+            entry.refused = !entry.pipeline;
         } else if (entry.ready && entry.canBeRefused && entry.result.result != VK_SUCCESS) {
             entry.refused = true;
         } else if (entry.ready) {
@@ -191,7 +199,7 @@ void GroundPipelines::Run() {
             continue;
         }
 
-        const Pipelines::Made made = entry.compute ? this->m_pipelines->MakeCompute(entry.compute)
+        const Pipelines::Made made = entry.compute ? this->m_pipelines->MakeCompute(entry.compute, entry.options)
             : IsRefused(entry.canBeRefused, entry.desc) ? Pipelines::Made{ VK_NULL_HANDLE, VK_ERROR_UNKNOWN } : this->m_pipelines->Make(entry.desc);
         lock.lock();
         entry.result = made;

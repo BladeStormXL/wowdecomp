@@ -18,6 +18,7 @@ add_executable(GxVulkanTest EXCLUDE_FROM_ALL
     GroundLighting.cpp
     PlayerGround.cpp
     ProgramPacks.cpp
+    Smoothing.cpp
     WorldPipelines.cpp
     WorldTables.cpp
     ${GX_VULKAN}/Bindless.cpp
@@ -43,6 +44,7 @@ add_executable(GxVulkanTest EXCLUDE_FROM_ALL
     ${GX_VULKAN}/Pipelines.cpp
     ${GX_VULKAN}/ShaderPack.cpp
     ${GX_VULKAN}/SlotRuns.cpp
+    ${GX_VULKAN}/SmoothingPass.cpp
     ${GX_VULKAN}/SunMaps.cpp
     ${GX_VULKAN}/Swapchain.cpp
     ${GX_VULKAN}/Vma.cpp

@@ -186,8 +186,9 @@ struct FeatureChain {
     VkPhysicalDeviceMeshShaderFeaturesEXT mesh = { VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MESH_SHADER_FEATURES_EXT };
     VkPhysicalDeviceDepthBiasControlFeaturesEXT depthBias = { VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_DEPTH_BIAS_CONTROL_FEATURES_EXT };
     VkPhysicalDeviceGraphicsPipelineLibraryFeaturesEXT pipelineParts = { VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_GRAPHICS_PIPELINE_LIBRARY_FEATURES_EXT };
+    VkPhysicalDevicePipelineRobustnessFeaturesEXT bounds = { VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PIPELINE_ROBUSTNESS_FEATURES_EXT };
 
-    void Link(bool hasDynamic3, bool hasVertexInput, bool hasMesh, bool hasDepthBias, bool hasPipelineParts) {
+    void Link(bool hasDynamic3, bool hasVertexInput, bool hasMesh, bool hasDepthBias, bool hasPipelineParts, bool hasBounds) {
         void** next = &this->core.pNext;
         auto add = [&next](auto& features) {
             *next = &features;
@@ -216,6 +217,10 @@ struct FeatureChain {
 
         if (hasPipelineParts) {
             add(this->pipelineParts);
+        }
+
+        if (hasBounds) {
+            add(this->bounds);
         }
 
         *next = nullptr;
@@ -357,8 +362,8 @@ static bool Select(const Candidate& candidate, bool surfaceQueries, Selection& s
     std::vector<VkExtensionProperties> extensions(count);
     vkEnumerateDeviceExtensionProperties(candidate.handle, nullptr, &count, extensions.data());
     extensions.resize(count);
-    // Debug feature: the names of the extensions and of the required features the GPU is to be without, or DualSourceBlend, CacheControl
-    // or DynamicImageIndexing, whatever stands between them.
+    // Debug feature: the names of the extensions and of the required features the GPU is to be without, or DualSourceBlend, CacheControl,
+    // DynamicImageIndexing, StorageWithoutFormat or robustBufferAccess, whatever stands between them.
     const std::string without = Forced("WOW_VK_WITHOUT");
     std::erase_if(extensions, [&without](const VkExtensionProperties& extension) { return without.find(extension.extensionName) != std::string::npos; });
 
@@ -372,8 +377,9 @@ static bool Select(const Candidate& candidate, bool surfaceQueries, Selection& s
     const bool hasMesh = Has(extensions, VK_EXT_MESH_SHADER_EXTENSION_NAME);
     const bool hasDepthBias = Has(extensions, VK_EXT_DEPTH_BIAS_CONTROL_EXTENSION_NAME);
     const bool hasPipelineParts = Has(extensions, VK_EXT_GRAPHICS_PIPELINE_LIBRARY_EXTENSION_NAME) && Has(extensions, VK_KHR_PIPELINE_LIBRARY_EXTENSION_NAME);
+    const bool hasBounds = Has(extensions, VK_EXT_PIPELINE_ROBUSTNESS_EXTENSION_NAME);
     FeatureChain offered;
-    offered.Link(hasDynamic3, hasVertexInput, hasMesh, hasDepthBias, hasPipelineParts);
+    offered.Link(hasDynamic3, hasVertexInput, hasMesh, hasDepthBias, hasPipelineParts, hasBounds);
     vkGetPhysicalDeviceFeatures2(candidate.handle, &offered.core);
 
     FeatureChain& enabled = selection.enabled;
@@ -427,6 +433,12 @@ static bool Select(const Candidate& candidate, bool surfaceQueries, Selection& s
     features.dynamicImageIndexing = offered.core.features.shaderSampledImageArrayDynamicIndexing && without.find("DynamicImageIndexing") == std::string::npos;
     enabled.core.features.shaderSampledImageArrayDynamicIndexing = features.dynamicImageIndexing;
     features.fillModeNonSolid = offered.core.features.fillModeNonSolid;
+    features.storageWithoutFormat = offered.core.features.shaderStorageImageReadWithoutFormat && offered.core.features.shaderStorageImageWriteWithoutFormat && without.find("StorageWithoutFormat") == std::string::npos;
+    enabled.core.features.shaderStorageImageReadWithoutFormat = features.storageWithoutFormat;
+    enabled.core.features.shaderStorageImageWriteWithoutFormat = features.storageWithoutFormat;
+    features.boundedPipelines = hasBounds && offered.bounds.pipelineRobustness;
+    features.boundedBuffers = !features.boundedPipelines && offered.core.features.robustBufferAccess && without.find("robustBufferAccess") == std::string::npos;
+    enabled.core.features.robustBufferAccess = features.boundedBuffers;
     features.drawIndirectCount = offered.v12.drawIndirectCount;
     features.cacheControl = offered.v13.pipelineCreationCacheControl && without.find("CacheControl") == std::string::npos;
     enabled.v13.pipelineCreationCacheControl = features.cacheControl;
@@ -479,6 +491,11 @@ static bool Select(const Candidate& candidate, bool surfaceQueries, Selection& s
         selection.extensions.push_back(VK_EXT_GRAPHICS_PIPELINE_LIBRARY_EXTENSION_NAME);
     }
 
+    if (features.boundedPipelines) {
+        enabled.bounds.pipelineRobustness = VK_TRUE;
+        selection.extensions.push_back(VK_EXT_PIPELINE_ROBUSTNESS_EXTENSION_NAME);
+    }
+
     if (selection.memoryBudget) {
         selection.extensions.push_back(VK_EXT_MEMORY_BUDGET_EXTENSION_NAME);
     }
@@ -490,7 +507,7 @@ static bool Select(const Candidate& candidate, bool surfaceQueries, Selection& s
         selection.extensions.push_back(VK_EXT_FULL_SCREEN_EXCLUSIVE_EXTENSION_NAME);
     }
 
-    enabled.Link(features.dynamicBlend, features.dynamicVertexInput, features.meshShader, features.exactDepthBias, features.pipelineParts);
+    enabled.Link(features.dynamicBlend, features.dynamicVertexInput, features.meshShader, features.exactDepthBias, features.pipelineParts, features.boundedPipelines);
     return true;
 }
 
@@ -705,10 +722,11 @@ bool Context::Create() {
     CGxDevice::Log("Vulkan: %s, API %u.%u.%u, driver %08x, %llu MB of video memory", this->m_properties.deviceName, VK_API_VERSION_MAJOR(this->m_properties.apiVersion),
         VK_API_VERSION_MINOR(this->m_properties.apiVersion), VK_API_VERSION_PATCH(this->m_properties.apiVersion), this->m_properties.driverVersion,
         static_cast<unsigned long long>(VideoMemory(this->m_memory) >> 20));
-    CGxDevice::Log("Vulkan: dynamic blend %d, dynamic vertex input %d, mapped video memory %d, mesh shader %d, indirect count %d, depth of %d bits, filtered %d, exact depth bias %d, dual source blend %d, pipelines in parts %d, dynamic image indexing %d, %u image slots",
+    CGxDevice::Log("Vulkan: dynamic blend %d, dynamic vertex input %d, mapped video memory %d, mesh shader %d, indirect count %d, depth of %d bits, filtered %d, exact depth bias %d, dual source blend %d, pipelines in parts %d, dynamic image indexing %d, images without a format %d, bounds of buffers %s, %u image slots",
         this->m_features.dynamicBlend, this->m_features.dynamicVertexInput, this->m_features.mappedVideoMemory, this->m_features.meshShader,
         this->m_features.drawIndirectCount, this->m_depthFormat == VK_FORMAT_D24_UNORM_S8_UINT ? 24 : this->m_depthFormat == VK_FORMAT_D32_SFLOAT_S8_UINT ? 32 : 16, this->m_depthFiltered,
-        this->m_features.exactDepthBias, this->m_features.dualSourceBlend, this->m_features.pipelineParts, this->m_features.dynamicImageIndexing, this->m_maxImageSlots);
+        this->m_features.exactDepthBias, this->m_features.dualSourceBlend, this->m_features.pipelineParts, this->m_features.dynamicImageIndexing, this->m_features.storageWithoutFormat,
+        this->m_features.boundedPipelines ? "by pipeline" : this->m_features.boundedBuffers ? "everywhere" : "none", this->m_maxImageSlots);
     return true;
 }
 

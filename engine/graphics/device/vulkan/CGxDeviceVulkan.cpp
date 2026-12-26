@@ -7,6 +7,7 @@
 #include "engine/graphics/device/vulkan/CGxDeviceVulkan.h"
 #include "engine/graphics/device/Gx.h"
 #include "engine/graphics/device/vulkan/BuildingRendererVulkan.h"
+#include "engine/graphics/device/vulkan/EdgeSmoothingRendererVulkan.h"
 #include "engine/graphics/device/vulkan/FileParticleRendererVulkan.h"
 #include "engine/graphics/device/vulkan/ModelRendererVulkan.h"
 #include "engine/graphics/device/vulkan/GameFile.h"
@@ -30,7 +31,7 @@ CGxDevice* CreateCGxDeviceVulkan() {
     return new (mem) CGxDeviceVulkan();
 }
 
-CGxDeviceVulkan::CGxDeviceVulkan() : m_translated(std::make_shared<GxVk::TranslatedPrograms>(GxVk::ReadGameFile, GxVk::PLAYER_PROGRAM_FOLDER, GxVk::TranslatedPrograms::Translate(), GxVk::GetPlayerProgramPack())), m_world(std::make_unique<WorldRendererVulkan>(*this)), m_ground(std::make_unique<GroundRendererVulkan>(*this)), m_buildings(std::make_unique<BuildingRendererVulkan>(*this)), m_screenPasses(std::make_unique<ScreenPassRendererVulkan>(*this)), m_models(std::make_unique<ModelRendererVulkan>(*this)), m_fileParticles(std::make_unique<FileParticleRendererVulkan>(*this)) {
+CGxDeviceVulkan::CGxDeviceVulkan() : m_translated(std::make_shared<GxVk::TranslatedPrograms>(GxVk::ReadGameFile, GxVk::PLAYER_PROGRAM_FOLDER, GxVk::TranslatedPrograms::Translate(), GxVk::GetPlayerProgramPack())), m_world(std::make_unique<WorldRendererVulkan>(*this)), m_ground(std::make_unique<GroundRendererVulkan>(*this)), m_buildings(std::make_unique<BuildingRendererVulkan>(*this)), m_screenPasses(std::make_unique<ScreenPassRendererVulkan>(*this)), m_smoothing(std::make_unique<EdgeSmoothingRendererVulkan>(*this)), m_models(std::make_unique<ModelRendererVulkan>(*this)), m_fileParticles(std::make_unique<FileParticleRendererVulkan>(*this)) {
     this->m_caps.m_colorFormat = GxCF_argb;
     this->m_caps.m_buffering = 1;
     this->DeviceCreatePools();
@@ -151,7 +152,7 @@ bool CGxDeviceVulkan::IUpdateBackBuffer() {
 
     const CGxFormat& made = this->m_backBufferFormat;
 
-    if (exists && format.size.x == made.size.x && format.size.y == made.size.y && format.multisampleCount == made.multisampleCount && format.colorFormat == made.colorFormat && format.depthFormat == made.depthFormat) {
+    if (exists && format.size.x == made.size.x && format.size.y == made.size.y && format.multisampleCount == made.multisampleCount && format.colorFormat == made.colorFormat && format.depthFormat == made.depthFormat && this->m_isColorWritable == this->m_smoothing->WantsWritablePicture()) {
         return true;
     }
 
@@ -273,6 +274,7 @@ int32_t CGxDeviceVulkan::ICreateDevice(const CGxFormat& format) {
     this->m_ground->Create();
     this->m_buildings->Create();
     this->m_screenPasses->Create();
+    this->m_smoothing->Create();
     this->m_models->Create();
     this->m_fileParticles->Create();
     this->m_createStage = CreateStage_World;
@@ -314,6 +316,7 @@ void CGxDeviceVulkan::IDestroyDevice() {
         this->m_fileParticles->Destroy();
         this->m_prepass = {};
         this->m_screenPasses->Destroy();
+        this->m_smoothing->Destroy();
         this->m_models->Destroy();
         this->m_buildings->Destroy();
         this->m_ground->Destroy();
@@ -721,6 +724,7 @@ void CGxDeviceVulkan::ScenePresent() {
         this->m_ground->Update();
         this->m_buildings->Update();
         this->m_screenPasses->Update();
+        this->m_smoothing->Update();
         this->m_models->Update();
         this->m_fileParticles->Update();
         int32_t scrShotClick = this->m_scrShotClick;
@@ -742,6 +746,10 @@ void CGxDeviceVulkan::ScenePresent() {
 
         this->WaitForFPSCap();
         this->m_swapchain.Present(this->IBackBufferSource(), this->m_format.vsync != 0);
+
+        if (this->m_isColorWritable != this->m_smoothing->WantsWritablePicture()) {
+            this->IUpdateBackBuffer();
+        }
     }
 
     if (this->m_createStage == CreateStage_Done) {
@@ -766,6 +774,10 @@ BuildingRenderer* CGxDeviceVulkan::Buildings() {
 
 ScreenPassRenderer* CGxDeviceVulkan::ScreenPasses() {
     return this->m_screenPasses.get();
+}
+
+EdgeSmoothingRenderer* CGxDeviceVulkan::EdgeSmoothing() {
+    return this->m_smoothing.get();
 }
 
 ModelRenderer* CGxDeviceVulkan::Models() {
