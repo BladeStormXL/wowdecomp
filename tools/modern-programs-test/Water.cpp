@@ -76,6 +76,7 @@ WaterLight SomeLight() {
     light.riverFarOpacity = 0.75f;
     light.oceanCloseOpacity = 0.55f;
     light.oceanFarOpacity = 0.95f;
+    light.glint = { 0.8f, 0.7f, 0.6f };
     light.reflected = { 0.5f, 0.6f, 0.7f };
     return light;
 }
@@ -431,13 +432,13 @@ void CheckPixelBlock() {
     const Bytes block = Filled(WATER_PIXEL_BLOCK_BYTES, [&](std::span<std::byte> to) { return FillWaterPixel(frame, view, best, liquid, {}, light, to); }, "the pixel block of the water");
     Expect(RowIs(block, 0, -0.0f, -0.6f, 0.8f, 0), "toward the sun, in the world's axes");
     Expect(RowsAreZero(block, 1, 2) && RowsAreZero(block, 6, 7), "no fade of the sun and no second light");
-    Expect(RowIs(block, 3, 0.1f, 0.2f, 0.3f, 0) && RowIs(block, 4, 0.5f, 0.25f, 0.125f, 0) && RowIs(block, 5, 0.5f, 0.25f, 0.125f, 64), "the light of the frame");
+    Expect(RowIs(block, 3, 0.1f, 0.2f, 0.3f, 0) && RowIs(block, 4, 0.5f, 0.25f, 0.125f, 0) && RowIs(block, 5, 0.8f, 0.7f, 0.6f, 64), "the light of the frame, and the sun's own colour for the glint");
     Expect(RowIs(block, 8, 0, 0, 0, 0) && RowIs(block, 9, 0, 0, 0, 1) && RowIs(block, 10, 1, 2, 0, 3), "the fogs mixed and the grid");
     // An axis of the world through the view of SomeFrame and its projection.
     Expect(RowIs(block, 16, 0, 0, 1.25f, 1) && RowIs(block, 17, -1.5f, 0, 0, 0) && RowIs(block, 18, 0, 2.5f, 0, 0) && RowIs(block, 19, 0, 0, -0.5f, 0), "from the world around the eye to clip space");
     Expect(RowIs(block, 26, 0.5f, -0.5f, 0.5f, 0.5f) && RowIs(block, 31, 0.5f, 0.6f, 0.7f, 0), "to the pictures of the screen, and the colour mirrored");
     Expect(RowIs(block, 32, 0.11f, 0.12f, 0.13f, 0.45f) && RowIs(block, 33, 0.21f, 0.22f, 0.23f, 0.75f), "the colours of a river");
-    Expect(RowIs(block, 36, 0, liquid.numbers[10], 0, 0) && RowIs(block, 38, 0, liquid.numbers[13], 0, liquid.numbers[14]) && RowIs(block, 39, 0, 0, liquid.numbers[16], liquid.numbers[17]), "the foam, the waves and the glint of the liquid");
+    Expect(RowIs(block, 36, 0, liquid.numbers[10], 0, 0) && RowIs(block, 38, 0, liquid.numbers[13], 0, liquid.numbers[14]) && RowIs(block, 39, 0, 0, 0, 0.5f), "the foam and the waves of the liquid, and the glint");
     Expect(RowsAreZero(block, 11, 15) && RowsAreZero(block, 20, 25) && RowsAreZero(block, 27, 30) && RowsAreZero(block, 34, 35) && RowIs(block, 37, 0, 0, 0, 0) && RowsAreZero(block, 40, 43), "the rows no program of the water reads");
 
     const auto filled = [&](const SceneFrame& of, const WaterView& from, const WaterChoice& choice, const WaterLiquid& with, const WaterLight& lit, const WaterValues& values = {}) {
@@ -484,13 +485,13 @@ void CheckPixelBlock() {
     dullGlint.glintPower = 0.0f;
     Expect(FloatAt(filled(frame, view, best, liquid, light, dullGlint), 5, 3) == 1.0f, "the glint keeps a power");
     dullGlint.glintPower = NO_NUMBER;
-    Expect(FloatAt(filled(frame, view, best, liquid, light, dullGlint), 5, 3) == 1.0f, "a power that is no number");
+    dullGlint.glintStrength = NO_NUMBER;
+    Expect(FloatAt(filled(frame, view, best, liquid, light, dullGlint), 5, 3) == 1.0f && FloatAt(filled(frame, view, best, liquid, light, dullGlint), 39, 3) == 0.0f, "a power and a strength that are no numbers");
     WaterLiquid broken = liquid;
     broken.numbers[10] = NO_NUMBER;
     broken.numbers[14] = NO_NUMBER;
-    broken.numbers[17] = NO_NUMBER;
     const Bytes mended = filled(frame, view, best, broken, light);
-    Expect(FloatAt(mended, 36, 1) == 0.0f && FloatAt(mended, 38, 3) == 1.0f && FloatAt(mended, 39, 3) == 0.0f, "a number of the liquid that is none takes its neutral value");
+    Expect(FloatAt(mended, 36, 1) == 0.0f && FloatAt(mended, 38, 3) == 1.0f, "a number of the liquid that is none takes its neutral value");
 
     WaterView other = view;
     other.clipUpIsPictureTop = false;
@@ -517,7 +518,8 @@ void CheckPixelBlock() {
 
     WaterValues sharp;
     sharp.glintPower = 20.0f;
-    Expect(FloatAt(filled(frame, view, best, liquid, light, sharp), 5, 3) == 20.0f, "how sharp the glint is is a value");
+    sharp.glintStrength = 0.75f;
+    Expect(FloatAt(filled(frame, view, best, liquid, light, sharp), 5, 3) == 20.0f && FloatAt(filled(frame, view, best, liquid, light, sharp), 39, 3) == 0.75f, "how sharp and how strong the glint is are values");
 }
 
 WaterSlots SomeSlots() {

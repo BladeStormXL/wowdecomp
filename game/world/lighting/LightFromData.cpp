@@ -679,6 +679,7 @@ bool DayNight::LoadLightData(int32_t time, CurrentLight* light, const LightParam
     light->ShadowOpacity = Pack(opacity, opacity, opacity);
 
     light->sunCloudColors[0] = color(&LightDataRow::sun);
+    light->givenSun = ColorOfColumn(MixColor(rows.before->sun, rows.after->sun, rows.t));
     light->sunCloudColors[1] = color(&LightDataRow::cloudSun);
     light->sunCloudColors[2] = color(&LightDataRow::cloudEmissive);
     light->sunCloudColors[3] = color(&LightDataRow::cloudLayer1Ambient);

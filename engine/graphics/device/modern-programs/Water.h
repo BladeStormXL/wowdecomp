@@ -120,7 +120,8 @@ struct WaterLiquid {
     LiquidKind kind = LiquidKind::River;
     /// The first numbers of the row, as the table has them. Read: 0 and 1 the size and the turn in degrees of the two
     /// wide layers of waves, 2 the size of the depth pair, 3 and 5 the size and the turn of the third matrix, 10 the
-    /// foam at the banks, 13 and 14 the strength of the waves, 16 and 17 the glint of the sun. The others are not read.
+    /// foam at the banks, 13 and 14 the strength of the waves. The others are not read: 16 is a speed
+    /// by the name of a row that has it.
     /// One that is no number is taken as its value here.
     std::array<float, LIQUID_NUMBERS> numbers = { 1.0f, 0.0f, 1.0f, 1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 1.0f, 0.0f, 0.0f, 0.0f };
     /// Of the liquid object of a sheet: degrees from the first axis of the ground toward the second, and a speed. A
@@ -139,6 +140,9 @@ struct WaterValues {
     float secondSpeed = 0.001f;
     /// A guess: tiles a second for a flow speed of 1: both layers, and the foam with them, glide along the flow direction.
     float flowScale = 1.0f / 533.33333f;
+    /// Chosen: how strong the glint of the sun is, times WaterLight::glint. No number of the row fits it. At a half the water is as bright as that
+    /// of the older client, measured on ten places of its seas, lakes and rivers.
+    float glintStrength = 0.5f;
     /// Chosen: how sharp the glint of the sun is. Held at 1 or more.
     float glintPower = 64.0f;
     /// Chosen: the depth byte at which the far colour is whole, a quarter of the greatest.
@@ -302,6 +306,9 @@ struct WaterLight {
     float riverFarOpacity = 1.0f;
     float oceanCloseOpacity = 1.0f;
     float oceanFarOpacity = 1.0f;
+    /// The colour of the glint of the sun and of the moon: the one the light tables have for the sun itself, not that of its light, as the
+    /// older client has it. Some places have it black, and no glint.
+    Vector3 glint;
     /// The colour mirrored where the scene has nothing to mirror. A guess: one of the sky, which the caller chooses.
     Vector3 reflected;
 };

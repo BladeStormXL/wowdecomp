@@ -416,6 +416,7 @@ Modern::WaterLight ReadLight() {
     light.oceanFarOpacity = bands.oceanDeepAlpha;
     light.riverCloseOpacity = bands.waterShallowAlpha;
     light.riverFarOpacity = bands.waterDeepAlpha;
+    light.glint = Values(bands.givenSun);
     light.reflected = Values(bands.skyColors[MIRRORED_BAND]);
     return light;
 }

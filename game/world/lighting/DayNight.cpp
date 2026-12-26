@@ -295,6 +295,7 @@ bool DayNight::LoadLightingBands(int32_t time, CurrentLight* light, const LightP
     light->skyColors[5] = DayNight::LoadLightIntBand(time, params, 7);
     light->ShadowOpacity = DayNight::LoadLightIntBand(time, params, 8);
     light->sunCloudColors[0] = DayNight::LoadLightIntBand(time, params, 9);
+    light->givenSun = light->sunCloudColors[0];
     light->sunCloudColors[1] = DayNight::LoadLightIntBand(time, params, 10);
     light->sunCloudColors[2] = DayNight::LoadLightIntBand(time, params, 11);
     light->sunCloudColors[3] = DayNight::LoadLightIntBand(time, params, 12);
@@ -348,6 +349,7 @@ void DayNight::BlendColors(CurrentLight* dst, const CurrentLight* src, float t) 
     dst->diffuse = DayNight::InterpColor(dst->diffuse, src->diffuse, t);
     dst->ambient = DayNight::InterpColor(dst->ambient, src->ambient, t);
     dst->horizonAmbient = DayNight::InterpColor(dst->horizonAmbient, src->horizonAmbient, t);
+    dst->givenSun = DayNight::InterpColor(dst->givenSun, src->givenSun, t);
     dst->groundAmbient = DayNight::InterpColor(dst->groundAmbient, src->groundAmbient, t);
 
     if (t >= 0.5f) {
@@ -697,6 +699,8 @@ void DayNight::BlendOutputs(CurrentLight* dst, const CurrentLight* src, float t)
     dst->ambient = color;
     DayNight::ColorLerpBytes(&color, &dst->horizonAmbient, &src->horizonAmbient, t);
     dst->horizonAmbient = color;
+    DayNight::ColorLerpBytes(&color, &dst->givenSun, &src->givenSun, t);
+    dst->givenSun = color;
     DayNight::ColorLerpBytes(&color, &dst->groundAmbient, &src->groundAmbient, t);
     dst->groundAmbient = color;
 
@@ -844,6 +848,7 @@ DayNight::CurrentLight& DayNight::CurrentLight::operator=(const CurrentLight& so
     this->cloudTypeId = source.cloudTypeId;
     this->cloudWeight = source.cloudWeight;
     this->horizonAmbient = source.horizonAmbient;
+    this->givenSun = source.givenSun;
     this->groundAmbient = source.groundAmbient;
     this->lightId = source.lightId;
     this->paramsId = source.paramsId;

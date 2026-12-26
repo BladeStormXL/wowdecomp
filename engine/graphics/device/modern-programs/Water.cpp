@@ -43,8 +43,6 @@ constexpr uint32_t THIRD_TURN = 5;
 constexpr uint32_t FOAM = 10;
 constexpr uint32_t WAVES_SECOND = 13;
 constexpr uint32_t WAVES = 14;
-constexpr uint32_t GLINT_SUN = 16;
-constexpr uint32_t GLINT = 17;
 
 /// Vertex stage, register 1.
 struct WaterVertexBlock {
@@ -105,7 +103,7 @@ struct WaterPixelBlock {
     Row unread4;
     /// y and w the strength of the waves.
     Row waves;
-    /// z the glint spread by the sun's colour, w the sharp one.
+    /// z a second plain light of the sun on the colour of the water, which is left out; w how strong the glint is.
     Row glint;
     /// Read by the programs with ripples alone.
     Row unread5[4];
@@ -406,7 +404,7 @@ bool FillWaterPixel(const SceneFrame& frame, const WaterView& view, const WaterC
     block.towardSun = { -sun.sunDirection.x, -sun.sunDirection.y, -sun.sunDirection.z, 0.0f };
     block.ambient = WithW(sun.skyAmbient, 0.0f);
     block.sunColour = WithW(sun.sunColour, 0.0f);
-    block.glintColour = WithW(sun.sunColour, std::max(NumberOr(values.glintPower, LEAST_GLINT_POWER), LEAST_GLINT_POWER));
+    block.glintColour = WithW(NumbersOr(light.glint, 0.0f), std::max(NumberOr(values.glintPower, LEAST_GLINT_POWER), LEAST_GLINT_POWER));
     block.grid = { 0.0f, 0.0f, 0.0f, view.fogGrid ? SWITCH_ON : 0.0f };
 
     // Never a count of 0 in the program that mixes the list: it draws nothing then.
@@ -448,7 +446,7 @@ bool FillWaterPixel(const SceneFrame& frame, const WaterView& view, const WaterC
     block.far = WithW(colour(ocean ? light.oceanFar : light.riverFar), opacity(ocean ? light.oceanFarOpacity : light.riverFarOpacity));
     block.foam = { 0.0f, number(FOAM), 0.0f, 0.0f };
     block.waves = { 0.0f, number(WAVES_SECOND), 0.0f, number(WAVES) };
-    block.glint = { 0.0f, 0.0f, number(GLINT_SUN), number(GLINT) };
+    block.glint = { 0.0f, 0.0f, 0.0f, std::max(NumberOr(values.glintStrength, 0.0f), 0.0f) };
     return Give(block, to);
 }
 
