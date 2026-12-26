@@ -18,7 +18,7 @@
 #include "engine/math/C44Matrix.h"
 #include "engine/platform/TimeManager.h"
 #include "engine/storm/storm.h"
-#include "game/data/tables/ClientTables.h"
+#include "game/data/db2/ClientTables.h"
 #include "game/world/World.h"
 #include "game/world/lighting/DayNight.h"
 #include "game/world/lighting/DayNight__DNInfo.h"
