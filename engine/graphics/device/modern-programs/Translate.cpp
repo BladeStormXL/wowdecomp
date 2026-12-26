@@ -28,11 +28,11 @@ bool IsImage(dxil_spv_resource_kind kind) {
     return !IsBuffer(kind) && kind != DXIL_SPV_RESOURCE_KIND_TYPED_BUFFER;
 }
 
-/**
- * What the translator is given along with each register it asks a place for: the first reason for which one has
- * none in the layout.
- */
+/// What the translator is given along with each register it asks a place for.
 struct Places {
+    /// TranslateOptions::buffersFirstBinding.
+    uint32_t buffersFirstBinding = BUFFERS_FIRST_BINDING;
+    /// The first reason for which a register has no place in the layout.
     const char* outside = nullptr;
 };
 
@@ -74,12 +74,14 @@ dxil_spv_bool PlaceOfRead(void* places, const dxil_spv_d3d_binding* from, dxil_s
         return DXIL_SPV_TRUE;
     }
 
-    if (!HasPlace(places, *from, BUFFER_REGISTERS, "a buffer register outside the layout")) {
+    const uint32_t first = static_cast<const Places*>(places)->buffersFirstBinding;
+
+    if (!HasPlace(places, *from, VERTEX_RECORDS_BINDING - first, "a buffer register outside the layout")) {
         return DXIL_SPV_FALSE;
     }
 
     place.set = RECORDS_SET;
-    place.binding = BUFFERS_FIRST_BINDING + from->register_index;
+    place.binding = first + from->register_index;
 
     if (IsBuffer(from->kind)) {
         place.descriptor_type = DXIL_SPV_VULKAN_DESCRIPTOR_TYPE_SSBO;
@@ -396,10 +398,11 @@ uint32_t RecordsBinding(Stage stage) {
 /**
  * The bitcode of a program as the SPIR-V the translator gives for the layout, with one record.
  */
-bool TranslateBitcode(const ProgramParts& parts, std::vector<uint32_t>& spirv, std::string* reason) {
+bool TranslateBitcode(const ProgramParts& parts, uint32_t buffersFirstBinding, std::vector<uint32_t>& spirv, std::string* reason) {
     const TranslatorThread thread;
     TranslatorObjects objects;
     Places places;
+    places.buffersFirstBinding = buffersFirstBinding;
 
     if (!Succeeded(dxil_spv_parse_dxil(parts.bitcode.data(), parts.bitcode.size(), &objects.blob))) {
         return RefuseStep(reason, thread, "the code of the program cannot be read");
@@ -471,9 +474,13 @@ bool TranslateProgram(std::span<const std::byte> program, const TranslateOptions
         return refuse("only vertex and pixel programs can take the record number from the draw");
     }
 
+    if (options.buffersFirstBinding < BUFFERS_FIRST_BINDING || options.buffersFirstBinding >= VERTEX_RECORDS_BINDING) {
+        return refuse("the first binding of the buffers is outside the layout");
+    }
+
     translation.stage = parts.stage;
 
-    if (!TranslateBitcode(parts, translation.spirv, reason)) {
+    if (!TranslateBitcode(parts, options.buffersFirstBinding, translation.spirv, reason)) {
         return refuse(nullptr);
     }
 
