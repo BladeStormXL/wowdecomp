@@ -27,6 +27,7 @@
 #include "game/world/liquid/Liquid.h"
 #include "game/world/liquid/LiquidGeomFactories.h"
 #include "game/world/map/CMap.h"
+#include "game/world/map/MapDefs.h"
 
 namespace {
 
@@ -38,6 +39,7 @@ CVar* s_reflectionMode;
 CVar* s_rippleDetail;
 CVar* s_refraction;
 CVar* s_modernWaterBelow;
+CVar* s_modernWaves;
 
 /// The names of the pictures of a liquid in its row.
 constexpr size_t DEPTH_NAME = 1;
@@ -376,14 +378,14 @@ void GroundWater::Fill(std::vector<Modern::WaterVertex>& vertices, std::vector<u
 }
 
 void BuildingWater::Fill(std::vector<Modern::WaterVertex>& vertices, std::vector<uint16_t>& indices) const {
-    /// Repeats of the pictures a yard, as on the ground.
-    constexpr float COORDINATES_A_YARD = 0.06f;
+    // The coordinates of the game's own water of buildings: four times those of the ground, and the rows of these liquids have sizes four
+    // times smaller for it.
     static std::vector<Liquid::MeshCorner> s_corners;
     static std::vector<uint16_t> s_strip;
     this->m_surface.GetSurface(s_corners, s_strip);
 
     for (const auto& [place, depth] : s_corners) {
-        vertices.push_back({ { place.x, place.y, place.z }, { 1.0f, 1.0f, 1.0f, 1.0f }, { place.x * COORDINATES_A_YARD, place.y * COORDINATES_A_YARD }, { 0.0f, std::clamp(depth.y, 0.0f, 1.0f) } });
+        vertices.push_back({ { place.x, place.y, place.z }, { 1.0f, 1.0f, 1.0f, 1.0f }, { place.x * OO_COORD_TO_SUBCHUNK, place.y * OO_COORD_TO_SUBCHUNK }, { 0.0f, std::clamp(depth.y, 0.0f, 1.0f) } });
     }
 
     for (size_t i = 2; i < s_strip.size(); i++) {
@@ -461,6 +463,7 @@ void WaterDraw::Register() {
     s_rippleDetail = Add("rippleDetail", "With modernWater: the ripples on the water (0-2). Those of the game are drawn at every level", "2");
     s_refraction = Add("refraction", "What lies under the water, with modernWater, and behind the particles that bend it is seen bent through them (0-2). 0 for a water nothing is seen through and particles that bend nothing, 1 from a smaller picture", "2");
     s_modernWaterBelow = Add("modernWaterBelow", "With modernWater: the same programs for a surface seen from under it too (0-1). They only bend what is over it, and the game draws no sky there while the camera is in a liquid", "0");
+    s_modernWaves = Add("modernWaves", "With modernWater: the waves have the sizes and the speeds each liquid's row gives them (0-1). 0: every water has small ones at one speed", "1");
 }
 
 bool WaterDraw::IsWater(uint32_t type) {
@@ -541,7 +544,9 @@ bool MakeReady(Liquid::CRenderer& renderer, bool hasLitFog) {
 
         if (part.look == s_looksSeen.size()) {
             s_looksSeen.push_back(&look);
-            s_looksDrawn.push_back({ look.liquid, look.values, look.hasOneColour, TextureGetGxTex(look.waves, 0, nullptr), look.foam ? TextureGetGxTex(look.foam, 0, nullptr) : nullptr });
+            Modern::WaterValues values = look.values;
+            values.wavesOfRow = s_modernWaves->m_intValue != 0;
+            s_looksDrawn.push_back({ look.liquid, values, look.hasOneColour, TextureGetGxTex(look.waves, 0, nullptr), look.foam ? TextureGetGxTex(look.foam, 0, nullptr) : nullptr });
         }
 
         if (part.place == s_worldPlaces.size()) {

@@ -21,7 +21,7 @@ class ISheet;
  * It takes the colours of the light tables from the day and night code, and the light and the fogs of the view from ViewFrame.
  *
  * They are choices of the player, read each frame: modernWater (0 for the water of the game), waterDetail, reflectionMode, rippleDetail,
- * refraction and modernWaterBelow. On the main thread.
+ * refraction, modernWaterBelow and modernWaves. On the main thread.
  */
 namespace WaterDraw {
 
