@@ -1953,11 +1953,19 @@ void CSimplePathAnim::NotifyOrderChanged(CSimpleControlPoint* point) {
         return;
     }
 
-    int32_t index = this->FindControlPoint(point->m_order);
+    // The point keeps its place in m_sortedPoints until the spline is built again, so it is never its own neighbour here.
+    CSimpleControlPoint* next = nullptr;
 
-    if (index >= 0) {
-        this->m_controlPoints.LinkNode(point, TSLIST_LINK_BEFORE, this->m_sortedPoints[index]);
+    for (uint32_t i = 0; i < this->m_sortedPoints.Count() && !next; i++) {
+        CSimpleControlPoint* other = this->m_sortedPoints[i];
+
+        if (other && other != point && other->m_order >= point->m_order) {
+            next = other;
+        }
     }
+
+    // Before the first point of the same order or a later one, else last.
+    this->m_controlPoints.LinkNode(point, TSLIST_LINK_BEFORE, next);
 
     this->BuildSpline();
     this->UpdateControlPointPositions();

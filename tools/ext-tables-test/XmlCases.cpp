@@ -2624,6 +2624,33 @@ static void CostCases() {
     }
 }
 
+// The control points of a path animation moved by scripts: each stands before the first point of its new order or a later
+// one, else last; the points after it are numbered again.
+static void PathCases() {
+    Case("path: the order of a control point");
+    Run("X_F = X_F or CreateFrame('Frame', 'XPath'); X_P = X_F:CreateAnimationGroup():CreateAnimation('Path')");
+    Run("X_1, X_2, X_3 = X_P:CreateControlPoint(nil, nil, 1), X_P:CreateControlPoint(nil, nil, 2), X_P:CreateControlPoint(nil, nil, 3); X_N = { [X_1] = 'a', [X_2] = 'b', [X_3] = 'c' }");
+    Run("function X_O() X_R = '' for _, p in ipairs({ X_P:GetControlPoints() }) do X_R = X_R .. X_N[p] .. p:GetOrder() end end");
+    const struct { const char* move; const char* order; } moves[] = {
+        { "", "a1b2c3" },
+        { "X_1:SetOrder(5)", "b2c3a5" },
+        { "X_1:SetOrder(5)", "b2c3a5" },
+        { "X_3:SetOrder(1)", "c1b2a5" },
+        { "X_1:SetOrder(2)", "c1a2b3" },
+        { "X_3:SetOrder(3)", "a2c3b4" },
+        { "X_3:SetOrder(100)", "a2b4c100" },
+    };
+
+    for (const auto& move : moves) {
+        Run(std::string(move.move) + " X_O()");
+        CHECK(Expect(String("X_R"), move.order));
+    }
+
+    // The one point of a path.
+    Run("X_P = X_F:CreateAnimationGroup():CreateAnimation('Path'); X_1 = X_P:CreateControlPoint(); X_N = { [X_1] = 'a' }; X_1:SetOrder(5) X_O()");
+    CHECK(Expect(String("X_R"), "a5"));
+}
+
 void XmlCases() {
     CreateDirectoryA("archive.MPQ\\Interface\\Xml", nullptr);
     CGxDevice* device = g_theGxDevicePtr;
@@ -2649,6 +2676,7 @@ void XmlCases() {
     TaintCases();
     DoneCases();
     BaseCases();
+    PathCases();
     CostCases();
 
     SetNothing();
