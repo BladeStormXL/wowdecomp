@@ -253,6 +253,12 @@ const CreatureModelRow* BodyOf(const CharacterModelRow& model, const CharacterVa
  */
 bool HasOwnChoices(const CreatureExtraRow& extra);
 
+/**
+ * Whether a creature can be dressed by the race and the sex of its row. The 3.3.5 rules have them as indexes into their
+ * tables, and need a race of the 3.3.5 files. A newer body needs one of the newer files, which have races of their own.
+ */
+bool CanDress(const CreatureExtraRow& extra, const CreatureModelRow* body);
+
 /** What a model shows for a creature dressed like a character, from its own list of choices. */
 CharacterLook ChooseCreature(const CharacterModelRow& model, const CreatureExtraRow& extra);
 

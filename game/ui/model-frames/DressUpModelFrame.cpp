@@ -620,15 +620,15 @@ void CGDressUpModelFrame::SetModel(CM2Model* model) {
         return;
     }
 
-    // The race and the sex of a 3.3.5 row are indexes into the tables of the looks of characters.
-    if (!CreatureLooks::IsNewer(*extra) && (!g_chrRacesDB.GetRecord(extra->raceId) || extra->sexId >= UNITSEX_NONE)) {
+    data.body = RowOfModel(CreatureLooks::ModelOf(*display), *model);
+
+    if (!CharacterLooks::CanDress(*extra, data.body)) {
         return;
     }
 
     this->m_component = CCharacterComponent::AllocComponent();
     data.preferences.m_classId = CLASS_WARRIOR;
     data.model2 = model;
-    data.body = RowOfModel(CreatureLooks::ModelOf(*display), *model);
     data.model2->m_refCount++;
     this->m_component->Init(&data, nullptr);
 

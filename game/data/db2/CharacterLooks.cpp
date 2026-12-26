@@ -781,6 +781,11 @@ bool CharacterLooks::HasOwnChoices(const CreatureExtraRow& extra) {
     return !Of(s_creatureChoicesByExtra, extra.id).empty();
 }
 
+bool CharacterLooks::CanDress(const CreatureExtraRow& extra, const CreatureModelRow* body) {
+    // One of the newer file is a row only with a model for them.
+    return CreatureLooks::IsNewer(extra) || (g_chrRacesDB.GetRecord(extra.raceId) && extra.sexId < 2) || (OfBody(body) && Find(extra.raceId, extra.sexId));
+}
+
 CharacterLook CharacterLooks::ChooseCreature(const CharacterModelRow& model, const CreatureExtraRow& extra) {
     std::vector<Taken> taken = OptionsOf(model);
 

@@ -28,6 +28,7 @@
 #include "game/data/records/SpellRec.h"
 #include "game/data/records/VehicleRec.h"
 #include "game/data/records/VehicleSeatRec.h"
+#include "game/data/db2/CharacterLooks.h"
 #include "game/data/db2/CreatureLooks.h"
 #include "game/ecs/Ecs.h"
 #include "game/entities/appearance/CharacterChoices.h"
@@ -672,15 +673,11 @@ void Units::RefreshDataPointers(Unit unit) {
     STORM_ASSERT(unit.State().m_appearance->m_displayInfo);
 
     const CreatureDisplayRow* displayInfo = unit.State().m_appearance->m_displayInfo;
-    unit.State().m_appearance->m_displayInfoExtra = CreatureLooks::ExtraOf(displayInfo);
-
-    // The race and the sex of a DBC row are indexes into the tables of the looks of characters: a row that names a
-    // race the client has no row for, or a sex it does not know, is taken as no row. Those of a newer row have a model.
-    if (unit.State().m_appearance->m_displayInfoExtra && !CreatureLooks::IsNewer(*unit.State().m_appearance->m_displayInfoExtra) && (!g_chrRacesDB.GetRecord(unit.State().m_appearance->m_displayInfoExtra->raceId) || unit.State().m_appearance->m_displayInfoExtra->sexId >= UNITSEX_NONE)) {
-        unit.State().m_appearance->m_displayInfoExtra = nullptr;
-    }
-
     const CreatureModelRow* modelData = Units::ModelOfLook(unit, *displayInfo);
+    const CreatureExtraRow* extra = CreatureLooks::ExtraOf(displayInfo);
+
+    // A row that names a race or a sex nothing is known of is taken as no row.
+    unit.State().m_appearance->m_displayInfoExtra = extra && CharacterLooks::CanDress(*extra, modelData) ? extra : nullptr;
     unit.State().m_appearance->m_modelData = modelData;
     STORM_ASSERT(unit.State().m_appearance->m_modelData);
 
