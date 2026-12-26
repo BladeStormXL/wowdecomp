@@ -1,10 +1,8 @@
 #pragma once
 
-#include <cstddef>
 #include <cstdint>
-#include "engine/storm/storm.h"
+#include "engine/formats/tables/StockRows.h"
 
-class SFileImpl;
 enum SI2_SOUND_USAGE : int32_t;
 enum SI2_SOUND_GROUP : int32_t;
 
@@ -35,28 +33,33 @@ class SoundEntriesAdvancedRec {
     float m_outerRadius2d;
     const char* m_name;
 
-    SoundEntriesAdvancedRec();
-    ~SoundEntriesAdvancedRec();
-    static const char* GetFilename();
-    bool Read(SFileImpl* file, const char* stringBuffer);
+    static constexpr const char* STOCK_FILE = "DBFilesClient\\SoundEntriesAdvanced.dbc";
 
-    static int32_t GetNumColumns() {
-        return 24;
-    }
-
-    static int32_t GetRowSize() {
-        return 96;
-    }
-
-    static bool NeedIDAssigned() {
-        return false;
-    }
-
-    int32_t GetID() const {
-        return this->m_id;
-    }
-
-    void SetID(int32_t id) {
-        STORM_ASSERT(0);
+    static consteval auto StockColumns() {
+        return Formats::StockList(
+            Formats::Id(&SoundEntriesAdvancedRec::m_id),
+            &SoundEntriesAdvancedRec::m_soundEntryID,
+            &SoundEntriesAdvancedRec::m_innerRadius2d,
+            &SoundEntriesAdvancedRec::m_timeA,
+            &SoundEntriesAdvancedRec::m_timeB,
+            &SoundEntriesAdvancedRec::m_timeC,
+            &SoundEntriesAdvancedRec::m_timeD,
+            &SoundEntriesAdvancedRec::m_randomOffsetRange,
+            &SoundEntriesAdvancedRec::m_usage,
+            &SoundEntriesAdvancedRec::m_timeIntervalMin,
+            &SoundEntriesAdvancedRec::m_timeIntervalMax,
+            &SoundEntriesAdvancedRec::m_volumeSliderCategory,
+            &SoundEntriesAdvancedRec::m_duckToSfx,
+            &SoundEntriesAdvancedRec::m_duckToMusic,
+            &SoundEntriesAdvancedRec::m_duckToAmbience,
+            &SoundEntriesAdvancedRec::m_innerRadiusOfInfluence,
+            &SoundEntriesAdvancedRec::m_outerRadiusOfInfluence,
+            &SoundEntriesAdvancedRec::m_timeToDuck,
+            &SoundEntriesAdvancedRec::m_timeToUnduck,
+            &SoundEntriesAdvancedRec::m_insideAngle,
+            &SoundEntriesAdvancedRec::m_outsideAngle,
+            &SoundEntriesAdvancedRec::m_outsideVolume,
+            &SoundEntriesAdvancedRec::m_outerRadius2d,
+            &SoundEntriesAdvancedRec::m_name);
     }
 };

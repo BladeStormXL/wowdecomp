@@ -10,9 +10,9 @@
 #include <vector>
 #include "engine/math/cmath.h"
 #include "engine/storm/storm.h"
-#include "game/data/db/DBClient.h"
-#include "game/data/tables/ClientTables.h"
-#include "game/data/tables/TableRules.h"
+#include "game/data/db2/ClientTables.h"
+#include "game/data/db2/TableRules.h"
+#include "game/data/dbc/DBClient.h"
 #include "game/world/lighting/DayNight.h"
 #include "game/world/lighting/DayNight__DNInfo.h"
 #include "game/world/lighting/LightFromData.h"

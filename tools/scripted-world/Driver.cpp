@@ -22,7 +22,7 @@
 #include "game/ecs/Ecs.h"
 #define SCRIPTED_WORLD_HAS_ECS 1
 #endif
-#include "game/data/tables/CreatureLooks.h"
+#include "game/data/db2/CreatureLooks.h"
 #include "game/entities/manager/ObjectMgrClient.h"
 #include "game/entities/objects/Object_C.h"
 #include "game/entities/game-objects/GameObjects.h"

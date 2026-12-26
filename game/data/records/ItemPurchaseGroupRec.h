@@ -1,12 +1,9 @@
 #pragma once
 
-#include <cstddef>
 #include <cstdint>
-#include "engine/storm/storm.h"
+#include "engine/formats/tables/StockRows.h"
 
-class SFileImpl;
-
-// Inferred name: items of an ItemPurchaseGroup.dbc record.
+// Items of an ItemPurchaseGroup.dbc record.
 constexpr int32_t NUM_ITEM_PURCHASE_GROUP_ITEMS = 8;
 
 class ItemPurchaseGroupRec {
@@ -15,28 +12,12 @@ class ItemPurchaseGroupRec {
     int32_t m_itemID [NUM_ITEM_PURCHASE_GROUP_ITEMS];
     const char* m_name;
 
-    ItemPurchaseGroupRec();
-    ~ItemPurchaseGroupRec();
-    static const char* GetFilename();
-    bool Read(SFileImpl* file, const char* stringBuffer);
+    static constexpr const char* STOCK_FILE = "DBFilesClient\\ItemPurchaseGroup.dbc";
 
-    static int32_t GetNumColumns() {
-        return 26;
-    }
-
-    static int32_t GetRowSize() {
-        return 104;
-    }
-
-    static bool NeedIDAssigned() {
-        return false;
-    }
-
-    int32_t GetID() const {
-        return this->m_id;
-    }
-
-    void SetID(int32_t id) {
-        STORM_ASSERT(0);
+    static consteval auto StockColumns() {
+        return Formats::StockList(
+            Formats::Id(&ItemPurchaseGroupRec::m_id),
+            &ItemPurchaseGroupRec::m_itemID,
+            Formats::Localised(&ItemPurchaseGroupRec::m_name));
     }
 };

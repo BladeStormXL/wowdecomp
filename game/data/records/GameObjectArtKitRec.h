@@ -1,12 +1,9 @@
 #pragma once
 
-#include <cstddef>
 #include <cstdint>
-#include "engine/storm/storm.h"
+#include "engine/formats/tables/StockRows.h"
 
-class SFileImpl;
-
-// Inferred names: texture variations and attach models of a GameObjectArtKit.dbc record.
+// Texture variations and attach models of a GameObjectArtKit.dbc record.
 constexpr int32_t NUM_GAME_OBJECT_ART_KIT_TEXTURES = 3;
 constexpr int32_t NUM_GAME_OBJECT_ART_KIT_MODELS = 4;
 
@@ -16,28 +13,12 @@ class GameObjectArtKitRec {
     const char* m_textureVariation [NUM_GAME_OBJECT_ART_KIT_TEXTURES];
     const char* m_attachModel [NUM_GAME_OBJECT_ART_KIT_MODELS];
 
-    GameObjectArtKitRec();
-    ~GameObjectArtKitRec();
-    static const char* GetFilename();
-    bool Read(SFileImpl* file, const char* stringBuffer);
+    static constexpr const char* STOCK_FILE = "DBFilesClient\\GameObjectArtKit.dbc";
 
-    static int32_t GetNumColumns() {
-        return 8;
-    }
-
-    static int32_t GetRowSize() {
-        return 32;
-    }
-
-    static bool NeedIDAssigned() {
-        return false;
-    }
-
-    int32_t GetID() const {
-        return this->m_id;
-    }
-
-    void SetID(int32_t id) {
-        STORM_ASSERT(0);
+    static consteval auto StockColumns() {
+        return Formats::StockList(
+            Formats::Id(&GameObjectArtKitRec::m_id),
+            &GameObjectArtKitRec::m_textureVariation,
+            &GameObjectArtKitRec::m_attachModel);
     }
 };

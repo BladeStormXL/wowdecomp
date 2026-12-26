@@ -1,4 +1,4 @@
-#include "game/data/tables/CreatureLooks.h"
+#include "game/data/db2/CreatureLooks.h"
 #include "game/ui/character-select/CharacterCreation.h"
 #include "game/data/Types.h"
 #include <cstring>
@@ -11,7 +11,7 @@
 #include "engine/math/crandom.h"
 #include "game/entities/appearance/CharacterChoices.h"
 #include "game/entities/appearance/CharacterComponent.h"
-#include "game/data/db/DBClient.h"
+#include "game/data/dbc/DBClient.h"
 #include "game/data/records/CharBaseInfoRec.h"
 #include "game/data/records/CharStartOutfitRec.h"
 #include "game/data/records/ChrClassesRec.h"

@@ -2,7 +2,7 @@
 
 #include <cstdint>
 #include "engine/math/C3Vector.h"
-#include "game/data/tables/LightRows.h"
+#include "game/data/db2/LightRows.h"
 
 namespace DayNight {
 

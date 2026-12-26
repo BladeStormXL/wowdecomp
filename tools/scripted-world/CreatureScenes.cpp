@@ -10,10 +10,10 @@
 #include "engine/blizzard-core/files/SFile2-Core.h"
 #include "engine/formats/names/FileNames.h"
 #include "engine/services/WorldFileNames.h"
-#include "game/data/db/DBClient.h"
-#include "game/data/tables/CharacterLooks.h"
-#include "game/data/tables/ClientTables.h"
-#include "game/data/tables/CreatureLooks.h"
+#include "game/data/db2/CharacterLooks.h"
+#include "game/data/db2/ClientTables.h"
+#include "game/data/db2/CreatureLooks.h"
+#include "game/data/dbc/DBClient.h"
 #include "game/entities/units/Types.h"
 #include "game/ui/framework/GameUI.h"
 #include "tools/scripted-world/Fields.h"
@@ -190,10 +190,10 @@ static const CreatureModelRow* ExpectedModel(const CreatureDisplayRow& display, 
 
 static void CheckRows() {
     // The two 3.3.5 files, read again and alone.
-    static WowClientDB<CreatureModelDataRec> stockModels;
-    static WowClientDB<CreatureDisplayInfoRec> stockDisplays;
-    stockModels.Load(__FILE__, __LINE__);
-    stockDisplays.Load(__FILE__, __LINE__);
+    static RecordTable<CreatureModelDataRec> stockModels;
+    static RecordTable<CreatureDisplayInfoRec> stockDisplays;
+    stockModels.Load();
+    stockDisplays.Load();
 
     // Each set whole, as its file has it: the rows of the 3.3.5 files.
     std::vector<int32_t> otherModels, otherDisplays, writtenModels, writtenDisplays;

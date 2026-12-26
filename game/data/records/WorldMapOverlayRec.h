@@ -1,12 +1,9 @@
 #pragma once
 
-#include <cstddef>
 #include <cstdint>
-#include "engine/storm/storm.h"
+#include "engine/formats/tables/StockRows.h"
 
-class SFileImpl;
-
-// Inferred name: areas of a WorldMapOverlay.dbc record.
+// Areas of a WorldMapOverlay.dbc record.
 constexpr int32_t NUM_WORLD_MAP_OVERLAY_AREAS = 4;
 
 class WorldMapOverlayRec {
@@ -26,28 +23,23 @@ class WorldMapOverlayRec {
     int32_t m_hitRectBottom;
     int32_t m_hitRectRight;
 
-    WorldMapOverlayRec();
-    ~WorldMapOverlayRec();
-    static const char* GetFilename();
-    bool Read(SFileImpl* file, const char* stringBuffer);
+    static constexpr const char* STOCK_FILE = "DBFilesClient\\WorldMapOverlay.dbc";
 
-    static int32_t GetNumColumns() {
-        return 17;
-    }
-
-    static int32_t GetRowSize() {
-        return 68;
-    }
-
-    static bool NeedIDAssigned() {
-        return false;
-    }
-
-    int32_t GetID() const {
-        return this->m_id;
-    }
-
-    void SetID(int32_t id) {
-        STORM_ASSERT(0);
+    static consteval auto StockColumns() {
+        return Formats::StockList(
+            Formats::Id(&WorldMapOverlayRec::m_id),
+            &WorldMapOverlayRec::m_mapAreaID,
+            &WorldMapOverlayRec::m_areaID,
+            &WorldMapOverlayRec::m_mapPointX,
+            &WorldMapOverlayRec::m_mapPointY,
+            &WorldMapOverlayRec::m_textureName,
+            &WorldMapOverlayRec::m_textureWidth,
+            &WorldMapOverlayRec::m_textureHeight,
+            &WorldMapOverlayRec::m_offsetX,
+            &WorldMapOverlayRec::m_offsetY,
+            &WorldMapOverlayRec::m_hitRectTop,
+            &WorldMapOverlayRec::m_hitRectLeft,
+            &WorldMapOverlayRec::m_hitRectBottom,
+            &WorldMapOverlayRec::m_hitRectRight);
     }
 };

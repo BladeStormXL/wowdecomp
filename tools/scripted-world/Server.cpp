@@ -9,7 +9,7 @@
 #include "game/data/cache/CreatureStats.h"
 #include "game/data/cache/GameObjectStats.h"
 #include "game/data/cache/ItemStats.h"
-#include "game/data/db/DBClient.h"
+#include "game/data/dbc/DBClient.h"
 #include "game/network/Types.h"
 #include "game/network/client-services/Types.h"
 #include "game/network/connection/RealmConnection.h"

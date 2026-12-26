@@ -1,38 +1,18 @@
 #pragma once
 
-#include <cstddef>
 #include <cstdint>
-#include "engine/storm/storm.h"
-
-class SFileImpl;
+#include "engine/formats/tables/StockRows.h"
 
 class ItemVisualEffectsRec {
     public:
     int32_t m_ID;
     const char* m_Model; // max 259 bytes: strcpy into a 260-byte path
 
-    ItemVisualEffectsRec();
-    ~ItemVisualEffectsRec();
-    static const char* GetFilename();
-    bool Read(SFileImpl* file, const char* stringBuffer);
+    static constexpr const char* STOCK_FILE = "DBFilesClient\\ItemVisualEffects.dbc";
 
-    static int32_t GetNumColumns() {
-        return 2;
-    }
-
-    static int32_t GetRowSize() {
-        return 8;
-    }
-
-    static bool NeedIDAssigned() {
-        return false;
-    }
-
-    int32_t GetID() const {
-        return this->m_ID;
-    }
-
-    void SetID(int32_t id) {
-        STORM_ASSERT(0);
+    static consteval auto StockColumns() {
+        return Formats::StockList(
+            Formats::Id(&ItemVisualEffectsRec::m_ID),
+            &ItemVisualEffectsRec::m_Model);
     }
 };

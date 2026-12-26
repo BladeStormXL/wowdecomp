@@ -1,10 +1,7 @@
 #pragma once
 
-#include <cstddef>
 #include <cstdint>
-#include "engine/storm/storm.h"
-
-class SFileImpl;
+#include "engine/formats/tables/StockRows.h"
 
 class SpellVisualEffectNameRec {
     public:
@@ -16,28 +13,16 @@ class SpellVisualEffectNameRec {
     float m_minAllowedScale;
     float m_maxAllowedScale;
 
-    SpellVisualEffectNameRec();
-    ~SpellVisualEffectNameRec();
-    static const char* GetFilename();
-    bool Read(SFileImpl* file, const char* stringBuffer);
+    static constexpr const char* STOCK_FILE = "DBFilesClient\\SpellVisualEffectName.dbc";
 
-    static int32_t GetNumColumns() {
-        return 7;
-    }
-
-    static int32_t GetRowSize() {
-        return 28;
-    }
-
-    static bool NeedIDAssigned() {
-        return false;
-    }
-
-    int32_t GetID() const {
-        return this->m_ID;
-    }
-
-    void SetID(int32_t id) {
-        STORM_ASSERT(0);
+    static consteval auto StockColumns() {
+        return Formats::StockList(
+            Formats::Id(&SpellVisualEffectNameRec::m_ID),
+            &SpellVisualEffectNameRec::m_name,
+            &SpellVisualEffectNameRec::m_fileName,
+            &SpellVisualEffectNameRec::m_areaEffectSize,
+            &SpellVisualEffectNameRec::m_scale,
+            &SpellVisualEffectNameRec::m_minAllowedScale,
+            &SpellVisualEffectNameRec::m_maxAllowedScale);
     }
 };

@@ -7,7 +7,7 @@
 #include "engine/console/ConsoleVar.h"
 #include "engine/models/M2Model.h"
 #include "engine/models/M2Shared.h"
-#include "game/data/db/DBClient.h"
+#include "game/data/dbc/DBClient.h"
 #include "game/data/records/ChrRacesRec.h"
 #include "game/data/records/ItemDisplayInfoRec.h"
 #include "game/data/records/SpellRec.h"

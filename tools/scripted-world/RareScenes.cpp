@@ -1,7 +1,7 @@
 #include "tools/scripted-world/ScriptedWorld.h"
 
 #include "engine/models/M2Model.h"
-#include "game/data/db/DBClient.h"
+#include "game/data/dbc/DBClient.h"
 #include "game/ecs/Ecs.h"
 #include "game/entities/manager/ObjectMgrClient.h"
 #include "game/entities/effects/Effect_C.h"

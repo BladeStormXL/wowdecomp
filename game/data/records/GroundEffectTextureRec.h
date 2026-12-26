@@ -1,12 +1,9 @@
 #pragma once
 
-#include <cstddef>
 #include <cstdint>
-#include "engine/storm/storm.h"
+#include "engine/formats/tables/StockRows.h"
 
-class SFileImpl;
-
-// Inferred name: doodads of a GroundEffectTexture.dbc record.
+// Doodads of a GroundEffectTexture.dbc record.
 constexpr int32_t NUM_GROUND_EFFECT_DOODADS = 4;
 
 class GroundEffectTextureRec {
@@ -17,28 +14,14 @@ class GroundEffectTextureRec {
     int32_t m_density;
     int32_t m_sound;
 
-    GroundEffectTextureRec();
-    ~GroundEffectTextureRec();
-    static const char* GetFilename();
-    bool Read(SFileImpl* file, const char* stringBuffer);
+    static constexpr const char* STOCK_FILE = "DBFilesClient\\GroundEffectTexture.dbc";
 
-    static int32_t GetNumColumns() {
-        return 11;
-    }
-
-    static int32_t GetRowSize() {
-        return 44;
-    }
-
-    static bool NeedIDAssigned() {
-        return false;
-    }
-
-    int32_t GetID() const {
-        return this->m_ID;
-    }
-
-    void SetID(int32_t id) {
-        STORM_ASSERT(0);
+    static consteval auto StockColumns() {
+        return Formats::StockList(
+            Formats::Id(&GroundEffectTextureRec::m_ID),
+            &GroundEffectTextureRec::m_doodadId,
+            &GroundEffectTextureRec::m_doodadWeight,
+            &GroundEffectTextureRec::m_density,
+            &GroundEffectTextureRec::m_sound);
     }
 };

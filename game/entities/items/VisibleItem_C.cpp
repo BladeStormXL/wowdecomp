@@ -2,7 +2,7 @@
 #include "game/entities/items/VisibleItem_C.h"
 #include <cstdlib>
 #include "game/data/cache/DBCacheInstances.h"
-#include "game/data/db/DBClient.h"
+#include "game/data/dbc/DBClient.h"
 #include "game/data/records/ItemRec.h"
 #include "game/data/records/ItemDisplayInfoRec.h"
 #include "game/data/records/SpellItemEnchantmentRec.h"

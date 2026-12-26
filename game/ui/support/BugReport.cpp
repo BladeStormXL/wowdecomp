@@ -1,4 +1,4 @@
-#include "game/data/tables/CreatureLooks.h"
+#include "game/data/db2/CreatureLooks.h"
 #include "game/ui/support/BugReport.h"
 #include <algorithm>
 #include <chrono>
@@ -21,7 +21,7 @@
 #include "engine/storm/crypto/MD5.h"
 #include "third-party/lua-5.1/src/lauxlib.h"
 #include "third-party/lua-5.1/src/lua.h"
-#include "game/data/db/DBClient.h"
+#include "game/data/dbc/DBClient.h"
 #include "game/ui/login/CGlueMgr.h"
 #include "game/entities/manager/ObjectMgrClient.h"
 #include <cstdint>

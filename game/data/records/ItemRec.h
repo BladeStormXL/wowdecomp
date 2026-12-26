@@ -1,11 +1,9 @@
 #pragma once
 
-#include <cstddef>
 #include <cstdint>
-#include "engine/storm/storm.h"
+#include "engine/formats/tables/StockRows.h"
 #include "game/entities/items/ItemTypes.h"
 
-class SFileImpl;
 enum INVENTORY_TYPES : int32_t;
 
 // Item IDs the client tests directly. Item.dbc has no names; HEARTHSTONE is named
@@ -25,28 +23,17 @@ class ItemRec {
     INVENTORY_TYPES m_inventoryType;
     int32_t m_sheatheType;
 
-    ItemRec();
-    ~ItemRec();
-    static const char* GetFilename();
-    bool Read(SFileImpl* file, const char* stringBuffer);
+    static constexpr const char* STOCK_FILE = "DBFilesClient\\Item.dbc";
 
-    static int32_t GetNumColumns() {
-        return 8;
-    }
-
-    static int32_t GetRowSize() {
-        return 32;
-    }
-
-    static bool NeedIDAssigned() {
-        return false;
-    }
-
-    int32_t GetID() const {
-        return this->m_id;
-    }
-
-    void SetID(int32_t id) {
-        STORM_ASSERT(0);
+    static consteval auto StockColumns() {
+        return Formats::StockList(
+            Formats::Id(&ItemRec::m_id),
+            &ItemRec::m_classID,
+            &ItemRec::m_subclassID,
+            &ItemRec::m_soundOverrideSubclassID,
+            &ItemRec::m_material,
+            &ItemRec::m_displayInfoID,
+            &ItemRec::m_inventoryType,
+            &ItemRec::m_sheatheType);
     }
 };

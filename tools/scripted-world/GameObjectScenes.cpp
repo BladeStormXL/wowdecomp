@@ -8,7 +8,7 @@
 #include "engine/models/M2Shared.h"
 #include "engine/ui/frames/CSimpleTop.h"
 #include "engine/ui/script/FrameScript.h"
-#include "game/data/db/DBClient.h"
+#include "game/data/dbc/DBClient.h"
 #include "game/data/records/ChrRacesRec.h"
 #include "game/data/records/DestructibleModelDataRec.h"
 #include "game/data/records/GameObjectArtKitRec.h"

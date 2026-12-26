@@ -27,7 +27,7 @@
 #include "third-party/lua-5.1/src/lauxlib.h"
 #include "engine/math/CImVector.h"
 #include "game/app/Client.h"
-#include "game/data/db/DBClient.h"
+#include "game/data/dbc/DBClient.h"
 #include "game/data/names/ValidateName.h"
 WOWGUID CGPetitionVendorInfo::m_vendor;
 

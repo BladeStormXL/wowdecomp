@@ -1,39 +1,19 @@
 #pragma once
 
-#include <cstddef>
 #include <cstdint>
-#include "engine/storm/storm.h"
+#include "engine/formats/tables/StockRows.h"
 #include "game/entities/units/Types.h"
-
-class SFileImpl;
 
 class NPCSoundsRec {
     public:
     int32_t m_ID;
     int32_t m_SoundID [NPCSOUNDS::NUM_NPCSOUNDS];
 
-    NPCSoundsRec();
-    ~NPCSoundsRec();
-    static const char* GetFilename();
-    bool Read(SFileImpl* file, const char* stringBuffer);
+    static constexpr const char* STOCK_FILE = "DBFilesClient\\NPCSounds.dbc";
 
-    static int32_t GetNumColumns() {
-        return 5;
-    }
-
-    static int32_t GetRowSize() {
-        return 20;
-    }
-
-    static bool NeedIDAssigned() {
-        return false;
-    }
-
-    int32_t GetID() const {
-        return this->m_ID;
-    }
-
-    void SetID(int32_t id) {
-        STORM_ASSERT(0);
+    static consteval auto StockColumns() {
+        return Formats::StockList(
+            Formats::Id(&NPCSoundsRec::m_ID),
+            &NPCSoundsRec::m_SoundID);
     }
 };

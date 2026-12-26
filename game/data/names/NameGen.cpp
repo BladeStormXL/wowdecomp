@@ -4,7 +4,7 @@
 #include <cstring>
 #include "engine/storm/storm.h"
 #include "engine/math/crandom.h"
-#include "game/data/db/DBClient.h"
+#include "game/data/dbc/DBClient.h"
 #include "game/data/records/NameGenRec.h"
 
 static int32_t QSortDictionary(const void* l, const void* r) {

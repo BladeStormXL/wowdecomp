@@ -1,6 +1,6 @@
 #include "engine/base/CDataStore.h"
 #include "engine/storm/storm.h"
-#include "game/data/db/DBClient.h"
+#include "game/data/dbc/DBClient.h"
 #include "game/data/records/AreaTableRec.h"
 #include "game/data/records/WMOAreaTableRec.h"
 #include "game/network/Types.h"

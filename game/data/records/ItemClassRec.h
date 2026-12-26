@@ -1,10 +1,8 @@
 #pragma once
 
-#include <cstddef>
 #include <cstdint>
-#include "engine/storm/storm.h"
+#include "engine/formats/tables/StockRows.h"
 
-class SFileImpl;
 enum ITEM_CLASS : int32_t;
 
 // ItemClass.dbc flags tested by the client.
@@ -21,28 +19,14 @@ class ItemClassRec {
     const char* m_className_lang;
     int32_t m_generatedID;
 
-    ItemClassRec();
-    ~ItemClassRec();
-    static const char* GetFilename();
-    bool Read(SFileImpl* file, const char* stringBuffer);
+    static constexpr const char* STOCK_FILE = "DBFilesClient\\ItemClass.dbc";
 
-    static int32_t GetNumColumns() {
-        return 20;
-    }
-
-    static int32_t GetRowSize() {
-        return 80;
-    }
-
-    static bool NeedIDAssigned() {
-        return true;
-    }
-
-    int32_t GetID() const {
-        return this->m_generatedID;
-    }
-
-    void SetID(int32_t id) {
-        this->m_generatedID = id;
+    static consteval auto StockColumns() {
+        return Formats::StockList(
+            Formats::RowNumber(&ItemClassRec::m_generatedID),
+            &ItemClassRec::m_classID,
+            &ItemClassRec::m_subclassMapID,
+            &ItemClassRec::m_flags,
+            Formats::Localised(&ItemClassRec::m_className_lang));
     }
 };

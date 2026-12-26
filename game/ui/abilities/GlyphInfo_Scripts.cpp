@@ -9,7 +9,7 @@
 #include "game/entities/manager/ObjectMgrClient.h"
 #include "engine/ui/xml/LoadXML.h"
 #include "third-party/lua-5.1/src/lauxlib.h"
-#include "game/data/db/DBClient.h"
+#include "game/data/dbc/DBClient.h"
 #include "game/data/records/GlyphPropertiesRec.h"
 #include "game/data/records/GlyphSlotRec.h"
 #include "game/data/records/SpellIconRec.h"

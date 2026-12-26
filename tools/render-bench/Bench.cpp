@@ -42,7 +42,7 @@
 #include "game/entities/appearance/CharacterComponent.h"
 #include "game/app/Client.h"
 #include "game/app/console/ConsoleDevice.h"
-#include "game/data/db/DBClient.h"
+#include "game/data/dbc/DBClient.h"
 #include "game/data/records/Startup_StringsRec.h"
 #include "game/entities/units/Types.h"
 #include "game/sound/SoundInterface2.h"
@@ -1700,7 +1700,7 @@ static int RunEngine() {
     BaseInitializeGlobal();
     EventInitialize(1, 0);
     OsTimeStartup(static_cast<OsTimeManager::TimingMethod>(0));
-    g_startup_StringsDB.Load(__FILE__, __LINE__);
+    g_startup_StringsDB.Load();
     ConsoleDeviceInitialize("RenderBench", 1, 1);
 
     if (!g_theGxDevicePtr) {

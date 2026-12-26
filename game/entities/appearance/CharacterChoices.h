@@ -2,7 +2,7 @@
 
 #include <cstdint>
 #include <span>
-#include "game/data/tables/CharacterLooks.h"
+#include "game/data/db2/CharacterLooks.h"
 #include "game/ui/character-select/ComponentData.h"
 
 class CCharacterComponent;

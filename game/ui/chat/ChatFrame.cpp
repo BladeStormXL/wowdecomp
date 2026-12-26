@@ -17,7 +17,7 @@
 #include "third-party/pcre-posix/pcreposix.h"
 #include "game/app/Client.h"
 #include "game/data/cache/DBCacheInstances.h"
-#include "game/data/db/DBClient.h"
+#include "game/data/dbc/DBClient.h"
 #include "game/data/records/ChatChannelsRec.h"
 #include "game/sound/voice/VoiceChat.h"
 #include "game/data/names/ValidateName.h"

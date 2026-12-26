@@ -1,5 +1,5 @@
-#include "game/data/tables/CharacterLooks.h"
-#include "game/data/tables/CreatureLooks.h"
+#include "game/data/db2/CharacterLooks.h"
+#include "game/data/db2/CreatureLooks.h"
 #include "game/ui/model-frames/CharacterModelBase.h"
 #include <new>
 #include <typeinfo>
@@ -24,7 +24,7 @@
 #include "game/ui/unit-frames/PortraitButton.h"
 #include "game/ui/framework/GameUI.h"
 #include "game/entities/appearance/Types.h"
-#include "game/data/db/DBClient.h"
+#include "game/data/dbc/DBClient.h"
 #include "game/data/records/CreatureDisplayInfoRec.h"
 #include "game/data/records/CreatureModelDataRec.h"
 #include "engine/graphics/camera/Camera.h"

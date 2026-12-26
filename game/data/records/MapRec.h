@@ -1,10 +1,7 @@
 #pragma once
 
-#include <cstddef>
 #include <cstdint>
-#include "engine/storm/storm.h"
-
-class SFileImpl;
+#include "engine/formats/tables/StockRows.h"
 
 // Map.dbc flags tested by the client.
 enum MAP_FLAGS : int32_t {
@@ -58,28 +55,26 @@ class MapRec {
     int32_t m_raidOffset;
     int32_t m_maxPlayers;
 
-    MapRec();
-    ~MapRec();
-    static const char* GetFilename();
-    bool Read(SFileImpl* file, const char* stringBuffer);
+    static constexpr const char* STOCK_FILE = "DBFilesClient\\Map.dbc";
 
-    static int32_t GetNumColumns() {
-        return 66;
-    }
-
-    static int32_t GetRowSize() {
-        return 264;
-    }
-
-    static bool NeedIDAssigned() {
-        return false;
-    }
-
-    int32_t GetID() const {
-        return this->m_ID;
-    }
-
-    void SetID(int32_t id) {
-        STORM_ASSERT(0);
+    static consteval auto StockColumns() {
+        return Formats::StockList(
+            Formats::Id(&MapRec::m_ID),
+            &MapRec::m_Directory,
+            &MapRec::m_instanceType,
+            &MapRec::m_flags,
+            &MapRec::m_PVP,
+            Formats::Localised(&MapRec::m_MapName_lang),
+            &MapRec::m_areaTableID,
+            Formats::Localised(&MapRec::m_mapDescription0),
+            Formats::Localised(&MapRec::m_mapDescription1),
+            &MapRec::m_loadingScreenID,
+            &MapRec::m_minimapIconScale,
+            &MapRec::m_corpseMapID,
+            &MapRec::m_corpse,
+            &MapRec::m_timeOfDayOverride,
+            &MapRec::m_expansionID,
+            &MapRec::m_raidOffset,
+            &MapRec::m_maxPlayers);
     }
 };

@@ -1,12 +1,9 @@
 #pragma once
 
-#include <cstddef>
 #include <cstdint>
-#include "engine/storm/storm.h"
+#include "engine/formats/tables/StockRows.h"
 
 enum SI2_DSP_TYPE : int32_t;
-
-class SFileImpl;
 
 class SoundFilterElemRec {
     public:
@@ -16,28 +13,14 @@ class SoundFilterElemRec {
     SI2_DSP_TYPE m_filterType;
     float m_params [9];
 
-    SoundFilterElemRec();
-    ~SoundFilterElemRec();
-    static const char* GetFilename();
-    bool Read(SFileImpl* file, const char* stringBuffer);
+    static constexpr const char* STOCK_FILE = "DBFilesClient\\SoundFilterElem.dbc";
 
-    static int32_t GetNumColumns() {
-        return 13;
-    }
-
-    static int32_t GetRowSize() {
-        return 52;
-    }
-
-    static bool NeedIDAssigned() {
-        return false;
-    }
-
-    int32_t GetID() const {
-        return this->m_id;
-    }
-
-    void SetID(int32_t id) {
-        STORM_ASSERT(0);
+    static consteval auto StockColumns() {
+        return Formats::StockList(
+            Formats::Id(&SoundFilterElemRec::m_id),
+            &SoundFilterElemRec::m_soundFilterID,
+            &SoundFilterElemRec::m_orderIndex,
+            &SoundFilterElemRec::m_filterType,
+            &SoundFilterElemRec::m_params);
     }
 };

@@ -1,10 +1,7 @@
 #pragma once
 
-#include <cstddef>
 #include <cstdint>
-#include "engine/storm/storm.h"
-
-class SFileImpl;
+#include "engine/formats/tables/StockRows.h"
 
 // Permissions that remain available while an OverrideSpellData record is active.
 enum OVERRIDE_SPELL_DATA_FLAGS : int32_t {
@@ -23,28 +20,12 @@ class OverrideSpellDataRec {
     int32_t m_spells [MAX_OVERRIDE_SPELLS];
     int32_t m_flags;
 
-    OverrideSpellDataRec();
-    ~OverrideSpellDataRec();
-    static const char* GetFilename();
-    bool Read(SFileImpl* file, const char* stringBuffer);
+    static constexpr const char* STOCK_FILE = "DBFilesClient\\OverrideSpellData.dbc";
 
-    static int32_t GetNumColumns() {
-        return 12;
-    }
-
-    static int32_t GetRowSize() {
-        return 48;
-    }
-
-    static bool NeedIDAssigned() {
-        return false;
-    }
-
-    int32_t GetID() const {
-        return this->m_id;
-    }
-
-    void SetID(int32_t id) {
-        STORM_ASSERT(0);
+    static consteval auto StockColumns() {
+        return Formats::StockList(
+            Formats::Id(&OverrideSpellDataRec::m_id),
+            &OverrideSpellDataRec::m_spells,
+            &OverrideSpellDataRec::m_flags);
     }
 };

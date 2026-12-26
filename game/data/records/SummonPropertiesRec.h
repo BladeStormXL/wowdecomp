@@ -1,10 +1,7 @@
 #pragma once
 
-#include <cstddef>
 #include <cstdint>
-#include "engine/storm/storm.h"
-
-class SFileImpl;
+#include "engine/formats/tables/StockRows.h"
 
 // SummonProperties.dbc slot IDs. Totem slot numbers do not imply an element.
 enum SUMMON_SLOT : int32_t {
@@ -49,7 +46,7 @@ enum SUMMON_TYPE : int32_t {
 // Verified Wrath masks, not bit indices. Later-client flag names are not imported.
 enum SUMMON_PROPERTIES_FLAGS : int32_t {
     SUMMON_PROPERTIES_FLAG_ONLY_VISIBLE_TO_SUMMONER = 0x10,
-    // Script_PetCanBeDismissed (0x005D3820) and CGPetInfo::PetDismiss (0x005D46F0).
+    // Script_PetCanBeDismissed and CGPetInfo::PetDismiss.
     SUMMON_PROPERTIES_FLAG_CANNOT_DISMISS_PET = 0x20,
 };
 
@@ -62,28 +59,15 @@ class SummonPropertiesRec {
     SUMMON_SLOT m_slot;
     SUMMON_PROPERTIES_FLAGS m_flags;
 
-    SummonPropertiesRec();
-    ~SummonPropertiesRec();
-    static const char* GetFilename();
-    bool Read(SFileImpl* file, const char* stringBuffer);
+    static constexpr const char* STOCK_FILE = "DBFilesClient\\SummonProperties.dbc";
 
-    static int32_t GetNumColumns() {
-        return 6;
-    }
-
-    static int32_t GetRowSize() {
-        return 24;
-    }
-
-    static bool NeedIDAssigned() {
-        return false;
-    }
-
-    int32_t GetID() const {
-        return this->m_id;
-    }
-
-    void SetID(int32_t id) {
-        STORM_ASSERT(0);
+    static consteval auto StockColumns() {
+        return Formats::StockList(
+            Formats::Id(&SummonPropertiesRec::m_id),
+            &SummonPropertiesRec::m_control,
+            &SummonPropertiesRec::m_faction,
+            &SummonPropertiesRec::m_title,
+            &SummonPropertiesRec::m_slot,
+            &SummonPropertiesRec::m_flags);
     }
 };

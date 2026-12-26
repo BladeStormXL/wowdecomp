@@ -2,7 +2,7 @@
 #include "game/entities/units/UnitAppearance.h"
 #include "game/entities/units/UnitKeyBones.h"
 #include "game/entities/units/UnitWeapons.h"
-#include "game/data/db/tables.h"
+#include "game/data/dbc/tables.h"
 #include "game/data/Types.h"
 #include "game/ui/framework/ScriptEvents.h"
 #include "game/ui/framework/Types.h"
@@ -10,7 +10,7 @@
 #include "engine/ui/script/FrameScript.h"
 #include "game/ui/framework/GameUI.h"
 #include "game/network/client-services/ClientServices.h"
-#include "game/data/db/DBClient.h"
+#include "game/data/dbc/DBClient.h"
 #include <windows.h>
 #include "engine/math/C3Vector.h"
 #include "engine/storm/stpl.h"

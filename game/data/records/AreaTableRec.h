@@ -1,11 +1,8 @@
 #pragma once
 
-#include <cstddef>
 #include <cstdint>
-#include "engine/storm/storm.h"
+#include "engine/formats/tables/StockRows.h"
 #include "game/data/records/LiquidTypeRec.h"
-
-class SFileImpl;
 
 // AreaTable.dbc flags tested by the client. Names follow EnumeratedString AreaTable::Flags
 // except FLYABLE and NO_FLYING, whose bits mean something else in that later table.
@@ -40,7 +37,6 @@ enum AREA_FLAGS : int32_t {
     AREA_FLAG_NO_FLYING                 = 0x20000000,
 };
 
-// Member names from the 0.5.3 symbols where the column already existed there; columns added later keep inferred names.
 class AreaTableRec {
     public:
     int32_t m_ID;
@@ -61,28 +57,26 @@ class AreaTableRec {
     float m_ambientMultiplier;
     int32_t m_lightID;
 
-    AreaTableRec();
-    ~AreaTableRec();
-    static const char* GetFilename();
-    bool Read(SFileImpl* file, const char* stringBuffer);
+    static constexpr const char* STOCK_FILE = "DBFilesClient\\AreaTable.dbc";
 
-    static int32_t GetNumColumns() {
-        return 36;
-    }
-
-    static int32_t GetRowSize() {
-        return 144;
-    }
-
-    static bool NeedIDAssigned() {
-        return false;
-    }
-
-    int32_t GetID() const {
-        return this->m_ID;
-    }
-
-    void SetID(int32_t id) {
-        STORM_ASSERT(0);
+    static consteval auto StockColumns() {
+        return Formats::StockList(
+            Formats::Id(&AreaTableRec::m_ID),
+            &AreaTableRec::m_ContinentID,
+            &AreaTableRec::m_parentAreaID,
+            &AreaTableRec::m_AreaBit,
+            &AreaTableRec::m_flags,
+            &AreaTableRec::m_SoundProviderPref,
+            &AreaTableRec::m_SoundProviderPrefUnderwater,
+            &AreaTableRec::m_ambienceID,
+            &AreaTableRec::m_ZoneMusic,
+            &AreaTableRec::m_IntroSound,
+            &AreaTableRec::m_explorationLevel,
+            Formats::Localised(&AreaTableRec::m_AreaName_lang),
+            &AreaTableRec::m_factionGroupMask,
+            &AreaTableRec::m_liquidTypeID,
+            &AreaTableRec::m_minElevation,
+            &AreaTableRec::m_ambientMultiplier,
+            &AreaTableRec::m_lightID);
     }
 };

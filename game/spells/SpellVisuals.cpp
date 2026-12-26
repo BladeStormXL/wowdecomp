@@ -7,7 +7,7 @@
 #include "engine/storm/storm.h"
 #include "engine/storm/stpl.h"
 #include "game/spells/Lightning.h"
-#include "game/data/db/DBClient.h"
+#include "game/data/dbc/DBClient.h"
 #include "game/world/camera/Camera.h"
 #include "game/ui/framework/WorldFrame.h"
 #include "engine/platform/TimeManager.h"

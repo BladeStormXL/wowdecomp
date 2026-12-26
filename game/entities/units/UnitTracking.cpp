@@ -14,7 +14,7 @@
 #include "engine/platform/TimeManager.h"
 #include "engine/storm/storm.h"
 #include "engine/ui/script/FrameScript.h"
-#include "game/data/db/DBClient.h"
+#include "game/data/dbc/DBClient.h"
 #include "game/data/records/FactionTemplateRec.h"
 #include "game/entities/game-objects/GameObjects.h"
 #include "game/entities/manager/ObjectMgrClient.h"

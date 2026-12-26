@@ -9,7 +9,7 @@
 #include "game/entities/objects/WGUID.h"
 #include "game/entities/items/Items.h"
 #include "game/entities/manager/ObjectMgrClient.h"
-#include "game/data/db/DBClient.h"
+#include "game/data/dbc/DBClient.h"
 #include "game/ui/loot/LootFrame.h"
 
 enum CURSORITEMTYPE : uint32_t {

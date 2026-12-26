@@ -2,7 +2,7 @@
 #include "game/world/map/MapEntity.h"
 #include "game/world/lighting/WorldLightingConstants.h"
 #include "engine/math/geometry/C3Segment.h"
-#include "game/data/db/DBClient.h"
+#include "game/data/dbc/DBClient.h"
 #include "game/data/records/AreaTableRec.h"
 #include "game/data/records/WMOAreaTableRec.h"
 #include "game/world/lighting/MapLight.h"

@@ -1,10 +1,7 @@
 #pragma once
 
-#include <cstddef>
 #include <cstdint>
-#include "engine/storm/storm.h"
-
-class SFileImpl;
+#include "engine/formats/tables/StockRows.h"
 
 class SkillLineAbilityRec {
     public:
@@ -22,28 +19,22 @@ class SkillLineAbilityRec {
     int32_t m_trivialSkillLineRankLow;
     int32_t m_characterPoints [2];
 
-    SkillLineAbilityRec();
-    ~SkillLineAbilityRec();
-    static const char* GetFilename();
-    bool Read(SFileImpl* file, const char* stringBuffer);
+    static constexpr const char* STOCK_FILE = "DBFilesClient\\SkillLineAbility.dbc";
 
-    static int32_t GetNumColumns() {
-        return 14;
-    }
-
-    static int32_t GetRowSize() {
-        return 56;
-    }
-
-    static bool NeedIDAssigned() {
-        return false;
-    }
-
-    int32_t GetID() const {
-        return this->m_ID;
-    }
-
-    void SetID(int32_t id) {
-        STORM_ASSERT(0);
+    static consteval auto StockColumns() {
+        return Formats::StockList(
+            Formats::Id(&SkillLineAbilityRec::m_ID),
+            &SkillLineAbilityRec::m_skillLine,
+            &SkillLineAbilityRec::m_spell,
+            &SkillLineAbilityRec::m_raceMask,
+            &SkillLineAbilityRec::m_classMask,
+            &SkillLineAbilityRec::m_excludeRace,
+            &SkillLineAbilityRec::m_excludeClass,
+            &SkillLineAbilityRec::m_minSkillLineRank,
+            &SkillLineAbilityRec::m_supercededBySpell,
+            &SkillLineAbilityRec::m_acquireMethod,
+            &SkillLineAbilityRec::m_trivialSkillLineRankHigh,
+            &SkillLineAbilityRec::m_trivialSkillLineRankLow,
+            &SkillLineAbilityRec::m_characterPoints);
     }
 };

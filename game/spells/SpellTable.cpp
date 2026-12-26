@@ -1,5 +1,5 @@
 #include "game/spells/SpellTable.h"
-#include "game/data/db/DBClient.h"
+#include "game/data/dbc/DBClient.h"
 #include <cstdint>
 #include "engine/storm/stpl.h"
 #include "game/entities/players/Player.h"

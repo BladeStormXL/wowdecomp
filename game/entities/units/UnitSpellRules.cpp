@@ -8,7 +8,7 @@
 #include "game/data/cache/CreatureStats.h"
 #include "game/data/cache/DBCacheInstances.h"
 #include "game/data/cache/ItemStats.h"
-#include "game/data/db/DBClient.h"
+#include "game/data/dbc/DBClient.h"
 #include "game/data/records/AreaGroupRec.h"
 #include "game/data/records/AreaTableRec.h"
 #include "game/data/records/CreatureFamilyRec.h"

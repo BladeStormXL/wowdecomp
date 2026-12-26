@@ -27,7 +27,7 @@
 #include "engine/math/cmath.h"
 #include "engine/math/geometry/CWFrustum.h"
 #include "engine/math/NTempest.h"
-#include "game/data/db/DBClient.h"
+#include "game/data/dbc/DBClient.h"
 #include "engine/graphics/device/CGxDevice.h"
 #include "engine/graphics/device/gpu-resources/CGxPool.h"
 #include "game/world/World.h"

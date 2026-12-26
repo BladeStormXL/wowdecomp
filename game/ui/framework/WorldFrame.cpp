@@ -37,7 +37,7 @@
 #include "third-party/lua-5.1/src/lua.h"
 #include "game/entities/appearance/TextureCache.h"
 #include "game/app/Client.h"
-#include "game/data/db/DBClient.h"
+#include "game/data/dbc/DBClient.h"
 #include "game/data/records/MapRec.h"
 #include "game/data/records/ScreenEffectRec.h"
 #include "game/data/records/SpellRec.h"

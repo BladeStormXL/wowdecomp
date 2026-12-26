@@ -1,10 +1,7 @@
 #pragma once
 
-#include <cstddef>
 #include <cstdint>
-#include "engine/storm/storm.h"
-
-class SFileImpl;
+#include "engine/formats/tables/StockRows.h"
 
 // ScreenEffect.dbc m_effect, named after the FFX effect CGWorldFrame selects for each.
 enum SCREEN_EFFECT_TYPE : int32_t {
@@ -31,28 +28,16 @@ class ScreenEffectRec {
     int32_t m_soundAmbienceID;
     int32_t m_zoneMusicID;
 
-    ScreenEffectRec();
-    ~ScreenEffectRec();
-    static const char* GetFilename();
-    bool Read(SFileImpl* file, const char* stringBuffer);
+    static constexpr const char* STOCK_FILE = "DBFilesClient\\ScreenEffect.dbc";
 
-    static int32_t GetNumColumns() {
-        return 10;
-    }
-
-    static int32_t GetRowSize() {
-        return 40;
-    }
-
-    static bool NeedIDAssigned() {
-        return false;
-    }
-
-    int32_t GetID() const {
-        return this->m_id;
-    }
-
-    void SetID(int32_t id) {
-        STORM_ASSERT(0);
+    static consteval auto StockColumns() {
+        return Formats::StockList(
+            Formats::Id(&ScreenEffectRec::m_id),
+            &ScreenEffectRec::m_name,
+            &ScreenEffectRec::m_effect,
+            &ScreenEffectRec::m_param,
+            &ScreenEffectRec::m_lightParamsID,
+            &ScreenEffectRec::m_soundAmbienceID,
+            &ScreenEffectRec::m_zoneMusicID);
     }
 };

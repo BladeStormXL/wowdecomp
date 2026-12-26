@@ -6,7 +6,7 @@
 #include "engine/event/Event.h"
 #include "engine/platform/TimeManager.h"
 #include "engine/storm/stpl.h"
-#include "game/data/db/DBClient.h"
+#include "game/data/dbc/DBClient.h"
 #include "game/data/records/LiquidTypeRec.h"
 #include "engine/math/C3Vector.h"
 #include "game/entities/players/Player.h"

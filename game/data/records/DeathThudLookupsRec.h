@@ -1,10 +1,7 @@
 #pragma once
 
-#include <cstddef>
 #include <cstdint>
-#include "engine/storm/storm.h"
-
-class SFileImpl;
+#include "engine/formats/tables/StockRows.h"
 
 class DeathThudLookupsRec {
     public:
@@ -14,28 +11,14 @@ class DeathThudLookupsRec {
     int32_t m_SoundEntryID;
     int32_t m_SoundEntryIDWater;
 
-    DeathThudLookupsRec();
-    ~DeathThudLookupsRec();
-    static const char* GetFilename();
-    bool Read(SFileImpl* file, const char* stringBuffer);
+    static constexpr const char* STOCK_FILE = "DBFilesClient\\DeathThudLookups.dbc";
 
-    static int32_t GetNumColumns() {
-        return 5;
-    }
-
-    static int32_t GetRowSize() {
-        return 20;
-    }
-
-    static bool NeedIDAssigned() {
-        return false;
-    }
-
-    int32_t GetID() const {
-        return this->m_ID;
-    }
-
-    void SetID(int32_t id) {
-        STORM_ASSERT(0);
+    static consteval auto StockColumns() {
+        return Formats::StockList(
+            Formats::Id(&DeathThudLookupsRec::m_ID),
+            &DeathThudLookupsRec::m_SizeClass,
+            &DeathThudLookupsRec::m_TerrainTypeSoundID,
+            &DeathThudLookupsRec::m_SoundEntryID,
+            &DeathThudLookupsRec::m_SoundEntryIDWater);
     }
 };

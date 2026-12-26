@@ -4,7 +4,7 @@
 #include "engine/console/ConsoleVar.h"
 #include "engine/storm/storm.h"
 #include "game/app/Client.h"
-#include "game/data/db/DBClient.h"
+#include "game/data/dbc/DBClient.h"
 
 static const uint16_t s_koreanSyllables[2350] = {
     0xAC00, 0xAC01, 0xAC04, 0xAC07, 0xAC08, 0xAC09, 0xAC0A, 0xAC10, 0xAC11, 0xAC12, 0xAC13, 0xAC14, 0xAC15, 0xAC16, 0xAC17, 0xAC19,

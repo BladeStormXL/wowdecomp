@@ -14,7 +14,7 @@
 #include "engine/platform/TimeManager.h"
 #include "engine/storm/storm.h"
 #include "game/entities/appearance/CharacterComponent.h"
-#include "game/data/db/DBClient.h"
+#include "game/data/dbc/DBClient.h"
 #include "game/data/names/ValidateName.h"
 #include "game/ui/login/CGlueMgr.h"
 #include "game/app/DebugFeatures.h"

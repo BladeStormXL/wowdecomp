@@ -9,7 +9,7 @@
 #include <cstdlib>
 #include "engine/console/ConsoleVar.h"
 #include "engine/storm/storm.h"
-#include "game/data/db/DBClient.h"
+#include "game/data/dbc/DBClient.h"
 #include "game/data/records/SpellRec.h"
 #include "game/spells/Spell_C.h"
 #include "game/spells/SpellEnums.h"
