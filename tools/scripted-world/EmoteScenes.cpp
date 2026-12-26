@@ -14,13 +14,14 @@
 #include "game/entities/units/UnitKeyBones.h"
 #include "game/network/Types.h"
 #include "game/spells/NewerVisuals.h"
+#include "game/ui/framework/GameUI.h"
 #include "tools/scripted-world/Fields.h"
 
 /**
  * The scene "emotes": what the newer emotes add to the way units play them, on two units, one whose model has the newer
  * animations and one, a creature of the 3.3.5 files, that has not. An emote state with a kit is held, taken off by a fight,
- * by a death, by another emote, by leaving the range; an emote with a kit is played once; an animation past the last of
- * the 3.3.5 client is played.
+ * by a death, by another emote, by the player who talks to the unit, by leaving the range, and comes back after each; an
+ * emote with a kit is played once, one without an animation too; an animation past the last of the 3.3.5 client is played.
  *
  * -model <display>: the look of the first unit. The emotes are the first of the data that fit: a state and a one-shot with
  * a kit that puts a model on the unit, and an emote whose animation the model of the first unit has.
@@ -37,6 +38,7 @@ struct Play {
     const EmoteRow* state = nullptr;
     const EmoteRow* once = nullptr;
     const EmoteRow* plain = nullptr;
+    const EmoteRow* still = nullptr;
 };
 
 Play s_play;
@@ -103,6 +105,14 @@ void SetFight(bool fights) {
     }
 }
 
+/// Shown as dead with its health left.
+void SetFeigned(bool dead) {
+    for (Thing* thing : { &s_play.has, &s_play.lacks }) {
+        thing->Set(F_UNIT_DYNAMIC_FLAGS, dead ? UNIT_DYNFLAG_DEAD : 0);
+        Update().Values(*thing, { F_UNIT_DYNAMIC_FLAGS }).Send();
+    }
+}
+
 void PlayOnce(uint32_t emote) {
     for (const Thing* thing : { &s_play.has, &s_play.lacks }) {
         Out().U32(emote).U64(thing->guid).Send(SMSG_EMOTE);
@@ -132,18 +142,24 @@ void FindEmotes() {
         const bool kit = row.visualKitId && PutsModel(row.visualKitId);
         const bool ofState = Emotes::ProcedureOf(row) == EMOTESPECPROC_EMOTESTATEHANDLER;
 
+        if (row.visualKitId && !ofState && !anim && !s_play.still) {
+            s_play.still = &row;
+        }
+
         if (kit && ofState && !s_play.state) {
             s_play.state = &row;
-        } else if (kit && !ofState && !s_play.once) {
+        } else if (kit && anim && !ofState && !s_play.once) {
             s_play.once = &row;
         } else if (past && !row.visualKitId && !ofState && !s_play.plain) {
             s_play.plain = &row;
         }
     }
 
-    Check(s_play.state && s_play.once && s_play.plain, "the data has the emotes of the scene");
+    Check(s_play.state && s_play.once && s_play.plain && s_play.still, "the data has the emotes of the scene");
 
-    if (s_play.state && s_play.once && s_play.plain) {
+    if (s_play.state && s_play.once && s_play.plain && s_play.still) {
+        Trace("without an animation: %u (kit %u)", s_play.still->id, s_play.still->visualKitId);
+        Check(Emotes::Has(*s_play.state, EMOTE_FLAG_SUPPRESS_STATE_ON_INTERACTION), "the state is dropped by who is talked to");
         Trace("state %u (animation %d, kit %u), once %u (animation %d, kit %u), plain %u (animation %d)", s_play.state->id, s_play.state->animId, s_play.state->visualKitId, s_play.once->id, s_play.once->animId, s_play.once->visualKitId, s_play.plain->id,
             s_play.plain->animId);
         Trace("%s: has %d %d %d, %s: has %d %d %d", s_play.has.name.c_str(), Has(s_play.has, s_play.state->animId), Has(s_play.has, s_play.once->animId), Has(s_play.has, s_play.plain->animId), s_play.lacks.name.c_str(), Has(s_play.lacks, s_play.state->animId),
@@ -192,6 +208,29 @@ static void SceneEmotes(Script& script) {
     });
     script.After(1500, "the fight is over", [] {
         Holds("after the fight");
+        CGGameUI::m_interactTarget = WOWGUID{ s_play.has.guid };
+    });
+    script.After(1000, "the player talks to the first", [] {
+        Say("talked to");
+        Check(Shown(s_play.has).Nothing() && Lasting(s_play.has) == 0, "the one talked to shows no kit");
+        Check(Shown(s_play.lacks).held == s_play.state->visualKitId && Lasting(s_play.lacks) > 0, "the other keeps its own");
+        CGGameUI::m_interactTarget = WOWGUID();
+    });
+    script.After(1500, "the talk is over", [] {
+        Holds("after the talk");
+        SetFeigned(true);
+    });
+    script.After(1500, "they are shown as dead, with their health", [] {
+        Bare("as dead");
+        SetFeigned(false);
+    });
+    script.After(2500, "they are up", [] {
+        Holds("up again");
+        SetFeigned(true);
+        SetFeigned(false);
+    });
+    script.After(2500, "they were dead for less than a frame", [] {
+        Holds("after a death of no frame");
         SetState(0);
     });
     script.After(1500, "the state is over", [] { Bare("without a state"); });
@@ -205,6 +244,15 @@ static void SceneEmotes(Script& script) {
     });
     script.When("it is over", [] { return Shown(s_play.has).Nothing() && Shown(s_play.lacks).Nothing(); }, 30000);
     script.After(1500, "a moment later", [] { Bare("after the emote"); });
+
+    // ---- An emote with a kit and no animation of its own.
+    script.After(500, "both play the emote that has no animation", [] { PlayOnce(s_play.still->id); });
+    script.After(200, "while it lasts", [] {
+        Say("without an animation");
+        Check(Shown(s_play.has).once == s_play.still->visualKitId, "the first shows its kit");
+        Check(Shown(s_play.lacks).once == s_play.still->visualKitId, "the second shows it too");
+    });
+    script.When("it is over", [] { return Shown(s_play.has).Nothing() && Shown(s_play.lacks).Nothing(); }, 30000);
 
     // ---- An animation the 3.3.5 client does not know.
     script.After(500, "both play an emote past the last animation of the 3.3.5 client", [] { PlayOnce(s_play.plain->id); });
