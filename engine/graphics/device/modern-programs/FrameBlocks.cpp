@@ -143,17 +143,17 @@ SceneBlock MakeSceneBlock(const Frame& frame) {
     return block;
 }
 
-LightBlock MakeLightBlock(const Matrix& groundToView, const Light& light) {
+LightBlock MakeLightBlock(const Matrix& toNormals, const Light& light) {
     LightBlock block;
 
     block.skyAmbient = WithW(light.skyAmbient, 0.0f);
     block.horizonAmbient = WithW(light.horizonAmbient, 0.0f);
     block.groundAmbient = WithW(light.groundAmbient, 0.0f);
-    block.sunDirection = WithW(ToView(groundToView, light.sunDirection), 0.0f);
+    block.sunDirection = WithW(ToView(toNormals, light.sunDirection), 0.0f);
     block.sunColour = WithW(light.sunColour, 0.0f);
     block.highlightColour = WithW(light.highlightColour, 0.0f);
     block.edgesAndHighlight = { 0.0f, light.highlightStrength, 0.0f, 0.0f };
-    block.up = WithW(UpInView(groundToView), 0.0f);
+    block.up = WithW(UpInView(toNormals), 0.0f);
     return block;
 }
 
