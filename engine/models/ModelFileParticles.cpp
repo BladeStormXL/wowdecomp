@@ -1,12 +1,15 @@
 #include "engine/models/ModelFileParticles.h"
 #include <algorithm>
+#include <array>
 #include <bit>
 #include <cmath>
 #include <cstring>
 #include <deque>
+#include <optional>
 #include <vector>
 #include "engine/base/Jobs.h"
 #include "engine/base/Profile.h"
+#include "engine/graphics/device/BendingRenderer.h"
 #include "engine/graphics/device/CGxDevice.h"
 #include "engine/graphics/device/FileParticleRenderer.h"
 #include "engine/graphics/device/WorldRenderer.h"
@@ -65,6 +68,7 @@ struct Drawn {
 };
 
 bool (*s_setting)() = nullptr;
+uint32_t (*s_bending)() = nullptr;
 bool s_enabled = true;
 uint32_t s_pass = 0;
 uint32_t s_cursor = 0;
@@ -79,9 +83,19 @@ std::vector<CSortableParticleRecord> s_records;
 std::deque<Modern::Light> s_roomLights;
 std::vector<const CM2Lighting*> s_roomLightings;
 ModelFileParticles::Counts s_counts;
+/// The emitters of a frame that bend what is behind them, until DrawBends.
+std::vector<Modern::BendVertex> s_bendVertices;
+std::vector<BendingEmitter> s_bendEmitters;
+/// The view they were written for, without its lists of fogs.
+Modern::SceneFrame s_bendView;
+int32_t s_bendFrame = -1;
 /// What the log has its line of, one bit a kind (StartFrame).
 uint32_t s_said = 0;
 int32_t s_frameOfCounts = -1;
+
+Modern::BendSettings BendSettingsNow() {
+    return s_bending ? Modern::BendSettings{ s_bending() } : Modern::BendSettings();
+}
 
 /// The scale of the second or of the third texture: a signed byte, 32 for 1. That the byte has a sign is a guess.
 float LayerScale(uint8_t byte) {
@@ -216,9 +230,10 @@ float FadeOf(float shown, float factor) {
  * Writes the triangles of an emitter after those of the pass.
  *
  * @param shown  how much of the model shows, 0 to 1. The game counts it in the alpha of the corners already
+ * @param bends  its one texture is read three times, at the places of three, and it fades by its alpha whatever its blend
  * @return how many vertices
  */
-uint32_t WriteEmitter(CParticleEmitter2& emitter, const ModelEmitter& data, float shown, const C44Matrix* frameOfReference, const C44Matrix& view) {
+uint32_t WriteEmitter(CParticleEmitter2& emitter, const ModelEmitter& data, float shown, bool bends, const C44Matrix* frameOfReference, const C44Matrix& view) {
     if (!emitter.BeginRender(1)) {
         return 0;
     }
@@ -231,14 +246,15 @@ uint32_t WriteEmitter(CParticleEmitter2& emitter, const ModelEmitter& data, floa
     s_records.resize(emitter.GetSortRecords());
     const uint32_t written = emitter.WriteVertices(frameOfReference, view, s_corners.data(), s_records.data(), s_sources.data());
     const float scales[2] = { LayerScale(data.textureScale[0]), LayerScale(data.textureScale[1]) };
-    const bool layers = data.textureCount == ModelEmitter::MAX_TEXTURES;
+    const bool threeTextures = data.textureCount == ModelEmitter::MAX_TEXTURES;
+    const bool layers = threeTextures || bends;
     const Modern::ModelBlend blend = static_cast<Modern::ModelBlend>(data.blend);
     // What is added whole is not faded by its alpha. What is not blended reads no alpha but while it fades: that of the model alone.
     const bool isWhole = blend == Modern::ModelBlend::AddedWhole || blend == Modern::ModelBlend::AddedOver;
-    const bool isSolid = blend <= Modern::ModelBlend::CutOut;
-    const bool isFading = shown < 1.0f;
-    const float colourFactor = (!layers ? 1.0f : (data.flags & F_COLOURS_TWICE) ? 4.0f : 2.0f) * data.colorScale;
-    const float programFactor = !layers ? 1.0f : (data.flags & F_ALPHA_TWICE) ? 4.0f : 2.0f;
+    const bool isSolid = !bends && blend <= Modern::ModelBlend::CutOut;
+    const bool isFading = !bends && shown < 1.0f;
+    const float colourFactor = (!threeTextures ? 1.0f : (data.flags & F_COLOURS_TWICE) ? 4.0f : 2.0f) * data.colorScale;
+    const float programFactor = !threeTextures ? 1.0f : (data.flags & F_ALPHA_TWICE) ? 4.0f : 2.0f;
     const float alphaFactor = programFactor * data.alphaScale;
     const size_t before = s_vertices.size();
     uint32_t corner = 0;
@@ -303,18 +319,84 @@ uint32_t WriteEmitter(CParticleEmitter2& emitter, const ModelEmitter& data, floa
     return static_cast<uint32_t>(s_vertices.size() - before);
 }
 
+/**
+ * Keeps an emitter that bends what is behind it for DrawBends, with what it is drawn with in the view of now.
+ *
+ * @param source  the model its texture is of
+ * @param frame   of the view
+ */
+void KeepBend(WorldRenderer& world, const M2Element& element, const CM2Model& source, const Modern::SceneFrame& frame, const C44Matrix& billboard) {
+    CParticleEmitter2& emitter = *element.emitter;
+    const ModelEmitter& data = *emitter.m_fileEmitter;
+    const CM2Model& model = *element.m_model;
+    BendingEmitter kept;
+
+    // One that has no texture, or whose picture is on its way, is left out until it has.
+    if (!FindWord(world, source, data.textures[0], kept.texture) || !(kept.texture & GXVK_TEXTURE_NUMBER_MASK)) {
+        return;
+    }
+
+    if (s_bendFrame != g_theGxDevicePtr->m_frameCount) {
+        s_bendFrame = g_theGxDevicePtr->m_frameCount;
+        s_bendVertices.clear();
+        s_bendEmitters.clear();
+    }
+
+    const uint32_t textureFlags = source.m_shared->Model().textures[data.textures[0]].flags;
+    kept.clampU = !(textureFlags & ModelTexture::F_WRAP_U);
+    kept.clampV = !(textureFlags & ModelTexture::F_WRAP_V);
+    kept.firstVertex = static_cast<uint32_t>(s_bendVertices.size());
+    const size_t before = s_vertices.size();
+    WriteEmitter(emitter, data, std::clamp(element.m_alpha, 0.0f, 1.0f), true, model.m_frameOfReference, billboard);
+    const std::array<float, 16>& toClip = frame.frame.viewToClip.m;
+    constexpr size_t QUAD = 6;
+
+    for (size_t first = before; first + QUAD <= s_vertices.size(); first += QUAD) {
+        const std::span<const FileParticleVertex> quad = std::span(s_vertices).subspan(first, QUAD);
+        const auto isFar = [&](const FileParticleVertex& corner) {
+            const auto [x, y, z] = corner.position;
+            return x * toClip[3] + y * toClip[7] + z * toClip[11] + toClip[15] >= Modern::FARTHEST_BENDING;
+        };
+
+        // The program counts the height down to 0 at that distance, and past it on under 0, where it would bend again.
+        if (std::ranges::all_of(quad, isFar)) {
+            continue;
+        }
+
+        for (const FileParticleVertex& corner : quad) {
+            Modern::BendVertex& vertex = s_bendVertices.emplace_back();
+            std::ranges::copy(corner.position, vertex.place);
+            std::ranges::copy(corner.colour, vertex.colour);
+            std::ranges::copy(corner.tile, vertex.first);
+            std::ranges::copy(corner.second, vertex.second);
+            std::ranges::copy(corner.third, vertex.third);
+        }
+    }
+
+    s_vertices.resize(before);
+    kept.vertexCount = static_cast<uint32_t>(s_bendVertices.size()) - kept.firstVertex;
+
+    if (kept.vertexCount) {
+        model.m_shared->m_cache->LinkToSharedUpdateList(model.m_shared);
+        s_bendEmitters.push_back(kept);
+        s_bendView = frame;
+        s_bendView.frame.fogs = {};
+        s_bendView.groupFogs = {};
+    }
+}
+
 void StartFrame() {
     if (s_frameOfCounts == g_theGxDevicePtr->m_frameCount) {
         return;
     }
 
     // One line the first time something is drawn, and the first time something is left out for each reason.
-    const uint32_t kinds = (s_counts.drawn ? 1u : 0u) | (s_counts.refused ? 2u : 0u) | (s_counts.noTexture ? 4u : 0u) | (s_counts.otherBlend ? 8u : 0u) | (s_counts.withoutQuads ? 16u : 0u);
+    const uint32_t kinds = (s_counts.drawn ? 1u : 0u) | (s_counts.refused ? 2u : 0u) | (s_counts.noTexture ? 4u : 0u) | (s_counts.otherBlend ? 8u : 0u) | (s_counts.withoutQuads ? 16u : 0u) | (s_counts.bent ? 32u : 0u);
 
     if (kinds & ~s_said) {
         s_said |= kinds;
-        CGxDevice::Log("Models: particles of the newer files: %u emitters in sight, %u drawn (%u particles), %u late; left out: %u without programs, memory or frame, %u without a texture, %u of another blend; of all files: %u emitters with neither a head nor a tail",
-            s_counts.emitters, s_counts.drawn, s_counts.particles, s_counts.late, s_counts.refused, s_counts.noTexture, s_counts.otherBlend, s_counts.withoutQuads);
+        CGxDevice::Log("Models: particles of the newer files: %u emitters in sight, %u drawn (%u particles), %u late; left out: %u without programs, memory or frame, %u without a texture, %u of another blend; %u bend what is behind them, %u of these drawn; of all files: %u emitters with neither a head nor a tail",
+            s_counts.emitters, s_counts.drawn, s_counts.particles, s_counts.late, s_counts.refused, s_counts.noTexture, s_counts.otherBlend, s_counts.bends, s_counts.bent, s_counts.withoutQuads);
     }
 
     s_frameOfCounts = g_theGxDevicePtr->m_frameCount;
@@ -337,6 +419,10 @@ void FreeMemory() {
 
 void ModelFileParticles::SetSetting(bool (*enabled)()) {
     s_setting = enabled;
+}
+
+void ModelFileParticles::SetBending(uint32_t (*quality)()) {
+    s_bending = quality;
 }
 
 void ModelFileParticles::SetEnabled(bool enabled) {
@@ -394,6 +480,8 @@ uint32_t ModelFileParticles::Write(const CM2Scene& scene, const C44Matrix& toVie
     // The quads face the eye, which the view of the scene has at its origin.
     C44Matrix billboard = scene.m_view;
     billboard.Translate(C3Vector(scene.m_viewInv.d0, scene.m_viewInv.d1, scene.m_viewInv.d2));
+    // Whether those that bend can be drawn. Asked for with the first of them.
+    std::optional<bool> canBend;
 
     for (uint32_t place = 0; place < order.size(); place++) {
         const M2Element& element = elements[order[place]];
@@ -406,6 +494,22 @@ uint32_t ModelFileParticles::Write(const CM2Scene& scene, const C44Matrix& toVie
         CParticleEmitter2& emitter = *element.emitter;
         const ModelEmitter& data = *emitter.m_fileEmitter;
         const CM2Model& model = *element.m_model;
+
+        // Never drawn as a colour: what cannot bend is left out. The other scenes are small pictures of one model.
+        if (Modern::EmitterBends(data.flags)) {
+            s_counts.bends++;
+
+            if (hasFrame && scene.m_isWorld) {
+                BendingRenderer* const bending = g_theGxDevicePtr->Bending();
+                canBend = canBend.value_or(bending && bending->Find(BendSettingsNow()) == BendingRenderer::State::Ready);
+
+                if (const CM2Model* const source = *canBend ? FindModelOf(model, emitter) : nullptr) {
+                    KeepBend(*world, element, *source, view.frame, billboard);
+                }
+            }
+
+            continue;
+        }
 
         if (!hasFrame || s_draws.size() == FileParticleRenderer::MOST_DRAWS) {
             s_counts.refused++;
@@ -466,7 +570,7 @@ uint32_t ModelFileParticles::Write(const CM2Scene& scene, const C44Matrix& toVie
         // A particle without light of its own reads none.
         draw.light = model.m_currentLighting && !draw.unlit ? FindRoomLight(*model.m_currentLighting, view.frame.frame.light, toView) : nullptr;
         draw.firstVertex = static_cast<uint32_t>(s_vertices.size());
-        draw.vertexCount = WriteEmitter(emitter, data, std::clamp(element.m_alpha, 0.0f, 1.0f), model.m_frameOfReference, billboard);
+        draw.vertexCount = WriteEmitter(emitter, data, std::clamp(element.m_alpha, 0.0f, 1.0f), false, model.m_frameOfReference, billboard);
 
         if (!draw.vertexCount) {
             continue;
@@ -521,6 +625,36 @@ bool ModelFileParticles::Draw(uint32_t pass, uint32_t index) {
     s_counts.particles += s_draws[draw].vertexCount / 6;
     s_counts.roomLit += s_draws[draw].light ? 1 : 0;
     return true;
+}
+
+void ModelFileParticles::DrawBends(bool underLiquid) {
+    BendingRenderer* const bending = g_theGxDevicePtr->Bending();
+
+    if (s_bendEmitters.empty()) {
+        // As long as the renderer keeps its pictures, another one is likely to come.
+        if (s_bendVertices.capacity() && !(bending && bending->Bytes())) {
+            s_bendVertices = {};
+            s_bendEmitters = {};
+        }
+
+        return;
+    }
+
+    JOBS_ASSERT_SERIAL();
+    PROFILE_ZONE_N("M2 particles that bend");
+
+    if (bending && s_bendFrame == g_theGxDevicePtr->m_frameCount) {
+        BendingView view;
+        view.settings = BendSettingsNow();
+        view.frame = s_bendView;
+        view.underLiquid = underLiquid;
+        view.vertices = s_bendVertices;
+        view.emitters = s_bendEmitters;
+        s_counts.bent += bending->Draw(view);
+    }
+
+    s_bendVertices.clear();
+    s_bendEmitters.clear();
 }
 
 const ModelFileParticles::Counts& ModelFileParticles::FrameCounts() {

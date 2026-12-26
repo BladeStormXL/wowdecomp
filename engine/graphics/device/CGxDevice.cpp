@@ -154,6 +154,10 @@ FileParticleRenderer* CGxDevice::FileParticles() {
     return nullptr;
 }
 
+BendingRenderer* CGxDevice::Bending() {
+    return nullptr;
+}
+
 void CGxDevice::WorldFilterSet(EGxTexFilter filter, uint32_t maxAnisotropy) {
 }
 

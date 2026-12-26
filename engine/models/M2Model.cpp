@@ -6443,6 +6443,11 @@ void CM2Model::GatherModelBatchesShadowMap(CModelBatchList& untextured, CModelBa
             continue;
         }
 
+        // Paint has none either.
+        if (byFile && ModelFilePrograms::IsLaid(*this, this->GetDrawnPart(i))) {
+            continue;
+        }
+
         // What is not seen has no shadow.
         if (!byFile && this->m_shared->GetDraws().leftOut[this->GetDrawnPart(i)]) {
             continue;

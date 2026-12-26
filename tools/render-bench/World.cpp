@@ -21,6 +21,7 @@
 #include "engine/graphics/device/vulkan/CGxDeviceVulkan.h"
 #include "engine/graphics/device/vulkan/WorldRendererVulkan.h"
 #include "engine/models/M2Scene.h"
+#include "engine/models/ModelFileParticles.h"
 #include "engine/graphics/shader-effects/CShaderEffect.h"
 #include "engine/graphics/textures/Texture.h"
 #include "engine/storm/storm.h"
@@ -827,6 +828,7 @@ static void RenderWorld(CGCamera* camera, float elapsedSec) {
     GxuSortDrawList(GxuCat_1, GxuSort_B2F, *World::GetCamPos());
     GxuFlushDrawList(GxuCat_1, *World::GetCamPos());
     DayNight::RenderGlares();
+    ModelFileParticles::DrawBends(World::SceneCamLiquidStatus(nullptr) != 0);
 
     g_theGxDevicePtr->RsPop();
     GxXformSetViewport(minX, maxX, minY, maxY, minZ, maxZ);

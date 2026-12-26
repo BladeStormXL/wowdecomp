@@ -7,7 +7,9 @@
 #include <tuple>
 #include <unordered_set>
 #include <vector>
+#include "engine/graphics/device/modern-programs/Bending.h"
 #include "engine/graphics/device/modern-programs/Building.h"
+#include "engine/graphics/device/modern-programs/Decal.h"
 #include "engine/graphics/device/modern-programs/EdgeSmoothing.h"
 #include "engine/graphics/device/modern-programs/Grass.h"
 #include "engine/graphics/device/modern-programs/Ground.h"
@@ -195,6 +197,7 @@ constexpr size_t FieldCount() {
 static_assert(FieldCount<GroundKind>() == 6);
 static_assert(FieldCount<BuildingKind>() == 7 && FieldCount<BuildingQuality>() == 9);
 static_assert(FieldCount<ModelKind>() == 12 && FieldCount<ModelQuality>() == 10);
+static_assert(FieldCount<DecalKind>() == 6);
 static_assert(FieldCount<SceneWays>() == 2 && FieldCount<SunCasterKind>() == 5);
 static_assert(FieldCount<PassSettings>() == 14);
 static_assert(FieldCount<FogSettings>() == 11 && FieldCount<FogInputs>() == 6 && FieldCount<FogBody>() == 27);
@@ -202,6 +205,7 @@ static_assert(FieldCount<SkySettings>() == 8 && FieldCount<SkyInputs>() == 9 && 
 static_assert(FieldCount<GrassSettings>() == 8 && FieldCount<GrassWays>() == 3 && FieldCount<GrassLampInputs>() == 5);
 static_assert(FieldCount<WaterSettings>() == 4 && FieldCount<WaterHas>() == 2);
 static_assert(FieldCount<SmoothingSettings>() == 4);
+static_assert(FieldCount<BendSettings>() == 1 && FieldCount<BendHas>() == 3);
 
 // A switch that leaves a value out is an error here, whatever the warnings of the build are.
 #pragma clang diagnostic push
@@ -564,6 +568,27 @@ void WalkSunCasters(Gathering& to) {
     }
 }
 
+/// The decals: every blend with a shader of one texture, by what decides a program.
+void WalkDecals(Gathering& to) {
+    for (uint32_t bits = 0; bits < 1u << 5; bits++) {
+        for (uint32_t blend = 0; blend <= static_cast<uint32_t>(ModelBlend::AddedOver); blend++) {
+            DecalKind kind;
+            kind.shader = 0x10;
+            kind.blend = static_cast<ModelBlend>(blend);
+            kind.unlit = Bit(bits, 4);
+            kind.quality.shadows = Bit(bits, 0);
+            kind.quality.occlusion = Bit(bits, 1);
+            kind.quality.fullLight = Bit(bits, 2);
+            kind.ways.lights = Bit(bits, 3) ? LightSource::Cells : LightSource::Screen;
+            ProgramPair programs;
+
+            if (ChooseDecalPrograms(kind, programs) == DecalChoice::Chosen) {
+                to.Add(programs, Bones::None);
+            }
+        }
+    }
+}
+
 void WalkPasses(Gathering& to) {
     // Every level of the occlusion and one past the last, on a screen that has it. The size changes no name.
     constexpr uint32_t WIDTH = 1920;
@@ -713,6 +738,20 @@ void WalkSmoothing(Gathering& to) {
     }
 }
 
+/// The particles that bend what is behind them: every setting against what a caller has.
+void WalkBending(Gathering& to) {
+    for (uint32_t refraction = 0; refraction <= 2; refraction++) {
+        for (uint32_t bits = 0; bits < 1u << 3; bits++) {
+            const BendChoice choice = ChooseBending({ refraction }, { Bit(bits, 0), Bit(bits, 1), Bit(bits, 2) });
+
+            if (choice.drawn) {
+                to.Add(choice.heights, Bones::None);
+                to.Add(choice.apply, Bones::None);
+            }
+        }
+    }
+}
+
 // ---------------------------------------------------------------------------------------------------------------
 // The lists
 // ---------------------------------------------------------------------------------------------------------------
@@ -753,6 +792,7 @@ class Lists {
         WalkGround(this->m_gathering);
         WalkBuildings(this->m_gathering);
         WalkModels(this->m_gathering);
+        WalkDecals(this->m_gathering);
         WalkSunCasters(this->m_gathering);
         WalkPasses(this->m_gathering);
         WalkFog(this->m_gathering);
@@ -760,6 +800,7 @@ class Lists {
         WalkGrass(this->m_gathering);
         WalkWater(this->m_gathering);
         WalkSmoothing(this->m_gathering);
+        WalkBending(this->m_gathering);
     }
 
     /// It stays where it is and as it is.

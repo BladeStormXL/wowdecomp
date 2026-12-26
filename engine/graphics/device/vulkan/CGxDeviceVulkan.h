@@ -13,6 +13,7 @@
 #include "engine/graphics/device/vulkan/Swapchain.h"
 #include "engine/graphics/device/shader-translator/Interface.h"
 
+class BendingRendererVulkan;
 class BuildingRendererVulkan;
 class EdgeSmoothingRendererVulkan;
 class ModelRendererVulkan;
@@ -485,6 +486,7 @@ class CGxDeviceVulkan : public CGxDevice {
     EdgeSmoothingRenderer* EdgeSmoothing() override;
     ModelRenderer* Models() override;
     FileParticleRenderer* FileParticles() override;
+    BendingRenderer* Bending() override;
     SkyRenderer* Sky() override;
     GrassRenderer* Grass() override;
     WaterRenderer* Water() override;
@@ -535,6 +537,7 @@ class CGxDeviceVulkan : public CGxDevice {
     std::unique_ptr<EdgeSmoothingRendererVulkan> m_smoothing;
     std::unique_ptr<ModelRendererVulkan> m_models;
     std::unique_ptr<FileParticleRendererVulkan> m_fileParticles;
+    std::unique_ptr<BendingRendererVulkan> m_bending;
     std::unique_ptr<SkyRendererVulkan> m_sky;
     std::unique_ptr<GrassRendererVulkan> m_grass;
     std::unique_ptr<WaterRendererVulkan> m_water;

@@ -27,6 +27,8 @@ void Register();
 
 /// Whether the next view may have a prepass with models in it: they are then to be culled before the ground is drawn.
 bool AsksForModels();
+/// The same, and the view before had its depth: the next one then most likely has it too, whatever DepthBasedOpacity says.
+bool ExpectsDepth();
 
 /**
  * Before the ground of a view is made ready: asks the device whether the passes are drawn for it.

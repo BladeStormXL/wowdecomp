@@ -49,6 +49,8 @@ class ScreenPassRenderer {
      * @param depthFade  whether what is drawn after the passes may fade against the depth of their prepass
      */
     virtual void BeginView(bool depthFade) = 0;
+    /// Whether the last frame had the depth of a prepass, so that the next view most likely has one: for what is chosen before it is opened.
+    virtual bool ExpectsDepth() const = 0;
     /// The last Prepare said yes, and the frame was not cut in two since.
     virtual bool IsReady() const = 0;
     /// The prepass writes the depth the colours test: what was in it can be drawn where its depth is equal, without writing it.

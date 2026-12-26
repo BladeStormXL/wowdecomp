@@ -20,7 +20,11 @@ void ScreenPassRendererVulkan::BeginView(bool depthFade) {
 }
 
 ScreenPassRendererVulkan::ViewDepth ScreenPassRendererVulkan::FindViewDepth() const {
-    if (!this->m_depthFade || !this->m_viewDepthIn || this->m_viewDepthIn != this->m_device.m_frames.Current()) {
+    return this->m_depthFade ? this->FindSceneDepth() : ViewDepth();
+}
+
+ScreenPassRendererVulkan::ViewDepth ScreenPassRendererVulkan::FindSceneDepth() const {
+    if (!this->m_viewDepthIn || this->m_viewDepthIn != this->m_device.m_frames.Current()) {
         return {};
     }
 
@@ -31,6 +35,8 @@ void ScreenPassRendererVulkan::Update() {
     this->m_passes.Update(std::chrono::steady_clock::now());
     this->m_hadViewDepth = this->m_hasViewDepth;
     this->m_hasViewDepth = false;
+    this->m_hadSceneDepth = this->m_hasSceneDepth;
+    this->m_hasSceneDepth = false;
 
     // The pictures may have gone: the ground would read their views in its next frame.
     if (this->m_device.m_ground) {
@@ -78,6 +84,7 @@ void ScreenPassRendererVulkan::End(const ScreenPassFrame& frame) {
     device.IPrepassClose();
     this->m_viewDepthIn = device.m_frames.Current();
     this->m_hasViewDepth = this->m_depthFade;
+    this->m_hasSceneDepth = true;
     BuildingRendererVulkan& buildings = *device.m_buildings;
     Buildings& drawn = buildings.Buildings();
     const VkCommandBuffer commands = device.m_frames.Commands();

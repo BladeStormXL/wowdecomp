@@ -114,6 +114,8 @@ class ScreenPasses {
     /// The depth along the view the prepass wrote, red, in the units of view space, and a sampler that clamps and takes the nearest
     /// texel. Good to read from the end of the prepass on.
     uint32_t ViewDepthSlot() const { return this->Of(ModernPrograms::Picture::LinearDepth).slot; }
+    /// The normals beside it, good to read for as long.
+    uint32_t NormalsSlot() const { return this->Of(ModernPrograms::Picture::Normals).slot; }
     uint32_t NearestSampler() const { return this->m_nearestSampler; }
     /// The same for who has slots of its own. Null while the flat picture stands for it.
     VkImageView MaskView() const { return this->m_shownMask; }

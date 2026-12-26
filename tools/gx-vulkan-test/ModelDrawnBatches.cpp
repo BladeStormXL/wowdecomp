@@ -88,4 +88,11 @@ void CheckModelDrawnBatches() {
     const MadeSkin sphere(materials, spheres);
     const ModelDrawnBatches two = FindDrawnBatches(sphere.model, sphere.skin);
     Expect(HasStages(two, 0, 0x8001, 4, setAndSphere), "a batch that takes the effect of a sphere map has its coordinates");
+
+    const ModelBatch& surface = one.batches[0].batch;
+    ModelBatch decal = surface;
+    decal.flags |= ModelBatch::F_PROJECTED_DECAL;
+    const std::array<ModelSection, 1> sections = {};
+    Expect(CanBeJoined(one, surface, surface, sections) && !CanBeJoined(one, decal, surface, sections) && !CanBeJoined(one, surface, decal, sections) && !CanBeJoined(one, decal, decal, sections),
+        "batches that are alike are joined, but for the sheets that are laid on the ground");
 }

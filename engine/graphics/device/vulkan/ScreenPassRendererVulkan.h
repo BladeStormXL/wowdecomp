@@ -31,12 +31,15 @@ class ScreenPassRendererVulkan final : public ScreenPassRenderer {
      * None when the view had no passes, when the picture is of another view, or when the player wants no such fade.
      */
     ViewDepth FindViewDepth() const;
+    /// The same whether the player wants the fade or not, for what cannot be drawn without: what is laid on the solid things.
+    ViewDepth FindSceneDepth() const;
     /// What FindViewDepth will most likely say for the next view of the world: whether the last frame had one. For what is chosen
     /// before the view is opened.
     bool ExpectsViewDepth() const { return this->m_hadViewDepth; }
 
     bool Prepare(const ModernPrograms::PassSettings& settings) override;
     void BeginView(bool depthFade) override;
+    bool ExpectsDepth() const override { return this->m_hadSceneDepth; }
     bool IsReady() const override { return this->m_passes.IsReady(); }
     bool SharesDepth() const override;
     bool Begin() override;
@@ -56,4 +59,7 @@ class ScreenPassRendererVulkan final : public ScreenPassRenderer {
     /// A view of this frame had a picture to fade against, and one of the frame before.
     bool m_hasViewDepth = false;
     bool m_hadViewDepth = false;
+    /// The same whether the player wants the fade or not.
+    bool m_hasSceneDepth = false;
+    bool m_hadSceneDepth = false;
 };

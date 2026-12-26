@@ -24,9 +24,22 @@ struct ModelDrawnBatches;
  * a pass are then prepared at once, before any is drawn, and each draw is made at the place of its first element. What cannot be drawn
  * then is left to the programs of the game where they have something for it.
  *
- * Only for the main thread, but for IsTaken and WasTaken.
+ * A flat sheet that is laid on what is behind it, a crack or a stain, has no element: its box is drawn on the depth of the view, between
+ * the models of the place and those that stand on it (DrawDecals).
+ *
+ * Only for the main thread, but for IsTaken, WasTaken and IsLaid.
  */
 namespace ModelFilePrograms {
+    /** What becomes of a flat sheet that a newer file lays on what is behind it (ModelBatch::F_PROJECTED_DECAL). */
+    enum class DecalUse : uint8_t {
+        /// It is drawn as it lies in the file, among the other batches.
+        Kept,
+        /// It is not drawn at all.
+        Hidden,
+        /// DrawDecals lays it on the solid things.
+        Drawn,
+    };
+
     /** What the world says of a scene of models. */
     struct Source {
         /// Whether the models of the scene may go this way at all: those of the world, on the maps the settings allow.
@@ -53,6 +66,11 @@ namespace ModelFilePrograms {
         bool (*prepass)() = nullptr;
         /// The model at the root of the one the lamps with a Lamp::bearerReach do not light, when there is such a lamp. Null: never.
         const CM2Model* (*lampBearer)() = nullptr;
+        /// What becomes of the decals of the frame that begins: Drawn where its view will most likely have a depth to lay them on. Null: Kept.
+        DecalUse (*decals)() = nullptr;
+        /// Whether decals are laid on a model, as on the ground: it is a part of the place. The others stand on them, and cover them. Null: all
+        /// take them.
+        bool (*takesDecals)(const CM2Model& model) = nullptr;
     };
 
     /// Of a pass.
@@ -64,6 +82,8 @@ namespace ModelFilePrograms {
         uint32_t left = 0;
         /// Models that were not taken in the frame because something of theirs was on its way.
         uint32_t late = 0;
+        /// The sheets DrawDecals laid on what is behind them, which are not among the draws. Of FrameCounts alone.
+        uint32_t decals = 0;
     };
 
     /** What draws the batches of a loaded model, where it stands. */
@@ -146,6 +166,13 @@ namespace ModelFilePrograms {
      * and the clicks. A model behind the camera casts its shadow as it was last seen. From any thread, while no Decide runs.
      */
     bool WasTaken(const CM2Model& model);
+    /**
+     * Whether a batch of a model that is taken, or was, is a sheet DrawDecals lays on the solid things or one that is hidden: it has no
+     * element, and no shadow. From any thread, while no Decide runs.
+     *
+     * @param batch  a number of CM2Model::GetDrawnPart
+     */
+    bool IsLaid(const CM2Model& model, uint32_t batch);
 
     /**
      * Prepares the marked elements of a pass that is about to be drawn, and forgets the pass before.
@@ -172,6 +199,22 @@ namespace ModelFilePrograms {
      * @return how many draws
      */
     uint32_t DrawDepths(const CM2Scene& scene, const C44Matrix& toView, std::span<const M2Element> elements, std::span<const uint32_t> order);
+
+    /// Has DrawDecals lay the sheets of a model whose elements are made in this frame, at the level of detail it shows. On the main thread, once
+    /// a frame and after Decide, which is also asked of models that are not drawn.
+    void AddDecals(const CM2Scene& scene, CM2Model& model);
+    /// Whether DrawDecals has something to draw in the scene, in this frame.
+    bool HasDecals(const CM2Scene& scene);
+    /// Source::takesDecals. What says no is drawn after DrawDecals: it is in the depth the sheets are laid on, and would be painted by them.
+    bool TakesDecals(const CM2Model& model);
+    /**
+     * Lays the sheets of the models AddDecals was given in this frame on what was drawn: once in the view, after the solid things that take them and
+     * before the others, the grass, and all that is blended. It forgets the pass of the last Write.
+     *
+     * @param toView  the view of the scene
+     * @return how many draws
+     */
+    uint32_t DrawDecals(const CM2Scene& scene, const C44Matrix& toView);
 
     /// Of the last pass that had any, until the next Write.
     const Counts& LastCounts();

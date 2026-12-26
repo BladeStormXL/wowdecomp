@@ -5,6 +5,7 @@
 #include <cstring>
 #include <iterator>
 #include "engine/graphics/device/CGxDevice.h"
+#include "engine/graphics/device/modern-programs/Decal.h"
 #include "engine/graphics/device/world-programs/GroundRecords.h"
 #include "engine/math/C44Matrix.h"
 
@@ -29,7 +30,13 @@ struct ConstantsGpu {
     uint8_t bones[4] = {};
     uint32_t white = 0xFFFFFFFF;
     float coordinates[2] = {};
+    /// The mesh of every decal.
+    Modern::DecalBoxVertex box[Modern::DECAL_BOX_VERTICES] = {};
+    uint16_t boxIndices[Modern::DECAL_BOX_INDICES] = {};
 };
+
+constexpr uint32_t FIRST_BOX_INDEX = offsetof(ConstantsGpu, boxIndices) / sizeof(uint16_t);
+static_assert(offsetof(ConstantsGpu, boxIndices) % sizeof(uint16_t) == 0);
 
 constexpr size_t Aligned(size_t bytes) {
     return (bytes + PART_ALIGNMENT - 1) & ~(PART_ALIGNMENT - 1);
@@ -83,6 +90,12 @@ VertexAttribute AttributeOf(Modern::ModelVertexData data, uint8_t location, bool
     }
 
     return { location, 1, offsetof(ConstantsGpu, coordinates), VK_FORMAT_R32G32_SFLOAT };
+}
+
+Modern::Matrix Values(const C44Matrix& matrix) {
+    Modern::Matrix values;
+    std::copy_n(&matrix.a0, values.m.size(), values.m.begin());
+    return values;
 }
 
 } // namespace
@@ -202,7 +215,7 @@ bool Models::MakeCommon() {
     }
 
     if (!this->m_constants.handle) {
-        this->m_constants = this->m_context->CreateBuffer(sizeof(ConstantsGpu), VK_BUFFER_USAGE_VERTEX_BUFFER_BIT | VK_BUFFER_USAGE_TRANSFER_DST_BIT, BufferMemory::Device, "Model constants");
+        this->m_constants = this->m_context->CreateBuffer(sizeof(ConstantsGpu), VK_BUFFER_USAGE_VERTEX_BUFFER_BIT | VK_BUFFER_USAGE_INDEX_BUFFER_BIT | VK_BUFFER_USAGE_TRANSFER_DST_BIT, BufferMemory::Device, "Model constants");
         this->WaitOnce();
         const std::span<uint8_t> to = this->m_constants.handle ? CopyTo(*this->m_frames, this->m_frames->Uploads(), this->m_constants, 0, sizeof(ConstantsGpu)) : std::span<uint8_t>();
 
@@ -211,7 +224,9 @@ bool Models::MakeCommon() {
             return false;
         }
 
-        const ConstantsGpu constants;
+        ConstantsGpu constants;
+        std::ranges::copy(Modern::DecalBoxVertices(), constants.box);
+        std::ranges::copy(Modern::DecalBoxIndices(), constants.boxIndices);
         memcpy(to.data(), &constants, sizeof(constants));
     }
 
@@ -407,6 +422,17 @@ Models::Choice::State Models::FindPipeline(const Modern::ModelKind& kind, bool n
         return Choice::State::OtherShader;
     }
 
+    const FoundPrograms& found = this->FindPrograms(names, asksRefused);
+    bool isRefused = found.state == FoundPrograms::State::Never;
+
+    if (found.state == FoundPrograms::State::Ready) {
+        pipeline = this->m_maker.Get(this->Describe(found, kind, namesBones, cover, targets), &isRefused, ahead);
+    }
+
+    return pipeline ? Choice::State::Ready : isRefused ? Choice::State::Refused : Choice::State::Loading;
+}
+
+const FoundPrograms& Models::FindPrograms(const Modern::ProgramPair& names, bool asksRefused) {
     auto pair = std::ranges::find(this->m_pairs, names, &Pair::names);
 
     if (pair == this->m_pairs.end()) {
@@ -420,17 +446,10 @@ Models::Choice::State Models::FindPipeline(const Modern::ModelKind& kind, bool n
         pair->found = FindPlayerPrograms(*this->m_programs, this->m_maker, names);
     }
 
-    bool isRefused = pair->found.state == FoundPrograms::State::Never;
-
-    if (pair->found.state == FoundPrograms::State::Ready) {
-        pipeline = this->m_maker.Get(this->Describe(pair->found, kind, namesBones, cover, targets), &isRefused, ahead);
-    }
-
-    return pipeline ? Choice::State::Ready : isRefused ? Choice::State::Refused : Choice::State::Loading;
+    return pair->found;
 }
 
-Models::Choice Models::FindChoice(const Modern::ModelMaterial& material, Modern::ModelVertices vertices, bool namesBones, ModelCover cover, const TargetFormats& targets, bool ahead, bool prepass) {
-    using State = Choice::State;
+uint64_t Models::NumberOf(const TargetFormats& targets) {
     auto seen = std::ranges::find(this->m_targetsSeen, targets);
 
     if (seen == this->m_targetsSeen.end()) {
@@ -438,10 +457,56 @@ Models::Choice Models::FindChoice(const Modern::ModelMaterial& material, Modern:
         seen = this->m_targetsSeen.end() - 1;
     }
 
+    return static_cast<uint64_t>(seen - this->m_targetsSeen.begin());
+}
+
+Models::Choice Models::FindDecalChoice(const Modern::ModelMaterial& material, ModelCover cover, const TargetFormats& targets) {
+    using State = Choice::State;
+    constexpr uint64_t OF_DECAL = 1ull << 62;
+    const uint64_t key = static_cast<uint64_t>(material.shader) | static_cast<uint64_t>(std::min<uint32_t>(material.textureCount, 7)) << 17 | static_cast<uint64_t>(material.blend) << 20
+        | static_cast<uint64_t>(material.unlit) << 24 | static_cast<uint64_t>(cover) << 32 | this->NumberOf(targets) << 34 | OF_DECAL;
+    Choice& choice = this->m_choices[key];
+    const uint64_t now = this->m_frames->Current();
+    const bool wasRefused = choice.state == State::Refused;
+
+    if (choice.state == State::Ready || choice.state == State::OtherShader || (choice.state != State::Unasked && choice.askedIn == now) || (wasRefused && now < choice.askedIn + ASK_EVERY)) {
+        return choice;
+    }
+
+    choice.askedIn = now;
+    choice.pipeline = VK_NULL_HANDLE;
+    const Modern::DecalKind kind = Modern::MakeDecalKind(material, this->m_quality, this->m_ways);
+    Modern::ProgramPair names;
+
+    if (Modern::ChooseDecalPrograms(kind, names) != Modern::DecalChoice::Chosen) {
+        choice.state = State::OtherShader;
+        return choice;
+    }
+
+    const FoundPrograms& found = this->FindPrograms(names, wasRefused);
+    bool isRefused = found.state == FoundPrograms::State::Never;
+
+    if (found.state == FoundPrograms::State::Ready) {
+        // It mixes with what is behind it as the other batches do.
+        Modern::ModelKind blended;
+        blended.blend = kind.blend;
+        PipelineDesc desc = this->Describe(found, blended, false, cover, targets);
+        desc.attributeCount = 2;
+        desc.attributes[0] = { 0, 0, offsetof(Modern::DecalBoxVertex, place), VK_FORMAT_R32G32B32_SFLOAT };
+        desc.attributes[1] = { 1, 0, offsetof(Modern::DecalBoxVertex, normal), VK_FORMAT_R32G32B32_SFLOAT };
+        choice.pipeline = this->m_maker.Get(desc, &isRefused, false);
+    }
+
+    choice.state = choice.pipeline ? State::Ready : isRefused ? State::Refused : State::Loading;
+    return choice;
+}
+
+Models::Choice Models::FindChoice(const Modern::ModelMaterial& material, Modern::ModelVertices vertices, bool namesBones, ModelCover cover, const TargetFormats& targets, bool ahead, bool prepass) {
+    using State = Choice::State;
     const uint64_t key = static_cast<uint64_t>(material.shader) | static_cast<uint64_t>(std::min<uint32_t>(material.textureCount, 7)) << 17
         | static_cast<uint64_t>(material.blend) << 20 | static_cast<uint64_t>(material.unfogged) << 24 | static_cast<uint64_t>(material.softEdge) << 25 | static_cast<uint64_t>(material.writesDepth) << 26
         | static_cast<uint64_t>(vertices) << 27 | static_cast<uint64_t>(namesBones) << 30 | static_cast<uint64_t>(prepass) << 31 | static_cast<uint64_t>(cover) << 32
-        | static_cast<uint64_t>(seen - this->m_targetsSeen.begin()) << 34 | static_cast<uint64_t>(this->m_isSky) << 63;
+        | this->NumberOf(targets) << 34 | static_cast<uint64_t>(this->m_isSky) << 63;
     Choice& choice = this->m_choices[key];
     const uint64_t now = this->m_frames->Current();
     const bool wasRefused = choice.state == State::Refused;
@@ -512,6 +577,24 @@ ModelRenderer::Kind Models::FindKind(const Modern::ModelMaterial& material, Mode
         default:
             return ModelRenderer::Kind::Never;
     }
+}
+
+ModelRenderer::Kind Models::FindDecalKind(const Modern::ModelMaterial& material, const TargetFormats& targets) {
+    using State = Choice::State;
+
+    if (!this->m_context || !this->m_programs) {
+        return ModelRenderer::Kind::Never;
+    }
+
+    const State whole = this->FindDecalChoice(material, ModelCover::Whole, targets).state;
+    const State faded = material.blend > Modern::ModelBlend::CutOut ? whole : this->FindDecalChoice(material, ModelCover::Faded, targets).state;
+
+    if (whole == State::Ready && faded == State::Ready) {
+        return ModelRenderer::Kind::Ready;
+    }
+
+    const auto comes = [](State state) { return state == State::Ready || state == State::Loading; };
+    return comes(whole) && comes(faded) ? ModelRenderer::Kind::Later : ModelRenderer::Kind::Never;
 }
 
 void Models::AskFaded(const Modern::ModelMaterial& material, Modern::ModelVertices vertices, bool namesBones, const TargetFormats& targets) {
@@ -673,6 +756,50 @@ bool Models::WriteItem(const ModelPass& pass, const ModelItem& item, const Choic
     return isFilled && Modern::FillModelVertexRecord(this->m_frame, vertex, vertexRecord);
 }
 
+bool Models::WriteDecal(const ModelPass& pass, const ModelItem& item, std::span<std::byte> pixelRecord, std::span<std::byte> vertexRecord) {
+    const SceneOfPicture& scene = *this->m_scene;
+    const Modern::ModelMaterial& material = pass.materials[item.material];
+    const Modern::ModelState& state = pass.states[item.state];
+    const uint32_t first = pass.runs[item.run].firstCopy;
+    const Modern::ModelPlacement& copy = pass.places[first];
+    const Modern::DecalState decal;
+    Modern::ModelQuality quality = this->m_quality;
+    // It lies on what the edge would fade against.
+    quality.softEdges = false;
+    // The bone leads to the view at once: the box is placed in a frame whose ground is the view.
+    Modern::ModelPlacement placed = copy;
+    placed.bonesToView = false;
+    placed.toGround = Values(*pass.bones[first]);
+    Modern::SceneFrame ofView = this->m_frame;
+    ofView.frame.groundToView = {};
+    Modern::DecalBlocks blocks;
+    const std::span<std::byte> surface = this->Allocate(Modern::DECAL_SURFACE_BYTES, blocks.surface);
+    const std::span<std::byte> sheet = this->Allocate(Modern::DECAL_SHEET_BYTES, blocks.sheet);
+    const std::span<std::byte> box = this->Allocate(Modern::DECAL_BOX_BYTES, blocks.box);
+
+    if (surface.empty() || sheet.empty() || box.empty() || !Modern::FillDecalSurface(this->m_frame, material, state, quality, copy, surface) || !Modern::FillDecalSheet(ofView, material, state, decal, *item.decal, placed, sheet)
+        || !Modern::FillDecalBox(ofView, state, decal, *item.decal, placed, box)) {
+        return false;
+    }
+
+    blocks.light = scene.light;
+
+    if (copy.light || copy.highlight.x != 0.0f || copy.highlight.y != 0.0f || copy.highlight.z != 0.0f) {
+        const std::span<std::byte> light = this->Allocate(Modern::MODEL_LIGHT_BYTES, blocks.light);
+
+        if (light.empty() || !Modern::FillModelLight(this->m_frame, copy, light)) {
+            return false;
+        }
+    }
+
+    blocks.scene = this->m_sceneBlock;
+    blocks.screen = scene.screen;
+    blocks.extraLight = scene.extraLight;
+    blocks.projection = this->m_projection;
+    blocks.unread = scene.unread;
+    return Modern::FillDecalPixelRecord(this->m_frame, material, Modern::MakeDecalKind(material, quality, this->m_ways), pass.normals, blocks, pixelRecord) && Modern::FillDecalVertexRecord(this->m_frame, blocks, vertexRecord);
+}
+
 uint32_t Models::Prepare(const ModelPass& pass, const TargetFormats& targets, std::span<const ModelItem> items) {
     this->m_drawn.assign(items.size(), {});
     this->m_leftOut = {};
@@ -714,8 +841,9 @@ uint32_t Models::Prepare(const ModelPass& pass, const TargetFormats& targets, st
         this->m_frame = Modern::MakeSkyBoxFrame(this->m_frame, *pass.sky);
     }
 
-    this->m_frame.viewDepth = pass.softEdges ? pass.viewDepth : 0;
-    this->m_frame.nearestSampler = pass.softEdges ? pass.nearestSampler : this->m_frame.nearestSampler;
+    const bool readsDepth = pass.softEdges || pass.normals;
+    this->m_frame.viewDepth = readsDepth ? pass.viewDepth : 0;
+    this->m_frame.nearestSampler = readsDepth ? pass.nearestSampler : this->m_frame.nearestSampler;
     this->m_frame.frame.fogs = pass.sky ? std::span<const Modern::Fog>() : pass.fogs;
     this->m_frame.groupFogs = pass.sky ? std::span<const Modern::Fog>() : pass.groupFogs;
     this->m_frame.white = this->m_whiteSlot;
@@ -733,8 +861,10 @@ uint32_t Models::Prepare(const ModelPass& pass, const TargetFormats& targets, st
         // A depth without its colours, or one whose colours let what is behind through, would hide what is behind.
         const bool isLeftOut = pass.prepass && (!pass.colours || item.cover != ModelCover::Whole || pass.states[item.state].drawnShare < 1.0f);
 
-        if (isLeftOut) {
+        if (isLeftOut || (item.decal && (!pass.normals || !pass.viewDepth))) {
             choice.state = Choice::State::OtherShader;
+        } else if (item.decal) {
+            choice = this->FindDecalChoice(material, item.cover, targets);
         } else {
             choice = this->FindChoice(material, item.vertices, item.namesBones, item.cover, targets, false, pass.prepass);
         }
@@ -749,7 +879,7 @@ uint32_t Models::Prepare(const ModelPass& pass, const TargetFormats& targets, st
         } else if (!item.hasPictures) {
             this->m_leftOut.noPictures++;
             choice.pipeline = VK_NULL_HANDLE;
-        } else if (!item.vertexBuffer || !item.indices || !pass.runs[item.run].copyCount) {
+        } else if ((!item.decal && (!item.vertexBuffer || !item.indices)) || !pass.runs[item.run].copyCount) {
             this->m_leftOut.noRoom++;
             choice.pipeline = VK_NULL_HANDLE;
         } else {
@@ -811,7 +941,9 @@ uint32_t Models::Prepare(const ModelPass& pass, const TargetFormats& targets, st
         const ModelItem& item = items[i];
         const size_t at = static_cast<size_t>(record) * Modern::RECORD_BYTES;
         const uint32_t number = first + record++;
-        const bool isWritten = this->WriteItem(pass, item, choices[i], std::as_writable_bytes(pixelRecords.subspan(at, Modern::RECORD_BYTES)), std::as_writable_bytes(vertexRecords.subspan(at, Modern::RECORD_BYTES)));
+        const std::span<std::byte> pixelRecord = std::as_writable_bytes(pixelRecords.subspan(at, Modern::RECORD_BYTES));
+        const std::span<std::byte> vertexRecord = std::as_writable_bytes(vertexRecords.subspan(at, Modern::RECORD_BYTES));
+        const bool isWritten = item.decal ? this->WriteDecal(pass, item, pixelRecord, vertexRecord) : this->WriteItem(pass, item, choices[i], pixelRecord, vertexRecord);
 
         if (!isWritten) {
             // The record stays as it is: nothing is drawn with it.
@@ -821,8 +953,15 @@ uint32_t Models::Prepare(const ModelPass& pass, const TargetFormats& targets, st
             continue;
         }
 
-        this->m_drawn[i] = { choices[i].pipeline, number, pass.runs[item.run].copyCount, item.vertexBuffer, item.vertexOffset, item.indices, item.firstIndex, item.indexCount,
-            item.cover == ModelCover::Faded ? item.shown : -1.0f };
+        const float shown = item.cover == ModelCover::Faded ? item.shown : -1.0f;
+
+        if (item.decal) {
+            const VkBuffer box = this->m_constants.handle;
+            this->m_drawn[i] = { choices[i].pipeline, number, 1, box, offsetof(ConstantsGpu, box), box, FIRST_BOX_INDEX, Modern::DECAL_BOX_INDICES, sizeof(Modern::DecalBoxVertex), shown };
+        } else {
+            this->m_drawn[i] = { choices[i].pipeline, number, pass.runs[item.run].copyCount, item.vertexBuffer, item.vertexOffset, item.indices, item.firstIndex, item.indexCount, sizeof(ModelVertexGpu), shown };
+        }
+
         drawn++;
     }
 
@@ -856,8 +995,8 @@ void Models::Draw(VkCommandBuffer commands, uint32_t item) {
     }
 
     if (this->m_bound.vertexBuffer != drawn.vertexBuffer || this->m_bound.vertexOffset != drawn.vertexOffset) {
-        constexpr VkDeviceSize STRIDE = sizeof(ModelVertexGpu);
-        vkCmdBindVertexBuffers2(commands, 0, 1, &drawn.vertexBuffer, &drawn.vertexOffset, nullptr, &STRIDE);
+        const VkDeviceSize stride = drawn.stride;
+        vkCmdBindVertexBuffers2(commands, 0, 1, &drawn.vertexBuffer, &drawn.vertexOffset, nullptr, &stride);
     }
 
     if (this->m_bound.indices != drawn.indices) {

@@ -25,6 +25,7 @@
 #include "engine/graphics/util/GxuDebugDraw.h"
 #include "engine/models/M2Model.h"
 #include "engine/models/M2Scene.h"
+#include "engine/models/ModelFileParticles.h"
 #include "engine/platform/Time.h"
 #include "engine/platform/TimeManager.h"
 #include "engine/graphics/camera/Camera.h"
@@ -1780,6 +1781,7 @@ void CGWorldFrame::OnWorldRender() {
         GxuFlushDrawList(GxuCat_1, *World::GetCamPos());
     }
     DayNight::RenderGlares();
+    ModelFileParticles::DrawBends(World::SceneCamLiquidStatus(nullptr) != 0);
 
 #ifdef WOWDECOMP_DEBUG_FEATURES
     // Debug feature: world debug overlays (portal planes, query facets) and the collision info display, drawn after

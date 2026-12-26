@@ -26,6 +26,7 @@ class ModelRendererVulkan final : public ModelRenderer {
     void SetQuality(const ModernPrograms::BuildingQuality& quality, const ModernPrograms::SceneWays& ways) override;
     void SetSky(const ModernPrograms::SkyView* view) override;
     Kind FindKind(const ModernPrograms::ModelMaterial& material, ModernPrograms::ModelVertices vertices, bool namesBones, ModelCover cover) override;
+    Kind FindDecalKind(const ModernPrograms::ModelMaterial& material) override;
     void AskFaded(const ModernPrograms::ModelMaterial& material, ModernPrograms::ModelVertices vertices, bool namesBones) override;
     Kind FindWorldKind(const ModernPrograms::ModelMaterial& material, ModernPrograms::ModelVertices vertices, bool namesBones) override;
     uint32_t Prepare(const ModelView& view) override;
