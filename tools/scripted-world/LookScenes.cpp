@@ -6,11 +6,20 @@
 #include "game/ecs/Ecs.h"
 #include "game/entities/appearance/CharacterComponent.h"
 #include "game/entities/manager/ObjectMgrClient.h"
+#include "game/entities/objects/ObjectFade.h"
 #include "game/entities/objects/Types.h"
 #include "game/entities/players/Player_C.h"
 #include "game/entities/units/AuraData.h"
 #include "game/entities/units/Types.h"
-#include "game/entities/units/Unit_C.h"
+#include <cstdint>
+#include "game/data/records/SpellVisualKitRec.h"
+#include "game/entities/objects/Object_C.h"
+#include "game/entities/units/Unit.h"
+#include "game/entities/units/UnitAppearance.h"
+#include "game/entities/units/UnitMount.h"
+#include "game/entities/units/UnitState.h"
+#include "game/entities/units/UnitTint.h"
+#include "game/entities/units/Units.h"
 #include "game/network/Types.h"
 #include "game/spells/PendingSpellCastData.h"
 #include "game/spells/SpellEnums.h"
@@ -309,8 +318,8 @@ static CGObject_C* ObjectOf(uint64_t guid) {
     return ClntObjMgrObjectPtr(WOWGUID{ guid }, TYPE_OBJECT, __FILE__, __LINE__);
 }
 
-static CGUnit_C* UnitOf(uint64_t guid) {
-    return static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(WOWGUID{ guid }, TYPE_UNIT, __FILE__, __LINE__));
+static Unit UnitOf(uint64_t guid) {
+    return Unit::Find(WOWGUID{ guid });
 }
 
 static bool ModelRead(CM2Model* model) {
@@ -326,7 +335,7 @@ static bool Loaded() {
     }
 
     for (uint64_t guid : guids) {
-        CGUnit_C* unit = UnitOf(guid);
+        Unit unit = UnitOf(guid);
 
         if (unit && (!ModelRead(unit->GetObjectModel()) || !ModelRead(unit->GetModel()))) {
             return false;
@@ -392,35 +401,35 @@ static KeptFade FadeKeptBy(const CGObject_C* object) {
     return { object->m_fade->m_alpha, object->m_fade->m_fadeEndAlpha, object->m_fade->m_alphaScale, object->m_fade->m_fadeDuration != 0, object->m_fade->m_fadeStartTime, object->m_fade->m_fadeDuration };
 }
 
-static Kept KeptBy(const CGUnit_C* unit) {
+static Kept KeptBy(Unit unit) {
     Kept kept = {};
-    kept.display = unit->m_appearance->m_displayInfo ? unit->m_appearance->m_displayInfo->id : 0;
-    kept.extra = unit->m_appearance->m_displayInfoExtra ? unit->m_appearance->m_displayInfoExtra->id : 0;
-    kept.modelData = unit->m_appearance->m_modelData ? unit->m_appearance->m_modelData->id : 0;
-    kept.sound = unit->m_appearance->m_soundData ? unit->m_appearance->m_soundData->m_ID : 0;
-    kept.soundOverride = unit->m_appearance->m_soundDataOverride ? unit->m_appearance->m_soundDataOverride->m_ID : 0;
-    kept.blood = unit->m_appearance->m_bloodRec ? unit->m_appearance->m_bloodRec->m_ID : 0;
-    kept.displayId = unit->m_appearance->m_displayId;
-    kept.critter = unit->m_appearance->m_critterDisplayCreatureId;
-    kept.modelScale = unit->m_appearance->m_modelScale;
-    kept.formHeldBack = unit->m_appearance->m_shapeshiftSuppressed;
-    kept.sheath = static_cast<int32_t>(unit->m_appearance->m_sheatheState);
-    kept.sheathBefore = static_cast<int32_t>(unit->m_appearance->m_previousSheatheState);
-    kept.ranged = unit->m_appearance->m_rangedWeaponModel;
-    kept.ammo = unit->m_appearance->m_ammoModel;
-    kept.ammoDisplay = unit->m_appearance->m_ammoDisplayId;
-    kept.component = unit->m_appearance->m_characterComponent;
-    const UnitMount& mount = unit->Mount();
+    kept.display = unit.State().m_appearance->m_displayInfo ? unit.State().m_appearance->m_displayInfo->id : 0;
+    kept.extra = unit.State().m_appearance->m_displayInfoExtra ? unit.State().m_appearance->m_displayInfoExtra->id : 0;
+    kept.modelData = unit.State().m_appearance->m_modelData ? unit.State().m_appearance->m_modelData->id : 0;
+    kept.sound = unit.State().m_appearance->m_soundData ? unit.State().m_appearance->m_soundData->m_ID : 0;
+    kept.soundOverride = unit.State().m_appearance->m_soundDataOverride ? unit.State().m_appearance->m_soundDataOverride->m_ID : 0;
+    kept.blood = unit.State().m_appearance->m_bloodRec ? unit.State().m_appearance->m_bloodRec->m_ID : 0;
+    kept.displayId = unit.State().m_appearance->m_displayId;
+    kept.critter = unit.State().m_appearance->m_critterDisplayCreatureId;
+    kept.modelScale = unit.State().m_appearance->m_modelScale;
+    kept.formHeldBack = unit.State().m_appearance->m_shapeshiftSuppressed;
+    kept.sheath = static_cast<int32_t>(unit.State().m_appearance->m_sheatheState);
+    kept.sheathBefore = static_cast<int32_t>(unit.State().m_appearance->m_previousSheatheState);
+    kept.ranged = unit.State().m_appearance->m_rangedWeaponModel;
+    kept.ammo = unit.State().m_appearance->m_ammoModel;
+    kept.ammoDisplay = unit.State().m_appearance->m_ammoDisplayId;
+    kept.component = unit.State().m_appearance->m_characterComponent;
+    const UnitMount& mount = Units::Mount(unit);
     kept.mountDisplay = mount.m_displayId;
     kept.mountModel = mount.m_model;
     // The scale of the last mount stays in a unit on foot, and is read only under a mount.
-    kept.mountScale = mount.m_model ? unit->m_mountScale : 0.0f;
+    kept.mountScale = mount.m_model ? unit.State().m_mountScale : 0.0f;
     kept.mountAppears = mount.m_transitionObject != nullptr;
     kept.mountSpell = mount.m_transitionSpellId;
     kept.mountAnim = mount.m_animBehaviorId;
     kept.fadesByItself = unit->m_fade->m_proceduralFadeStart != 0;
     kept.skipsMountAlpha = unit->m_fade->m_skipMountAlpha;
-    const UnitTint* tint = unit->m_tint;
+    const UnitTint* tint = unit.State().m_tint;
     kept.flash = tint != nullptr;
     kept.flashColor = tint ? (static_cast<uint32_t>(tint->m_flashColor.a) << 24 | static_cast<uint32_t>(tint->m_flashColor.r) << 16 | static_cast<uint32_t>(tint->m_flashColor.g) << 8 | tint->m_flashColor.b) : 0;
     kept.flashDelay = tint ? tint->m_flashDelay : 0;
@@ -459,14 +468,14 @@ static void EachObject(const std::function<void(CGObject_C*, bool)>& look) {
 // One kind of box of units: the entity of each unit holds the one its unit points at and no other, and the world counts
 // as many as there are units with one. `needed` says whether the unit must have one (1), must have none (0), or may be
 // on its way from one to the other (-1); it must not look at the box.
-static void CheckBoxesOf(Ecs::Box box, const char* name, const std::function<void*(CGUnit_C*)>& pointer, const std::function<int32_t(CGUnit_C*, bool)>& needed) {
+static void CheckBoxesOf(Ecs::Box box, const char* name, const std::function<void*(Unit)>& pointer, const std::function<int32_t(Unit, bool)>& needed) {
     uint32_t held = 0;
     EachObject([&](CGObject_C* object, bool inRange) {
         if (!object->IsA(TYPE_UNIT)) {
             return;
         }
 
-        CGUnit_C* unit = static_cast<CGUnit_C*>(object);
+        Unit unit = Unit::From(object);
         void* data = pointer(unit);
         held += data ? 1 : 0;
         std::string who = NameOf(unit->m_obj->m_guid.m_guid) + (inRange ? "" : " (out of range)");
@@ -488,7 +497,7 @@ struct Flashed {
 static std::map<uint64_t, Flashed> s_flashed;
 
 // A flash lasts from the frame its message is read to the first frame the unit is drawn after its end.
-static int32_t FlashNeeded(CGUnit_C* unit, bool inRange) {
+static int32_t FlashNeeded(Unit unit, bool inRange) {
     auto flashed = s_flashed.find(unit->m_obj->m_guid.m_guid);
 
     if (flashed == s_flashed.end() || flashed->second.entity != unit->m_entity) {
@@ -535,7 +544,7 @@ static std::set<uint64_t> s_appearing;
 // The server takes the last of its mount from this unit now: the three seconds it has to keep nothing start here, not
 // at the next look.
 static void OnFootNow(uint64_t guid) {
-    CGUnit_C* unit = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(WOWGUID{ guid }, TYPE_UNIT, __FILE__, __LINE__));
+    Unit unit = Unit::Find(WOWGUID{ guid });
 
     if (unit) {
         s_onFoot[guid] = { unit->m_entity, SceneTime() };
@@ -559,10 +568,10 @@ static void Appears(uint64_t guid, bool running) {
 // A unit keeps something of its mount while the server gives it one, and while an aura gives it another way to sit,
 // which the mount field of the server does not say. A unit the server has had on foot for three seconds, and under which
 // no mount appears, keeps nothing; in between its mount may still be leaving.
-static int32_t MountNeeded(CGUnit_C* unit, bool inRange) {
+static int32_t MountNeeded(Unit unit, bool inRange) {
     uint64_t guid = unit->m_obj->m_guid.m_guid;
 
-    if (unit->m_unit->unitFieldMountdisplayid || s_sits.count(guid)) {
+    if (unit.Fields().unitFieldMountdisplayid || s_sits.count(guid)) {
         s_onFoot.erase(guid);
         return 1;
     }
@@ -588,7 +597,7 @@ static void CheckSits() {
     EachObject([&](CGObject_C* object, bool inRange) {
         if (object->IsA(TYPE_UNIT)) {
             uint64_t guid = object->m_obj->m_guid.m_guid;
-            int32_t sits = KeptBy(static_cast<CGUnit_C*>(object)).mountAnim;
+            int32_t sits = KeptBy(Unit::From(object)).mountAnim;
             int32_t wanted = s_sits.count(guid) ? s_sitAnim : static_cast<int32_t>(ANIM_MOUNT);
             Fault(sits == wanted, "%s%s rides with animation %d, the scene has it ride with %d", NameOf(guid).c_str(), inRange ? "" : " (out of range)", sits, wanted);
         }
@@ -650,9 +659,9 @@ static void CheckBoxes() {
     CheckFades();
     CheckSits();
     // Every unit has what decides how it looks, from its first frame to its last.
-    CheckBoxesOf(Ecs::BOX_APPEARANCE, "appearance", [](CGUnit_C* unit) -> void* { return unit->m_appearance; }, [](CGUnit_C*, bool) { return 1; });
-    CheckBoxesOf(Ecs::BOX_MOUNT, "mount", [](CGUnit_C* unit) -> void* { return unit->m_mount; }, MountNeeded);
-    CheckBoxesOf(Ecs::BOX_TINT, "tint", [](CGUnit_C* unit) -> void* { return unit->m_tint; }, FlashNeeded);
+    CheckBoxesOf(Ecs::BOX_APPEARANCE, "appearance", [](Unit unit) -> void* { return unit.State().m_appearance; }, [](Unit, bool) { return 1; });
+    CheckBoxesOf(Ecs::BOX_MOUNT, "mount", [](Unit unit) -> void* { return unit.State().m_mount; }, MountNeeded);
+    CheckBoxesOf(Ecs::BOX_TINT, "tint", [](Unit unit) -> void* { return unit.State().m_tint; }, FlashNeeded);
 }
 
 // What must hold once the character has left the world: nothing of any object is left. Only a fault is written.
@@ -702,7 +711,7 @@ static void ShowObject(CGObject_C* object, bool inRange) {
     Trace("  %s: alpha %u going to %u%s, at most %u; in the world %s", who.c_str(), fade.alpha, fade.to, fade.fading ? " (fading)" : "", fade.scale, object->m_worldObject ? "yes" : "no");
 
     if (object->IsA(TYPE_UNIT)) {
-        CGUnit_C* unit = static_cast<CGUnit_C*>(object);
+        Unit unit = Unit::From(object);
         Kept kept = KeptBy(unit);
         Trace("    display %d: record %d, looks %d, model data %d, sounds %d and %d, blood %d; scale %.3f, critter %u, form held back %u", kept.displayId, kept.display, kept.extra, kept.modelData, kept.sound,
             kept.soundOverride, kept.blood, kept.modelScale, kept.critter, kept.formHeldBack);
@@ -712,7 +721,7 @@ static void ShowObject(CGObject_C* object, bool inRange) {
             kept.mountSpell, kept.mountAnim);
         Trace("    fades by itself %s, leaves its mount opaque %u; flash %s, colour %08X, after %u ms, for %u ms", kept.fadesByItself ? "yes" : "no", kept.skipsMountAlpha, kept.flash ? "yes" : "no", kept.flashColor,
             kept.flashDelay, kept.flashDuration);
-        Trace("    dead %s; rendered as %s", unit->IsDeadOrGhost() ? "yes" : "no", ModelText(unit->GetObjectModel(), 0).c_str());
+        Trace("    dead %s; rendered as %s", Units::IsDeadOrGhost(unit) ? "yes" : "no", ModelText(unit->GetObjectModel(), 0).c_str());
 
         if (unit->GetModel() != unit->GetObjectModel()) {
             Trace("    its own model: %s", FileOf(unit->GetModel()));
@@ -808,7 +817,7 @@ static const uint8_t AURA_SHOWN = AURA_FLAG_EFFECT_0 | AURA_FLAG_SELF_CAST;
 
 static void SendKit(uint64_t unit, uint32_t kit) {
     if (kit == s_flashKit) {
-        CGUnit_C* flashed = UnitOf(unit);
+        Unit flashed = UnitOf(unit);
         s_flashed[unit] = { flashed ? flashed->m_entity : 0, SceneTime(), s_flashMs };
     }
 
@@ -855,7 +864,7 @@ static void StepsStart(Script& script) {
         std::string loaded;
         Check(LuaGlobal("ScriptedWorldLooks_Loaded", loaded) && loaded == "loaded", "the addon ScriptedWorldLooks is loaded (run.sh --addon <tools/scripted-world/addon/ScriptedWorldLooks>)");
         SetUp();
-        Log("measure: an object is %u bytes, a unit %u, a player %u", static_cast<uint32_t>(sizeof(CGObject_C)), static_cast<uint32_t>(sizeof(CGUnit_C)), static_cast<uint32_t>(sizeof(CGPlayer_C)));
+        Log("measure: an object is %u bytes, a unit %u, a player %u", static_cast<uint32_t>(sizeof(CGObject_C)), static_cast<uint32_t>(sizeof(CGObject_C) + sizeof(UnitState)), static_cast<uint32_t>(sizeof(CGPlayer_C)));
     });
     StepsPeople(script);
 }
@@ -1104,7 +1113,7 @@ static void SceneLooks3(Script& script) {
     });
     script.After(50, "the character leaves", [] {
         s_listening = false;
-        CGUnit_C* character = UnitOf(g_server.player.guid);
+        Unit character = UnitOf(g_server.player.guid);
         s_waiting = character ? KeptBy(character).component : nullptr;
         g_server.player.Set(F_UNIT_MOUNTDISPLAYID, 0);
     });
@@ -1162,12 +1171,12 @@ static void StartsToAppear(const Thing& unit) {
 // that say when it rises, and the model of the mount that appears plays no birth to its end. Each cast of the scene
 // ends a mount that is still appearing.
 static void CheckAppearing(const Thing& thing) {
-    CGUnit_C* unit = UnitOf(thing.guid);
-    const MountTransitionObject* appearing = unit ? unit->Mount().m_transitionObject : nullptr;
+    Unit unit = UnitOf(thing.guid);
+    const MountTransitionObject* appearing = unit ? Units::Mount(unit).m_transitionObject : nullptr;
     Fault(appearing != nullptr, "a mount appears under %s while it casts", thing.name.c_str());
 
     if (appearing) {
-        Log("measure: the mount under %s: flags %d, the spell that ends it %u", thing.name.c_str(), static_cast<int32_t>(appearing->m_flags), unit->Mount().m_transitionSpellId);
+        Log("measure: the mount under %s: flags %d, the spell that ends it %u", thing.name.c_str(), static_cast<int32_t>(appearing->m_flags), Units::Mount(unit).m_transitionSpellId);
     }
 
     CheckBoxes();

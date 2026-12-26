@@ -38,7 +38,19 @@
 #include "game/data/records/MapDifficultyRec.h"
 #include "game/data/cache/ItemStats.h"
 #include "game/ui/framework/ScriptEvents.h"
-#include "game/entities/units/Unit_C.h"
+#include <windows.h>
+#include "engine/models/M2Model.h"
+#include "engine/storm/stpl.h"
+#include "game/data/records/SpellVisualKitRec.h"
+#include "game/entities/movement/Movement.h"
+#include "game/entities/objects/Object_C.h"
+#include "game/entities/units/Unit.h"
+#include "game/entities/units/UnitAuras.h"
+#include "game/entities/units/UnitFight.h"
+#include "game/entities/units/UnitNames.h"
+#include "game/entities/units/UnitState.h"
+#include "game/entities/units/Units.h"
+#include "game/spells/SpellEnums.h"
 #include "game/ui/social/FriendList.h"
 #include "game/ui/chat/ChatFrame.h"
 #include "game/ui/pvp/BattlefieldInfo.h"
@@ -1724,13 +1736,13 @@ static int32_t Script_GetLFGRandomCooldownExpiration(lua_State* L) {
         return 0;
     }
 
-    int32_t index = player->GetAuraIndex(71328);
+    int32_t index = Units::GetAuraIndex(player, 71328);
 
     if (index == -1) {
         return 0;
     }
 
-    lua_pushnumber(L, player->GetAura(index)->m_endTime * 0.001);
+    lua_pushnumber(L, Units::GetAura(player, index)->m_endTime * 0.001);
     return 1;
 }
 
@@ -1741,13 +1753,13 @@ static int32_t Script_GetLFGDeserterExpiration(lua_State* L) {
         return 0;
     }
 
-    int32_t index = player->GetAuraIndex(71041);
+    int32_t index = Units::GetAuraIndex(player, 71041);
 
     if (index == -1) {
         return 0;
     }
 
-    lua_pushnumber(L, player->GetAura(index)->m_endTime * 0.001);
+    lua_pushnumber(L, Units::GetAura(player, index)->m_endTime * 0.001);
     return 1;
 }
 
@@ -2875,10 +2887,10 @@ static int32_t Script_UnitHasLFGRandomCooldown(lua_State* L) {
         return 0;
     }
 
-    CGUnit_C* unit = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(guid, TYPE_UNIT, __FILE__, __LINE__));
+    Unit unit = Unit::Find(guid);
 
     if (unit) {
-        lua_pushboolean(L, unit->HasAuraBySpellId(SPELL_ID_DUNGEON_COOLDOWN));
+        lua_pushboolean(L, Units::HasAuraBySpellId(unit, SPELL_ID_DUNGEON_COOLDOWN));
         return 1;
     }
 
@@ -2911,10 +2923,10 @@ static int32_t Script_UnitHasLFGDeserter(lua_State* L) {
         return 0;
     }
 
-    CGUnit_C* unit = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(guid, TYPE_UNIT, __FILE__, __LINE__));
+    Unit unit = Unit::Find(guid);
 
     if (unit) {
-        lua_pushboolean(L, unit->HasAuraBySpellId(SPELL_ID_DUNGEON_DESERTER));
+        lua_pushboolean(L, Units::HasAuraBySpellId(unit, SPELL_ID_DUNGEON_DESERTER));
         return 1;
     }
 
@@ -3199,7 +3211,7 @@ static int32_t Script_SearchLFGGetResults(lua_State* L) {
     lua_pushstring(L, area ? area->m_AreaName_lang : FrameScript_GetText("UNKNOWN", -1, GENDER_NOT_APPLICABLE));
     const char* className;
 
-    if (name && (className = CGUnit_C::GetDisplayClassName(nullptr, name))) {
+    if (name && (className = Units::GetDisplayClassName(nullptr, name))) {
         lua_pushstring(L, className);
     } else {
         lua_pushstring(L, FrameScript_GetText("UNKNOWN", -1, GENDER_NOT_APPLICABLE));
@@ -3264,7 +3276,7 @@ static int32_t Script_SearchLFGGetPartyResults(lua_State* L) {
             lua_pushnil(L);
         }
 
-        const char* className = CGUnit_C::GetDisplayClassName(nullptr, name);
+        const char* className = Units::GetDisplayClassName(nullptr, name);
         lua_pushstring(L, className ? className : "");
         AreaTableRec* area = g_areaTableDB.GetRecord(player->areaID);
         lua_pushstring(L, area ? area->m_AreaName_lang : FrameScript_GetText("UNKNOWN", -1, GENDER_NOT_APPLICABLE));
@@ -3336,19 +3348,19 @@ static int32_t Script_LFGTeleport(lua_State* L) {
         }
     }
 
-    if (player->IsInCombat()) {
+    if (Units::IsInCombat(player)) {
         CGGameUI::DisplayError(ERR_NOT_IN_COMBAT);
         lua_pushboolean(L, 0);
         return 1;
     }
 
-    if (player->IsDeadOrGhost()) {
+    if (Units::IsDeadOrGhost(player)) {
         CGGameUI::DisplayError(ERR_PLAYER_DEAD);
         lua_pushboolean(L, 0);
         return 1;
     }
 
-    if (player->m_movement->m_flags & MOVEMENTFLAG_FALLING) {
+    if (player->State().m_movement->m_flags & MOVEMENTFLAG_FALLING) {
         CGGameUI::DisplayError(ERR_NOT_WHILE_FALLING);
         lua_pushboolean(L, 0);
         return 1;
@@ -3913,7 +3925,7 @@ int32_t CGLookingForGroup::GetLFGRoleUpdateMember(lua_State* L) {
 
     if (name) {
         lua_pushstring(L, name->m_name);
-        const char* className = CGUnit_C::GetDisplayClassName(nullptr, name);
+        const char* className = Units::GetDisplayClassName(nullptr, name);
         lua_pushstring(L, className ? className : "");
     } else {
         lua_pushnil(L);

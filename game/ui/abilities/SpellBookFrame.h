@@ -9,7 +9,7 @@
 #include "engine/base/BitField.h"
 
 struct lua_State;
-class CGUnit_C;
+class Unit;
 class CGObject_C;
 struct AuraData;
 
@@ -58,7 +58,7 @@ enum COMPANION_TYPE : int32_t {
 class CGSpellBook {
     friend class CGPlayer_C; // (inferred) uses m_languageSpells
     public:
-    static void GetAppropriateSpellRank(uint32_t* spellId, CGUnit_C* caster, CGUnit_C* target);
+    static void GetAppropriateSpellRank(uint32_t* spellId, Unit caster, Unit target);
     static const char* GetSpellTexture(int32_t slot, int32_t petSpell);
     static BOOL IsSelectedSlot(int32_t slot, int32_t petSpell);
     static int32_t FindSpellByName(const char* name, const char* subtext, int32_t* petSpell);
@@ -112,7 +112,7 @@ class CGSpellBook {
     static int32_t FindRaidBuff(int32_t spellId);
     static BOOL IsShapeshiftSpell(int32_t spellId);
     static int32_t GetKnownSlotFromHighestRankSlot(uint32_t slot);
-    static BOOL CanStealAura(const CGUnit_C* unit, const AuraData* aura, const SpellRec* spell);
+    static BOOL CanStealAura(Unit unit, const AuraData* aura, const SpellRec* spell);
 
     private:
     static TSGrowableArray<SpellUsableInfo> m_combatFeedbackSpells;

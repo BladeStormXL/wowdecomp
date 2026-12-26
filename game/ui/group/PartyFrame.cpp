@@ -1,5 +1,8 @@
 #include "game/ui/group/PartyFrame.h"
-#include "game/entities/units/Unit_C.h"
+#include <windows.h>
+#include "game/entities/units/Types.h"
+#include "game/entities/units/UnitFieldChanges.h"
+#include "game/entities/units/Units.h"
 #include "game/entities/objects/Types.h"
 #include "game/entities/manager/ObjectMgrClient.h"
 #include "game/ui/framework/GameUI.h"
@@ -126,10 +129,10 @@ WOWGUID GetPartyPetGUID(uint32_t index) {
         return WOWGUID();
     }
 
-    CGUnit_C* unit = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(CGPartyInfo::m_members[index], TYPE_PLAYER, __FILE__, __LINE__));
+    Unit unit = Unit::From(ClntObjMgrObjectPtr(CGPartyInfo::m_members[index], TYPE_PLAYER, __FILE__, __LINE__));
 
     if (unit) {
-        const WOWGUID& pet = unit->m_unit->unitFieldCharm ? unit->m_unit->unitFieldCharm : unit->m_unit->unitFieldSummon;
+        const WOWGUID& pet = unit.Fields().unitFieldCharm ? unit.Fields().unitFieldCharm : unit.Fields().unitFieldSummon;
         return pet;
     }
 
@@ -432,7 +435,7 @@ BOOL CGPartyInfo::IsMemberPet(const WOWGUID& guid, int32_t* index) {
     CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
 
     if (player) {
-        const WOWGUID& pet = player->m_unit->unitFieldCharm ? player->m_unit->unitFieldCharm : player->m_unit->unitFieldSummon;
+        const WOWGUID& pet = player->Fields().unitFieldCharm ? player->Fields().unitFieldCharm : player->Fields().unitFieldSummon;
 
         if (pet == guid) {
             if (index) {
@@ -452,7 +455,7 @@ BOOL CGPartyInfo::IsMemberPet(const WOWGUID& guid, int32_t* index) {
         bool match;
 
         if (member) {
-            const WOWGUID& pet = member->m_unit->unitFieldCharm ? member->m_unit->unitFieldCharm : member->m_unit->unitFieldSummon;
+            const WOWGUID& pet = member->Fields().unitFieldCharm ? member->Fields().unitFieldCharm : member->Fields().unitFieldSummon;
             match = pet == guid;
         } else {
             match = (CGPartyInfo::m_remoteStats[i].m_flags & CGPartyMemberState::MEMBER_FLAG_CONNECTED) && CGPartyInfo::m_remoteStats[i].m_pet.m_guid == guid;
@@ -537,7 +540,7 @@ BOOL CGPartyInfo::IsPlayerOrPetInParty(const WOWGUID& guid) {
         CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(i < CGPartyInfo::MAX_PARTY_MEMBERS ? CGPartyInfo::m_members[i] : WOWGUID(), TYPE_PLAYER, __FILE__, __LINE__));
 
         if (player) {
-            CGUnitData* unit = player->m_unit;
+            CGUnitData* unit = &player->Fields();
             const WOWGUID& pet = unit->unitFieldCharm ? unit->unitFieldCharm : unit->unitFieldSummon;
 
             if (pet == guid) {
@@ -560,10 +563,10 @@ BOOL CGPartyInfo::IsMemberOrPet(const WOWGUID& guid) {
         return 1;
     }
 
-    CGUnit_C* player = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
+    Unit player = Unit::From(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
 
     if (player) {
-        const WOWGUID& pet = player->m_unit->unitFieldCharm ? player->m_unit->unitFieldCharm : player->m_unit->unitFieldSummon;
+        const WOWGUID& pet = player.Fields().unitFieldCharm ? player.Fields().unitFieldCharm : player.Fields().unitFieldSummon;
 
         if (pet == guid) {
             return 1;
@@ -579,10 +582,10 @@ BOOL CGPartyInfo::IsMemberOrPet(const WOWGUID& guid) {
             return 1;
         }
 
-        CGUnit_C* member = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(CGPartyInfo::m_members[i], TYPE_PLAYER, __FILE__, __LINE__));
+        Unit member = Unit::From(ClntObjMgrObjectPtr(CGPartyInfo::m_members[i], TYPE_PLAYER, __FILE__, __LINE__));
 
         if (member) {
-            const WOWGUID& pet = member->m_unit->unitFieldCharm ? member->m_unit->unitFieldCharm : member->m_unit->unitFieldSummon;
+            const WOWGUID& pet = member.Fields().unitFieldCharm ? member.Fields().unitFieldCharm : member.Fields().unitFieldSummon;
 
             if (pet == guid) {
                 return 1;
@@ -643,18 +646,18 @@ void CGPartyInfo::AddMember(WOWGUID guid, int32_t online, const CGPartyMemberSta
         CGAutoCompleteName::RemoveFlags(guid, AUTOCOMPLETE_FLAG_ONLINE);
     }
 
-    CGUnit_C* unit = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(guid, TYPE_PLAYER, __FILE__, __LINE__));
+    Unit unit = Unit::From(ClntObjMgrObjectPtr(guid, TYPE_PLAYER, __FILE__, __LINE__));
 
     if (unit) {
-        unit->RegisterScript(CGUnit_C::SCRIPT_REGISTRATION_PARTY);
-        const WOWGUID& petGuid = unit->m_unit->unitFieldCharm.m_guid ? unit->m_unit->unitFieldCharm : unit->m_unit->unitFieldSummon;
-        CGUnit_C* pet = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(petGuid, TYPE_UNIT, __FILE__, __LINE__));
+        Units::RegisterScript(unit, Units::SCRIPT_REGISTRATION_PARTY);
+        const WOWGUID& petGuid = unit.Fields().unitFieldCharm.m_guid ? unit.Fields().unitFieldCharm : unit.Fields().unitFieldSummon;
+        Unit pet = Unit::Find(petGuid);
 
         if (pet) {
-            pet->RegisterScript(CGUnit_C::SCRIPT_REGISTRATION_PARTY_PET);
+            Units::RegisterScript(pet, Units::SCRIPT_REGISTRATION_PARTY_PET);
         }
 
-        unit->UpdateReaction(true);
+        Units::UpdateReaction(unit, true);
     } else if (!state) {
         CDataStore msg;
         msg.Put(static_cast<uint32_t>(CMSG_REQUEST_PARTY_MEMBER_STATS));
@@ -664,10 +667,10 @@ void CGPartyInfo::AddMember(WOWGUID guid, int32_t online, const CGPartyMemberSta
     }
 
     if (!CGPartyInfo::m_realNumMembers) {
-        CGUnit_C* player = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
+        Unit player = Unit::From(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
 
         if (player) {
-            player->UpdateReaction(true);
+            Units::UpdateReaction(player, true);
         }
     }
 
@@ -703,23 +706,23 @@ void CGPartyInfo::RemoveAll(BOOL notify) {
             continue;
         }
 
-        CGUnit_C* unit = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(CGPartyInfo::m_members[i], TYPE_UNIT, __FILE__, __LINE__));
+        Unit unit = Unit::Find(CGPartyInfo::m_members[i]);
 
         if (unit) {
-            const WOWGUID& petGuid = unit->m_unit->unitFieldCharm.m_guid ? unit->m_unit->unitFieldCharm : unit->m_unit->unitFieldSummon;
+            const WOWGUID& petGuid = unit.Fields().unitFieldCharm.m_guid ? unit.Fields().unitFieldCharm : unit.Fields().unitFieldSummon;
 
             if (petGuid) {
-                CGUnit_C* pet = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(petGuid, TYPE_UNIT, __FILE__, __LINE__));
+                Unit pet = Unit::Find(petGuid);
 
                 if (pet) {
-                    pet->UnregisterScript(CGUnit_C::SCRIPT_REGISTRATION_PARTY_PET);
+                    Units::UnregisterScript(pet, Units::SCRIPT_REGISTRATION_PARTY_PET);
                 } else if (notify) {
                     CGGameUI::ClearTarget(petGuid, 1);
                 }
             }
 
-            unit->UnregisterScript(CGUnit_C::SCRIPT_REGISTRATION_PARTY);
-            unit->UpdateReaction(true);
+            Units::UnregisterScript(unit, Units::SCRIPT_REGISTRATION_PARTY);
+            Units::UpdateReaction(unit, true);
         } else if (notify) {
             CGGameUI::ClearTarget(CGPartyInfo::m_members[i], 1);
         }
@@ -729,10 +732,10 @@ void CGPartyInfo::RemoveAll(BOOL notify) {
         CGPartyInfo::m_memberRoles[i] = 0;
     }
 
-    CGUnit_C* player = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
+    Unit player = Unit::From(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
 
     if (player) {
-        player->UpdateReaction(true);
+        Units::UpdateReaction(player, true);
     }
 
     CGPartyInfo::m_leader = WOWGUID();

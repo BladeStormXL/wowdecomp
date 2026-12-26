@@ -3,7 +3,10 @@
 #include "game/sound/SoundInterface2Footsteps.h"
 #include "engine/console/ConsoleVar.h"
 #include "game/data/db/DBClient.h"
-#include "game/entities/units/Unit_C.h"
+#include "engine/math/C3Vector.h"
+#include "engine/storm/stpl.h"
+#include "game/entities/units/Unit.h"
+#include "game/entities/units/Units.h"
 #include "game/entities/manager/ObjectMgrClient.h"
 #include "game/sound/SoundInterface2.h"
 
@@ -13,8 +16,8 @@ static HASHKEY_NONE s_footstepKey;
 
 static TSHashTable<FOOTSTEPSNDCACHE, HASHKEY_NONE> s_footstepSounds;
 
-bool CGUnit_C::IsActivePlayer() const {
-    return this->m_obj->m_guid == ClntObjMgrGetActivePlayer();
+bool Units::IsActivePlayer(Unit unit) {
+    return unit->m_obj->m_guid == ClntObjMgrGetActivePlayer();
 }
 
 void SI2::FreeFootstepSounds() {
@@ -40,7 +43,7 @@ static uint32_t GetFootstepSound(int32_t terrainType, int32_t footstepId, int32_
     return theArray[terrainSoundID];
 }
 
-void SI2::PlayFootstepSound(int32_t footstepId, const C3Vector* position, int32_t terrainType, int32_t splash, int32_t loud, CGUnit_C* unit) {
+void SI2::PlayFootstepSound(int32_t footstepId, const C3Vector* position, int32_t terrainType, int32_t splash, int32_t loud, Unit unit) {
     if (!unit) {
         return;
     }
@@ -63,14 +66,14 @@ void SI2::PlayFootstepSound(int32_t footstepId, const C3Vector* position, int32_
 
     SE2SoundKitProperties properties;
 
-    if ((unit->m_obj->m_type & TYPE_PLAYER) && unit->IsActivePlayer() && s_listenerAtCharacter->m_intValue) {
+    if ((unit->m_obj->m_type & TYPE_PLAYER) && Units::IsActivePlayer(unit) && s_listenerAtCharacter->m_intValue) {
         properties.ResetToDefaults();
         properties.m_maxDistance = loud ? 50.0f : MaximumFoostepDistance;
         properties.m_volumeScale = 0.65f;
         properties.m_group = SI2_SOUND_GROUP_PLAYER_FOOTSTEP;
         properties.m_priority = SI2_PRIORITY_FOOTSTEP;
         SI2::PlaySoundKit(soundKitId, nullptr, nullptr, &properties, 0, nullptr, 1, 0);
-    } else if ((unit->m_obj->m_type & TYPE_PLAYER) && unit->IsActivePlayer()) {
+    } else if ((unit->m_obj->m_type & TYPE_PLAYER) && Units::IsActivePlayer(unit)) {
         properties.ResetToDefaults();
         properties.m_group = SI2_SOUND_GROUP_PLAYER_FOOTSTEP;
         properties.m_priority = SI2_PRIORITY_FOOTSTEP;

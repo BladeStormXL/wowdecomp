@@ -10,7 +10,7 @@
 
 class C44Matrix;
 class CGObject_C;
-class CGUnit_C;
+class Unit;
 struct CMapEntity;
 struct LightningObject;
 struct MountTransitionObject;
@@ -103,7 +103,7 @@ class CEffect {
     C44Matrix* TransformPosition(C44Matrix* matrix, CGObject_C* object);
     void PostInitialize();
     void UpdateWorldObject(float elapsed, uint32_t flags);
-    void AddLootEffect(CGUnit_C* unit, void (*callback)(CM2Model* model, uint32_t boneId, uint32_t sequenceId, int32_t interrupted, uint32_t time, uint64_t param));
+    void AddLootEffect(Unit unit, void (*callback)(CM2Model* model, uint32_t boneId, uint32_t sequenceId, int32_t interrupted, uint32_t time, uint64_t param));
     static void CleanUpStaticLists();
     static void Destroy();
     static void DrawFishingString(CM2Model* model, const CM2Lighting* lighting, void* arg);

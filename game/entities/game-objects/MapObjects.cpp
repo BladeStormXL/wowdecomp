@@ -12,7 +12,19 @@
 #include "game/entities/manager/ObjectMgrClient.h"
 #include "game/entities/movement/Movement.h"
 #include "game/entities/players/Player_C.h"
-#include "game/entities/units/Unit_C.h"
+#include <cstdint>
+#include "engine/base/Types.h"
+#include "engine/math/C3Vector.h"
+#include "engine/math/geometry/CAaBox.h"
+#include "game/data/cache/CreatureStats.h"
+#include "game/entities/objects/Object_C.h"
+#include "game/entities/units/Types.h"
+#include "game/entities/units/Unit.h"
+#include "game/entities/units/UnitMoves.h"
+#include "game/entities/units/UnitSound.h"
+#include "game/entities/units/UnitState.h"
+#include "game/entities/vehicles/UnitVehicles.h"
+#include "game/sound/SoundInterface2.h"
 #include "game/ui/world-overlay/PlayerName.h"
 #include "game/world/World.h"
 #include "game/world/map/CMap.h"
@@ -417,9 +429,9 @@ namespace Building {
 
     // The floors go: who is inside falls.
     static void DropMover(GameObject object) {
-        CGUnit_C* mover = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(CGUnit_C::s_activeMover, TYPE_UNIT, __FILE__, __LINE__));
+        Unit mover = Unit::Find(Units::s_activeMover);
 
-        if (!mover || mover->HasVehicleTransport() || (mover->m_movement->m_flags & MOVEMENTFLAG_FLYING)) {
+        if (!mover || Units::HasVehicleTransport(mover) || (mover.State().m_movement->m_flags & MOVEMENTFLAG_FLYING)) {
             return;
         }
 
@@ -427,7 +439,7 @@ namespace Building {
         C44Matrix inverse = object.Object()->GetMatrix().AffineInverse();
 
         if (extents.ContainsPointExclusive(mover->GetPosition() * inverse)) {
-            mover->OnFallLocal(OsGetAsyncTimeMs());
+            Units::OnFallLocal(mover, OsGetAsyncTimeMs());
         }
     }
 

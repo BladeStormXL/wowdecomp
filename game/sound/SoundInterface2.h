@@ -9,7 +9,7 @@
 #include "engine/math/C3Vector.h"
 #include "game/sound/Types.h"
 
-class CGUnit_C;
+class Unit;
 class CGUnitVirtualItem;
 struct CVar;
 class SoundEntriesAdvancedRec;
@@ -241,7 +241,7 @@ class SI2 {
     static int32_t OnFocusChanged(const void* data, void* param);
     static void PlayAIMusic(int32_t soundKitId);
     static SI2_RESULT PlayFoleySound(int32_t materialId, const C3Vector* position, int32_t self);
-    static void PlayFootstepSound(int32_t footstepId, const C3Vector* position, int32_t terrainType, int32_t splash, int32_t loud, CGUnit_C* unit);
+    static void PlayFootstepSound(int32_t footstepId, const C3Vector* position, int32_t terrainType, int32_t splash, int32_t loud, Unit unit);
     static void PlayHitSound(const CGUnitVirtualItem* weapon, int32_t impactType, int32_t crit, const C3Vector* position, int32_t self);
     static void PlayItemSound(ITEMSOUNDTYPE type, int32_t displayId);
     static SI2_RESULT PlayMissedSound(bool oneHand, const C3Vector* position, int32_t self);
@@ -251,7 +251,7 @@ class SI2 {
     static SI2_RESULT PlaySoundKit(const char* name, const C3Vector* position, SI2SoundHandle* object, SE2SoundKitProperties* properties);
     static void PlayVocalErrorSound(VOCALUISOUNDS error);
     static void PlaySpellFizzleSound(uint32_t spellId, const void* object);
-    static void DK_GetPlayerFilterName(const CGUnit_C* pUnit, char* pszFilterName, uint32_t size);
+    static void DK_GetPlayerFilterName(Unit pUnit, char* pszFilterName, uint32_t size);
     static SI2_RESULT PlaySoundKit(int32_t soundKitId, const C3Vector* position, SI2SoundHandle* object, SE2SoundKitProperties* properties, uint32_t advancedId, uint32_t* soundId, int32_t checkDistance, BOOL keepPlaying);
     static SI2_RESULT PlayUISound(int32_t soundKitId);
     static SI2_RESULT PlayWeaponSwooshSound(WEAPONSWING_SOUNDTYPES type, int32_t crit, const C3Vector* position, int32_t quiet, int32_t self);

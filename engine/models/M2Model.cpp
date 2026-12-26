@@ -133,7 +133,17 @@ class TrackReader {
 
 /// The moments of an event in a sequence.
 std::span<const uint32_t> TimesOf(const CM2Shared& shared, const ModelEvent& event, uint32_t sequence) {
-    const ModelTimeTrack& track = event.enabled;
+    const ModelData& model = shared.Model();
+    const ModelTimeTrack& own = event.enabled;
+
+    if (const uint16_t place = model.skeleton->ParentSequence(sequence); place != SkeletonData::NONE && own.loop == ModelTrackBase::NO_LOOP) {
+        // The model has the moments of a sequence of the parent of its skeleton beside its own, event by event.
+        const size_t number = static_cast<size_t>(&event - model.events.data());
+        const std::span<const ModelTimeTrack> tracks = model.extras ? model.extras->parentEvents : std::span<const ModelTimeTrack>();
+        return number < tracks.size() && place < tracks[number].sequences.size() ? tracks[number].sequences[place] : std::span<const uint32_t>();
+    }
+
+    const ModelTimeTrack& track = own;
     const uint32_t list = track.loop == ModelTrackBase::NO_LOOP ? sequence : 0;
 
     if (const ModelSequenceKeys* const late = shared.GetSequenceKeys(list); late && track.loop == ModelTrackBase::NO_LOOP) {
@@ -1130,7 +1140,7 @@ CAaBox CM2Model::GetCurrentBoundingBox() {
         return CAaBox::Transform(data.bounds, *world);
     }
 
-    const CAaBox& extent = data.skeleton->sequences[sequence].bounds;
+    const CAaBox& extent = data.SequenceBounds(sequence);
     CAaBox box;
 
     if (extent.IsInverted()) {
@@ -1187,8 +1197,8 @@ CAaBox CM2Model::GetSplitBodyBoundingBox(uint32_t boneId) {
         return this->GetCurrentBoundingBox();
     }
 
-    CAaBox box = skeleton.sequences[this->m_bones->sequence.m_sequenceIndex].bounds;
-    box |= skeleton.sequences[this->m_bones[boneIndex].sequence.m_sequenceIndex].bounds;
+    CAaBox box = data.SequenceBounds(this->m_bones->sequence.m_sequenceIndex);
+    box |= data.SequenceBounds(this->m_bones[boneIndex].sequence.m_sequenceIndex);
 
     if (box.IsValid()) {
         const C44Matrix* world = &this->m_worldTransform;
@@ -2793,7 +2803,7 @@ CAaSphere CM2Model::GetCurrentBoundingSphere() {
         return result;
     }
 
-    const CAaBox& bounds = data.skeleton->sequences[sequence].bounds;
+    const CAaBox& bounds = data.SequenceBounds(sequence);
     const float radius = data.skeleton->sequences[sequence].radius;
     CAaSphere spheres[2];
     spheres[0].r = 0.0f;
@@ -3078,10 +3088,11 @@ void CM2Model::GetSequenceInfo(uint32_t id, uint32_t variation, M2SequenceInfo& 
         }
     }
 
-    info.m_bounds = sequence->bounds;
-    info.m_center.x = (sequence->bounds.b.x + sequence->bounds.t.x) * 0.5f;
-    info.m_center.y = (sequence->bounds.t.y + sequence->bounds.b.y) * 0.5f;
-    info.m_center.z = 0.5f * (sequence->bounds.t.z + sequence->bounds.b.z);
+    const CAaBox& bounds = this->m_shared->Model().SequenceBounds(index);
+    info.m_bounds = bounds;
+    info.m_center.x = (bounds.b.x + bounds.t.x) * 0.5f;
+    info.m_center.y = (bounds.t.y + bounds.b.y) * 0.5f;
+    info.m_center.z = 0.5f * (bounds.t.z + bounds.b.z);
     info.m_radius = sequence->radius;
 }
 

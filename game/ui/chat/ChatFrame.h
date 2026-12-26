@@ -15,7 +15,7 @@
 struct lua_State;
 class CDataStore;
 class CGPlayer_C;
-class CGUnit_C;
+class Unit;
 class SpellRec;
 class ItemStats_C;
 class GameObjectStats_C;
@@ -579,7 +579,7 @@ class CGChat {
     static int32_t OnTitleEarned(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg);
     static int32_t OnResetFailedNotify(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg);
     static void OnLogXPGain(int32_t amount);
-    static void LogXPGain(CGUnit_C* unit, int32_t amount, int32_t type /* XP_GAIN_TYPE */, int32_t bonus, float groupMult, bool referAFriend);
+    static void LogXPGain(Unit unit, int32_t amount, int32_t type /* XP_GAIN_TYPE */, int32_t bonus, float groupMult, bool referAFriend);
     static int32_t OnDurabilityDamageDeath(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg);
     static int32_t OnChannelMemberCount(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg);
     static int32_t OnUserListAdded(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg);
@@ -614,7 +614,7 @@ class CGChat {
     static void SetGuildRecruitmentMode(int32_t mode, bool fromJoin);
     static bool CanComplain(WOWGUID guid);
     static void SilencePartyMember(bool silence, const char* name);
-    static void LogHonorGain(CGUnit_C* unit, const WOWGUID& victim, int32_t rank, int32_t honor);
+    static void LogHonorGain(Unit unit, const WOWGUID& victim, int32_t rank, int32_t honor);
     static void DisplayParentControlsNotice(UIErrors error);
     static void LogOpenLock(const WOWGUID& guid, const SpellRec* spell, const ItemStats_C* stats);
     static void LogOpenLock(const WOWGUID& guid, const SpellRec* spell, const GameObjectStats_C* stats);

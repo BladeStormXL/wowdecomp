@@ -7,7 +7,11 @@
 #include "game/entities/items/Items.h"
 #include "game/sound/SoundInterface2.h"
 #include "engine/math/crandom.h"
-#include "game/entities/units/Unit_C.h"
+#include "engine/math/C3Vector.h"
+#include "game/entities/units/Unit.h"
+#include "game/entities/units/UnitLook.h"
+#include "game/entities/units/UnitSound.h"
+#include "game/entities/units/UnitState.h"
 #include "game/entities/manager/ObjectMgrClient.h"
 
 static float s_taxiFidgetElapsed;
@@ -59,18 +63,18 @@ void SI2::UpdateTaxiSounds(float elapsed) {
         return;
     }
 
-    CGUnit_C* player = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
+    Unit player = Unit::From(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
 
-    if (!player || !(player->m_unit->unitFieldFlags & UNIT_FLAGS::UNIT_FLAG_ON_TAXI)) {
+    if (!player || !(player.Fields().unitFieldFlags & UNIT_FLAGS::UNIT_FLAG_ON_TAXI)) {
         return;
     }
 
     if (s_taxiFidgetDelay <= 0.0f) {
-        float delayMin = CreatureSoundDataGetFidgetDelayMin(player->GetSoundData());
-        float range = CreatureSoundDataGetFidgetDelayMax(player->GetSoundData());
-        range = range - CreatureSoundDataGetFidgetDelayMin(player->GetSoundData());
+        float delayMin = CreatureSoundDataGetFidgetDelayMin(Units::GetSoundData(player));
+        float range = CreatureSoundDataGetFidgetDelayMax(Units::GetSoundData(player));
+        range = range - CreatureSoundDataGetFidgetDelayMin(Units::GetSoundData(player));
 
-        if (!CreatureSoundDataGetFidgetSound(player->GetSoundData(), 4)) {
+        if (!CreatureSoundDataGetFidgetSound(Units::GetSoundData(player), 4)) {
             s_taxiFidgetDelay = 5.0f;
             s_taxiFidgetElapsed = 0.0f;
             return;
@@ -90,7 +94,7 @@ void SI2::UpdateTaxiSounds(float elapsed) {
     }
 
     if (s_taxiFidgetDelay <= s_taxiFidgetElapsed) {
-        int32_t soundKitId = CreatureSoundDataGetFidgetSound(player->GetSoundData(), 4);
+        int32_t soundKitId = CreatureSoundDataGetFidgetSound(Units::GetSoundData(player), 4);
         C3Vector position = player->GetPosition();
         SI2::PlaySoundKit(soundKitId, &position, &s_taxiSound, nullptr, 0, nullptr, 1, 0);
         SI2::AttachToObject(&s_taxiSound, player->m_obj->m_guid);

@@ -268,12 +268,15 @@ struct ModelTrackCounts {
 /**
  * What moves a model: its sequences, its loops, its bones and the points things are attached to. A file of its own
  * (.skel) when several models share it, else read from the file of the model and owned by it; the same structure in
- * both cases. A skeleton with a parent takes the files of its sequences from it.
+ * both cases. A skeleton with a parent has the sequences of the parent it has none of its own for: JoinSkeletons.
  */
 struct SkeletonData {
     ModelBlock block;
 
     std::span<const ModelSequence> sequences;
+    /// For each of the last sequences, those that come from the parent: its place in the list of the parent. The chunks
+    /// that a model has for its parent count by that list.
+    std::span<const uint16_t> parentSequences;
     /// The first sequence of an id, by id; 0xFFFF for none.
     std::span<const uint16_t> sequenceLookup;
     /// The length of each loop, in milliseconds.
@@ -284,9 +287,9 @@ struct SkeletonData {
     std::span<const ModelAttachment> attachments;
     std::span<const uint16_t> attachmentLookup;
     /// The files of the keys of the sequences that are read later, when the files are named by number. The file
-    /// of a sequence is looked for by its id and variation in one list, whole: the first that is not empty of the
-    /// list of the model, this one, and that of the skeleton `parentFile` names. A sequence that list does not have
-    /// has no file: the next lists are not asked. A stock model has no list: the file is named after the model, its
+    /// of a sequence is looked for by its id and variation in one list, whole: that of the model, or this one when
+    /// it is empty. A sequence that list does not have has no file: the other is not asked, but for a sequence of the
+    /// parent, whose file is in this one. A stock model has no list: the file is named after the model, its
     /// id in four digits and its variation in two (model0060-00.anim).
     struct KeysFile {
         uint16_t id;
@@ -296,7 +299,7 @@ struct SkeletonData {
     std::span<const KeysFile> keysFiles;
     /// The sets of bones (.bone) of the skeleton, by number.
     std::span<const uint32_t> boneSetFiles;
-    /// The skeleton whose files of keys this one uses, or 0.
+    /// The skeleton that has the sequences and the files of keys this one lacks, or 0.
     uint32_t parentFile = 0;
     /// Whether the files of its keys keep bones, attachments and the rest apart (a skeleton of its own file).
     bool keysInParts = false;
@@ -308,6 +311,12 @@ struct SkeletonData {
     uint16_t drivenBones = 0;
 
     static constexpr uint16_t NONE = 0xFFFF;
+
+    /// The place of a sequence in the list of the parent, or NONE for one of the skeleton itself.
+    uint16_t ParentSequence(size_t sequence) const {
+        const size_t own = sequences.size() - parentSequences.size();
+        return sequence >= own && sequence < sequences.size() ? parentSequences[sequence - own] : NONE;
+    }
 
     /// The first sequence of an id, or NONE.
     uint16_t FindSequence(uint32_t id) const {
@@ -924,6 +933,12 @@ struct ModelData {
 
     const char* Name(ModelFile file) const {
         return names.data() + file.name;
+    }
+
+    /// The box of the model while it plays a sequence: a model gives its own for those of the parent of its skeleton.
+    const CAaBox& SequenceBounds(size_t sequence) const {
+        const uint16_t place = skeleton->ParentSequence(sequence);
+        return extras && place < extras->parentSequenceBounds.size() ? extras->parentSequenceBounds[place].box : skeleton->sequences[sequence].bounds;
     }
 
     /// The first event with an id, or null.

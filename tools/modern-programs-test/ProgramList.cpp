@@ -17,6 +17,7 @@
 #include <unordered_set>
 #include "engine/graphics/device/modern-programs/Building.h"
 #include "engine/graphics/device/modern-programs/Container.h"
+#include "engine/graphics/device/modern-programs/EdgeSmoothing.h"
 #include "engine/graphics/device/modern-programs/Grass.h"
 #include "engine/graphics/device/modern-programs/Ground.h"
 #include "engine/graphics/device/modern-programs/Model.h"
@@ -533,6 +534,24 @@ void AskGrass(Names& names) {
     }
 }
 
+/// The smoothing of the edges: every setting, past its bounds too, on several sizes.
+void AskSmoothing(Names& names) {
+    for (uint32_t mode = 0; mode < 8; mode++) {
+        for (uint32_t quality = 0; quality < 6; quality++) {
+            for (uint32_t bits = 0; bits < 1u << 3; bits++) {
+                const SmoothingSettings settings = { mode, quality, Bit(bits, 0), Bit(bits, 1) };
+                const SmoothingPlan plan = Bit(bits, 2) ? PlanSmoothing(settings, 1, 1) : PlanSmoothing(settings, 2560, 1440);
+
+                for (uint32_t i = 0; i < plan.stepCount; i++) {
+                    if (!plan.steps[i].program.container.empty()) {
+                        names.Add(plan.steps[i].program, NO_BONES);
+                    }
+                }
+            }
+        }
+    }
+}
+
 // ---------------------------------------------------------------------------------------------------------------
 // The names against the list
 // ---------------------------------------------------------------------------------------------------------------
@@ -947,6 +966,7 @@ uint32_t RunListChecks() {
     AskSky(g_names);
     AskGrass(g_names);
     AskWater(g_names);
+    AskSmoothing(g_names);
     printf("list: %.0f million programs asked of the functions that choose, in %.0f ms\n", static_cast<double>(g_names.asked) / 1e6, Milliseconds(start));
 
     for (const RecordForm form : FORMS) {

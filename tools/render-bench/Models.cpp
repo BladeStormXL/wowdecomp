@@ -445,8 +445,8 @@ struct ReadResult {
     }
 
     void PutMembers(const SkeletonData& skeleton, const ModelBlock& block) {
-        const auto& [own, sequences, sequenceLookup, globalLoops, bones, keyBones, attachments, attachmentLookup, keysFiles, boneSetFiles, parentFile, keysInParts, tracks, lateKeys, drivenBones] = skeleton;
-        this->PutAll(block, sequences, sequenceLookup, globalLoops, bones, keyBones, attachments, attachmentLookup, keysFiles, boneSetFiles, parentFile, keysInParts, tracks, lateKeys, drivenBones);
+        const auto& [own, sequences, parentSequences, sequenceLookup, globalLoops, bones, keyBones, attachments, attachmentLookup, keysFiles, boneSetFiles, parentFile, keysInParts, tracks, lateKeys, drivenBones] = skeleton;
+        this->PutAll(block, sequences, parentSequences, sequenceLookup, globalLoops, bones, keyBones, attachments, attachmentLookup, keysFiles, boneSetFiles, parentFile, keysInParts, tracks, lateKeys, drivenBones);
     }
 
     void PutMembers(const ModelSkin& skin, const ModelBlock& block) {

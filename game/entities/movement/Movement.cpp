@@ -29,7 +29,21 @@
 #include "game/entities/game-objects/GameObjects.h"
 #include "game/entities/movement/Movement_C.h"
 #include "game/entities/players/Player_C.h"
-#include "game/entities/units/Unit_C.h"
+#include <cstdint>
+#include <windows.h>
+#include "engine/math/C3Vector.h"
+#include "engine/storm/stpl.h"
+#include "game/entities/objects/Object_C.h"
+#include "game/entities/units/Types.h"
+#include "game/entities/units/Unit.h"
+#include "game/entities/units/UnitAnimation.h"
+#include "game/entities/units/UnitEffects.h"
+#include "game/entities/units/UnitInteraction.h"
+#include "game/entities/units/UnitMotion.h"
+#include "game/entities/units/UnitMoves.h"
+#include "game/entities/units/UnitState.h"
+#include "game/entities/units/UnitTracking.h"
+#include "game/entities/vehicles/UnitVehicles.h"
 #include "game/entities/vehicles/Vehicle_C.h"
 #include "game/entities/vehicles/VehiclePassenger_C.h"
 #include "game/entities/manager/CClientObjCreate.h"
@@ -221,7 +235,7 @@ void CMovement_C::FixupQueuedSetFacingEvents(float delta) {
 }
 
 float CMovement_C::GetRemainingStepUpHeight() const {
-    float height = this->m_unit->IsClientControlled() ? this->m_stepUpHeight : 2.0f;
+    float height = Units::IsClientControlled(this->m_unit) ? this->m_stepUpHeight : 2.0f;
 
     if (this->m_flags & MOVEMENTFLAG_SPLINE_ELEVATION) {
         height -= this->m_position.z - this->m_stepUpStartZ;
@@ -235,7 +249,7 @@ float CMovement_C::GetRemainingStepUpHeight() const {
 }
 
 float CMovement_C::GetStepUpHeight() const {
-    if (!this->m_unit->IsClientControlled()) {
+    if (!Units::IsClientControlled(this->m_unit)) {
         return 2.0f;
     }
 
@@ -243,7 +257,7 @@ float CMovement_C::GetStepUpHeight() const {
 }
 
 uint32_t CMovement_C::GetMoveStartTime(uint32_t elapsed) {
-    if (this->m_unit->m_obj->m_guid == CGUnit_C::s_activeMover) {
+    if (this->m_unit->m_obj->m_guid == Units::s_activeMover) {
         return this->m_anchorElapsedMs;
     }
 
@@ -373,10 +387,10 @@ int32_t MovementIdleMoveUnits(const void* data, void* param) {
         }
 
         PROFILE_PLOT_COUNTER("Movers", s_profileMovers);
-        CGUnit_C* mover = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(CGUnit_C::s_activeMover, TYPE_UNIT, __FILE__, __LINE__));
+        Unit mover = Unit::Find(Units::s_activeMover);
 
         if (mover) {
-            mover->UpdateFloodsafeMoveEvents(now);
+            Units::UpdateFloodsafeMoveEvents(mover, now);
         }
 
         globals->SetCurrUpdateTime(now);
@@ -543,7 +557,7 @@ int32_t CMovement_C::UpdateTransportStatus(WOWGUID transport, uint8_t seat) {
 
 
     if (this->m_transportGUID.IsVehicle() || this->m_transportGUID.IsPlayer() || transport.IsVehicle() || transport.IsPlayer()) {
-        this->m_unit->VehiclePassengerOnUpdateTransport(transport, seat, 0);
+        Units::VehiclePassengerOnUpdateTransport(this->m_unit, transport, seat, 0);
     }
 
     this->m_transportSeat = seat;
@@ -564,10 +578,10 @@ int32_t CMovement_C::UpdateTransportStatus(WOWGUID transport, uint8_t seat) {
 
 
         if (this->m_transportGUID.IsVehicle() || this->m_transportGUID.IsPlayer()) {
-            CGUnit_C* vehicle = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(this->m_transportGUID, TYPE_UNIT, __FILE__, __LINE__));
+            Unit vehicle = Unit::Find(this->m_transportGUID);
 
-            if (vehicle && vehicle->m_vehicle) {
-                vehicle->m_vehicle->UpdateFreeSeatMask();
+            if (vehicle && vehicle.State().m_vehicle) {
+                vehicle.State().m_vehicle->UpdateFreeSeatMask();
             }
         }
 
@@ -578,7 +592,7 @@ int32_t CMovement_C::UpdateTransportStatus(WOWGUID transport, uint8_t seat) {
             this->m_unit->GetObjectModel()->ChangeFrameOfReference(nullptr);
         }
 
-        this->m_unit->RotateFacing(facing);
+        Units::RotateFacing(this->m_unit, facing);
     }
 
     if (transport) {
@@ -607,7 +621,7 @@ int32_t CMovement_C::UpdateTransportStatus(WOWGUID transport, uint8_t seat) {
             }
         }
 
-        this->m_unit->RotateFacing(facing);
+        Units::RotateFacing(this->m_unit, facing);
     }
 
     if (this->m_flags & MOVEMENTFLAG_FALLING) {
@@ -649,7 +663,7 @@ void CMovement_C::SetUpdateInfo(uint32_t time, const CClientMoveUpdate& init, in
         this->m_spline->spline.splineMode = (this->m_spline->flags & SPLINEFLAG_CATMULLROM_MASK) != 0 ? MODE_CATMULLROM : MODE_LINEAR;
     } else {
         if (this->m_spline && (this->m_spline->flags & SPLINEFLAG_PARABOLIC)) {
-            this->m_unit->OnCollideFallLand(0, 1);
+            Units::OnCollideFallLand(this->m_unit, 0, 1);
         }
 
         this->RemoveSpline();
@@ -664,7 +678,7 @@ void CMovement_C::SetUpdateInfo(uint32_t time, const CClientMoveUpdate& init, in
         this->RemoveFromMoversList(1);
     }
 
-    if ((this->m_flags & MOVEMENTFLAG_MOVING_MASK) && this->m_unit->m_obj->m_guid == CGUnit_C::s_activeMover) {
+    if ((this->m_flags & MOVEMENTFLAG_MOVING_MASK) && this->m_unit->m_obj->m_guid == Units::s_activeMover) {
         MovementGetGlobals()->SetNextHeartBeatTime(time + HEARTBEAT_INTERVAL_MS);
     }
 
@@ -676,7 +690,7 @@ void CMovement_C::SetUpdateInfo(uint32_t time, const CClientMoveUpdate& init, in
         }
     }
 
-    MovementUpdateCameraYaw(*this->m_ownerGuid, WOWGUID{ this->m_unit->GetCameraRelativeTo() });
+    MovementUpdateCameraYaw(*this->m_ownerGuid, WOWGUID{ Units::GetCameraRelativeTo(this->m_unit) });
 }
 
 void CMovement_C::OnFallLocal(uint32_t eventTime) {
@@ -781,7 +795,7 @@ void CMovement_C::OnPitchStopLocal(uint32_t eventTime) {
 }
 
 void CMovement_C::OnPitchToAngleLocal(uint32_t eventTime, float pitch) {
-    CVehicle_C* vehicle = this->m_unit->m_vehicle;
+    CVehicle_C* vehicle = this->m_unit.State().m_vehicle;
     VehicleRec* rec = vehicle ? vehicle->m_vehicleRec : nullptr;
 
     if (rec && (rec->m_flags & VehicleRec::FLAGS::USE_PITCH_LIMITS)) {
@@ -854,7 +868,7 @@ void CMovement_C::OnSetCollisionHeightLocal(uint32_t eventTime, uint32_t ackCoun
 }
 
 void CMovement_C::OnSetPitchLocal(uint32_t eventTime, float pitch) {
-    CVehicle_C* vehicle = this->m_unit->m_vehicle;
+    CVehicle_C* vehicle = this->m_unit.State().m_vehicle;
     VehicleRec* rec = vehicle ? vehicle->m_vehicleRec : nullptr;
 
     if (rec && (rec->m_flags & VehicleRec::FLAGS::USE_PITCH_LIMITS)) {
@@ -974,7 +988,7 @@ void CMovement_C::OnWaterWalkLocal(uint32_t eventTime, uint32_t ackCounter, int3
 }
 
 void CMovement_C::QueueFallEvent(uint32_t eventTime) {
-    this->AddPlayerMoveEvent(eventTime, PMOVE_FALL, this->m_unit->m_obj->m_guid == CGUnit_C::s_activeMover, 0, 0.0f, 0.0f, 0);
+    this->AddPlayerMoveEvent(eventTime, PMOVE_FALL, this->m_unit->m_obj->m_guid == Units::s_activeMover, 0, 0.0f, 0.0f, 0);
 }
 
 int32_t CMovement_C::OnFlightBackSpeedChange(float value) {
@@ -1032,7 +1046,7 @@ void CMovement_C::SetCollisionBox(float width, float height, float scale, float 
     this->m_stepUpHeight = stepUpScale;
     this->m_collisionRadius = width * scale * 0.5f;
 
-    if (force || !this->m_unit->IsClientControlled()) {
+    if (force || !Units::IsClientControlled(this->m_unit)) {
         this->m_collisionHeight = scale * height;
     }
 
@@ -1082,7 +1096,7 @@ int32_t CMovement_C::DisplayAssertion(const char* expression, const char* fileNa
         simTime = static_cast<int32_t>(globals->currUpdateTime - globals->GetLastUpdateTime());
     }
 
-    const char* mover = this->m_unit->m_obj->m_guid == CGUnit_C::s_activeMover ? "active mover" : "not active mover";
+    const char* mover = this->m_unit->m_obj->m_guid == Units::s_activeMover ? "active mover" : "not active mover";
 
     if (this->m_spline) {
         return SErrDisplayErrorFmt(
@@ -1162,7 +1176,7 @@ int32_t CMovement_C::DisplayAssertion(const char* expression, const char* fileNa
 // CMovement_C::DisplayVectorAssertion(char const*, unsigned int, C3Vector const&, unsigned int, C3Vector const&) const.
 // The "sim time" line prints the time argument here, not the globals' clock.
 int32_t CMovement_C::DisplayVectorAssertion(const char* fileName, int32_t lineNumber, const C3Vector& position, uint32_t time, const C3Vector& move) const {
-    const char* mover = this->m_unit->m_obj->m_guid == CGUnit_C::s_activeMover ? "active mover" : "not active mover";
+    const char* mover = this->m_unit->m_obj->m_guid == Units::s_activeMover ? "active mover" : "not active mover";
 
     if (this->m_spline) {
         return SErrDisplayErrorFmt(
@@ -1273,7 +1287,7 @@ CMovement_C::~CMovement_C() {
     this->Disable();
 }
 
-CMovement_C::CMovement_C(const C3Vector& position, float facing, const WOWGUID& ownerGuid, CGUnit_C* unit) : CMovementShared(WOWGUID(), position, facing, ownerGuid) {
+CMovement_C::CMovement_C(const C3Vector& position, float facing, const WOWGUID& ownerGuid, Unit unit) : CMovementShared(WOWGUID(), position, facing, ownerGuid) {
     this->m_collisionRadius = 0.33333334f;
     this->m_collisionHeight = 2.0277777f;
     this->m_stepUpHeight = 1.0f;
@@ -1308,7 +1322,7 @@ int32_t CMovement_C::HandlePendingActions() {
     if (oldFlags & MOVEMENTFLAG_PENDING_STOP) {
         this->ForceStopMove(1);
 
-        if (this->m_unit->m_obj->m_guid == CGUnit_C::s_activeMover && !this->m_moveQueue.HasEventBetween(PMOVE_MOVE_START_FWD, PMOVE_MOVE_START_BWD)) {
+        if (this->m_unit->m_obj->m_guid == Units::s_activeMover && !this->m_moveQueue.HasEventBetween(PMOVE_MOVE_START_FWD, PMOVE_MOVE_START_BWD)) {
             CGInputControl::GetActive()->UpdateMoveStopped();
         }
     }
@@ -1349,7 +1363,7 @@ void CMovement_C::Launch(const C2Vector& direction, float speed, float verticalS
 
     WOWGUID transport = *(const WOWGUID*)&this->m_transportGUID;
 
-    if (transport && this->m_unit->m_obj->m_guid == CGUnit_C::s_activeMover) {
+    if (transport && this->m_unit->m_obj->m_guid == Units::s_activeMover) {
         C44Matrix matrix;
         MovementGetTransportMtxX(transport, &matrix, *this->m_ownerGuid, __FILE__, __LINE__);
         C44Matrix inverse = matrix.AffineInverse();
@@ -1384,14 +1398,14 @@ void CMovement_C::SplineToggleEnableFlying(BOOL enable) {
 }
 
 void CMovement_C::UpdateHeartbeatTimerA(uint32_t time) {
-    if (this->m_unit->m_obj->m_guid == CGUnit_C::s_activeMover) {
+    if (this->m_unit->m_obj->m_guid == Units::s_activeMover) {
         MovementGetGlobals()->SetNextHeartBeatTime(time + HEARTBEAT_INTERVAL_MS);
     }
 }
 
 int32_t CMovement_C::ComputeLegalRawFacingRange(float& min, float& max) const {
-    CGUnit_C* unit = this->m_unit;
-    CVehicle_C* vehicle = unit->m_vehicle;
+    Unit unit = this->m_unit;
+    CVehicle_C* vehicle = unit.State().m_vehicle;
 
     if (!vehicle || !vehicle->m_vehicleRec) {
         return 0;
@@ -1403,7 +1417,7 @@ int32_t CMovement_C::ComputeLegalRawFacingRange(float& min, float& max) const {
         return 0;
     }
 
-    float facing = unit->m_vehicle->m_rawFacing;
+    float facing = unit.State().m_vehicle->m_rawFacing;
     min = facing - rec->m_facingLimitRight;
     max = facing + rec->m_facingLimitLeft;
     return 1;
@@ -1429,7 +1443,7 @@ void CMovement_C::OnTurnToAngleLocal(uint32_t eventTime, float facing) {
 void CMovement_C::OnSwimStartLocal(uint32_t eventTime) {
     if (this->IsSplineMover()) {
         this->OnSplineStartSwim();
-        this->m_unit->ProcessLocalMoveEvent(eventTime, MSG_MOVE_START_SWIM, true, 0.0f, 0, 0, 255);
+        Units::ProcessLocalMoveEvent(this->m_unit, eventTime, MSG_MOVE_START_SWIM, true, 0.0f, 0, 0, 255);
         return;
     }
 
@@ -1444,7 +1458,7 @@ void CMovement_C::OnSwimStopLocal(uint32_t eventTime) {
             this->AddToMoversList();
         }
 
-        this->m_unit->ProcessLocalMoveEvent(eventTime, MSG_MOVE_STOP_SWIM, true, 0.0f, 0, 0, 255);
+        Units::ProcessLocalMoveEvent(this->m_unit, eventTime, MSG_MOVE_STOP_SWIM, true, 0.0f, 0, 0, 255);
         return;
     }
 
@@ -1466,7 +1480,7 @@ void CMovement_C::OnTurnStartLocal(uint32_t eventTime, int32_t left) {
 }
 
 void CMovement_C::OnPitchStartLocal(uint32_t eventTime, int32_t up) {
-    CVehicle_C* vehicle = this->m_unit->m_vehicle;
+    CVehicle_C* vehicle = this->m_unit.State().m_vehicle;
     VehicleRec* rec = vehicle ? vehicle->m_vehicleRec : nullptr;
 
     if (rec && (rec->m_flags & VehicleRec::FLAGS::USE_PITCH_LIMITS)) {
@@ -1501,11 +1515,11 @@ int32_t CMovement_C::CollisionBoxDoesntFit(float width, float height, float scal
 }
 
 void CMovement_C::SendFallReset(uint32_t time) {
-    this->m_unit->OnCollideFallReset(time);
+    Units::OnCollideFallReset(this->m_unit, time);
 }
 
 int32_t CMovement_C::SetTransport(WOWGUID transport) {
-    if (this->m_unit->m_obj->m_guid != CGUnit_C::s_activeMover) {
+    if (this->m_unit->m_obj->m_guid != Units::s_activeMover) {
         return 0;
     }
 
@@ -1524,7 +1538,7 @@ void CMovement_C::OnSplineStop(uint32_t eventTime) {
     this->m_spline->flags |= SPLINEFLAG_NO_SPLINE;
 
     if (this->m_spline->flags & SPLINEFLAG_PARABOLIC) {
-        this->m_unit->OnCollideFallLand(0, 1);
+        Units::OnCollideFallLand(this->m_unit, 0, 1);
     }
 
     if (this->m_spline->flags & SPLINEFLAG_FALL_MASK) {
@@ -1532,9 +1546,9 @@ void CMovement_C::OnSplineStop(uint32_t eventTime) {
     }
 
     this->SetJumpSplineInAir(0);
-    CGUnit_C* unit = this->m_unit;
+    Unit unit = this->m_unit;
 
-    if (unit->m_obj->m_guid != CGUnit_C::s_activeMover) {
+    if (unit->m_obj->m_guid != Units::s_activeMover) {
         return;
     }
 
@@ -1542,7 +1556,7 @@ void CMovement_C::OnSplineStop(uint32_t eventTime) {
     uint32_t splineId = spline->id;
 
     if (spline && (spline->flags & SPLINEFLAG_PARABOLIC)) {
-        unit->OnCollideFallLand(0, 1);
+        Units::OnCollideFallLand(unit, 0, 1);
     }
 
     this->RemoveSpline();
@@ -1551,18 +1565,18 @@ void CMovement_C::OnSplineStop(uint32_t eventTime) {
         this->AddToMoversList();
     }
 
-    this->m_unit->SendSplineDone(eventTime, splineId);
+    Units::SendSplineDone(this->m_unit, eventTime, splineId);
     STORM_ASSERT(!IsTranslating() || int32_t(eventTime - MovementGetGlobals()->GetNextHeartBeatTime()) < 0);
 }
 
 void CMovement_C::SkipTime(uint32_t time) {
-    if (this->m_unit->m_obj->m_guid != CGUnit_C::s_activeMover) {
+    if (this->m_unit->m_obj->m_guid != Units::s_activeMover) {
         return;
     }
 
     CMovementGlobals* globals = MovementGetGlobals();
     STORM_ASSERT(globals);
-    this->m_unit->SendTimeSkip(time);
+    Units::SendTimeSkip(this->m_unit, time);
     globals->SetNextHeartBeatTime(globals->GetNextHeartBeatTime() + (time));
 }
 
@@ -1594,25 +1608,25 @@ void CMovement_C::CallMoveEventHandlers(uint32_t time, uint32_t remaining, uint3
         this->OnSplineStop(time);
 
         if (falling) {
-            this->m_unit->OnCollideFallLand(oldFlags, parabolic);
+            Units::OnCollideFallLand(this->m_unit, oldFlags, parabolic);
         } else {
-            this->m_unit->ProcessLocalMoveEvent(time, MSG_MOVE_STOP, false, 0.0f, 0, 0, 255);
+            Units::ProcessLocalMoveEvent(this->m_unit, time, MSG_MOVE_STOP, false, 0.0f, 0, 0, 255);
         }
     } else if (spline && (spline->flags & SPLINEFLAG_NO_SPLINE)) {
         this->SnapToSpline(spline->finalDestination, 0);
         this->OnSplineStop(time);
     }
 
-    if ((this->m_flags & MOVEMENTFLAG_FALLING) || !(oldFlags & MOVEMENTFLAG_FALLING) || !this->m_unit->OnCollideFallLandNotify(time, oldFlags, oldFlags2, jumping)) {
-        CGUnit_C* unit = this->m_unit;
+    if ((this->m_flags & MOVEMENTFLAG_FALLING) || !(oldFlags & MOVEMENTFLAG_FALLING) || !Units::OnCollideFallLandNotify(this->m_unit, time, oldFlags, oldFlags2, jumping)) {
+        Unit unit = this->m_unit;
 
-        if (transportChanged && unit->m_obj->m_guid == CGUnit_C::s_activeMover && !this->IsSplineMover()) {
-            unit->SendMovementUpdate(time, CMSG_MOVE_CHANGE_TRANSPORT, 0.0f, 0, 0, 255);
+        if (transportChanged && unit->m_obj->m_guid == Units::s_activeMover && !this->IsSplineMover()) {
+            Units::SendMovementUpdate(unit, time, CMSG_MOVE_CHANGE_TRANSPORT, 0.0f, 0, 0, 255);
         } else if ((oldFlags ^ this->m_flags) & MOVEMENTFLAG_HORIZONTAL_MOVE_MASK) {
             unit = this->m_unit;
 
-            if (unit->m_obj->m_guid == CGUnit_C::s_activeMover && !this->IsSplineMover()) {
-                unit->SendMovementUpdate(time, this->GetMoveEventMsgId(oldFlags, jumping), 0.0f, 0, 0, 255);
+            if (unit->m_obj->m_guid == Units::s_activeMover && !this->IsSplineMover()) {
+                Units::SendMovementUpdate(unit, time, this->GetMoveEventMsgId(oldFlags, jumping), 0.0f, 0, 0, 255);
             }
         }
     }
@@ -1620,21 +1634,21 @@ void CMovement_C::CallMoveEventHandlers(uint32_t time, uint32_t remaining, uint3
     uint32_t flags = this->m_flags;
 
     if (((flags & MOVEMENTFLAG_FALLING) && !(oldFlags & MOVEMENTFLAG_FALLING)) || ((flags & MOVEMENTFLAG_FALLING_FAR) && !(oldFlags & MOVEMENTFLAG_FALLING_FAR))) {
-        this->m_unit->OnCollideFalling();
+        Units::OnCollideFalling(this->m_unit);
     }
 
     if (!(this->m_flags & MOVEMENTFLAG_SWIMMING) && (oldFlags & MOVEMENTFLAG_SWIMMING)) {
-        CGUnit_C* unit = this->m_unit;
+        Unit unit = this->m_unit;
 
-        if (unit->m_obj->m_guid == CGUnit_C::s_activeMover && !this->IsSplineMover()) {
-            unit->ProcessLocalMoveEvent(time, MSG_MOVE_JUMP, true, 0.0f, 0, 0, 255);
+        if (unit->m_obj->m_guid == Units::s_activeMover && !this->IsSplineMover()) {
+            Units::ProcessLocalMoveEvent(unit, time, MSG_MOVE_JUMP, true, 0.0f, 0, 0, 255);
         }
     }
 }
 
 int32_t CMovement_C::UpdatePitch(uint32_t time, CPlayerMoveEvent* event) {
     if (!this->SetPitch(event->pitch)) {
-        return this->m_unit->ProcessLocalMoveEvent(time, MSG_MOVE_SET_PITCH, event->needAck, 0.0f, 0, 0, 255);
+        return Units::ProcessLocalMoveEvent(this->m_unit, time, MSG_MOVE_SET_PITCH, event->needAck, 0.0f, 0, 0, 255);
     }
 
     int32_t liquidType;
@@ -1645,7 +1659,7 @@ int32_t CMovement_C::UpdatePitch(uint32_t time, CPlayerMoveEvent* event) {
         return 0;
     }
 
-    this->m_unit->SendMovementUpdate(time, MSG_MOVE_HEARTBEAT, 0.0f, 0, 0, 255);
+    Units::SendMovementUpdate(this->m_unit, time, MSG_MOVE_HEARTBEAT, 0.0f, 0, 0, 255);
     return 1;
 }
 
@@ -1661,9 +1675,9 @@ void CMovement_C::UpdateHoverState(BOOL hover, BOOL startFalling) {
 
         if ((flags & MOVEMENTFLAG_FALLING) && !(flags & MOVEMENTFLAG_FALLING_FAR)) {
             this->m_flags = flags | MOVEMENTFLAG_FALLING_FAR;
-            this->m_unit->OnCollideFalling();
+            Units::OnCollideFalling(this->m_unit);
         } else if (started) {
-            this->m_unit->OnCollideFalling();
+            Units::OnCollideFalling(this->m_unit);
         }
     }
 
@@ -1675,16 +1689,16 @@ void CMovement_C::Halt() {
     this->m_flags &= ~(MOVEMENTFLAG_PENDING_MOTION_MASK | MOVEMENTFLAG_ASCEND_DESCEND_MASK | MOVEMENTFLAG_SPLINE_ELEVATION);
 
     if (this->StopTurn()) {
-        this->m_unit->ProcessLocalMoveEvent(MovementGetGlobals()->GetLastUpdateTime(), MSG_MOVE_STOP_TURN, false, 0.0f, 0, 0, 255);
+        Units::ProcessLocalMoveEvent(this->m_unit, MovementGetGlobals()->GetLastUpdateTime(), MSG_MOVE_STOP_TURN, false, 0.0f, 0, 0, 255);
     }
 
     if (this->StopPitch()) {
-        this->m_unit->ProcessLocalMoveEvent(MovementGetGlobals()->GetLastUpdateTime(), MSG_MOVE_STOP_PITCH, false, 0.0f, 0, 0, 255);
+        Units::ProcessLocalMoveEvent(this->m_unit, MovementGetGlobals()->GetLastUpdateTime(), MSG_MOVE_STOP_PITCH, false, 0.0f, 0, 0, 255);
     }
 
     if (this->m_flags & MOVEMENTFLAG_STRAFE_MASK) {
         this->ForceStopStrafe();
-        this->m_unit->ProcessLocalMoveEvent(MovementGetGlobals()->GetLastUpdateTime(), MSG_MOVE_STOP_STRAFE, false, 0.0f, 0, 0, 255);
+        Units::ProcessLocalMoveEvent(this->m_unit, MovementGetGlobals()->GetLastUpdateTime(), MSG_MOVE_STOP_STRAFE, false, 0.0f, 0, 0, 255);
     }
 
     this->ForceStopMove(0);
@@ -1785,7 +1799,7 @@ void CMovement_C::GravityStateChanged() {
         this->HandlePendingActions();
 
         if (!(this->m_flags & MOVEMENTFLAG_FALLING) && (oldFlags & MOVEMENTFLAG_FALLING)) {
-            this->m_unit->OnCollideFallLand(oldFlags, jumping);
+            Units::OnCollideFallLand(this->m_unit, oldFlags, jumping);
         }
 
         this->RemoveFromMoversList(1);
@@ -1803,17 +1817,17 @@ int32_t CMovement_C::FallStateChangedLocal(uint32_t time, uint32_t msgId, uint32
         if (this->m_flags & MOVEMENTFLAG_FALLING) {
             int32_t jumping = 0.0f != this->m_fallVelocity;
             this->StopFalling();
-            int32_t result = this->m_unit->ProcessLocalMoveEvent(time, msgId, needAck, value, 0, 0, 255);
+            int32_t result = Units::ProcessLocalMoveEvent(this->m_unit, time, msgId, needAck, value, 0, 0, 255);
             this->HandlePendingActions();
             this->CallMoveEventHandlers(time, 0, oldFlags, oldFlags2, jumping, 0);
             return result;
         }
 
-        return this->m_unit->ProcessLocalMoveEvent(time, msgId, needAck, value, 0, 0, 255);
+        return Units::ProcessLocalMoveEvent(this->m_unit, time, msgId, needAck, value, 0, 0, 255);
     }
 
     if (this->TryStartFalling()) {
-        return this->m_unit->ProcessLocalMoveEvent(time, msgId, needAck, value, 0, 0, 255);
+        return Units::ProcessLocalMoveEvent(this->m_unit, time, msgId, needAck, value, 0, 0, 255);
     }
 
     return 0;
@@ -1878,9 +1892,9 @@ int32_t CMovement_C::InsertPitchToAngleStop(uint32_t time, float pitch) {
 
 uint32_t CMovement_C::RequestMove(uint32_t time, uint32_t elapsed, const C3Vector& move) {
     C3Vector target(move.x + this->m_anchorPos.x, this->m_anchorPos.y + move.y, this->m_anchorPos.z + move.z);
-    CGUnit_C* unit = this->m_unit;
+    Unit unit = this->m_unit;
 
-    if (unit->m_obj->m_guid == CGUnit_C::s_activeMover || !this->m_spline || (unit->m_modelFlags & OBJECT_MODEL_FLAGS::OBJECT_MODEL_FLAG_COLLIDE_MOVEMENT)) {
+    if (unit->m_obj->m_guid == Units::s_activeMover || !this->m_spline || (unit->m_modelFlags & OBJECT_MODEL_FLAGS::OBJECT_MODEL_FLAG_COLLIDE_MOVEMENT)) {
         C3Vector delta(target.x - this->m_position.x, target.y - this->m_position.y, target.z - this->m_position.z);
 #if defined(WOWDECOMP_ASSERTIONS)
         // Assertion builds only: 12213 checks the delta here (Movement.cpp:1215).
@@ -1905,10 +1919,10 @@ int32_t CMovement_C::UpdatePlayerMovement(uint32_t time) {
     CPlayerMoveEvent* event;
 
     while ((event = this->m_moveQueue.Head()) && static_cast<int32_t>(time - event->eventTime) >= 0) {
-        CGUnit_C* unit = this->m_unit;
+        Unit unit = this->m_unit;
 
-        if ((unit->m_vehiclePassenger && (unit->m_vehiclePassenger->m_flags & VEHICLE_PASSENGER_FLAGS::VEHICLE_PASSENGER_FLAG_WAITING_FOR_TRANSITION_ANIM))
-            || (event->eventId == MOVEEVENT_TELEPORT && CGUnit_C::MaybeDeferTeleport(&event->transportGuid))) {
+        if ((unit.State().m_vehiclePassenger && (unit.State().m_vehiclePassenger->m_flags & VEHICLE_PASSENGER_FLAGS::VEHICLE_PASSENGER_FLAG_WAITING_FOR_TRANSITION_ANIM))
+            || (event->eventId == MOVEEVENT_TELEPORT && Units::MaybeDeferTeleport(&event->transportGuid))) {
             return 2;
         }
 
@@ -1930,7 +1944,7 @@ int32_t CMovement_C::UpdatePlayerMovement(uint32_t time) {
             if (event->hasMoveStatus) {
                 if (!(event->moveFlags & MOVEMENTFLAG_SPLINE_ENABLED)) {
                     if (this->m_spline && (this->m_spline->flags & SPLINEFLAG_PARABOLIC)) {
-                        this->m_unit->OnCollideFallLand(0, 1);
+                        Units::OnCollideFallLand(this->m_unit, 0, 1);
                     }
 
                     this->RemoveSpline();
@@ -1947,51 +1961,51 @@ int32_t CMovement_C::UpdatePlayerMovement(uint32_t time) {
             switch (event->eventId) {
                 case PMOVE_MOVE_START_FWD:
                     this->StartMove(1, 0);
-                    sent = this->m_unit->ProcessLocalMoveEvent(time, MSG_MOVE_START_FORWARD, event->needAck, 0.0f, 0, 0, 255);
+                    sent = Units::ProcessLocalMoveEvent(this->m_unit, time, MSG_MOVE_START_FORWARD, event->needAck, 0.0f, 0, 0, 255);
                     break;
 
                 case PMOVE_MOVE_START_BWD:
                     this->StartMove(0, 0);
-                    sent = this->m_unit->ProcessLocalMoveEvent(time, MSG_MOVE_START_BACKWARD, event->needAck, 0.0f, 0, 0, 255);
+                    sent = Units::ProcessLocalMoveEvent(this->m_unit, time, MSG_MOVE_START_BACKWARD, event->needAck, 0.0f, 0, 0, 255);
                     break;
 
                 case PMOVE_MOVE_STOP:
                     this->StopMove();
-                    sent = this->m_unit->ProcessLocalMoveEvent(time, MSG_MOVE_STOP, event->needAck, 0.0f, 0, 0, 255);
+                    sent = Units::ProcessLocalMoveEvent(this->m_unit, time, MSG_MOVE_STOP, event->needAck, 0.0f, 0, 0, 255);
                     break;
 
                 case PMOVE_STRAFE_START_LFT:
                     this->StartStrafe(1);
-                    sent = this->m_unit->ProcessLocalMoveEvent(time, MSG_MOVE_START_STRAFE_LEFT, event->needAck, 0.0f, 0, 0, 255);
+                    sent = Units::ProcessLocalMoveEvent(this->m_unit, time, MSG_MOVE_START_STRAFE_LEFT, event->needAck, 0.0f, 0, 0, 255);
                     break;
 
                 case PMOVE_STRAFE_START_RGT:
                     this->StartStrafe(0);
-                    sent = this->m_unit->ProcessLocalMoveEvent(time, MSG_MOVE_START_STRAFE_RIGHT, event->needAck, 0.0f, 0, 0, 255);
+                    sent = Units::ProcessLocalMoveEvent(this->m_unit, time, MSG_MOVE_START_STRAFE_RIGHT, event->needAck, 0.0f, 0, 0, 255);
                     break;
 
                 case PMOVE_STRAFE_STOP:
                     this->StopStrafe();
-                    sent = this->m_unit->ProcessLocalMoveEvent(time, MSG_MOVE_STOP_STRAFE, event->needAck, 0.0f, 0, 0, 255);
+                    sent = Units::ProcessLocalMoveEvent(this->m_unit, time, MSG_MOVE_STOP_STRAFE, event->needAck, 0.0f, 0, 0, 255);
                     break;
 
                 case MOVEEVENT_START_ASCEND:
                     if (this->StartAscensionDescension(1)) {
-                        sent = this->m_unit->ProcessLocalMoveEvent(time, MSG_MOVE_START_ASCEND, event->needAck, 0.0f, 0, 0, 255);
+                        sent = Units::ProcessLocalMoveEvent(this->m_unit, time, MSG_MOVE_START_ASCEND, event->needAck, 0.0f, 0, 0, 255);
                     }
 
                     break;
 
                 case MOVEEVENT_START_DESCEND:
                     if (this->StartAscensionDescension(0)) {
-                        sent = this->m_unit->ProcessLocalMoveEvent(time, MSG_MOVE_START_DESCEND, event->needAck, 0.0f, 0, 0, 255);
+                        sent = Units::ProcessLocalMoveEvent(this->m_unit, time, MSG_MOVE_START_DESCEND, event->needAck, 0.0f, 0, 0, 255);
                     }
 
                     break;
 
                 case MOVEEVENT_STOP_ASCEND:
                     if (this->StopAscensionDescension()) {
-                        sent = this->m_unit->ProcessLocalMoveEvent(time, MSG_MOVE_STOP_ASCEND, event->needAck, 0.0f, 0, 0, 255);
+                        sent = Units::ProcessLocalMoveEvent(this->m_unit, time, MSG_MOVE_STOP_ASCEND, event->needAck, 0.0f, 0, 0, 255);
                     }
 
                     break;
@@ -2001,72 +2015,72 @@ int32_t CMovement_C::UpdatePlayerMovement(uint32_t time) {
                         break;
                     }
 
-                    this->m_unit->OnCollideFalling();
+                    Units::OnCollideFalling(this->m_unit);
 
                     if (!event->needAck) {
                         goto heartbeat;
                     }
 
-                    this->m_unit->SendMovementUpdate(time, MSG_MOVE_HEARTBEAT, 0.0f, 0, 0, 255);
+                    Units::SendMovementUpdate(this->m_unit, time, MSG_MOVE_HEARTBEAT, 0.0f, 0, 0, 255);
                     sent = 1;
                     break;
 
                 case PMOVE_JUMP:
                     if (this->Jump(1)) {
-                        sent = this->m_unit->ProcessLocalMoveEvent(time, MSG_MOVE_JUMP, event->needAck, 0.0f, 0, 0, 255);
+                        sent = Units::ProcessLocalMoveEvent(this->m_unit, time, MSG_MOVE_JUMP, event->needAck, 0.0f, 0, 0, 255);
                     }
 
                     break;
 
                 case PMOVE_TURN_START_LFT:
                     this->StartTurn(1);
-                    sent = this->m_unit->ProcessLocalMoveEvent(time, MSG_MOVE_START_TURN_LEFT, event->needAck, 0.0f, 0, 0, 255);
+                    sent = Units::ProcessLocalMoveEvent(this->m_unit, time, MSG_MOVE_START_TURN_LEFT, event->needAck, 0.0f, 0, 0, 255);
                     break;
 
                 case PMOVE_TURN_START_RGT:
                     this->StartTurn(0);
-                    sent = this->m_unit->ProcessLocalMoveEvent(time, MSG_MOVE_START_TURN_RIGHT, event->needAck, 0.0f, 0, 0, 255);
+                    sent = Units::ProcessLocalMoveEvent(this->m_unit, time, MSG_MOVE_START_TURN_RIGHT, event->needAck, 0.0f, 0, 0, 255);
                     break;
 
                 case PMOVE_TURN_STOP:
                 case MOVEEVENT_STOP_TURN_AT_ANGLE:
                     this->StopTurn();
-                    sent = this->m_unit->ProcessLocalMoveEvent(time, MSG_MOVE_STOP_TURN, event->needAck, 0.0f, 0, 0, 255);
+                    sent = Units::ProcessLocalMoveEvent(this->m_unit, time, MSG_MOVE_STOP_TURN, event->needAck, 0.0f, 0, 0, 255);
                     CGInputControl::GetActive()->OnTurnToAngleStop();
                     break;
 
                 case PMOVE_PITCH_START_UP:
                     this->StartPitch(1);
-                    sent = this->m_unit->ProcessLocalMoveEvent(time, MSG_MOVE_START_PITCH_UP, event->needAck, 0.0f, 0, 0, 255);
+                    sent = Units::ProcessLocalMoveEvent(this->m_unit, time, MSG_MOVE_START_PITCH_UP, event->needAck, 0.0f, 0, 0, 255);
                     break;
 
                 case PMOVE_PITCH_START_DOWN:
                     this->StartPitch(0);
-                    sent = this->m_unit->ProcessLocalMoveEvent(time, MSG_MOVE_START_PITCH_DOWN, event->needAck, 0.0f, 0, 0, 255);
+                    sent = Units::ProcessLocalMoveEvent(this->m_unit, time, MSG_MOVE_START_PITCH_DOWN, event->needAck, 0.0f, 0, 0, 255);
                     break;
 
                 case PMOVE_PITCH_STOP:
                 case MOVEEVENT_STOP_PITCH_AT_ANGLE:
                     this->StopPitch();
-                    sent = this->m_unit->ProcessLocalMoveEvent(time, MSG_MOVE_STOP_PITCH, event->needAck, 0.0f, 0, 0, 255);
+                    sent = Units::ProcessLocalMoveEvent(this->m_unit, time, MSG_MOVE_STOP_PITCH, event->needAck, 0.0f, 0, 0, 255);
                     CGInputControl::GetActive()->OnPitchToAngleStop();
                     break;
 
                 case PMOVE_SET_RUN_MODE:
                     this->SetRunMode(1);
-                    this->m_unit->UpdateObjectEffectMovementStates();
-                    sent = this->m_unit->ProcessLocalMoveEvent(time, MSG_MOVE_SET_RUN_MODE, event->needAck, 0.0f, 0, 0, 255);
+                    Units::UpdateObjectEffectMovementStates(this->m_unit);
+                    sent = Units::ProcessLocalMoveEvent(this->m_unit, time, MSG_MOVE_SET_RUN_MODE, event->needAck, 0.0f, 0, 0, 255);
                     break;
 
                 case PMOVE_SET_WALK_MODE:
                     this->SetRunMode(0);
-                    this->m_unit->UpdateObjectEffectMovementStates();
-                    sent = this->m_unit->ProcessLocalMoveEvent(time, MSG_MOVE_SET_WALK_MODE, event->needAck, 0.0f, 0, 0, 255);
+                    Units::UpdateObjectEffectMovementStates(this->m_unit);
+                    sent = Units::ProcessLocalMoveEvent(this->m_unit, time, MSG_MOVE_SET_WALK_MODE, event->needAck, 0.0f, 0, 0, 255);
                     break;
 
                 case PMOVE_SET_FACING:
                     this->SetRawFacing(event->facing);
-                    sent = this->m_unit->ProcessLocalMoveEvent(time, MSG_MOVE_SET_FACING, event->needAck, 0.0f, 0, 0, 255);
+                    sent = Units::ProcessLocalMoveEvent(this->m_unit, time, MSG_MOVE_SET_FACING, event->needAck, 0.0f, 0, 0, 255);
                     break;
 
                 case PMOVE_SET_PITCH:
@@ -2076,57 +2090,57 @@ int32_t CMovement_C::UpdatePlayerMovement(uint32_t time) {
                 case PMOVE_MOVE_START_SWIM:
                     this->StartSwim();
                     this->HandlePendingActions();
-                    sent = this->m_unit->ProcessLocalMoveEvent(time, MSG_MOVE_START_SWIM, event->needAck, 0.0f, 0, 0, 255);
+                    sent = Units::ProcessLocalMoveEvent(this->m_unit, time, MSG_MOVE_START_SWIM, event->needAck, 0.0f, 0, 0, 255);
                     break;
 
                 case PMOVE_MOVE_STOP_SWIM:
                     this->StopSwim();
-                    sent = this->m_unit->ProcessLocalMoveEvent(time, MSG_MOVE_STOP_SWIM, event->needAck, 0.0f, 0, 0, 255);
+                    sent = Units::ProcessLocalMoveEvent(this->m_unit, time, MSG_MOVE_STOP_SWIM, event->needAck, 0.0f, 0, 0, 255);
                     break;
 
                 case MOVEEVENT_SET_RUN_SPEED:
                     this->ChangeRunSpeed(event->value);
-                    sent = this->m_unit->ProcessLocalMoveEvent(time, CMSG_FORCE_RUN_SPEED_CHANGE_ACK, event->needAck, event->value, event->ackCounter, 0, 255);
+                    sent = Units::ProcessLocalMoveEvent(this->m_unit, time, CMSG_FORCE_RUN_SPEED_CHANGE_ACK, event->needAck, event->value, event->ackCounter, 0, 255);
                     break;
 
                 case MOVEEVENT_SET_RUN_BACK_SPEED:
                     this->ChangeRunBackSpeed(event->value);
-                    sent = this->m_unit->ProcessLocalMoveEvent(time, CMSG_FORCE_RUN_BACK_SPEED_CHANGE_ACK, event->needAck, event->value, event->ackCounter, 0, 255);
+                    sent = Units::ProcessLocalMoveEvent(this->m_unit, time, CMSG_FORCE_RUN_BACK_SPEED_CHANGE_ACK, event->needAck, event->value, event->ackCounter, 0, 255);
                     break;
 
                 case MOVEEVENT_SET_WALK_SPEED:
                     this->ChangeWalkSpeed(event->value);
-                    sent = this->m_unit->ProcessLocalMoveEvent(time, CMSG_FORCE_WALK_SPEED_CHANGE_ACK, event->needAck, event->value, event->ackCounter, 0, 255);
+                    sent = Units::ProcessLocalMoveEvent(this->m_unit, time, CMSG_FORCE_WALK_SPEED_CHANGE_ACK, event->needAck, event->value, event->ackCounter, 0, 255);
                     break;
 
                 case MOVEEVENT_SET_SWIM_SPEED:
                     this->ChangeSwimSpeed(event->value);
-                    sent = this->m_unit->ProcessLocalMoveEvent(time, CMSG_FORCE_SWIM_SPEED_CHANGE_ACK, event->needAck, event->value, event->ackCounter, 0, 255);
+                    sent = Units::ProcessLocalMoveEvent(this->m_unit, time, CMSG_FORCE_SWIM_SPEED_CHANGE_ACK, event->needAck, event->value, event->ackCounter, 0, 255);
                     break;
 
                 case MOVEEVENT_SET_SWIM_BACK_SPEED:
                     this->ChangeSwimBackSpeed(event->value);
-                    sent = this->m_unit->ProcessLocalMoveEvent(time, CMSG_FORCE_SWIM_BACK_SPEED_CHANGE_ACK, event->needAck, event->value, event->ackCounter, 0, 255);
+                    sent = Units::ProcessLocalMoveEvent(this->m_unit, time, CMSG_FORCE_SWIM_BACK_SPEED_CHANGE_ACK, event->needAck, event->value, event->ackCounter, 0, 255);
                     break;
 
                 case MOVEEVENT_SET_FLIGHT_SPEED:
                     this->ChangeFlightSpeed(event->value);
-                    sent = this->m_unit->ProcessLocalMoveEvent(time, CMSG_FORCE_FLIGHT_SPEED_CHANGE_ACK, event->needAck, event->value, event->ackCounter, 0, 255);
+                    sent = Units::ProcessLocalMoveEvent(this->m_unit, time, CMSG_FORCE_FLIGHT_SPEED_CHANGE_ACK, event->needAck, event->value, event->ackCounter, 0, 255);
                     break;
 
                 case MOVEEVENT_SET_FLIGHT_BACK_SPEED:
                     this->ChangeFlightBackSpeed(event->value);
-                    sent = this->m_unit->ProcessLocalMoveEvent(time, CMSG_FORCE_FLIGHT_BACK_SPEED_CHANGE_ACK, event->needAck, event->value, event->ackCounter, 0, 255);
+                    sent = Units::ProcessLocalMoveEvent(this->m_unit, time, CMSG_FORCE_FLIGHT_BACK_SPEED_CHANGE_ACK, event->needAck, event->value, event->ackCounter, 0, 255);
                     break;
 
                 case MOVEEVENT_SET_TURN_RATE:
                     this->ChangeTurnRate(event->value);
-                    sent = this->m_unit->ProcessLocalMoveEvent(time, CMSG_FORCE_TURN_RATE_CHANGE_ACK, event->needAck, event->value, event->ackCounter, 0, 255);
+                    sent = Units::ProcessLocalMoveEvent(this->m_unit, time, CMSG_FORCE_TURN_RATE_CHANGE_ACK, event->needAck, event->value, event->ackCounter, 0, 255);
                     break;
 
                 case MOVEEVENT_SET_PITCH_RATE:
                     this->ChangePitchRate(event->value);
-                    sent = this->m_unit->ProcessLocalMoveEvent(time, CMSG_FORCE_PITCH_RATE_CHANGE_ACK, event->needAck, event->value, event->ackCounter, 0, 255);
+                    sent = Units::ProcessLocalMoveEvent(this->m_unit, time, CMSG_FORCE_PITCH_RATE_CHANGE_ACK, event->needAck, event->value, event->ackCounter, 0, 255);
                     break;
 
                 case MOVEEVENT_GRAVITY_ENABLE:
@@ -2134,7 +2148,7 @@ int32_t CMovement_C::UpdatePlayerMovement(uint32_t time) {
                         this->GravityStateChanged();
                     }
 
-                    sent = this->m_unit->ProcessLocalMoveEvent(time, CMSG_MOVE_GRAVITY_ENABLE_ACK, event->needAck, 0.0f, event->ackCounter, 0, 255);
+                    sent = Units::ProcessLocalMoveEvent(this->m_unit, time, CMSG_MOVE_GRAVITY_ENABLE_ACK, event->needAck, 0.0f, event->ackCounter, 0, 255);
                     break;
 
                 case MOVEEVENT_GRAVITY_DISABLE:
@@ -2142,52 +2156,52 @@ int32_t CMovement_C::UpdatePlayerMovement(uint32_t time) {
                         this->GravityStateChanged();
                     }
 
-                    sent = this->m_unit->ProcessLocalMoveEvent(time, CMSG_MOVE_GRAVITY_DISABLE_ACK, event->needAck, 0.0f, event->ackCounter, 0, 255);
+                    sent = Units::ProcessLocalMoveEvent(this->m_unit, time, CMSG_MOVE_GRAVITY_DISABLE_ACK, event->needAck, 0.0f, event->ackCounter, 0, 255);
                     break;
 
                 case MOVEEVENT_KNOCK_BACK:
                     this->Launch(C2Vector(event->value, event->launchDirY), event->launchSpeed, event->launchVerticalSpeed);
-                    sent = this->m_unit->ProcessLocalMoveEvent(time, CMSG_MOVE_KNOCK_BACK_ACK, event->needAck, 0.0f, event->ackCounter, 0, 255);
+                    sent = Units::ProcessLocalMoveEvent(this->m_unit, time, CMSG_MOVE_KNOCK_BACK_ACK, event->needAck, 0.0f, event->ackCounter, 0, 255);
                     break;
 
                 case MOVEEVENT_FEATHER_FALL:
                 case MOVEEVENT_NORMAL_FALL: {
                     int32_t enable = event->eventId == MOVEEVENT_FEATHER_FALL;
                     this->FeatherFall(enable);
-                    sent = this->m_unit->ProcessLocalMoveEvent(time, CMSG_MOVE_FEATHER_FALL_ACK, event->needAck, enable ? 1.0f : 0.0f, event->ackCounter, 0, 255);
+                    sent = Units::ProcessLocalMoveEvent(this->m_unit, time, CMSG_MOVE_FEATHER_FALL_ACK, event->needAck, enable ? 1.0f : 0.0f, event->ackCounter, 0, 255);
                     this->PostFeatherFall();
-                    this->m_unit->OnCollideFalling();
+                    Units::OnCollideFalling(this->m_unit);
                     break;
                 }
 
                 case MOVEEVENT_SET_HOVER:
                     this->Hover(1);
-                    sent = this->m_unit->ProcessLocalMoveEvent(time, CMSG_MOVE_HOVER_ACK, event->needAck, 1.0f, event->ackCounter, 0, 255);
+                    sent = Units::ProcessLocalMoveEvent(this->m_unit, time, CMSG_MOVE_HOVER_ACK, event->needAck, 1.0f, event->ackCounter, 0, 255);
                     break;
 
                 case MOVEEVENT_UNSET_HOVER:
-                    if (!event->needAck || this->m_unit->IsActiveMover()) {
+                    if (!event->needAck || Units::IsActiveMover(this->m_unit)) {
                         this->UpdateHoverState(0, 1);
                     } else {
                         this->UpdateHoverState(0, 0);
                     }
 
-                    sent = this->m_unit->ProcessLocalMoveEvent(time, CMSG_MOVE_HOVER_ACK, event->needAck, 0.0f, event->ackCounter, 0, 255);
+                    sent = Units::ProcessLocalMoveEvent(this->m_unit, time, CMSG_MOVE_HOVER_ACK, event->needAck, 0.0f, event->ackCounter, 0, 255);
                     break;
 
                 case MOVEEVENT_WATER_WALK:
                     this->WalkOnWater(1);
-                    sent = this->m_unit->ProcessLocalMoveEvent(time, CMSG_MOVE_WATER_WALK_ACK, event->needAck, 1.0f, event->ackCounter, 0, 255);
+                    sent = Units::ProcessLocalMoveEvent(this->m_unit, time, CMSG_MOVE_WATER_WALK_ACK, event->needAck, 1.0f, event->ackCounter, 0, 255);
                     break;
 
                 case MOVEEVENT_LAND_WALK:
                     this->WalkOnWater(0);
 
-                    if (!event->needAck || this->m_unit->IsActiveMover()) {
+                    if (!event->needAck || Units::IsActiveMover(this->m_unit)) {
                         this->TryStartFalling();
                     }
 
-                    sent = this->m_unit->ProcessLocalMoveEvent(time, CMSG_MOVE_WATER_WALK_ACK, event->needAck, 0.0f, event->ackCounter, 0, 255);
+                    sent = Units::ProcessLocalMoveEvent(this->m_unit, time, CMSG_MOVE_WATER_WALK_ACK, event->needAck, 0.0f, event->ackCounter, 0, 255);
                     break;
 
                 case MOVEEVENT_ROOT: {
@@ -2199,7 +2213,7 @@ int32_t CMovement_C::UpdatePlayerMovement(uint32_t time) {
                     uint32_t rootFlags = this->m_flags;
                     uint32_t rootFlags2 = this->m_moveFlags2;
                     this->TryRoot();
-                    sent = this->m_unit->ProcessLocalMoveEvent(time, CMSG_FORCE_MOVE_ROOT_ACK, event->needAck, 0.0f, event->ackCounter, 0, 255);
+                    sent = Units::ProcessLocalMoveEvent(this->m_unit, time, CMSG_FORCE_MOVE_ROOT_ACK, event->needAck, 0.0f, event->ackCounter, 0, 255);
                     this->CallMoveEventHandlers(time, 0, rootFlags, rootFlags2, wasJumping, 0);
                     break;
                 }
@@ -2208,9 +2222,9 @@ int32_t CMovement_C::UpdatePlayerMovement(uint32_t time) {
                     BOOL wasJumping = this->IsJumping();
                     uint32_t rootFlags = this->m_flags;
                     uint32_t rootFlags2 = this->m_moveFlags2;
-                    this->UnRoot(!event->needAck || this->m_unit->IsActiveMover());
-                    this->m_unit->UnRootEffects();
-                    sent = this->m_unit->ProcessLocalMoveEvent(time, CMSG_FORCE_MOVE_UNROOT_ACK, event->needAck, 0.0f, event->ackCounter, 0, 255);
+                    this->UnRoot(!event->needAck || Units::IsActiveMover(this->m_unit));
+                    Units::UnRootEffects(this->m_unit);
+                    sent = Units::ProcessLocalMoveEvent(this->m_unit, time, CMSG_FORCE_MOVE_UNROOT_ACK, event->needAck, 0.0f, event->ackCounter, 0, 255);
                     this->CallMoveEventHandlers(time, 0, rootFlags, rootFlags2, wasJumping, 0);
                     break;
                 }
@@ -2223,7 +2237,7 @@ int32_t CMovement_C::UpdatePlayerMovement(uint32_t time) {
                     }
 
                     this->Teleport(event->transportGuid, event->position, event->facing, 1, event->needAck, event->seat);
-                    sent = this->m_unit->ProcessLocalMoveEvent(time, MSG_MOVE_TELEPORT_ACK, event->needAck, 0.0f, event->ackCounter, 0, 255);
+                    sent = Units::ProcessLocalMoveEvent(this->m_unit, time, MSG_MOVE_TELEPORT_ACK, event->needAck, 0.0f, event->ackCounter, 0, 255);
                     break;
 
                 case MOVEEVENT_SET_FLYING: {
@@ -2232,7 +2246,7 @@ int32_t CMovement_C::UpdatePlayerMovement(uint32_t time) {
 
                     if (this->TryStartFlight()) {
                         sent = this->FallStateChangedLocal(time, CMSG_MOVE_SET_FLY, flyFlags, flyFlags2, event->needAck, 0.0f);
-                        this->m_unit->UpdateObjectEffectMovementStates();
+                        Units::UpdateObjectEffectMovementStates(this->m_unit);
                     }
 
                     break;
@@ -2240,12 +2254,12 @@ int32_t CMovement_C::UpdatePlayerMovement(uint32_t time) {
 
                 case MOVEEVENT_UNSET_FLYING:
                     this->StopFlying();
-                    sent = this->m_unit->ProcessLocalMoveEvent(time, CMSG_MOVE_SET_FLY, event->needAck, 0.0f, 0, 0, 255);
+                    sent = Units::ProcessLocalMoveEvent(this->m_unit, time, CMSG_MOVE_SET_FLY, event->needAck, 0.0f, 0, 0, 255);
                     break;
 
                 case MOVEEVENT_SET_CAN_FLY:
                     this->m_flags |= MOVEMENTFLAG_CAN_FLY;
-                    this->m_unit->ProcessLocalMoveEvent(time, CMSG_MOVE_SET_CAN_FLY_ACK, event->needAck, 1.0f, event->ackCounter, 0, 255);
+                    Units::ProcessLocalMoveEvent(this->m_unit, time, CMSG_MOVE_SET_CAN_FLY_ACK, event->needAck, 1.0f, event->ackCounter, 0, 255);
                     break;
 
                 case MOVEEVENT_UNSET_CAN_FLY:
@@ -2254,7 +2268,7 @@ int32_t CMovement_C::UpdatePlayerMovement(uint32_t time) {
                     }
 
                     this->m_flags &= ~MOVEMENTFLAG_CAN_FLY;
-                    this->m_unit->ProcessLocalMoveEvent(time, CMSG_MOVE_SET_CAN_FLY_ACK, event->needAck, 0.0f, event->ackCounter, 0, 255);
+                    Units::ProcessLocalMoveEvent(this->m_unit, time, CMSG_MOVE_SET_CAN_FLY_ACK, event->needAck, 0.0f, event->ackCounter, 0, 255);
                     break;
 
                 case MOVEEVENT_TIME_SYNC:
@@ -2262,10 +2276,10 @@ int32_t CMovement_C::UpdatePlayerMovement(uint32_t time) {
                         this->m_flags &= ~MOVEMENTFLAG_ONTRANSPORT;
 
                         if (this->TryStartFalling()) {
-                            this->m_unit->OnCollideFalling();
+                            Units::OnCollideFalling(this->m_unit);
                         }
 
-                        sent = this->m_unit->ProcessLocalMoveEvent(time, CMSG_FORCE_MOVE_UNROOT_ACK, false, 0.0f, 0, 0, 255);
+                        sent = Units::ProcessLocalMoveEvent(this->m_unit, time, CMSG_FORCE_MOVE_UNROOT_ACK, false, 0.0f, 0, 0, 255);
                         this->UpdateHeartbeatTimerA(time);
                     }
 
@@ -2274,41 +2288,41 @@ int32_t CMovement_C::UpdatePlayerMovement(uint32_t time) {
 
                 case MOVEEVENT_DISMISS_VEHICLE:
                     this->Halt();
-                    sent = this->m_unit->ProcessLocalMoveEvent(time, CMSG_DISMISS_CONTROLLED_VEHICLE, event->needAck, 0.0f, 0, 0, 255);
+                    sent = Units::ProcessLocalMoveEvent(this->m_unit, time, CMSG_DISMISS_CONTROLLED_VEHICLE, event->needAck, 0.0f, 0, 0, 255);
                     break;
 
                 case MOVEEVENT_TURN_TO_ANGLE: {
                     int32_t left = this->InsertTurnToAngleStop(time, event->facing);
                     this->StartTurn(left);
-                    sent = this->m_unit->ProcessLocalMoveEvent(time, left ? MSG_MOVE_START_TURN_LEFT : MSG_MOVE_START_TURN_RIGHT, event->needAck, 0.0f, 0, 0, 255);
+                    sent = Units::ProcessLocalMoveEvent(this->m_unit, time, left ? MSG_MOVE_START_TURN_LEFT : MSG_MOVE_START_TURN_RIGHT, event->needAck, 0.0f, 0, 0, 255);
                     break;
                 }
 
                 case MOVEEVENT_PITCH_TO_ANGLE: {
                     int32_t up = this->InsertPitchToAngleStop(time, event->pitch);
                     this->StartPitch(up);
-                    sent = this->m_unit->ProcessLocalMoveEvent(time, up ? MSG_MOVE_START_PITCH_UP : MSG_MOVE_START_PITCH_DOWN, event->needAck, 0.0f, 0, 0, 255);
+                    sent = Units::ProcessLocalMoveEvent(this->m_unit, time, up ? MSG_MOVE_START_PITCH_UP : MSG_MOVE_START_PITCH_DOWN, event->needAck, 0.0f, 0, 0, 255);
                     break;
                 }
 
                 case MOVEEVENT_CHANGE_SEAT:
                     this->Halt();
-                    sent = this->m_unit->ProcessLocalMoveEvent(time, CMSG_CHANGE_SEATS_ON_CONTROLLED_VEHICLE, event->needAck, 0.0f, 0, event->transportGuid.m_guid, event->seat);
+                    sent = Units::ProcessLocalMoveEvent(this->m_unit, time, CMSG_CHANGE_SEATS_ON_CONTROLLED_VEHICLE, event->needAck, 0.0f, 0, event->transportGuid.m_guid, event->seat);
                     break;
 
                 case MOVEEVENT_SET_CAN_TRANSITION_BETWEEN_SWIM_AND_FLY:
                     this->m_moveFlags2 |= MOVEFLAG2_CAN_TRANSITION_BETWEEN_SWIM_AND_FLY;
-                    this->m_unit->ProcessLocalMoveEvent(time, CMSG_MOVE_SET_CAN_TRANSITION_BETWEEN_SWIM_AND_FLY_ACK, event->needAck, 1.0f, event->ackCounter, 0, 255);
+                    Units::ProcessLocalMoveEvent(this->m_unit, time, CMSG_MOVE_SET_CAN_TRANSITION_BETWEEN_SWIM_AND_FLY_ACK, event->needAck, 1.0f, event->ackCounter, 0, 255);
                     break;
 
                 case MOVEEVENT_UNSET_CAN_TRANSITION_BETWEEN_SWIM_AND_FLY:
                     this->m_moveFlags2 &= ~MOVEFLAG2_CAN_TRANSITION_BETWEEN_SWIM_AND_FLY;
-                    this->m_unit->ProcessLocalMoveEvent(time, CMSG_MOVE_SET_CAN_TRANSITION_BETWEEN_SWIM_AND_FLY_ACK, event->needAck, 0.0f, event->ackCounter, 0, 255);
+                    Units::ProcessLocalMoveEvent(this->m_unit, time, CMSG_MOVE_SET_CAN_TRANSITION_BETWEEN_SWIM_AND_FLY_ACK, event->needAck, 0.0f, event->ackCounter, 0, 255);
                     break;
 
                 case MOVEEVENT_SET_COLLISION_HEIGHT:
                     this->SetCollisionHeight(event->value);
-                    this->m_unit->ProcessLocalMoveEvent(time, CMSG_MOVE_SET_COLLISION_HGT_ACK, event->needAck, event->value, event->ackCounter, 0, 255);
+                    Units::ProcessLocalMoveEvent(this->m_unit, time, CMSG_MOVE_SET_COLLISION_HGT_ACK, event->needAck, event->value, event->ackCounter, 0, 255);
                     break;
 
                 default:
@@ -2321,13 +2335,13 @@ int32_t CMovement_C::UpdatePlayerMovement(uint32_t time) {
 
         heartbeat:
             if (event->eventId != MOVEEVENT_TELEPORT) {
-                this->m_unit->m_clientFlags |= UNIT_CLIENT_FLAGS::UNIT_CLIENT_FLAG_ALLOW_VEHICLE_TRANSITION;
+                this->m_unit.State().m_clientFlags |= UNIT_CLIENT_FLAGS::UNIT_CLIENT_FLAG_ALLOW_VEHICLE_TRANSITION;
 
                 if (event->hasMoveStatus && this->HeartBeat(event) && stoppedFalling) {
-                    this->m_unit->OnCollideFallLand(oldFlags, jumping);
+                    Units::OnCollideFallLand(this->m_unit, oldFlags, jumping);
                 }
 
-                this->m_unit->m_clientFlags &= ~UNIT_CLIENT_FLAGS::UNIT_CLIENT_FLAG_ALLOW_VEHICLE_TRANSITION;
+                this->m_unit.State().m_clientFlags &= ~UNIT_CLIENT_FLAGS::UNIT_CLIENT_FLAG_ALLOW_VEHICLE_TRANSITION;
             }
 
             this->SetInterpolation(time);
@@ -2452,7 +2466,7 @@ void CMovement_C::ExecuteMovement(uint32_t time, uint32_t lastTime) {
             }
         }
 
-        if (this->m_unit->m_obj->m_guid == CGUnit_C::s_activeMover && !this->IsSplineMover() && (this->m_flags & MOVEMENTFLAG_MOVING_MASK)) {
+        if (this->m_unit->m_obj->m_guid == Units::s_activeMover && !this->IsSplineMover() && (this->m_flags & MOVEMENTFLAG_MOVING_MASK)) {
 #if defined(WOWDECOMP_ASSERTIONS)
             // Assertion builds only: 12213 Movement.cpp:789, 3.0.2 Movement.cpp:779 (without the move flags line).
             if (static_cast<int32_t>(cursor - globals->GetNextHeartBeatTime()) >= 0) {
@@ -2488,8 +2502,8 @@ void CMovement_C::ExecuteMovement(uint32_t time, uint32_t lastTime) {
                 } else {
                     this->ApplyMovement(cursor, step);
 
-                    if (this->m_unit->m_obj->m_guid == CGUnit_C::s_activeMover && (this->m_flags & MOVEMENTFLAG_MOVING_MASK) && !this->IsSplineMover() && static_cast<int32_t>(cursor - globals->GetNextHeartBeatTime()) >= 0) {
-                        this->m_unit->SendMovementUpdate(cursor, MSG_MOVE_HEARTBEAT, 0.0f, 0, 0, 255);
+                    if (this->m_unit->m_obj->m_guid == Units::s_activeMover && (this->m_flags & MOVEMENTFLAG_MOVING_MASK) && !this->IsSplineMover() && static_cast<int32_t>(cursor - globals->GetNextHeartBeatTime()) >= 0) {
+                        Units::SendMovementUpdate(this->m_unit, cursor, MSG_MOVE_HEARTBEAT, 0.0f, 0, 0, 255);
                     }
                 }
             }
@@ -2511,7 +2525,7 @@ void CMovement_C::ExecuteMovement(uint32_t time, uint32_t lastTime) {
     }
 
     if (result) {
-        if (this->m_unit->m_obj->m_guid == CGUnit_C::s_activeMover) {
+        if (this->m_unit->m_obj->m_guid == Units::s_activeMover) {
             globals->SetNextHeartBeatTime(globals->GetNextHeartBeatTime() + (total - processed));
         }
     } else {
@@ -2519,7 +2533,7 @@ void CMovement_C::ExecuteMovement(uint32_t time, uint32_t lastTime) {
     }
 
 done:
-    this->m_unit->OnMoveUpdate(time, 0, 0);
+    Units::OnMoveUpdate(this->m_unit, time, 0, 0);
 
     if (std::isnan(static_cast<double>(this->m_position.x)) || std::isnan(static_cast<double>(this->m_position.y)) || std::isnan(static_cast<double>(this->m_position.z))) {
         ConsolePrintf("Mover at invalid position");
@@ -2560,11 +2574,11 @@ int32_t CMovement_C::PlotUnitSplineMovement(uint32_t time, uint32_t elapsed, C3V
     }
 
     if (!wasInAir && (this->m_moveFlags2 & MOVEFLAG2_JUMP_SPLINE_IN_AIR) && this->IsSplineMover() && (this->m_spline->flags & SPLINEFLAG_PARABOLIC)) {
-        this->m_unit->ProcessLocalMoveEvent(time, MSG_MOVE_JUMP, true, 0.0f, 0, 0, 255);
+        Units::ProcessLocalMoveEvent(this->m_unit, time, MSG_MOVE_JUMP, true, 0.0f, 0, 0, 255);
     }
 
     if (!wasAnimTier && (this->m_moveFlags2 & MOVEFLAG2_ANIM_TIER_IN_TRANS) && this->IsSplineMover() && (this->m_spline->flags & SPLINEFLAG_ANIMATION)) {
-        this->m_unit->SetAnimType(static_cast<uint8_t>(this->m_spline->flags));
+        Units::SetAnimType(this->m_unit, static_cast<uint8_t>(this->m_spline->flags));
     }
 
     uint32_t flags = this->m_flags;
@@ -2617,7 +2631,7 @@ int32_t CMovement_C::ForceSetTransportInt(WOWGUID transport, uint8_t seat, BOOL 
 
 
     if (this->m_transportGUID.IsVehicle() || this->m_transportGUID.IsPlayer() || transport.IsVehicle() || transport.IsPlayer()) {
-        this->m_unit->VehiclePassengerOnUpdateTransport(transport, seat, 0);
+        Units::VehiclePassengerOnUpdateTransport(this->m_unit, transport, seat, 0);
     }
 
     this->m_transportSeat = seat;
@@ -2639,15 +2653,15 @@ int32_t CMovement_C::ForceSetTransportInt(WOWGUID transport, uint8_t seat, BOOL 
             }
         }
 
-        this->m_unit->RotateFacing(facing);
-        this->m_unit->TrackingMakeRelativeTo(&transportMatrix, facing);
+        Units::RotateFacing(this->m_unit, facing);
+        Units::TrackingMakeRelativeTo(this->m_unit, &transportMatrix, facing);
 
 
         if (this->m_transportGUID.IsVehicle() || this->m_transportGUID.IsPlayer()) {
-            CGUnit_C* vehicle = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(this->m_transportGUID, TYPE_UNIT, __FILE__, __LINE__));
+            Unit vehicle = Unit::Find(this->m_transportGUID);
 
-            if (vehicle && vehicle->m_vehicle) {
-                vehicle->m_vehicle->UpdateFreeSeatMask();
+            if (vehicle && vehicle.State().m_vehicle) {
+                vehicle.State().m_vehicle->UpdateFreeSeatMask();
             }
         } else {
             this->FixupQueuedSetFacingEvents(facing);
@@ -2667,8 +2681,8 @@ int32_t CMovement_C::ForceSetTransportInt(WOWGUID transport, uint8_t seat, BOOL 
             }
         }
 
-        this->m_unit->RotateFacing(facing);
-        this->m_unit->TrackingMakeRelativeTo(&inverse, facing);
+        Units::RotateFacing(this->m_unit, facing);
+        Units::TrackingMakeRelativeTo(this->m_unit, &inverse, facing);
 
         if (!transport.IsVehicle() && !transport.IsPlayer()) {
             this->FixupQueuedSetFacingEvents(facing);
@@ -2678,7 +2692,7 @@ int32_t CMovement_C::ForceSetTransportInt(WOWGUID transport, uint8_t seat, BOOL 
             this->StopSwim();
         }
 
-        if (this->m_transportGUID && this->m_unit->IsActiveMover()) {
+        if (this->m_transportGUID && Units::IsActiveMover(this->m_unit)) {
             CMovementGlobals* globals = MovementGetGlobals();
             globals->m_hasTransportTime2 = globals->m_transportTime != globals->m_transportTime2;
         }
@@ -2689,19 +2703,19 @@ int32_t CMovement_C::ForceSetTransportInt(WOWGUID transport, uint8_t seat, BOOL 
     }
 
     this->m_transportGUID = transport;
-    MovementUpdateCameraYaw(*this->m_ownerGuid, WOWGUID{ this->m_unit->GetCameraRelativeTo() });
+    MovementUpdateCameraYaw(*this->m_ownerGuid, WOWGUID{ Units::GetCameraRelativeTo(this->m_unit) });
     return 1;
 }
 
 void CMovement_C::Teleport(WOWGUID transport, const C3Vector& position, float facing, BOOL removeSpline, BOOL needAck, uint8_t seat) {
     if (this->m_moveFlags2 & MOVEFLAG2_WAIT_FOR_VEHICLE_TRANSITION_ANIM) {
-        this->m_unit->m_clientFlags |= UNIT_CLIENT_FLAGS::UNIT_CLIENT_FLAG_ALLOW_VEHICLE_TRANSITION;
+        this->m_unit.State().m_clientFlags |= UNIT_CLIENT_FLAGS::UNIT_CLIENT_FLAG_ALLOW_VEHICLE_TRANSITION;
     } else {
-        this->m_unit->m_clientFlags &= ~UNIT_CLIENT_FLAGS::UNIT_CLIENT_FLAG_ALLOW_VEHICLE_TRANSITION;
+        this->m_unit.State().m_clientFlags &= ~UNIT_CLIENT_FLAGS::UNIT_CLIENT_FLAG_ALLOW_VEHICLE_TRANSITION;
     }
 
     this->ForceSetTransportInt(transport, seat, 1);
-    this->m_unit->m_clientFlags &= ~UNIT_CLIENT_FLAGS::UNIT_CLIENT_FLAG_ALLOW_VEHICLE_TRANSITION;
+    this->m_unit.State().m_clientFlags &= ~UNIT_CLIENT_FLAGS::UNIT_CLIENT_FLAG_ALLOW_VEHICLE_TRANSITION;
 
     if (!(this->m_transportGUID == transport)) {
         return;
@@ -2715,21 +2729,21 @@ void CMovement_C::Teleport(WOWGUID transport, const C3Vector& position, float fa
     this->CMovementShared::Teleport(position, facing, removeSpline);
     this->RemoveFromMoversList(1);
 
-    if ((!needAck || this->m_unit->m_obj->m_guid == CGUnit_C::s_activeMover) && this->TryStartFalling()) {
+    if ((!needAck || this->m_unit->m_obj->m_guid == Units::s_activeMover) && this->TryStartFalling()) {
         this->AddToMoversList();
     }
 
     C3Vector world = this->GetPosition(this->m_position);
     this->ValidateWorldPosition(world);
-    MovementUpdateCameraYaw(*this->m_ownerGuid, WOWGUID{ this->m_unit->GetCameraRelativeTo() });
+    MovementUpdateCameraYaw(*this->m_ownerGuid, WOWGUID{ Units::GetCameraRelativeTo(this->m_unit) });
     MovementUpdateWorld(*this->m_ownerGuid, world, preload);
     this->m_moveFlags2 &= (MOVEFLAG2_ALL_MASK & ~MOVEFLAG2_INTERP_MASK);
 }
 
 int32_t CMovement_C::UpdateStatusInternal(uint32_t time, const CMovementStatus& status, int32_t& timeOffset, int32_t local, BOOL force) {
     if ((!this->m_spline || (this->m_spline->flags & SPLINEFLAG_NO_SPLINE))
-        && this->m_unit->m_vehiclePassenger
-        && (this->m_unit->m_vehiclePassenger->m_flags & VEHICLE_PASSENGER_FLAGS::VEHICLE_PASSENGER_FLAG_WAITING_FOR_TRANSITION_ANIM)) {
+        && this->m_unit.State().m_vehiclePassenger
+        && (this->m_unit.State().m_vehiclePassenger->m_flags & VEHICLE_PASSENGER_FLAGS::VEHICLE_PASSENGER_FLAG_WAITING_FOR_TRANSITION_ANIM)) {
         return 0;
     }
 
@@ -2806,7 +2820,7 @@ int32_t CMovement_C::UpdateStatusInternal(uint32_t time, const CMovementStatus& 
         this->CalcDirection(0);
 
         if (oldFlags & MOVEMENTFLAG_FALLING) {
-            this->m_unit->OnCollideFallLand(oldFlags, falling);
+            Units::OnCollideFallLand(this->m_unit, oldFlags, falling);
         }
     }
 
@@ -2815,7 +2829,7 @@ int32_t CMovement_C::UpdateStatusInternal(uint32_t time, const CMovementStatus& 
     }
 
     if (!(this->m_flags & MOVEMENTFLAG_ACTIVE_MASK)) {
-        this->m_unit->OnMoveUpdate(time, 1, 0);
+        Units::OnMoveUpdate(this->m_unit, time, 1, 0);
     }
 
     this->m_moveQueue.FreeAllExceptTimeSync();
@@ -2858,84 +2872,84 @@ void CMovement_C::FlushMoveEvent(CPlayerMoveEvent* event, BOOL removeSpline) {
             break;
         case MOVEEVENT_SET_RUN_SPEED:
             this->ChangeRunSpeed(event->value);
-            this->m_unit->ProcessLocalMoveEvent(time, CMSG_FORCE_RUN_SPEED_CHANGE_ACK, event->needAck, event->value, event->ackCounter, 0, 0xFF);
+            Units::ProcessLocalMoveEvent(this->m_unit, time, CMSG_FORCE_RUN_SPEED_CHANGE_ACK, event->needAck, event->value, event->ackCounter, 0, 0xFF);
             break;
         case MOVEEVENT_SET_RUN_BACK_SPEED:
             this->ChangeRunBackSpeed(event->value);
-            this->m_unit->ProcessLocalMoveEvent(time, CMSG_FORCE_RUN_BACK_SPEED_CHANGE_ACK, event->needAck, event->value, event->ackCounter, 0, 0xFF);
+            Units::ProcessLocalMoveEvent(this->m_unit, time, CMSG_FORCE_RUN_BACK_SPEED_CHANGE_ACK, event->needAck, event->value, event->ackCounter, 0, 0xFF);
             break;
         case MOVEEVENT_SET_WALK_SPEED:
             this->ChangeWalkSpeed(event->value);
-            this->m_unit->ProcessLocalMoveEvent(time, CMSG_FORCE_WALK_SPEED_CHANGE_ACK, event->needAck, event->value, event->ackCounter, 0, 0xFF);
+            Units::ProcessLocalMoveEvent(this->m_unit, time, CMSG_FORCE_WALK_SPEED_CHANGE_ACK, event->needAck, event->value, event->ackCounter, 0, 0xFF);
             break;
         case MOVEEVENT_SET_SWIM_SPEED:
             this->ChangeSwimSpeed(event->value);
-            this->m_unit->ProcessLocalMoveEvent(time, CMSG_FORCE_SWIM_SPEED_CHANGE_ACK, event->needAck, event->value, event->ackCounter, 0, 0xFF);
+            Units::ProcessLocalMoveEvent(this->m_unit, time, CMSG_FORCE_SWIM_SPEED_CHANGE_ACK, event->needAck, event->value, event->ackCounter, 0, 0xFF);
             break;
         case MOVEEVENT_SET_SWIM_BACK_SPEED:
             this->ChangeSwimBackSpeed(event->value);
-            this->m_unit->ProcessLocalMoveEvent(time, CMSG_FORCE_SWIM_BACK_SPEED_CHANGE_ACK, event->needAck, event->value, event->ackCounter, 0, 0xFF);
+            Units::ProcessLocalMoveEvent(this->m_unit, time, CMSG_FORCE_SWIM_BACK_SPEED_CHANGE_ACK, event->needAck, event->value, event->ackCounter, 0, 0xFF);
             break;
         case MOVEEVENT_SET_FLIGHT_SPEED:
             this->ChangeFlightSpeed(event->value);
-            this->m_unit->ProcessLocalMoveEvent(time, CMSG_FORCE_FLIGHT_SPEED_CHANGE_ACK, event->needAck, event->value, event->ackCounter, 0, 0xFF);
+            Units::ProcessLocalMoveEvent(this->m_unit, time, CMSG_FORCE_FLIGHT_SPEED_CHANGE_ACK, event->needAck, event->value, event->ackCounter, 0, 0xFF);
             break;
         case MOVEEVENT_SET_FLIGHT_BACK_SPEED:
             this->ChangeFlightBackSpeed(event->value);
-            this->m_unit->ProcessLocalMoveEvent(time, CMSG_FORCE_FLIGHT_BACK_SPEED_CHANGE_ACK, event->needAck, event->value, event->ackCounter, 0, 0xFF);
+            Units::ProcessLocalMoveEvent(this->m_unit, time, CMSG_FORCE_FLIGHT_BACK_SPEED_CHANGE_ACK, event->needAck, event->value, event->ackCounter, 0, 0xFF);
             break;
         case MOVEEVENT_SET_TURN_RATE:
             this->ChangeTurnRate(event->value);
-            this->m_unit->ProcessLocalMoveEvent(time, CMSG_FORCE_TURN_RATE_CHANGE_ACK, event->needAck, event->value, event->ackCounter, 0, 0xFF);
+            Units::ProcessLocalMoveEvent(this->m_unit, time, CMSG_FORCE_TURN_RATE_CHANGE_ACK, event->needAck, event->value, event->ackCounter, 0, 0xFF);
             break;
         case MOVEEVENT_SET_PITCH_RATE:
             this->ChangePitchRate(event->value);
-            this->m_unit->ProcessLocalMoveEvent(time, CMSG_FORCE_PITCH_RATE_CHANGE_ACK, event->needAck, event->value, event->ackCounter, 0, 0xFF);
+            Units::ProcessLocalMoveEvent(this->m_unit, time, CMSG_FORCE_PITCH_RATE_CHANGE_ACK, event->needAck, event->value, event->ackCounter, 0, 0xFF);
             break;
         case MOVEEVENT_GRAVITY_ENABLE:
             this->EnableGravity(1);
-            this->m_unit->ProcessLocalMoveEvent(time, CMSG_MOVE_GRAVITY_ENABLE_ACK, event->needAck, 0.0f, event->ackCounter, 0, 0xFF);
+            Units::ProcessLocalMoveEvent(this->m_unit, time, CMSG_MOVE_GRAVITY_ENABLE_ACK, event->needAck, 0.0f, event->ackCounter, 0, 0xFF);
             break;
         case MOVEEVENT_GRAVITY_DISABLE:
             this->EnableGravity(0);
-            this->m_unit->ProcessLocalMoveEvent(time, CMSG_MOVE_GRAVITY_DISABLE_ACK, event->needAck, 0.0f, event->ackCounter, 0, 0xFF);
+            Units::ProcessLocalMoveEvent(this->m_unit, time, CMSG_MOVE_GRAVITY_DISABLE_ACK, event->needAck, 0.0f, event->ackCounter, 0, 0xFF);
             break;
         case MOVEEVENT_KNOCK_BACK:
             this->Launch(*reinterpret_cast<const C2Vector*>(&event->value), event->launchSpeed, event->launchVerticalSpeed);
-            this->m_unit->ProcessLocalMoveEvent(time, CMSG_MOVE_KNOCK_BACK_ACK, event->needAck, 0.0f, event->ackCounter, 0, 0xFF);
+            Units::ProcessLocalMoveEvent(this->m_unit, time, CMSG_MOVE_KNOCK_BACK_ACK, event->needAck, 0.0f, event->ackCounter, 0, 0xFF);
             break;
         case MOVEEVENT_FEATHER_FALL:
             this->FeatherFall(1);
-            this->m_unit->ProcessLocalMoveEvent(time, CMSG_MOVE_FEATHER_FALL_ACK, event->needAck, 1.0f, event->ackCounter, 0, 0xFF);
+            Units::ProcessLocalMoveEvent(this->m_unit, time, CMSG_MOVE_FEATHER_FALL_ACK, event->needAck, 1.0f, event->ackCounter, 0, 0xFF);
             this->PostFeatherFall();
-            this->m_unit->OnCollideFalling();
+            Units::OnCollideFalling(this->m_unit);
             break;
         case MOVEEVENT_NORMAL_FALL:
             this->FeatherFall(0);
-            this->m_unit->ProcessLocalMoveEvent(time, CMSG_MOVE_FEATHER_FALL_ACK, event->needAck, 0.0f, event->ackCounter, 0, 0xFF);
+            Units::ProcessLocalMoveEvent(this->m_unit, time, CMSG_MOVE_FEATHER_FALL_ACK, event->needAck, 0.0f, event->ackCounter, 0, 0xFF);
             this->PostFeatherFall();
-            this->m_unit->OnCollideFalling();
+            Units::OnCollideFalling(this->m_unit);
             break;
         case MOVEEVENT_SET_HOVER:
             this->Hover(1);
-            this->m_unit->ProcessLocalMoveEvent(time, CMSG_MOVE_HOVER_ACK, event->needAck, 1.0f, event->ackCounter, 0, 0xFF);
+            Units::ProcessLocalMoveEvent(this->m_unit, time, CMSG_MOVE_HOVER_ACK, event->needAck, 1.0f, event->ackCounter, 0, 0xFF);
             break;
         case MOVEEVENT_UNSET_HOVER:
-            this->UpdateHoverState(0, !event->needAck || this->m_unit->IsActiveMover());
-            this->m_unit->ProcessLocalMoveEvent(time, CMSG_MOVE_HOVER_ACK, event->needAck, 0.0f, event->ackCounter, 0, 0xFF);
+            this->UpdateHoverState(0, !event->needAck || Units::IsActiveMover(this->m_unit));
+            Units::ProcessLocalMoveEvent(this->m_unit, time, CMSG_MOVE_HOVER_ACK, event->needAck, 0.0f, event->ackCounter, 0, 0xFF);
             break;
         case MOVEEVENT_WATER_WALK:
             this->WalkOnWater(1);
-            this->m_unit->ProcessLocalMoveEvent(time, CMSG_MOVE_WATER_WALK_ACK, event->needAck, 1.0f, event->ackCounter, 0, 0xFF);
+            Units::ProcessLocalMoveEvent(this->m_unit, time, CMSG_MOVE_WATER_WALK_ACK, event->needAck, 1.0f, event->ackCounter, 0, 0xFF);
             break;
         case MOVEEVENT_LAND_WALK:
             this->WalkOnWater(0);
 
-            if (!event->needAck || this->m_unit->IsActiveMover()) {
+            if (!event->needAck || Units::IsActiveMover(this->m_unit)) {
                 this->TryStartFalling();
             }
 
-            this->m_unit->ProcessLocalMoveEvent(time, CMSG_MOVE_WATER_WALK_ACK, event->needAck, 0.0f, event->ackCounter, 0, 0xFF);
+            Units::ProcessLocalMoveEvent(this->m_unit, time, CMSG_MOVE_WATER_WALK_ACK, event->needAck, 0.0f, event->ackCounter, 0, 0xFF);
             break;
         case MOVEEVENT_ROOT:
             if (event->needAck && this->IsSplineMover()) {
@@ -2943,20 +2957,20 @@ void CMovement_C::FlushMoveEvent(CPlayerMoveEvent* event, BOOL removeSpline) {
             }
 
             this->TryRoot();
-            this->m_unit->ProcessLocalMoveEvent(time, CMSG_FORCE_MOVE_ROOT_ACK, event->needAck, 0.0f, event->ackCounter, 0, 0xFF);
+            Units::ProcessLocalMoveEvent(this->m_unit, time, CMSG_FORCE_MOVE_ROOT_ACK, event->needAck, 0.0f, event->ackCounter, 0, 0xFF);
             break;
         case MOVEEVENT_UNROOT:
-            this->UnRoot(!event->needAck || this->m_unit->IsActiveMover());
-            this->m_unit->ProcessLocalMoveEvent(time, CMSG_FORCE_MOVE_UNROOT_ACK, event->needAck, 0.0f, event->ackCounter, 0, 0xFF);
+            this->UnRoot(!event->needAck || Units::IsActiveMover(this->m_unit));
+            Units::ProcessLocalMoveEvent(this->m_unit, time, CMSG_FORCE_MOVE_UNROOT_ACK, event->needAck, 0.0f, event->ackCounter, 0, 0xFF);
             break;
         case MOVEEVENT_TELEPORT:
             this->m_moveFlags2 ^= (this->m_moveFlags2 ^ event->moveExtraFlags) & MOVEFLAG2_TELEPORT_MASK;
             this->Teleport(event->transportGuid, event->position, event->facing, removeSpline, event->needAck, event->seat);
-            this->m_unit->ProcessLocalMoveEvent(time, MSG_MOVE_TELEPORT_ACK, event->needAck, 0.0f, event->ackCounter, 0, 0xFF);
+            Units::ProcessLocalMoveEvent(this->m_unit, time, MSG_MOVE_TELEPORT_ACK, event->needAck, 0.0f, event->ackCounter, 0, 0xFF);
             break;
         case MOVEEVENT_SET_CAN_FLY:
             this->m_flags |= MOVEMENTFLAG_CAN_FLY;
-            this->m_unit->ProcessLocalMoveEvent(time, CMSG_MOVE_SET_CAN_FLY_ACK, event->needAck, 1.0f, event->ackCounter, 0, 0xFF);
+            Units::ProcessLocalMoveEvent(this->m_unit, time, CMSG_MOVE_SET_CAN_FLY_ACK, event->needAck, 1.0f, event->ackCounter, 0, 0xFF);
             break;
         case MOVEEVENT_UNSET_CAN_FLY:
             if (this->m_flags & MOVEMENTFLAG_FLYING) {
@@ -2964,7 +2978,7 @@ void CMovement_C::FlushMoveEvent(CPlayerMoveEvent* event, BOOL removeSpline) {
             }
 
             this->m_flags &= ~MOVEMENTFLAG_CAN_FLY;
-            this->m_unit->ProcessLocalMoveEvent(time, CMSG_MOVE_SET_CAN_FLY_ACK, event->needAck, 0.0f, event->ackCounter, 0, 0xFF);
+            Units::ProcessLocalMoveEvent(this->m_unit, time, CMSG_MOVE_SET_CAN_FLY_ACK, event->needAck, 0.0f, event->ackCounter, 0, 0xFF);
             break;
         case MOVEEVENT_TIME_SYNC:
             if (this->m_flags & MOVEMENTFLAG_ONTRANSPORT) {
@@ -2975,15 +2989,15 @@ void CMovement_C::FlushMoveEvent(CPlayerMoveEvent* event, BOOL removeSpline) {
             break;
         case MOVEEVENT_SET_CAN_TRANSITION_BETWEEN_SWIM_AND_FLY:
             this->m_moveFlags2 |= MOVEFLAG2_CAN_TRANSITION_BETWEEN_SWIM_AND_FLY;
-            this->m_unit->ProcessLocalMoveEvent(time, CMSG_MOVE_SET_CAN_TRANSITION_BETWEEN_SWIM_AND_FLY_ACK, event->needAck, 1.0f, event->ackCounter, 0, 0xFF);
+            Units::ProcessLocalMoveEvent(this->m_unit, time, CMSG_MOVE_SET_CAN_TRANSITION_BETWEEN_SWIM_AND_FLY_ACK, event->needAck, 1.0f, event->ackCounter, 0, 0xFF);
             break;
         case MOVEEVENT_UNSET_CAN_TRANSITION_BETWEEN_SWIM_AND_FLY:
             this->m_moveFlags2 &= ~MOVEFLAG2_CAN_TRANSITION_BETWEEN_SWIM_AND_FLY;
-            this->m_unit->ProcessLocalMoveEvent(time, CMSG_MOVE_SET_CAN_TRANSITION_BETWEEN_SWIM_AND_FLY_ACK, event->needAck, 0.0f, event->ackCounter, 0, 0xFF);
+            Units::ProcessLocalMoveEvent(this->m_unit, time, CMSG_MOVE_SET_CAN_TRANSITION_BETWEEN_SWIM_AND_FLY_ACK, event->needAck, 0.0f, event->ackCounter, 0, 0xFF);
             break;
         case MOVEEVENT_SET_COLLISION_HEIGHT:
             this->SetCollisionHeight(event->value);
-            this->m_unit->ProcessLocalMoveEvent(time, CMSG_MOVE_SET_COLLISION_HGT_ACK, event->needAck, event->value, event->ackCounter, 0, 0xFF);
+            Units::ProcessLocalMoveEvent(this->m_unit, time, CMSG_MOVE_SET_COLLISION_HGT_ACK, event->needAck, event->value, event->ackCounter, 0, 0xFF);
             break;
         default:
             break;
@@ -3002,7 +3016,7 @@ void CMovement_C::FlushMoveQueue(BOOL removeSpline, BOOL halt) {
     }
 
     this->m_moveFlags2 &= (MOVEFLAG2_ALL_MASK & ~MOVEFLAG2_INTERP_MASK);
-    CVehiclePassenger_C* passenger = this->m_unit->m_vehiclePassenger;
+    CVehiclePassenger_C* passenger = this->m_unit.State().m_vehiclePassenger;
     s_flushingQueue = 1;
 
     if (passenger && passenger->m_vehicleAnimDeferredSpline) {
@@ -3035,7 +3049,7 @@ int32_t CMovement_C::UpdateStatus(uint32_t time, const CMovementStatus& status, 
 
     if (!(status.moveFlags & MOVEMENTFLAG_SPLINE_ENABLED)) {
         if (this->m_spline && (this->m_spline->flags & SPLINEFLAG_PARABOLIC)) {
-            this->m_unit->OnCollideFallLand(0, 1);
+            Units::OnCollideFallLand(this->m_unit, 0, 1);
         }
 
         this->RemoveSpline();
@@ -3060,7 +3074,7 @@ int32_t CMovement_C::UpdateFacingStatus(uint32_t time, const CMovementStatus& st
 
     if (!(status.moveFlags & MOVEMENTFLAG_SPLINE_ENABLED)) {
         if (this->m_spline && (this->m_spline->flags & SPLINEFLAG_PARABOLIC)) {
-            this->m_unit->OnCollideFallLand(0, 1);
+            Units::OnCollideFallLand(this->m_unit, 0, 1);
         }
 
         this->RemoveSpline();
@@ -3478,7 +3492,7 @@ void CMovement_C::OnSplineUnRoot() {
         this->AddToMoversList();
     }
 
-    this->m_unit->UnRootEffects();
+    Units::UnRootEffects(this->m_unit);
 }
 
 int32_t CMovement_C::OnSplineEnableGravity(BOOL enable) {
@@ -3511,9 +3525,9 @@ void CMovement_C::SetSplineParabolic(float verticalAcceleration, uint32_t effect
     this->SetJumpSplineInAir(1);
 
     if (this->m_spline->flags & SPLINEFLAG_ORIENTATION_FIXED) {
-        this->m_unit->ProcessLocalMoveEvent(MovementGetGlobals()->GetLastUpdateTime(), CMSG_MOVE_KNOCK_BACK_ACK, false, 0.0f, 0, 0, 0xFF);
+        Units::ProcessLocalMoveEvent(this->m_unit, MovementGetGlobals()->GetLastUpdateTime(), CMSG_MOVE_KNOCK_BACK_ACK, false, 0.0f, 0, 0, 0xFF);
     } else {
-        this->m_unit->ProcessLocalMoveEvent(MovementGetGlobals()->GetLastUpdateTime(), MSG_MOVE_JUMP, false, 0.0f, 0, 0, 0xFF);
+        Units::ProcessLocalMoveEvent(this->m_unit, MovementGetGlobals()->GetLastUpdateTime(), MSG_MOVE_JUMP, false, 0.0f, 0, 0, 0xFF);
     }
 }
 
@@ -3526,7 +3540,7 @@ void CMovement_C::SetSplineAnimation(uint8_t animType, uint32_t effectStartTime)
 
     if (!effectStartTime) {
         this->SetAnimTierInTrans(1);
-        this->m_unit->SetAnimType(animType);
+        Units::SetAnimType(this->m_unit, animType);
     }
 }
 
@@ -3581,8 +3595,8 @@ void CMovement_C::SetFacingAndFlush(float facing, int32_t flush) {
 }
 
 void CMovement_C::ForceSetTransport(WOWGUID transport, uint8_t seat, BOOL force) {
-    if (this->ForceSetTransportInt(transport, seat, force) && this->m_unit->m_obj->m_guid == CGUnit_C::s_activeMover) {
-        this->m_unit->SendMovementUpdate(MovementGetGlobals()->GetLastUpdateTime(), CMSG_MOVE_CHANGE_TRANSPORT, 0.0f, 0, 0, 0xFF);
+    if (this->ForceSetTransportInt(transport, seat, force) && this->m_unit->m_obj->m_guid == Units::s_activeMover) {
+        Units::SendMovementUpdate(this->m_unit, MovementGetGlobals()->GetLastUpdateTime(), CMSG_MOVE_CHANGE_TRANSPORT, 0.0f, 0, 0, 0xFF);
     }
 }
 
@@ -3705,7 +3719,7 @@ void CMovement_C::AddPlayerTeleportEvent(uint32_t eventTime, bool needAck, uint3
     this->AddToMoversList();
 
     if (status.moveExtraFlags & MOVEFLAG2_WAIT_FOR_VEHICLE_TRANSITION_ANIM) {
-        this->m_unit->VehiclePassengerStartWaitingForVehicleTransitionAnim(status.transportGuid.m_guid, status.transportSeat);
+        Units::VehiclePassengerStartWaitingForVehicleTransitionAnim(this->m_unit, status.transportGuid.m_guid, status.transportSeat);
     }
 }
 
@@ -3723,7 +3737,7 @@ int32_t CMovement_C::UpdateLaunchStatus(uint32_t time, const CMovementStatus& st
 
     if (!(status.moveFlags & MOVEMENTFLAG_SPLINE_ENABLED)) {
         if (this->m_spline && (this->m_spline->flags & SPLINEFLAG_PARABOLIC)) {
-            this->m_unit->OnCollideFallLand(0, 1);
+            Units::OnCollideFallLand(this->m_unit, 0, 1);
         }
 
         this->RemoveSpline();

@@ -10,7 +10,8 @@
 #include "game/entities/items/Item.h"
 #include "game/entities/objects/ObjectBehaviour.h"
 #include "game/entities/objects/Object_C.h"
-#include "game/entities/units/Unit_C.h"
+#include "engine/math/CImVector.h"
+#include "game/entities/units/UnitState.h"
 #include "game/spells/SpellEnums.h"
 
 struct CClientObjCreate;
