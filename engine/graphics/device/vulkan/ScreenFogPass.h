@@ -106,6 +106,8 @@ class ScreenFogPass {
     bool MakePicture(Grid& grid, const ModernPrograms::PictureDescription& description);
     /// There was no room for the pictures: the next Prepare asks for fewer slices.
     void Lessen(const char* why);
+    /// Says once in the log how the search of Lessen ended.
+    void TellSlices();
     void Clear(VkCommandBuffer commands);
     bool FillBlocks(const SceneOfPicture& scene, uint32_t viewDepth, uint32_t nearest);
     void Run(VkCommandBuffer commands, const ModernPrograms::FogGridStep& step, uint32_t record);
@@ -163,6 +165,8 @@ class ScreenFogPass {
 
     /// The most slices there was room for, and what was asked for then: another wish starts at the top again.
     uint32_t m_mostSlices = UINT32_MAX;
+    /// Why there are fewer slices than asked for, null once the log says it.
+    const char* m_whyLess = nullptr;
     ModernPrograms::FogSettings m_asked;
     uint32_t m_askedWidth = 0;
     uint32_t m_askedHeight = 0;

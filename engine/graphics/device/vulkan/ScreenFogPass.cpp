@@ -1,6 +1,7 @@
 #include "engine/graphics/device/vulkan/ScreenFogPass.h"
 #include <algorithm>
 #include <span>
+#include <utility>
 #include "engine/graphics/device/CGxDevice.h"
 #include "engine/graphics/device/vulkan/Buildings.h"
 #include "engine/graphics/device/vulkan/GroundMemory.h"
@@ -112,6 +113,7 @@ void ScreenFogPass::Destroy() {
     this->m_isReady = false;
     this->m_preparedIn = this->m_filledIn = 0;
     this->m_mostSlices = UINT32_MAX;
+    this->m_whyLess = nullptr;
     this->m_isUsed = false;
     this->m_lastUsed.reset();
     this->m_programs.reset();
@@ -324,15 +326,22 @@ bool ScreenFogPass::FindPipelines(const TargetFormats& targets) {
 }
 
 void ScreenFogPass::Lessen(const char* why) {
-    const uint32_t level = this->m_view.settings.graphicsComputeEffects;
-    this->m_mostSlices = level - 1;
-    Modern::FogSettings less = this->m_view.settings;
-    less.graphicsComputeEffects = this->m_mostSlices;
+    this->m_mostSlices = this->m_view.settings.graphicsComputeEffects - 1;
+    this->m_view.settings.graphicsComputeEffects = this->m_mostSlices;
+    this->m_whyLess = why;
 
-    if (Modern::HasFog(less)) {
-        CGxDevice::Log("Vulkan: %s for the grid of the fog with %u slices, it is drawn with %u", why, Modern::FogSlices(this->m_view.settings), Modern::FogSlices(less));
-    } else {
-        CGxDevice::Log("Vulkan: %s for the grid of the fog, it is not drawn", why);
+    if (!Modern::HasFog(this->m_view.settings)) {
+        this->TellSlices();
+    }
+}
+
+void ScreenFogPass::TellSlices() {
+    const char* const why = std::exchange(this->m_whyLess, nullptr);
+
+    if (why && Modern::HasFog(this->m_view.settings)) {
+        CGxDevice::Log("Vulkan: the lit fog takes %u slices, %s", Modern::FogSlices(this->m_view.settings), why);
+    } else if (why) {
+        CGxDevice::Log("Vulkan: no lit fog, %s", why);
     }
 }
 
@@ -372,12 +381,12 @@ bool ScreenFogPass::MakePictures() {
     const VideoMemoryUse use = this->m_context->VideoMemoryInUse();
 
     if (wanted[0].width > limits.maxImageDimension3D || wanted[0].height > limits.maxImageDimension3D || wanted[0].depth > limits.maxImageDimension3D) {
-        this->Lessen("the card has no picture large enough");
+        this->Lessen("the card has no picture that large");
         return false;
     }
 
     if (use.budget && use.used + bytes > use.budget / 10 * 9) {
-        this->Lessen("video memory has no room");
+        this->Lessen("memory is short");
         return false;
     }
 
@@ -402,12 +411,13 @@ bool ScreenFogPass::MakePictures() {
 
     if (!isMade) {
         this->Leave();
-        this->Lessen("there is no memory");
+        this->Lessen("memory is short");
         return false;
     }
 
     std::ranges::copy(wanted, this->m_descriptions.begin());
     this->m_pictures = count;
+    this->TellSlices();
     this->Clear(this->m_frames->Uploads());
     return true;
 }
@@ -451,6 +461,7 @@ bool ScreenFogPass::Prepare(const ScreenFogView& view, const TargetFormats& targ
         this->m_askedWidth = frame.width;
         this->m_askedHeight = frame.height;
         this->m_mostSlices = UINT32_MAX;
+        this->m_whyLess = nullptr;
     }
 
     this->m_view = view;
