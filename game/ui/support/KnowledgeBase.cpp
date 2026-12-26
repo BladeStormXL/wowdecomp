@@ -5,7 +5,7 @@
 #include "engine/platform/TimeManager.h"
 #include "engine/storm/storm.h"
 #include "game/app/Client.h"
-#include "game/data/db/DBClient.h"
+#include "game/data/dbc/DBClient.h"
 #include "game/ui/framework/GameUI.h"
 #include "game/ui/framework/Types.h"
 #include "engine/ui/script/FrameScript.h"

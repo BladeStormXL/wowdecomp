@@ -1,12 +1,9 @@
 #pragma once
 
-#include <cstddef>
 #include <cstdint>
-#include "engine/storm/storm.h"
+#include "engine/formats/tables/StockRows.h"
 
-class SFileImpl;
-
-// Inferred name: maps of a BattlemasterList.dbc record.
+// Maps of a BattlemasterList.dbc record.
 constexpr int32_t NUM_BATTLEMASTER_LIST_MAPS = 8;
 
 // BattlemasterList.dbc IDs the client special-cases.
@@ -27,28 +24,18 @@ class BattlemasterListRec {
     int32_t m_minLevel;
     int32_t m_maxLevel;
 
-    BattlemasterListRec();
-    ~BattlemasterListRec();
-    static const char* GetFilename();
-    bool Read(SFileImpl* file, const char* stringBuffer);
+    static constexpr const char* STOCK_FILE = "DBFilesClient\\BattlemasterList.dbc";
 
-    static int32_t GetNumColumns() {
-        return 32;
-    }
-
-    static int32_t GetRowSize() {
-        return 128;
-    }
-
-    static bool NeedIDAssigned() {
-        return false;
-    }
-
-    int32_t GetID() const {
-        return this->m_id;
-    }
-
-    void SetID(int32_t id) {
-        STORM_ASSERT(0);
+    static consteval auto StockColumns() {
+        return Formats::StockList(
+            Formats::Id(&BattlemasterListRec::m_id),
+            &BattlemasterListRec::m_mapID,
+            &BattlemasterListRec::m_instanceType,
+            &BattlemasterListRec::m_groupsAllowed,
+            Formats::Localised(&BattlemasterListRec::m_name),
+            &BattlemasterListRec::m_maxGroupSize,
+            &BattlemasterListRec::m_holidayWorldState,
+            &BattlemasterListRec::m_minLevel,
+            &BattlemasterListRec::m_maxLevel);
     }
 };

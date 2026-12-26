@@ -1,13 +1,10 @@
 #pragma once
 
-#include <cstddef>
 #include <cstdint>
-#include "engine/storm/storm.h"
-
-class SFileImpl;
+#include "engine/formats/tables/StockRows.h"
 
 // Holidays.dbc m_calendarFilterType, matching the calendarShowWeeklyHolidays,
-// calendarShowDarkmoon and calendarShowBattlegrounds CVars (inferred names).
+// calendarShowDarkmoon and calendarShowBattlegrounds CVars.
 enum HOLIDAY_CALENDAR_FILTER_TYPE : int32_t {
     HOLIDAY_CALENDAR_FILTER_NONE            = -1,
     HOLIDAY_CALENDAR_FILTER_WEEKLY_HOLIDAYS = 0,
@@ -34,28 +31,21 @@ class HolidaysRec {
     int32_t m_calendarFilterType; // ENUM HOLIDAY_CALENDAR_FILTER_TYPE
     int32_t m_flags;
 
-    HolidaysRec();
-    ~HolidaysRec();
-    static const char* GetFilename();
-    bool Read(SFileImpl* file, const char* stringBuffer);
+    static constexpr const char* STOCK_FILE = "DBFilesClient\\Holidays.dbc";
 
-    static int32_t GetNumColumns() {
-        return 55;
-    }
-
-    static int32_t GetRowSize() {
-        return 220;
-    }
-
-    static bool NeedIDAssigned() {
-        return false;
-    }
-
-    int32_t GetID() const {
-        return this->m_id;
-    }
-
-    void SetID(int32_t id) {
-        STORM_ASSERT(0);
+    static consteval auto StockColumns() {
+        return Formats::StockList(
+            Formats::Id(&HolidaysRec::m_id),
+            &HolidaysRec::m_duration,
+            &HolidaysRec::m_date,
+            &HolidaysRec::m_region,
+            &HolidaysRec::m_looping,
+            &HolidaysRec::m_calendarFlags,
+            &HolidaysRec::m_holidayNameID,
+            &HolidaysRec::m_holidayDescriptionID,
+            &HolidaysRec::m_textureFileName,
+            &HolidaysRec::m_priority,
+            &HolidaysRec::m_calendarFilterType,
+            &HolidaysRec::m_flags);
     }
 };

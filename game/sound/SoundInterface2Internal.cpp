@@ -11,8 +11,8 @@
 #include <deque>
 #include <string>
 #include "engine/services/WorldFileNames.h"
-#include "game/data/db/DBClient.h"
-#include "game/data/tables/ClientTables.h"
+#include "game/data/db2/ClientTables.h"
+#include "game/data/dbc/DBClient.h"
 #include "game/sound/SoundInterface2.h"
 #include "game/sound/SoundInterface2ZoneSounds.h"
 #include "game/ui/pvp/CGWorldStateInfo.h"

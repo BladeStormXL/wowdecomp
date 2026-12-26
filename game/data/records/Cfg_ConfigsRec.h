@@ -1,10 +1,7 @@
 #pragma once
 
-#include <cstddef>
 #include <cstdint>
-#include "engine/storm/storm.h"
-
-class SFileImpl;
+#include "engine/formats/tables/StockRows.h"
 
 class Cfg_ConfigsRec {
     public:
@@ -14,28 +11,14 @@ class Cfg_ConfigsRec {
     int32_t m_roleplaying;
     int32_t m_generatedID;
 
-    Cfg_ConfigsRec();
-    ~Cfg_ConfigsRec();
-    static const char* GetFilename();
-    bool Read(SFileImpl* file, const char* stringBuffer);
+    static constexpr const char* STOCK_FILE = "DBFilesClient\\Cfg_Configs.dbc";
 
-    static int32_t GetNumColumns() {
-        return 4;
-    }
-
-    static int32_t GetRowSize() {
-        return 16;
-    }
-
-    static bool NeedIDAssigned() {
-        return true;
-    }
-
-    int32_t GetID() const {
-        return this->m_generatedID;
-    }
-
-    void SetID(int32_t id) {
-        this->m_generatedID = id;
+    static consteval auto StockColumns() {
+        return Formats::StockList(
+            Formats::RowNumber(&Cfg_ConfigsRec::m_generatedID),
+            &Cfg_ConfigsRec::m_id,
+            &Cfg_ConfigsRec::m_realmType,
+            &Cfg_ConfigsRec::m_playerKillingAllowed,
+            &Cfg_ConfigsRec::m_roleplaying);
     }
 };

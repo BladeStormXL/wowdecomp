@@ -26,7 +26,7 @@
 #include "engine/storm/storm.h"
 #include "engine/math/geometry/CRect.h"
 #include "engine/math/NTempest.h"
-#include "game/data/db/DBClient.h"
+#include "game/data/dbc/DBClient.h"
 #include "game/data/records/LightFloatBandRec.h"
 #include "game/data/records/LiquidTypeRec.h"
 #include "game/world/lighting/LightFromData.h"

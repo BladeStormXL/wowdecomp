@@ -7,7 +7,7 @@
 #include "game/entities/manager/ObjectMgrClient.h"
 #include "game/ecs/Ecs.h"
 #include "game/data/records/MapRec.h"
-#include "game/data/tables/CreatureLooks.h"
+#include "game/data/db2/CreatureLooks.h"
 #include "engine/base/CDataStore.h"
 #include "engine/base/ObjectAlloc.h"
 #include "engine/base/Jobs.h"

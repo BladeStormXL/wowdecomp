@@ -1,15 +1,12 @@
 #pragma once
 
-#include <cstddef>
 #include <cstdint>
-#include "engine/storm/storm.h"
+#include "engine/formats/tables/StockRows.h"
 
-class SFileImpl;
-
-// Inferred name: preset spells of a SpellShapeshiftForm.dbc record.
+// Preset spells of a SpellShapeshiftForm.dbc record.
 constexpr int32_t NUM_SHAPESHIFT_PRESET_SPELLS = 8;
 
-// Inferred name: creature displays of a SpellShapeshiftForm.dbc record.
+// Creature displays of a SpellShapeshiftForm.dbc record.
 constexpr int32_t NUM_SHAPESHIFT_DISPLAY_IDS = 4;
 
 // Descriptive 3.3.5 client meanings. UNKNOWN does not mean unused in data.
@@ -42,28 +39,18 @@ class SpellShapeshiftFormRec {
     int32_t m_creatureDisplayID [NUM_SHAPESHIFT_DISPLAY_IDS];
     int32_t m_presetSpellID [NUM_SHAPESHIFT_PRESET_SPELLS];
 
-    SpellShapeshiftFormRec();
-    ~SpellShapeshiftFormRec();
-    static const char* GetFilename();
-    bool Read(SFileImpl* file, const char* stringBuffer);
+    static constexpr const char* STOCK_FILE = "DBFilesClient\\SpellShapeshiftForm.dbc";
 
-    static int32_t GetNumColumns() {
-        return 35;
-    }
-
-    static int32_t GetRowSize() {
-        return 140;
-    }
-
-    static bool NeedIDAssigned() {
-        return false;
-    }
-
-    int32_t GetID() const {
-        return this->m_ID;
-    }
-
-    void SetID(int32_t id) {
-        STORM_ASSERT(0);
+    static consteval auto StockColumns() {
+        return Formats::StockList(
+            Formats::Id(&SpellShapeshiftFormRec::m_ID),
+            &SpellShapeshiftFormRec::m_bonusActionBar,
+            Formats::Localised(&SpellShapeshiftFormRec::m_name_lang),
+            &SpellShapeshiftFormRec::m_flags,
+            &SpellShapeshiftFormRec::m_creatureType,
+            &SpellShapeshiftFormRec::m_attackIconID,
+            &SpellShapeshiftFormRec::m_combatRoundTime,
+            &SpellShapeshiftFormRec::m_creatureDisplayID,
+            &SpellShapeshiftFormRec::m_presetSpellID);
     }
 };

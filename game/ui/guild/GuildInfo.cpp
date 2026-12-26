@@ -13,7 +13,7 @@
 #include "game/ui/chat/CGAutoCompleteName.h"
 #include <cstring>
 #include "engine/storm/storm.h"
-#include "game/data/db/DBClient.h"
+#include "game/data/dbc/DBClient.h"
 #include "game/data/records/AreaTableRec.h"
 #include "game/data/records/ChrClassesRec.h"
 #include "engine/platform/TimeManager.h"

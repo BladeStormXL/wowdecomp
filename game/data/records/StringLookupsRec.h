@@ -1,38 +1,18 @@
 #pragma once
 
-#include <cstddef>
 #include <cstdint>
-#include "engine/storm/storm.h"
-
-class SFileImpl;
+#include "engine/formats/tables/StockRows.h"
 
 class StringLookupsRec {
     public:
     int32_t m_ID;
     const char* m_String;
 
-    StringLookupsRec();
-    ~StringLookupsRec();
-    static const char* GetFilename();
-    bool Read(SFileImpl* file, const char* stringBuffer);
+    static constexpr const char* STOCK_FILE = "DBFilesClient\\StringLookups.dbc";
 
-    static int32_t GetNumColumns() {
-        return 2;
-    }
-
-    static int32_t GetRowSize() {
-        return 8;
-    }
-
-    static bool NeedIDAssigned() {
-        return false;
-    }
-
-    int32_t GetID() const {
-        return this->m_ID;
-    }
-
-    void SetID(int32_t id) {
-        STORM_ASSERT(0);
+    static consteval auto StockColumns() {
+        return Formats::StockList(
+            Formats::Id(&StringLookupsRec::m_ID),
+            &StringLookupsRec::m_String);
     }
 };

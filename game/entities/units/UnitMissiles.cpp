@@ -7,7 +7,7 @@
 #include "engine/platform/TimeManager.h"
 #include "engine/storm/storm.h"
 #include "engine/storm/stpl.h"
-#include "game/data/db/DBClient.h"
+#include "game/data/dbc/DBClient.h"
 #include "game/data/records/AnimationDataRec.h"
 #include "game/data/records/ItemDisplayInfoRec.h"
 #include "game/data/records/SpellMissileMotionRec.h"

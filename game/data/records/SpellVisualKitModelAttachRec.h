@@ -1,10 +1,7 @@
 #pragma once
 
-#include <cstddef>
 #include <cstdint>
-#include "engine/storm/storm.h"
-
-class SFileImpl;
+#include "engine/formats/tables/StockRows.h"
 
 class SpellVisualKitModelAttachRec {
     public:
@@ -17,28 +14,17 @@ class SpellVisualKitModelAttachRec {
     float m_pitch;
     float m_roll;
 
-    SpellVisualKitModelAttachRec();
-    ~SpellVisualKitModelAttachRec();
-    static const char* GetFilename();
-    bool Read(SFileImpl* file, const char* stringBuffer);
+    static constexpr const char* STOCK_FILE = "DBFilesClient\\SpellVisualKitModelAttach.dbc";
 
-    static int32_t GetNumColumns() {
-        return 10;
-    }
-
-    static int32_t GetRowSize() {
-        return 40;
-    }
-
-    static bool NeedIDAssigned() {
-        return false;
-    }
-
-    int32_t GetID() const {
-        return this->m_id;
-    }
-
-    void SetID(int32_t id) {
-        STORM_ASSERT(0);
+    static consteval auto StockColumns() {
+        return Formats::StockList(
+            Formats::Id(&SpellVisualKitModelAttachRec::m_id),
+            &SpellVisualKitModelAttachRec::m_parentSpellVisualKitID,
+            &SpellVisualKitModelAttachRec::m_spellVisualEffectNameID,
+            &SpellVisualKitModelAttachRec::m_attachmentID,
+            &SpellVisualKitModelAttachRec::m_offset,
+            &SpellVisualKitModelAttachRec::m_yaw,
+            &SpellVisualKitModelAttachRec::m_pitch,
+            &SpellVisualKitModelAttachRec::m_roll);
     }
 };

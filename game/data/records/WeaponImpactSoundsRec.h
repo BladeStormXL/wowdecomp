@@ -1,13 +1,10 @@
 #pragma once
 
-#include <cstddef>
 #include <cstdint>
-#include "engine/storm/storm.h"
+#include "engine/formats/tables/StockRows.h"
 #include "game/sound/Types.h"
 
-class SFileImpl;
-
-// Inferred name: impact sounds of a WeaponImpactSounds.dbc record.
+// Impact sounds of a WeaponImpactSounds.dbc record.
 constexpr int32_t NUM_WEAPON_IMPACT_SOUNDS = 10;
 
 class WeaponImpactSoundsRec {
@@ -18,28 +15,14 @@ class WeaponImpactSoundsRec {
     int32_t m_impactSoundID [NUM_WEAPON_IMPACT_SOUNDS];
     int32_t m_critImpactSoundID [NUM_WEAPON_IMPACT_SOUNDS];
 
-    WeaponImpactSoundsRec();
-    ~WeaponImpactSoundsRec();
-    static const char* GetFilename();
-    bool Read(SFileImpl* file, const char* stringBuffer);
+    static constexpr const char* STOCK_FILE = "DBFilesClient\\WeaponImpactSounds.dbc";
 
-    static int32_t GetNumColumns() {
-        return 23;
-    }
-
-    static int32_t GetRowSize() {
-        return 92;
-    }
-
-    static bool NeedIDAssigned() {
-        return false;
-    }
-
-    int32_t GetID() const {
-        return this->m_ID;
-    }
-
-    void SetID(int32_t id) {
-        STORM_ASSERT(0);
+    static consteval auto StockColumns() {
+        return Formats::StockList(
+            Formats::Id(&WeaponImpactSoundsRec::m_ID),
+            &WeaponImpactSoundsRec::m_WeaponSubClassID,
+            &WeaponImpactSoundsRec::m_ParrySoundType,
+            &WeaponImpactSoundsRec::m_impactSoundID,
+            &WeaponImpactSoundsRec::m_critImpactSoundID);
     }
 };

@@ -1,10 +1,7 @@
 #pragma once
 
-#include <cstddef>
 #include <cstdint>
-#include "engine/storm/storm.h"
-
-class SFileImpl;
+#include "engine/formats/tables/StockRows.h"
 
 // Imported verbatim from VehicleSeat.dbc; keep signed 32-bit record storage.
 // Names describe 3.3.5 client behavior checked against the supplied 720-row CSV.
@@ -95,7 +92,7 @@ class VehicleSeatRec {
     int32_t m_flags; // VEHICLE_SEAT_FLAGS
     int32_t m_attachmentID;
     float m_attachmentOffset [3];
-    float m_enterPreDelay; // STATE_ENTER_DELAY length (name inferred)
+    float m_enterPreDelay; // STATE_ENTER_DELAY length
     float m_enterSpeed;
     float m_enterGravity;
     float m_enterMinDuration;
@@ -108,7 +105,7 @@ class VehicleSeatRec {
     int32_t m_rideAnimLoop;
     int32_t m_rideUpperAnimStart;
     int32_t m_rideUpperAnimLoop;
-    float m_exitPreDelay; // STATE_EXIT_DELAY length (name inferred)
+    float m_exitPreDelay; // STATE_EXIT_DELAY length
     float m_exitSpeed;
     float m_exitGravity;
     float m_exitMinDuration;
@@ -118,9 +115,9 @@ class VehicleSeatRec {
     int32_t m_exitAnimStart;
     int32_t m_exitAnimLoop;
     int32_t m_exitAnimEnd;
-    float m_passengerYaw; // subtracted from the facing before RotateAroundZ (name inferred)
+    float m_passengerYaw; // subtracted from the facing before RotateAroundZ
     float m_passengerPitch;
-    float m_passengerRoll; // RotateAroundX (name inferred)
+    float m_passengerRoll; // RotateAroundX
     int32_t m_passengerAttachmentID;
     int32_t m_vehicleEnterAnim;
     int32_t m_vehicleExitAnim;
@@ -128,48 +125,85 @@ class VehicleSeatRec {
     int32_t m_field33512213034;
     int32_t m_vehicleExitAnimBone;
     int32_t m_vehicleEnterAnimBone;
-    float m_enterTransitionAnimTimeout; // seconds, with VEHICLE_SEAT_FLAG_TRANSITION_ANIM_ENTER_TIMER (name inferred)
-    float m_exitTransitionAnimTimeout; // seconds, with VEHICLE_SEAT_FLAG_TRANSITION_ANIM_EXIT_TIMER (name inferred)
+    float m_enterTransitionAnimTimeout; // seconds, with VEHICLE_SEAT_FLAG_TRANSITION_ANIM_ENTER_TIMER
+    float m_exitTransitionAnimTimeout; // seconds, with VEHICLE_SEAT_FLAG_TRANSITION_ANIM_EXIT_TIMER
     int32_t m_vehicleAbilityDisplay;
     int32_t m_enterUisoundID;
-    int32_t m_exitUisoundID; // sound passed with UNIT_EXITED_VEHICLE (name inferred)
+    int32_t m_exitUisoundID; // sound passed with UNIT_EXITED_VEHICLE
     int32_t m_uiSkin;
     int32_t m_flagsB; // VEHICLE_SEAT_FLAGS_B
-    float m_cameraEnterDelay; // with VEHICLE_SEAT_FLAG_B_CAMERA_ENTER_TIMING (name inferred)
-    float m_cameraEnterDuration; // with VEHICLE_SEAT_FLAG_B_CAMERA_ENTER_TIMING (name inferred)
-    float m_cameraExitDelay; // with VEHICLE_SEAT_FLAG_B_CAMERA_EXIT_TIMING (name inferred)
-    float m_cameraExitDuration; // with VEHICLE_SEAT_FLAG_B_CAMERA_EXIT_TIMING (name inferred)
+    float m_cameraEnterDelay; // with VEHICLE_SEAT_FLAG_B_CAMERA_ENTER_TIMING
+    float m_cameraEnterDuration; // with VEHICLE_SEAT_FLAG_B_CAMERA_ENTER_TIMING
+    float m_cameraExitDelay; // with VEHICLE_SEAT_FLAG_B_CAMERA_EXIT_TIMING
+    float m_cameraExitDuration; // with VEHICLE_SEAT_FLAG_B_CAMERA_EXIT_TIMING
     float m_field33512213048;
     float m_field33512213049;
     float m_field33512213050;
-    float m_cameraPosChaseRate; // position chaser time is 20 / rate (name inferred)
-    float m_cameraFacingChaseRate; // facing chaser time is 20 / rate (name inferred)
-    float m_cameraEnteringZoom; // with VEHICLE_SEAT_FLAG_B_CAMERA_HAS_ENTER_ZOOM (name inferred)
-    float m_cameraSeatZoomMin; // with VEHICLE_SEAT_FLAG_B_CAMERA_HAS_ZOOM_MIN (name inferred)
-    float m_cameraSeatZoomMax; // with VEHICLE_SEAT_FLAG_B_CAMERA_HAS_ZOOM_MAX (name inferred)
+    float m_cameraPosChaseRate; // position chaser time is 20 / rate
+    float m_cameraFacingChaseRate; // facing chaser time is 20 / rate
+    float m_cameraEnteringZoom; // with VEHICLE_SEAT_FLAG_B_CAMERA_HAS_ENTER_ZOOM
+    float m_cameraSeatZoomMin; // with VEHICLE_SEAT_FLAG_B_CAMERA_HAS_ZOOM_MIN
+    float m_cameraSeatZoomMax; // with VEHICLE_SEAT_FLAG_B_CAMERA_HAS_ZOOM_MAX
 
-    VehicleSeatRec();
-    ~VehicleSeatRec();
-    static const char* GetFilename();
-    bool Read(SFileImpl* file, const char* stringBuffer);
+    static constexpr const char* STOCK_FILE = "DBFilesClient\\VehicleSeat.dbc";
 
-    static int32_t GetNumColumns() {
-        return 58;
-    }
-
-    static int32_t GetRowSize() {
-        return 232;
-    }
-
-    static bool NeedIDAssigned() {
-        return false;
-    }
-
-    int32_t GetID() const {
-        return this->m_id;
-    }
-
-    void SetID(int32_t id) {
-        STORM_ASSERT(0);
+    static consteval auto StockColumns() {
+        return Formats::StockList(
+            Formats::Id(&VehicleSeatRec::m_id),
+            &VehicleSeatRec::m_flags,
+            &VehicleSeatRec::m_attachmentID,
+            &VehicleSeatRec::m_attachmentOffset,
+            &VehicleSeatRec::m_enterPreDelay,
+            &VehicleSeatRec::m_enterSpeed,
+            &VehicleSeatRec::m_enterGravity,
+            &VehicleSeatRec::m_enterMinDuration,
+            &VehicleSeatRec::m_enterMaxDuration,
+            &VehicleSeatRec::m_enterMinArcHeight,
+            &VehicleSeatRec::m_enterMaxArcHeight,
+            &VehicleSeatRec::m_enterAnimStart,
+            &VehicleSeatRec::m_enterAnimLoop,
+            &VehicleSeatRec::m_rideAnimStart,
+            &VehicleSeatRec::m_rideAnimLoop,
+            &VehicleSeatRec::m_rideUpperAnimStart,
+            &VehicleSeatRec::m_rideUpperAnimLoop,
+            &VehicleSeatRec::m_exitPreDelay,
+            &VehicleSeatRec::m_exitSpeed,
+            &VehicleSeatRec::m_exitGravity,
+            &VehicleSeatRec::m_exitMinDuration,
+            &VehicleSeatRec::m_exitMaxDuration,
+            &VehicleSeatRec::m_exitMinArcHeight,
+            &VehicleSeatRec::m_exitMaxArcHeight,
+            &VehicleSeatRec::m_exitAnimStart,
+            &VehicleSeatRec::m_exitAnimLoop,
+            &VehicleSeatRec::m_exitAnimEnd,
+            &VehicleSeatRec::m_passengerYaw,
+            &VehicleSeatRec::m_passengerPitch,
+            &VehicleSeatRec::m_passengerRoll,
+            &VehicleSeatRec::m_passengerAttachmentID,
+            &VehicleSeatRec::m_vehicleEnterAnim,
+            &VehicleSeatRec::m_vehicleExitAnim,
+            &VehicleSeatRec::m_vehicleRideAnimLoop,
+            &VehicleSeatRec::m_field33512213034,
+            &VehicleSeatRec::m_vehicleExitAnimBone,
+            &VehicleSeatRec::m_vehicleEnterAnimBone,
+            &VehicleSeatRec::m_enterTransitionAnimTimeout,
+            &VehicleSeatRec::m_exitTransitionAnimTimeout,
+            &VehicleSeatRec::m_vehicleAbilityDisplay,
+            &VehicleSeatRec::m_enterUisoundID,
+            &VehicleSeatRec::m_exitUisoundID,
+            &VehicleSeatRec::m_uiSkin,
+            &VehicleSeatRec::m_flagsB,
+            &VehicleSeatRec::m_cameraEnterDelay,
+            &VehicleSeatRec::m_cameraEnterDuration,
+            &VehicleSeatRec::m_cameraExitDelay,
+            &VehicleSeatRec::m_cameraExitDuration,
+            &VehicleSeatRec::m_field33512213048,
+            &VehicleSeatRec::m_field33512213049,
+            &VehicleSeatRec::m_field33512213050,
+            &VehicleSeatRec::m_cameraPosChaseRate,
+            &VehicleSeatRec::m_cameraFacingChaseRate,
+            &VehicleSeatRec::m_cameraEnteringZoom,
+            &VehicleSeatRec::m_cameraSeatZoomMin,
+            &VehicleSeatRec::m_cameraSeatZoomMax);
     }
 };

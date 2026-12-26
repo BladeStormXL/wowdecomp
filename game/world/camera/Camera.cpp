@@ -23,7 +23,7 @@
 #include "engine/math/geometry/CFacet.h"
 #include "engine/math/cmath.h"
 #include "engine/math/geometry/CWFrustum.h"
-#include "game/data/db/DBClient.h"
+#include "game/data/dbc/DBClient.h"
 #include "game/data/records/VehicleRec.h"
 #include "game/entities/movement/SplineMove.h"
 #include "game/entities/movement/Movement.h"

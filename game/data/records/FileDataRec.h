@@ -1,10 +1,7 @@
 #pragma once
 
-#include <cstddef>
 #include <cstdint>
-#include "engine/storm/storm.h"
-
-class SFileImpl;
+#include "engine/formats/tables/StockRows.h"
 
 class FileDataRec {
     public:
@@ -12,28 +9,12 @@ class FileDataRec {
     const char* m_filename;
     const char* m_filepath;
 
-    FileDataRec();
-    ~FileDataRec();
-    static const char* GetFilename();
-    bool Read(SFileImpl* file, const char* stringBuffer);
+    static constexpr const char* STOCK_FILE = "DBFilesClient\\FileData.dbc";
 
-    static int32_t GetNumColumns() {
-        return 3;
-    }
-
-    static int32_t GetRowSize() {
-        return 12;
-    }
-
-    static bool NeedIDAssigned() {
-        return false;
-    }
-
-    int32_t GetID() const {
-        return this->m_id;
-    }
-
-    void SetID(int32_t id) {
-        STORM_ASSERT(0);
+    static consteval auto StockColumns() {
+        return Formats::StockList(
+            Formats::Id(&FileDataRec::m_id),
+            &FileDataRec::m_filename,
+            &FileDataRec::m_filepath);
     }
 };

@@ -23,7 +23,7 @@
 #include "engine/models/ModelGeometry.h"
 #include "engine/models/data/ModelData.h"
 #include "game/data/records/GroundEffectDoodadRec.h"
-#include "game/data/tables/ClientTables.h"
+#include "game/data/db2/ClientTables.h"
 #include "game/world/World.h"
 #include "game/world/doodads/CDetailDoodadData.h"
 #include "game/world/doodads/DetailDoodad.h"

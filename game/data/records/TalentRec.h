@@ -1,12 +1,9 @@
 #pragma once
 
-#include <cstddef>
 #include <cstdint>
-#include "engine/storm/storm.h"
+#include "engine/formats/tables/StockRows.h"
 
-class SFileImpl;
-
-// Inferred names: array lengths of TalentRec::m_spellRank and m_prereqTalent/m_prereqRank.
+// Array lengths of TalentRec::m_spellRank and m_prereqTalent/m_prereqRank.
 constexpr int32_t MAX_TALENT_RANKS = 9;
 constexpr int32_t MAX_TALENT_PREREQS = 3;
 
@@ -30,28 +27,19 @@ class TalentRec {
     int32_t m_requiredSpellID;
     int32_t m_categoryMask [2];
 
-    TalentRec();
-    ~TalentRec();
-    static const char* GetFilename();
-    bool Read(SFileImpl* file, const char* stringBuffer);
+    static constexpr const char* STOCK_FILE = "DBFilesClient\\Talent.dbc";
 
-    static int32_t GetNumColumns() {
-        return 23;
-    }
-
-    static int32_t GetRowSize() {
-        return 92;
-    }
-
-    static bool NeedIDAssigned() {
-        return false;
-    }
-
-    int32_t GetID() const {
-        return this->m_id;
-    }
-
-    void SetID(int32_t id) {
-        STORM_ASSERT(0);
+    static consteval auto StockColumns() {
+        return Formats::StockList(
+            Formats::Id(&TalentRec::m_id),
+            &TalentRec::m_tabID,
+            &TalentRec::m_tierID,
+            &TalentRec::m_columnIndex,
+            &TalentRec::m_spellRank,
+            &TalentRec::m_prereqTalent,
+            &TalentRec::m_prereqRank,
+            &TalentRec::m_flags,
+            &TalentRec::m_requiredSpellID,
+            &TalentRec::m_categoryMask);
     }
 };

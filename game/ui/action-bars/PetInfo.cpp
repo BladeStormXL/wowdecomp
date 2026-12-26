@@ -13,7 +13,7 @@
 #include "game/network/client-services/ClientServices.h"
 #include "game/spells/Spell_C.h"
 #include "game/spells/SpellEnums.h"
-#include "game/data/db/DBClient.h"
+#include "game/data/dbc/DBClient.h"
 #include "game/data/records/SpellRec.h"
 #include "game/ui/abilities/SpellBookFrame.h"
 #include "game/ui/abilities/ClassTrainerFrame.h"

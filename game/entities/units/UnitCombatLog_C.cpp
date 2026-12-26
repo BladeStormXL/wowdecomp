@@ -38,7 +38,7 @@
 #include "game/ui/group/RaidInfo.h"
 #include "game/ui/framework/ScriptEvents.h"
 #include "game/entities/units/AuraData.h"
-#include "game/data/db/DBClient.h"
+#include "game/data/dbc/DBClient.h"
 #include "game/data/records/SpellItemEnchantmentRec.h"
 #include "game/data/records/SpellMechanicRec.h"
 #include "engine/math/cmath.h"

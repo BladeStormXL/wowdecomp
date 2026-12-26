@@ -36,7 +36,7 @@
 #include "game/ui/group/PartyFrame.h"
 #include "game/ui/framework/ScriptEvents.h"
 #include "engine/math/cmath.h"
-#include "game/data/db/DBClient.h"
+#include "game/data/dbc/DBClient.h"
 #include "game/data/records/VehicleRec.h"
 #include "game/world/camera/VehicleCamera_C.h"
 #include "game/entities/units/Types.h"

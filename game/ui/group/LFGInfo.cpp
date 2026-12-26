@@ -1,5 +1,5 @@
 #include "game/ui/group/LFGInfo.h"
-#include "game/data/db/DBClient.h"
+#include "game/data/dbc/DBClient.h"
 #include "game/data/records/LfgDungeonsRec.h"
 #include <cstdlib>
 #include <cstring>

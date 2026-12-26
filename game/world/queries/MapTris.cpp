@@ -115,7 +115,7 @@ static const int32_t s_subVertexIndexFlat[5] = { 0, 9, 17, 1, 18 };
 #include "engine/math/cmath.h"
 #include "engine/math/geometry/CiRect.h"
 #include "engine/math/NTempest.h"
-#include "game/data/db/DBClient.h"
+#include "game/data/dbc/DBClient.h"
 #include "game/data/records/LiquidMaterialRec.h"
 #include "game/data/records/LiquidTypeRec.h"
 #include "game/world/liquid/Liquid.h"

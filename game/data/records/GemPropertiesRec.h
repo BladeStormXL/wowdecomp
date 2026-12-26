@@ -1,10 +1,7 @@
 #pragma once
 
-#include <cstddef>
 #include <cstdint>
-#include "engine/storm/storm.h"
-
-class SFileImpl;
+#include "engine/formats/tables/StockRows.h"
 
 // Socket colors, as item socket masks and GemProperties m_type; bit i matches s_socketColorNames[i].
 enum SOCKET_COLOR : int32_t {
@@ -14,7 +11,7 @@ enum SOCKET_COLOR : int32_t {
     SOCKET_COLOR_BLUE = 0x8,
 };
 
-// Inferred name: number of SOCKET_COLOR bits.
+// Number of SOCKET_COLOR bits.
 constexpr int32_t NUM_SOCKET_COLORS = 4;
 
 class GemPropertiesRec {
@@ -25,28 +22,14 @@ class GemPropertiesRec {
     int32_t m_maxcountItem;
     int32_t m_type; // SOCKET_COLOR
 
-    GemPropertiesRec();
-    ~GemPropertiesRec();
-    static const char* GetFilename();
-    bool Read(SFileImpl* file, const char* stringBuffer);
+    static constexpr const char* STOCK_FILE = "DBFilesClient\\GemProperties.dbc";
 
-    static int32_t GetNumColumns() {
-        return 5;
-    }
-
-    static int32_t GetRowSize() {
-        return 20;
-    }
-
-    static bool NeedIDAssigned() {
-        return false;
-    }
-
-    int32_t GetID() const {
-        return this->m_id;
-    }
-
-    void SetID(int32_t id) {
-        STORM_ASSERT(0);
+    static consteval auto StockColumns() {
+        return Formats::StockList(
+            Formats::Id(&GemPropertiesRec::m_id),
+            &GemPropertiesRec::m_enchantID,
+            &GemPropertiesRec::m_maxcountInv,
+            &GemPropertiesRec::m_maxcountItem,
+            &GemPropertiesRec::m_type);
     }
 };

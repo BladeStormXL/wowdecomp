@@ -156,7 +156,7 @@ void ConsoleDetectDetectHardware(Hardware& hardware, bool& changed) {
         ShowFatalMessageBox(MSG_REMOTE_DESKTOP, "Running World of Warcraft through a Remote Desktop connection is not supported.  Exiting program.");
     }
 
-    g_videoHardwareDB.Load(__FILE__, __LINE__);
+    g_videoHardwareDB.Load();
 
     hardware.cpuIdx = !HardwareChoice::IsSlowProcessor(OsGetNumberOfProcessors(), static_cast<uint32_t>(OsGetProcessorTicksPerSecond() / 1000000));
     hardware.memIdx = 0;

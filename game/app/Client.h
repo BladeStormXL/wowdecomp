@@ -6,8 +6,8 @@
 #include "engine/storm/storm.h"
 #include "engine/storm/stpl.h"
 #include "engine/storm/SThread.h"
-#include "game/data/db/Types.h"
-#include "game/data/db/WowClientDB.h"
+#include "game/data/dbc/Types.h"
+#include "game/data/dbc/RecordTable.h"
 #include "game/data/records/Startup_StringsRec.h"
 #include "engine/math/C3Vector.h"
 #include "game/network/Types.h"
@@ -149,7 +149,7 @@ extern CVar* g_readEULAVar;
 extern CVar* g_readScanningVar;
 extern CVar* g_readTerminationWithoutNoticeVar;
 extern CVar* g_readTOSVar;
-extern WowClientDB<Startup_StringsRec> g_startup_StringsDB;
+extern RecordTable<Startup_StringsRec> g_startup_StringsDB;
 extern CVar* s_cvarUIFaster;
 extern CVar* s_cvExpansionMovie;
 extern CVar* s_cvMovie;

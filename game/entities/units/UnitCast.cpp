@@ -12,7 +12,7 @@
 #include "engine/services/SysMessage.h"
 #include "engine/storm/storm.h"
 #include "engine/storm/stpl.h"
-#include "game/data/db/DBClient.h"
+#include "game/data/dbc/DBClient.h"
 #include "game/data/records/CreatureModelDataRec.h"
 #include "game/data/records/ItemDisplayInfoRec.h"
 #include "game/data/records/SpellRec.h"

@@ -15,7 +15,7 @@
 #include "engine/platform/TimeManager.h"
 #include "engine/storm/storm.h"
 #include "engine/math/C2Vector.h"
-#include "game/data/db/DBClient.h"
+#include "game/data/dbc/DBClient.h"
 #include "game/data/records/SpellRec.h"
 #include "game/data/records/VehicleRec.h"
 #include "game/data/records/VehicleSeatRec.h"

@@ -1,10 +1,7 @@
 #pragma once
 
-#include <cstddef>
 #include <cstdint>
-#include "engine/storm/storm.h"
-
-class SFileImpl;
+#include "engine/formats/tables/StockRows.h"
 
 // WMOAreaTable.dbc flags tested by the client; names follow EnumeratedString WMOAreaTable::Flags.
 enum WMO_AREA_FLAGS : int32_t {
@@ -24,7 +21,6 @@ enum WMO_GROUP_ID : int32_t {
     WMO_GROUP_ID_EAGLES_EYE = 23016, // "Eagle's Eye"
 };
 
-// Member names from the 0.5.3 symbols where the column already existed there; columns added later keep inferred names.
 class WMOAreaTableRec {
     public:
     int32_t m_ID;
@@ -40,28 +36,21 @@ class WMOAreaTableRec {
     int32_t m_areaTableID;
     const char* m_AreaName_lang; // the current locale's string
 
-    WMOAreaTableRec();
-    ~WMOAreaTableRec();
-    static const char* GetFilename();
-    bool Read(SFileImpl* file, const char* stringBuffer);
+    static constexpr const char* STOCK_FILE = "DBFilesClient\\WMOAreaTable.dbc";
 
-    static int32_t GetNumColumns() {
-        return 28;
-    }
-
-    static int32_t GetRowSize() {
-        return 112;
-    }
-
-    static bool NeedIDAssigned() {
-        return false;
-    }
-
-    int32_t GetID() const {
-        return this->m_ID;
-    }
-
-    void SetID(int32_t id) {
-        STORM_ASSERT(0);
+    static consteval auto StockColumns() {
+        return Formats::StockList(
+            Formats::Id(&WMOAreaTableRec::m_ID),
+            &WMOAreaTableRec::m_WMOID,
+            &WMOAreaTableRec::m_NameSetID,
+            &WMOAreaTableRec::m_WMOGroupID,
+            &WMOAreaTableRec::m_SoundProviderPref,
+            &WMOAreaTableRec::m_SoundProviderPrefUnderwater,
+            &WMOAreaTableRec::m_ambienceID,
+            &WMOAreaTableRec::m_ZoneMusic,
+            &WMOAreaTableRec::m_IntroSound,
+            &WMOAreaTableRec::m_Flags,
+            &WMOAreaTableRec::m_areaTableID,
+            Formats::Localised(&WMOAreaTableRec::m_AreaName_lang));
     }
 };

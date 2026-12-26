@@ -1,12 +1,9 @@
 #pragma once
 
-#include <cstddef>
 #include <cstdint>
-#include "engine/storm/storm.h"
+#include "engine/formats/tables/StockRows.h"
 
-class SFileImpl;
-
-// Inferred name: sounds of a GameObjectDisplayInfo.dbc record.
+// Sounds of a GameObjectDisplayInfo.dbc record.
 constexpr int32_t NUM_GAME_OBJECT_DISPLAY_SOUNDS = 10;
 
 class GameObjectDisplayInfoRec {
@@ -18,28 +15,15 @@ class GameObjectDisplayInfoRec {
     float m_geoBoxMax [3];
     int32_t m_objectEffectPackageID;
 
-    GameObjectDisplayInfoRec();
-    ~GameObjectDisplayInfoRec();
-    static const char* GetFilename();
-    bool Read(SFileImpl* file, const char* stringBuffer);
+    static constexpr const char* STOCK_FILE = "DBFilesClient\\GameObjectDisplayInfo.dbc";
 
-    static int32_t GetNumColumns() {
-        return 19;
-    }
-
-    static int32_t GetRowSize() {
-        return 76;
-    }
-
-    static bool NeedIDAssigned() {
-        return false;
-    }
-
-    int32_t GetID() const {
-        return this->m_ID;
-    }
-
-    void SetID(int32_t id) {
-        STORM_ASSERT(0);
+    static consteval auto StockColumns() {
+        return Formats::StockList(
+            Formats::Id(&GameObjectDisplayInfoRec::m_ID),
+            &GameObjectDisplayInfoRec::m_modelName,
+            &GameObjectDisplayInfoRec::m_Sound,
+            &GameObjectDisplayInfoRec::m_geoBoxMin,
+            &GameObjectDisplayInfoRec::m_geoBoxMax,
+            &GameObjectDisplayInfoRec::m_objectEffectPackageID);
     }
 };

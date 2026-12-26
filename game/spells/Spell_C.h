@@ -4,7 +4,7 @@
 #include <cstdint>
 #include <windows.h>
 #include "game/spells/SpellEnums.h"
-#include "game/data/db/tables.h"
+#include "game/data/dbc/tables.h"
 #include "game/entities/objects/Types.h"
 #include "engine/storm/stpl.h"
 #include "engine/math/C3Vector.h"

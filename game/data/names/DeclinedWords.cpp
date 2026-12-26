@@ -4,7 +4,7 @@
 #include "engine/storm/storm.h"
 #include "game/app/Client.h"
 #include "game/data/cache/DBCacheInstances.h"
-#include "game/data/db/DBClient.h"
+#include "game/data/dbc/DBClient.h"
 #include "game/data/records/DeclinedWordCasesRec.h"
 #include "game/data/records/DeclinedWordRec.h"
 #include "game/data/names/NameCache.h"
@@ -19,10 +19,10 @@ void DeclinedWordsDestroy() {
 }
 
 void DeclinedWordsInitialize() {
-    g_declinedWordDB.Load(__FILE__, __LINE__);
-    g_declinedWordCasesDB.Load(__FILE__, __LINE__);
+    g_declinedWordDB.Load();
+    g_declinedWordCasesDB.Load();
     int32_t caseIndex = 0;
-    DeclinedWordCasesRec* cases = g_declinedWordCasesDB.GetNumRecords() <= 0 ? nullptr : g_declinedWordCasesDB.m_records;
+    DeclinedWordCasesRec* cases = g_declinedWordCasesDB.GetRecordByIndex(0);
 
     for (int32_t i = 0; i < g_declinedWordDB.GetNumRecords(); i++) {
         DeclinedWordRec* word = g_declinedWordDB.GetRecordByIndex(i);

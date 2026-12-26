@@ -1,12 +1,9 @@
 #pragma once
 
-#include <cstddef>
 #include <cstdint>
-#include "engine/storm/storm.h"
+#include "engine/formats/tables/StockRows.h"
 
-class SFileImpl;
-
-// Inferred name: icons of an AreaPOI.dbc record.
+// Icons of an AreaPOI.dbc record.
 constexpr int32_t NUM_AREA_POI_ICONS = 9;
 
 // AreaPOI.dbc flags tested by the client; names follow EnumeratedString AreaPOI::Flags.
@@ -44,28 +41,21 @@ class AreaPOIRec {
     int32_t m_worldStateID;
     int32_t m_worldMapLink;
 
-    AreaPOIRec();
-    ~AreaPOIRec();
-    static const char* GetFilename();
-    bool Read(SFileImpl* file, const char* stringBuffer);
+    static constexpr const char* STOCK_FILE = "DBFilesClient\\AreaPOI.dbc";
 
-    static int32_t GetNumColumns() {
-        return 54;
-    }
-
-    static int32_t GetRowSize() {
-        return 216;
-    }
-
-    static bool NeedIDAssigned() {
-        return false;
-    }
-
-    int32_t GetID() const {
-        return this->m_ID;
-    }
-
-    void SetID(int32_t id) {
-        STORM_ASSERT(0);
+    static consteval auto StockColumns() {
+        return Formats::StockList(
+            Formats::Id(&AreaPOIRec::m_ID),
+            &AreaPOIRec::m_importance,
+            &AreaPOIRec::m_icon,
+            &AreaPOIRec::m_factionID,
+            &AreaPOIRec::m_pos,
+            &AreaPOIRec::m_continentID,
+            &AreaPOIRec::m_flags,
+            &AreaPOIRec::m_areaID,
+            Formats::Localised(&AreaPOIRec::m_name_lang),
+            Formats::Localised(&AreaPOIRec::m_description),
+            &AreaPOIRec::m_worldStateID,
+            &AreaPOIRec::m_worldMapLink);
     }
 };

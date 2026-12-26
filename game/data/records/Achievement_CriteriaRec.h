@@ -1,10 +1,7 @@
 #pragma once
 
-#include <cstddef>
 #include <cstdint>
-#include "engine/storm/storm.h"
-
-class SFileImpl;
+#include "engine/formats/tables/StockRows.h"
 
 // Achievement_Criteria.dbc flags tested by the client (also returned to Lua).
 // PROGRESS_BAR and HIDDEN follow FrameXML ACHIEVEMENT_CRITERIA_*.
@@ -36,28 +33,24 @@ class Achievement_CriteriaRec {
     int32_t m_timerTime;
     int32_t m_uiOrder;
 
-    Achievement_CriteriaRec();
-    ~Achievement_CriteriaRec();
-    static const char* GetFilename();
-    bool Read(SFileImpl* file, const char* stringBuffer);
+    static constexpr const char* STOCK_FILE = "DBFilesClient\\Achievement_Criteria.dbc";
 
-    static int32_t GetNumColumns() {
-        return 31;
-    }
-
-    static int32_t GetRowSize() {
-        return 124;
-    }
-
-    static bool NeedIDAssigned() {
-        return false;
-    }
-
-    int32_t GetID() const {
-        return this->m_id;
-    }
-
-    void SetID(int32_t id) {
-        STORM_ASSERT(0);
+    static consteval auto StockColumns() {
+        return Formats::StockList(
+            Formats::Id(&Achievement_CriteriaRec::m_id),
+            &Achievement_CriteriaRec::m_achievementID,
+            &Achievement_CriteriaRec::m_type,
+            &Achievement_CriteriaRec::m_assetID,
+            &Achievement_CriteriaRec::m_quantity,
+            &Achievement_CriteriaRec::m_startEvent,
+            &Achievement_CriteriaRec::m_startAsset,
+            &Achievement_CriteriaRec::m_failEvent,
+            &Achievement_CriteriaRec::m_failAsset,
+            Formats::Localised(&Achievement_CriteriaRec::m_description),
+            &Achievement_CriteriaRec::m_flags,
+            &Achievement_CriteriaRec::m_timerStartEvent,
+            &Achievement_CriteriaRec::m_timerAssetID,
+            &Achievement_CriteriaRec::m_timerTime,
+            &Achievement_CriteriaRec::m_uiOrder);
     }
 };

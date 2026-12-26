@@ -1,10 +1,7 @@
 #pragma once
 
-#include <cstddef>
 #include <cstdint>
-#include "engine/storm/storm.h"
-
-class SFileImpl;
+#include "engine/formats/tables/StockRows.h"
 
 class DungeonEncounterRec {
     public:
@@ -16,28 +13,16 @@ class DungeonEncounterRec {
     const char* m_name;
     int32_t m_spellIconID;
 
-    DungeonEncounterRec();
-    ~DungeonEncounterRec();
-    static const char* GetFilename();
-    bool Read(SFileImpl* file, const char* stringBuffer);
+    static constexpr const char* STOCK_FILE = "DBFilesClient\\DungeonEncounter.dbc";
 
-    static int32_t GetNumColumns() {
-        return 23;
-    }
-
-    static int32_t GetRowSize() {
-        return 92;
-    }
-
-    static bool NeedIDAssigned() {
-        return false;
-    }
-
-    int32_t GetID() const {
-        return this->m_id;
-    }
-
-    void SetID(int32_t id) {
-        STORM_ASSERT(0);
+    static consteval auto StockColumns() {
+        return Formats::StockList(
+            Formats::Id(&DungeonEncounterRec::m_id),
+            &DungeonEncounterRec::m_mapID,
+            &DungeonEncounterRec::m_difficulty,
+            &DungeonEncounterRec::m_orderIndex,
+            &DungeonEncounterRec::m_bit,
+            Formats::Localised(&DungeonEncounterRec::m_name),
+            &DungeonEncounterRec::m_spellIconID);
     }
 };

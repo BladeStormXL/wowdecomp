@@ -22,7 +22,7 @@
 #include "engine/math/C4Quaternion.h"
 #include "engine/math/geometry/CAaBox.h"
 #include "engine/math/CImVector.h"
-#include "game/data/db/DBClient.h"
+#include "game/data/dbc/DBClient.h"
 #include "game/entities/effects/Effect_C.h"
 #include "game/entities/effects/ObjectEffect.h"
 #include "game/entities/manager/ObjectMgrClient.h"

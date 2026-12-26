@@ -1,10 +1,7 @@
 #pragma once
 
-#include <cstddef>
 #include <cstdint>
-#include "engine/storm/storm.h"
-
-class SFileImpl;
+#include "engine/formats/tables/StockRows.h"
 
 // Descriptive 3.3.5 precipitation selectors, distinct from Weather.dbc record IDs.
 // PENDING_NONE is only the runtime pending-slot sentinel; SetType rejects it.
@@ -25,28 +22,15 @@ class WeatherRec {
     float m_effectColor [3];
     const char* m_effectTexture;
 
-    WeatherRec();
-    ~WeatherRec();
-    static const char* GetFilename();
-    bool Read(SFileImpl* file, const char* stringBuffer);
+    static constexpr const char* STOCK_FILE = "DBFilesClient\\Weather.dbc";
 
-    static int32_t GetNumColumns() {
-        return 8;
-    }
-
-    static int32_t GetRowSize() {
-        return 32;
-    }
-
-    static bool NeedIDAssigned() {
-        return false;
-    }
-
-    int32_t GetID() const {
-        return this->m_id;
-    }
-
-    void SetID(int32_t id) {
-        STORM_ASSERT(0);
+    static consteval auto StockColumns() {
+        return Formats::StockList(
+            Formats::Id(&WeatherRec::m_id),
+            &WeatherRec::m_ambienceID,
+            &WeatherRec::m_effectType,
+            &WeatherRec::m_transitionSkyBox,
+            &WeatherRec::m_effectColor,
+            &WeatherRec::m_effectTexture);
     }
 };

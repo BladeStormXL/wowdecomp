@@ -1,14 +1,11 @@
 #pragma once
 
-#include <cstddef>
 #include <cstdint>
-#include "engine/storm/storm.h"
-
-class SFileImpl;
+#include "engine/formats/tables/StockRows.h"
 
 // SpellMissile.dbc flags; separate from CMissile's runtime flags.
 // UNKNOWN means the 3.3.5 meaning is unresolved, not that the bit is unused.
-// Collision names describe CMissileCollision::ComputeUnitRank (0x006FC4A0):
+// Collision names describe CMissileCollision::ComputeUnitRank:
 // attackability is tested against the active mover, not necessarily the caster.
 enum SPELL_MISSILE_FLAGS : int32_t {
     SPELL_MISSILE_FLAG_TRAJECTORY = 0x1,
@@ -44,28 +41,24 @@ class SpellMissileRec {
     float m_maxDuration;
     float m_collisionRadius;
 
-    SpellMissileRec();
-    ~SpellMissileRec();
-    static const char* GetFilename();
-    bool Read(SFileImpl* file, const char* stringBuffer);
+    static constexpr const char* STOCK_FILE = "DBFilesClient\\SpellMissile.dbc";
 
-    static int32_t GetNumColumns() {
-        return 15;
-    }
-
-    static int32_t GetRowSize() {
-        return 60;
-    }
-
-    static bool NeedIDAssigned() {
-        return false;
-    }
-
-    int32_t GetID() const {
-        return this->m_id;
-    }
-
-    void SetID(int32_t id) {
-        STORM_ASSERT(0);
+    static consteval auto StockColumns() {
+        return Formats::StockList(
+            Formats::Id(&SpellMissileRec::m_id),
+            &SpellMissileRec::m_flags,
+            &SpellMissileRec::m_defaultPitchMin,
+            &SpellMissileRec::m_defaultPitchMax,
+            &SpellMissileRec::m_defaultSpeedMin,
+            &SpellMissileRec::m_defaultSpeedMax,
+            &SpellMissileRec::m_randomizeFacingMin,
+            &SpellMissileRec::m_randomizeFacingMax,
+            &SpellMissileRec::m_randomizePitchMin,
+            &SpellMissileRec::m_randomizePitchMax,
+            &SpellMissileRec::m_randomizeSpeedMin,
+            &SpellMissileRec::m_randomizeSpeedMax,
+            &SpellMissileRec::m_gravity,
+            &SpellMissileRec::m_maxDuration,
+            &SpellMissileRec::m_collisionRadius);
     }
 };

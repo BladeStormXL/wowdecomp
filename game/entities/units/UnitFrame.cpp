@@ -1,6 +1,6 @@
 #include "game/entities/units/UnitFrame.h"
 #include "game/data/cache/CreatureStats_C.h"
-#include "game/data/tables/CreatureRows.h"
+#include "game/data/db2/CreatureRows.h"
 #include "game/entities/appearance/CharacterComponent.h"
 #include "game/entities/objects/ObjectFade.h"
 #include "game/entities/units/UnitDebug.h"

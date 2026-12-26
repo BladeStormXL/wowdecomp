@@ -11,7 +11,7 @@
 #include "game/network/connection/WDataStore.h"
 #include "engine/storm/storm.h"
 #include "game/data/cache/DBCacheInstances.h"
-#include "game/data/db/DBClient.h"
+#include "game/data/dbc/DBClient.h"
 #include "game/data/records/DanceMovesRec.h"
 #include "game/data/cache/DanceCache.h"
 #include "game/entities/units/Unit.h"

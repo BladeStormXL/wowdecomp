@@ -3,7 +3,7 @@
 #include <cstdint>
 #include <cstring>
 #include "engine/console/ConsoleVar.h"
-#include "game/data/db/DBClient.h"
+#include "game/data/dbc/DBClient.h"
 #include "game/entities/players/Player.h"
 #include "game/entities/units/Types.h"
 #include "game/entities/manager/ObjectMgrClient.h"

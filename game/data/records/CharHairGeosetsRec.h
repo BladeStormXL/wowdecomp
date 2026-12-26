@@ -1,11 +1,8 @@
 #pragma once
 
-#include <cstddef>
 #include <cstdint>
-#include "engine/storm/storm.h"
+#include "engine/formats/tables/StockRows.h"
 #include <windows.h>
-
-class SFileImpl;
 
 class CharHairGeosetsRec {
     public:
@@ -16,28 +13,15 @@ class CharHairGeosetsRec {
     int32_t m_GeosetID;
     BOOL m_Showscalp;
 
-    CharHairGeosetsRec();
-    ~CharHairGeosetsRec();
-    static const char* GetFilename();
-    bool Read(SFileImpl* file, const char* stringBuffer);
+    static constexpr const char* STOCK_FILE = "DBFilesClient\\CharHairGeosets.dbc";
 
-    static int32_t GetNumColumns() {
-        return 6;
-    }
-
-    static int32_t GetRowSize() {
-        return 24;
-    }
-
-    static bool NeedIDAssigned() {
-        return false;
-    }
-
-    int32_t GetID() const {
-        return this->m_ID;
-    }
-
-    void SetID(int32_t id) {
-        STORM_ASSERT(0);
+    static consteval auto StockColumns() {
+        return Formats::StockList(
+            Formats::Id(&CharHairGeosetsRec::m_ID),
+            &CharHairGeosetsRec::m_raceID,
+            &CharHairGeosetsRec::m_sexID,
+            &CharHairGeosetsRec::m_VariationID,
+            &CharHairGeosetsRec::m_GeosetID,
+            &CharHairGeosetsRec::m_Showscalp);
     }
 };

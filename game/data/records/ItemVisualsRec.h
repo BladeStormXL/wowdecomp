@@ -1,12 +1,9 @@
 #pragma once
 
-#include <cstddef>
 #include <cstdint>
-#include "engine/storm/storm.h"
+#include "engine/formats/tables/StockRows.h"
 
-class SFileImpl;
-
-// Inferred name: effect slots of an ItemVisuals.dbc record.
+// Effect slots of an ItemVisuals.dbc record.
 constexpr int32_t NUM_ITEM_VISUAL_SLOTS = 5;
 
 class ItemVisualsRec {
@@ -14,28 +11,11 @@ class ItemVisualsRec {
     int32_t m_ID;
     int32_t m_Slot [NUM_ITEM_VISUAL_SLOTS];
 
-    ItemVisualsRec();
-    ~ItemVisualsRec();
-    static const char* GetFilename();
-    bool Read(SFileImpl* file, const char* stringBuffer);
+    static constexpr const char* STOCK_FILE = "DBFilesClient\\ItemVisuals.dbc";
 
-    static int32_t GetNumColumns() {
-        return 6;
-    }
-
-    static int32_t GetRowSize() {
-        return 24;
-    }
-
-    static bool NeedIDAssigned() {
-        return false;
-    }
-
-    int32_t GetID() const {
-        return this->m_ID;
-    }
-
-    void SetID(int32_t id) {
-        STORM_ASSERT(0);
+    static consteval auto StockColumns() {
+        return Formats::StockList(
+            Formats::Id(&ItemVisualsRec::m_ID),
+            &ItemVisualsRec::m_Slot);
     }
 };

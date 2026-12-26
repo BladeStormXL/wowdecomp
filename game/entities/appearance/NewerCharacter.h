@@ -4,8 +4,8 @@
 #include <memory>
 #include <vector>
 #include "engine/services/Types.h"
-#include "game/data/tables/CharacterLooks.h"
-#include "game/data/tables/ItemLooks.h"
+#include "game/data/db2/CharacterLooks.h"
+#include "game/data/db2/ItemLooks.h"
 #include "game/entities/appearance/CharacterSheet.h"
 #include "game/entities/appearance/Types.h"
 

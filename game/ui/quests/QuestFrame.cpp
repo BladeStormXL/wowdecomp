@@ -17,7 +17,7 @@
 #include "game/entities/players/PlayerTalk.h"
 #include "game/ui/chat/ChatFrame.h"
 #include <cstdlib>
-#include "game/data/db/DBClient.h"
+#include "game/data/dbc/DBClient.h"
 #include "game/data/records/FactionRec.h"
 #include "game/data/records/QuestFactionRewardRec.h"
 #include "game/ui/character/ReputationInfo.h"

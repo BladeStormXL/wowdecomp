@@ -1,10 +1,7 @@
 #pragma once
 
-#include <cstddef>
 #include <cstdint>
-#include "engine/storm/storm.h"
-
-class SFileImpl;
+#include "engine/formats/tables/StockRows.h"
 
 class StationeryRec {
     public:
@@ -17,28 +14,13 @@ class StationeryRec {
     const char* m_texture;
     int32_t m_flags;
 
-    StationeryRec();
-    ~StationeryRec();
-    static const char* GetFilename();
-    bool Read(SFileImpl* file, const char* stringBuffer);
+    static constexpr const char* STOCK_FILE = "DBFilesClient\\Stationery.dbc";
 
-    static int32_t GetNumColumns() {
-        return 4;
-    }
-
-    static int32_t GetRowSize() {
-        return 16;
-    }
-
-    static bool NeedIDAssigned() {
-        return false;
-    }
-
-    int32_t GetID() const {
-        return this->m_id;
-    }
-
-    void SetID(int32_t id) {
-        STORM_ASSERT(0);
+    static consteval auto StockColumns() {
+        return Formats::StockList(
+            Formats::Id(&StationeryRec::m_id),
+            &StationeryRec::m_itemID,
+            &StationeryRec::m_texture,
+            &StationeryRec::m_flags);
     }
 };

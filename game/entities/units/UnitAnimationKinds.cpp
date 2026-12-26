@@ -1,7 +1,7 @@
 #include "game/entities/units/UnitAnimationKinds.h"
 #include <cstdint>
 #include <windows.h>
-#include "game/data/db/DBClient.h"
+#include "game/data/dbc/DBClient.h"
 #include "game/data/records/AnimationDataRec.h"
 #include "game/data/records/SpellVisualKitRec.h"
 #include "game/entities/units/Types.h"
@@ -518,7 +518,7 @@ int32_t AnimationData::FindIdByBehaviorAndTier(uint32_t behavior, int32_t tier, 
         return 0;
     }
 
-    AnimationDataRec* records = g_animationDataDB.m_records;
+    AnimationDataRec* records = g_animationDataDB.GetRecordByIndex(0);
 
     if (!tier && static_cast<int32_t>(behavior) >= 0) {
         AnimationDataRec* rec = &records[behavior];

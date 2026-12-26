@@ -1,12 +1,9 @@
 #pragma once
 
-#include <cstddef>
 #include <cstdint>
-#include "engine/storm/storm.h"
+#include "engine/formats/tables/StockRows.h"
 
-class SFileImpl;
-
-// Inferred name: difficulty columns of a QuestXP.dbc record.
+// Difficulty columns of a QuestXP.dbc record.
 constexpr int32_t NUM_QUEST_XP_DIFFICULTIES = 10;
 
 class QuestXPRec {
@@ -14,28 +11,11 @@ class QuestXPRec {
     int32_t m_id;
     int32_t m_difficulty [NUM_QUEST_XP_DIFFICULTIES];
 
-    QuestXPRec();
-    ~QuestXPRec();
-    static const char* GetFilename();
-    bool Read(SFileImpl* file, const char* stringBuffer);
+    static constexpr const char* STOCK_FILE = "DBFilesClient\\QuestXP.dbc";
 
-    static int32_t GetNumColumns() {
-        return 11;
-    }
-
-    static int32_t GetRowSize() {
-        return 44;
-    }
-
-    static bool NeedIDAssigned() {
-        return false;
-    }
-
-    int32_t GetID() const {
-        return this->m_id;
-    }
-
-    void SetID(int32_t id) {
-        STORM_ASSERT(0);
+    static consteval auto StockColumns() {
+        return Formats::StockList(
+            Formats::Id(&QuestXPRec::m_id),
+            &QuestXPRec::m_difficulty);
     }
 };

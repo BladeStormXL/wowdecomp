@@ -10,7 +10,7 @@
 #include "engine/models/M2Scene.h"
 #include "engine/platform/TimeManager.h"
 #include "engine/storm/storm.h"
-#include "game/data/db/DBClient.h"
+#include "game/data/dbc/DBClient.h"
 #include "game/data/records/AnimationDataRec.h"
 #include "game/data/records/EmotesRec.h"
 #include "game/data/records/SpellRec.h"
@@ -1104,7 +1104,7 @@ int32_t Units::FindDefaultAnimForTier(Unit unit, int32_t tier, uint32_t* anim) {
         return 0;
     }
 
-    AnimationDataRec* rec = g_animationDataDB.m_records;
+    AnimationDataRec* rec = g_animationDataDB.GetRecordByIndex(0);
     uint32_t id;
 
     if (!tier && rec && !rec->m_behaviorID && !rec->m_behaviorTier) {

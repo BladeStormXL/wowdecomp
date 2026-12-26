@@ -11,7 +11,7 @@
 #include "game/entities/objects/WGUID.h"
 #include "game/entities/players/Players.h"
 #include "game/entities/units/Types.h"
-#include "game/data/db/DBClient.h"
+#include "game/data/dbc/DBClient.h"
 #include "game/data/records/BankBagSlotPricesRec.h"
 #include "engine/base/CDataStore.h"
 #include "game/network/Types.h"

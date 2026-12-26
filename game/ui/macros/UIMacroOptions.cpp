@@ -6,7 +6,7 @@
 #include "engine/ui/script/FrameScript.h"
 #include "engine/platform/TimeManager.h"
 #include "engine/storm/storm.h"
-#include "game/data/db/DBClient.h"
+#include "game/data/dbc/DBClient.h"
 #include "game/data/records/CreatureFamilyRec.h"
 #include "game/data/records/SpellRec.h"
 #include "game/data/records/VehicleSeatRec.h"

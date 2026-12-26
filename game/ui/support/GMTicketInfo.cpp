@@ -22,7 +22,7 @@
 #include "game/ui/support/GMSurveyInfo.h"
 #include "game/ui/support/GMSurveyInfo.h"
 #include "game/app/Client.h"
-#include "game/data/db/DBClient.h"
+#include "game/data/dbc/DBClient.h"
 
 int32_t CGGMTicketInfo::m_ticketID;
 
