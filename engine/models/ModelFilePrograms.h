@@ -132,6 +132,11 @@ namespace ModelFilePrograms {
      * Whether a model goes this way in this frame. On the main thread, before its elements are made.
      */
     bool Decide(const CM2Scene& scene, CM2Model& model);
+    /**
+     * Whether all batches of a model have programs in this frame, whoever's: those Decide says yes to, or effects of the game. It is for who
+     * leaves out what the model hides, asked where the model is about to be drawn, in the same SkyScope if there is one.
+     */
+    bool CanDraw(const CM2Scene& scene, CM2Model& model);
     /// What Decide said for this frame. From any thread.
     bool IsTaken(const CM2Model& model);
     /**

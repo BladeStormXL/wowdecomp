@@ -10,7 +10,6 @@
 #include "engine/graphics/device/SkyRenderer.h"
 #include "engine/graphics/textures/Texture.h"
 #include "engine/math/C44Matrix.h"
-#include "engine/models/M2Model.h"
 #include "engine/models/ModelFilePrograms.h"
 #include "game/world/lighting/DayNight.h"
 #include "game/world/lighting/DayNight__DNInfo.h"
@@ -232,7 +231,7 @@ void AddPlanet(const DayNight::DNPlanet& planet, const C3Vector& eye, SkyPicture
 void AddBox(DayNight::DNOverrideSky* sky, float weight, ViewSky& view) {
     ModernPrograms::SkyInputs& inputs = view.picture.inputs;
 
-    if (!sky || !sky->m_model || !sky->m_model->IsDrawable(0, 0) || weight <= 0.0f) {
+    if (weight <= 0.0f) {
         return;
     }
 
@@ -245,7 +244,14 @@ void AddBox(DayNight::DNOverrideSky* sky, float weight, ViewSky& view) {
         return;
     }
 
-    if (inputs.boxCount < ModernPrograms::MAX_SKY_BOXES) {
+    if (inputs.boxCount == ModernPrograms::MAX_SKY_BOXES) {
+        return;
+    }
+
+    // A box that is alone has nothing drawn behind it: one that would not be drawn is none.
+    const ModelFilePrograms::SkyScope scope(view.picture.view, std::min(weight, 1.0f));
+
+    if (DayNight::CanDrawSky(sky)) {
         view.boxes[inputs.boxCount] = sky;
         inputs.boxes[inputs.boxCount++] = { sky->m_flags, std::min(weight, 1.0f), true, false };
     }
@@ -329,11 +335,17 @@ bool SkyDraw::Open() {
     s_view = {};
     SkyPicture& picture = s_view.picture;
     picture.settings = ReadSettings();
-    FillInputs(s_view);
-    ModernPrograms::PlanSky(picture.settings, picture.inputs, picture.plan);
+
+    // The picture was cleared to PlainColour.
+    if (!picture.settings.sky) {
+        return true;
+    }
+
     const CGxMatrixStack& toView = g_theGxDevicePtr->m_xforms[GxXform_View];
     picture.view.groundToView = Values(toView.m_mtx[toView.m_level]);
     picture.view.viewToClip = Values(g_theGxDevicePtr->m_projNative);
+    FillInputs(s_view);
+    ModernPrograms::PlanSky(picture.settings, picture.inputs, picture.plan);
     picture.view.depth = picture.plan.depth;
     picture.meshes.shape = SHAPE;
     std::ranges::copy(DayNight::DomeHeights(), picture.meshes.domeHeights.begin());

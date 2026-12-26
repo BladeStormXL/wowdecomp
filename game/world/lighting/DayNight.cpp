@@ -20,6 +20,7 @@
 #include "engine/models/M2Cache.h"
 #include "engine/models/M2Model.h"
 #include "engine/models/M2Scene.h"
+#include "engine/models/ModelFilePrograms.h"
 #include "engine/platform/TimeManager.h"
 #include "engine/graphics/textures/Texture.h"
 #include "engine/storm/storm.h"
@@ -1730,6 +1731,10 @@ void DayNight::DNSky::SetColors() {
     *colors = fog;
 }
 
+bool DayNight::CanDrawSky(const DNOverrideSky* sky) {
+    return sky && sky->m_model && sky->m_model->IsDrawable(0, 0) && ModelFilePrograms::CanDraw(*sky->m_model->m_scene, *sky->m_model);
+}
+
 void DayNight::DrawSky(DNOverrideSky* sky, float weight) {
     if (!sky || !sky->m_model || !sky->m_model->IsDrawable(0, 0) || weight <= 0.0f) {
         return;
@@ -1843,14 +1848,12 @@ static void RenderGameSky() {
     DNInfo& info = DayNight::g_dnInfo;
     bool drawObjects = true;
 
-    if (info.skybox && info.skybox->m_model && info.skybox->m_model->IsDrawable(0, 0) && info.skyboxWeight > 0.99f) {
+    if (info.skyboxWeight > 0.99f && CanDrawSky(info.skybox)) {
         drawObjects = false;
     }
 
     for (int32_t i = 0; i < 3; i++) {
-        DNOverrideSky* sky = info.blendSkybox[i];
-
-        if (sky && sky->m_model && sky->m_model->IsDrawable(0, 0) && info.blendSkyboxWeight[i] > 0.99f && !info.blendSkyboxFlags[i]) {
+        if (info.blendSkyboxWeight[i] > 0.99f && !info.blendSkyboxFlags[i] && CanDrawSky(info.blendSkybox[i])) {
             drawObjects = false;
         }
     }
