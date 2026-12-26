@@ -2243,7 +2243,7 @@ void CM2SceneRender::SetupLighting(const M2DepthFog* placeFog) {
 
         const M2DepthFog ofLight = { this->m_curLighting->m_fogColor, this->m_curLighting->m_fogStart, this->m_curLighting->m_fogEnd };
         const M2DepthFog& fog = placeFog ? *placeFog : ofLight;
-        CShaderEffect::SetFogParams(fog.start, fog.end, placeFog ? 1.0f : this->m_curLighting->m_fogDensity, *reinterpret_cast<CImVector*>(&color));
+        CShaderEffect::SetFogParams(fog.start, fog.end, placeFog ? 1.0f : this->m_curLighting->m_fogDensity, std::bit_cast<CImVector>(color));
         CShaderEffect::SetFogEnabled(1);
     } else {
         CShaderEffect::SetFogEnabled(0);

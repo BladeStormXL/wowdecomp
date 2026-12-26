@@ -131,7 +131,7 @@ namespace {
         SetRows(record.toView, view);
 
         // The lit fog is in the view of the world alone.
-        if (const ScreenFogRenderer* const fog = scene.m_placeFogs ? g_theGxDevicePtr->ScreenFog() : nullptr) {
+        if (const ScreenFogRenderer* const fog = scene.m_isWorld ? g_theGxDevicePtr->ScreenFog() : nullptr) {
             const ScreenFogGrid grid = fog->Grid();
             record.fogGrid = grid.slot;
             record.fogSampler = grid.sampler;

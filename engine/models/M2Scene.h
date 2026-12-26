@@ -141,6 +141,8 @@ class CM2Scene {
     TSGrowableArray<CM2Model*> m_animateRoots; // The models of m_animateList attached to no other, only valid inside Animate.
     /// The fogs of the world the particles and the ribbons have, null for that of their light setting. The owner of the scene sets it.
     const M2PlaceFogs* m_placeFogs = nullptr;
+    /// It is the scene of the world: what blends in it reads the lit fog of the view.
+    bool m_isWorld = false;
 
     static uint32_t s_optFlags;
 
