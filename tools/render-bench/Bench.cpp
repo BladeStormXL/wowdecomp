@@ -19,6 +19,7 @@
 #include "engine/ui/script/FrameScript.h"
 #include "engine/graphics/device/BuildingRenderer.h"
 #include "engine/graphics/device/EdgeSmoothingRenderer.h"
+#include "engine/graphics/device/GrassRenderer.h"
 #include "engine/graphics/device/ScreenPassRenderer.h"
 #include "engine/graphics/device/ModelRenderer.h"
 #include "engine/models/M2Model.h"
@@ -654,6 +655,11 @@ static void WriteResults(const Scene& scene) {
     if (const BuildingDraw::StockCounts& stock = BuildingDraw::LastStockCounts(); stock.groups || stock.left) {
         printf("; stock groups: %u by the player's programs, %u left to the game's (%u batches of another blend, %u without memory, %u not ready), %u batches in view", stock.groups, stock.left, stock.otherBlend,
             stock.noMemory, stock.notReady, stock.batches);
+    }
+
+    if (const GrassCounts grass = g_theGxDevicePtr->Grass() ? g_theGxDevicePtr->Grass()->Counts() : GrassCounts(); grass.bytes) {
+        printf("; grass: %u draws for %u plants, %u chunks and %u models kept in %.1f MB, chosen %u times, lamps %u + %u", grass.draws, grass.plants, grass.chunks, grass.models, static_cast<double>(grass.bytes) / (1024.0 * 1024.0),
+            grass.cullings, grass.lampGrounds, grass.lampPictures);
     }
 
     if (s_passes.bytes) {
