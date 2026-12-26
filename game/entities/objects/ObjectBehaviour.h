@@ -5,6 +5,13 @@
 #include "game/entities/objects/Object_C.h"
 
 class C3Vector;
+class CEffect;
+class CGBag_C;
+class CGWorldFrame;
+class CImVector;
+class SpellRec;
+class SpellVisualKitRec;
+class SpellVisualRec;
 class C44Matrix;
 class C4Quaternion;
 class CM2Model;
@@ -51,6 +58,30 @@ namespace ObjectBase {
     bool IsTransport(const CGObject_C& object);
     BOOL IsPointInside(const CGObject_C& object, const C3Vector& point);
     int32_t AddPassenger(CGObject_C& object, CPassenger* passenger, int32_t reason);
+    void UpdateInteractIconScale(CGObject_C& object);
+    void ObjectNameVisibilityChanged(CGObject_C& object);
+    void PreAnimate(CGObject_C& object, CGWorldFrame* worldFrame);
+    void UpdateDisplayInfo(CGObject_C& object, BOOL force);
+    void ScaleChangeUpdate(CGObject_C& object);
+    void ScaleChangeFinished(CGObject_C& object);
+    void RenderPetTargetSelection(const CGObject_C& object);
+    void Render(CGObject_C& object);
+    int32_t GetSelectionHighlightColor(const CGObject_C& object, CImVector* color);
+    void ApplyAlpha(CGObject_C& object, uint32_t time);
+    float GetRenderFacing(const CGObject_C& object);
+    void OnSpecialMountAnim(CGObject_C& object);
+    BOOL CanBeTargetted(const CGObject_C& object);
+    int32_t UpdateObjectNameString(CGObject_C& object, int32_t flags, char* buffer, uint32_t bufferSize);
+    BOOL ShouldRenderObjectName(const CGObject_C& object, uint32_t flags);
+    CM2Model* GetObjectModel(const CGObject_C& object);
+    void CleanUpVehicleBoneAnimsBeforeObjectModelChange(CGObject_C& object);
+    void PlaySpellVisualKit_PlayAnims(CGObject_C& object, const SpellRec* spell, const SpellVisualKitRec* kit, SPELL_VISUAL_KIT_TYPE type, const C3Vector* position, BOOL playAnim, BOOL harmful, WOWGUID guid, uint32_t effectFadeTime, const SpellVisualRec* visual, uint32_t effectFlags, BOOL hasEffect);
+    void PlaySpellVisualKit_HandleWeapons(CGObject_C& object, const SpellRec* spell, const SpellVisualKitRec* kit, const C3Vector* position, WOWGUID guid, uint32_t fadeTime, uint32_t flags, void (*callback)(CM2Model*, uint32_t, uint32_t, int32_t, uint32_t, uint64_t), BOOL* hasEffect);
+    BOOL PlaySpellVisualKit_DelayLightningEffects(CGObject_C& object, const SpellRec* spell, const SpellVisualKitRec* kit, SPELL_VISUAL_KIT_TYPE type, const C3Vector* position, WOWGUID guid, BOOL playAnim, BOOL harmful, BOOL skipBeamWait, int32_t lightningAttachment, uint32_t unusedFlags, const SpellVisualRec* visual);
+    const SpellVisualRec* GetAppropriateSpellVisual(const CGObject_C& object, const SpellRec* spell, SpellVisualRec& visual, int32_t visualId, int32_t lowViolenceVisualId);
+    void ConnectToLightningThisFrame(CGObject_C& object, uint32_t spellId, int32_t attachment);
+    void OnSpellEffectClear(CGObject_C& object, CEffect* effect);
+    CGBag_C* GetBag(const CGObject_C& object);
 }
 
 /**
@@ -98,6 +129,30 @@ struct ObjectBehaviour {
     bool (*m_isTransport)(const CGObject_C& object) = &ObjectBase::IsTransport;
     BOOL (*m_isPointInside)(const CGObject_C& object, const C3Vector& point) = &ObjectBase::IsPointInside;
     int32_t (*m_addPassenger)(CGObject_C& object, CPassenger* passenger, int32_t reason) = &ObjectBase::AddPassenger;
+    void (*m_updateInteractIconScale)(CGObject_C& object) = &ObjectBase::UpdateInteractIconScale;
+    void (*m_objectNameVisibilityChanged)(CGObject_C& object) = &ObjectBase::ObjectNameVisibilityChanged;
+    void (*m_preAnimate)(CGObject_C& object, CGWorldFrame* worldFrame) = &ObjectBase::PreAnimate;
+    void (*m_updateDisplayInfo)(CGObject_C& object, BOOL force) = &ObjectBase::UpdateDisplayInfo;
+    void (*m_scaleChangeUpdate)(CGObject_C& object) = &ObjectBase::ScaleChangeUpdate;
+    void (*m_scaleChangeFinished)(CGObject_C& object) = &ObjectBase::ScaleChangeFinished;
+    void (*m_renderPetTargetSelection)(const CGObject_C& object) = &ObjectBase::RenderPetTargetSelection;
+    void (*m_render)(CGObject_C& object) = &ObjectBase::Render;
+    int32_t (*m_getSelectionHighlightColor)(const CGObject_C& object, CImVector* color) = &ObjectBase::GetSelectionHighlightColor;
+    void (*m_applyAlpha)(CGObject_C& object, uint32_t time) = &ObjectBase::ApplyAlpha;
+    float (*m_getRenderFacing)(const CGObject_C& object) = &ObjectBase::GetRenderFacing;
+    void (*m_onSpecialMountAnim)(CGObject_C& object) = &ObjectBase::OnSpecialMountAnim;
+    BOOL (*m_canBeTargetted)(const CGObject_C& object) = &ObjectBase::CanBeTargetted;
+    int32_t (*m_updateObjectNameString)(CGObject_C& object, int32_t flags, char* buffer, uint32_t bufferSize) = &ObjectBase::UpdateObjectNameString;
+    BOOL (*m_shouldRenderObjectName)(const CGObject_C& object, uint32_t flags) = &ObjectBase::ShouldRenderObjectName;
+    CM2Model* (*m_getObjectModel)(const CGObject_C& object) = &ObjectBase::GetObjectModel;
+    void (*m_cleanUpVehicleBoneAnimsBeforeObjectModelChange)(CGObject_C& object) = &ObjectBase::CleanUpVehicleBoneAnimsBeforeObjectModelChange;
+    void (*m_playSpellVisualKit_PlayAnims)(CGObject_C& object, const SpellRec* spell, const SpellVisualKitRec* kit, SPELL_VISUAL_KIT_TYPE type, const C3Vector* position, BOOL playAnim, BOOL harmful, WOWGUID guid, uint32_t effectFadeTime, const SpellVisualRec* visual, uint32_t effectFlags, BOOL hasEffect) = &ObjectBase::PlaySpellVisualKit_PlayAnims;
+    void (*m_playSpellVisualKit_HandleWeapons)(CGObject_C& object, const SpellRec* spell, const SpellVisualKitRec* kit, const C3Vector* position, WOWGUID guid, uint32_t fadeTime, uint32_t flags, void (*callback)(CM2Model*, uint32_t, uint32_t, int32_t, uint32_t, uint64_t), BOOL* hasEffect) = &ObjectBase::PlaySpellVisualKit_HandleWeapons;
+    BOOL (*m_playSpellVisualKit_DelayLightningEffects)(CGObject_C& object, const SpellRec* spell, const SpellVisualKitRec* kit, SPELL_VISUAL_KIT_TYPE type, const C3Vector* position, WOWGUID guid, BOOL playAnim, BOOL harmful, BOOL skipBeamWait, int32_t lightningAttachment, uint32_t unusedFlags, const SpellVisualRec* visual) = &ObjectBase::PlaySpellVisualKit_DelayLightningEffects;
+    const SpellVisualRec* (*m_getAppropriateSpellVisual)(const CGObject_C& object, const SpellRec* spell, SpellVisualRec& visual, int32_t visualId, int32_t lowViolenceVisualId) = &ObjectBase::GetAppropriateSpellVisual;
+    void (*m_connectToLightningThisFrame)(CGObject_C& object, uint32_t spellId, int32_t attachment) = &ObjectBase::ConnectToLightningThisFrame;
+    void (*m_onSpellEffectClear)(CGObject_C& object, CEffect* effect) = &ObjectBase::OnSpellEffectClear;
+    CGBag_C* (*m_getBag)(const CGObject_C& object) = &ObjectBase::GetBag;
 };
 
 /** The table of an object of no kind. */

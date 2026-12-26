@@ -5,7 +5,8 @@
 #include "engine/storm/storm.h"
 #include "game/data/db/DBClient.h"
 #include "game/entities/items/Items.h"
-#include "game/entities/units/Unit_C.h"
+#include "engine/math/C3Vector.h"
+#include "game/entities/units/UnitState.h"
 #include "game/sound/SoundInterface2.h"
 
 static TSFixedArray<IMPACTSOUNDARRAY> s_impactSounds;

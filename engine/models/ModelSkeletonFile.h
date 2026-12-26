@@ -14,6 +14,8 @@ struct SkeletonData;
  *
  * What the file holds is read on the thread that asked for it and never changes. The keys that come later, on the
  * main thread, are those of every model that uses the skeleton.
+ *
+ * A skeleton that names a parent has its sequences too: `data` is then the two as one.
  */
 struct ModelSkeletonFile {
     ModelSkeletonFile(uint32_t file);
@@ -22,8 +24,13 @@ struct ModelSkeletonFile {
     ModelSkeletonFile& operator=(const ModelSkeletonFile&) = delete;
 
     const uint32_t file;
-    /// Null for a file that is missing or refused; the reason is then in refusal.
-    std::unique_ptr<const SkeletonData> data;
+    /// What the file itself holds, and the skeleton it names; null for a file that is missing or refused, and without a
+    /// parent that can be read. `data` points into them.
+    std::unique_ptr<const SkeletonData> own;
+    std::shared_ptr<const ModelSkeletonFile> parent;
+    std::unique_ptr<const SkeletonData> joined;
+    /// What the models use: `joined`, or `own` for a file without a parent. Null when `own` is: the reason is then in refusal.
+    const SkeletonData* data = nullptr;
     std::string refusal;
     /// By the number of the sequence: those of CM2Shared::GetSkeletonKeys.
     std::vector<std::unique_ptr<const ModelSequenceKeys>> keys;

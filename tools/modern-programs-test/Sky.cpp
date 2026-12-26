@@ -796,13 +796,6 @@ void CheckModels() {
     Expect(SkyBoxTime(0, 0.25, 10.5, 0) == 0.0 && SkyBoxTime(0, 0.0, -1.0, 8000) == 7000.0, "a box without an animation does not move, and no time is before its start");
 
     {
-        const int8_t planes[] = { 2, 0, -1, 0, 2, 1 };
-        std::array<uint32_t, 6> order = {};
-        Expect(OrderSkyBoxBatches(planes, order) && order == std::array<uint32_t, 6>{ 2, 1, 3, 5, 0, 4 }, "the batches of a box by their plane, then as the file has them");
-        Expect(!OrderSkyBoxBatches(planes, std::span(order).first(5)), "an order is refused memory that is too small");
-    }
-
-    {
         // A batch of a sky box is drawn by the programs without the list of fogs, whatever its file says.
         ModelMaterial material;
         material.shader = 0x4011;

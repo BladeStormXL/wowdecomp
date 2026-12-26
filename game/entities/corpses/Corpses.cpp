@@ -1,4 +1,9 @@
 #include "game/entities/corpses/Corpses.h"
+#include "game/entities/units/UnitAnimation.h"
+#include "game/entities/units/UnitInteraction.h"
+#include "game/entities/units/UnitMount.h"
+#include "game/entities/units/UnitMoves.h"
+#include "game/entities/units/UnitReactions.h"
 #include "game/data/tables/CreatureLooks.h"
 #include "engine/graphics/device/CGxDevice.h"
 #include "engine/models/M2Model.h"
@@ -631,13 +636,13 @@ static void OnRightClick(CGObject_C& object) {
 
     Corpse corpse = Corpse::From(&object);
 
-    if ((player->Mount().m_displayId <= 0 || (player->m_clientFlags & UNIT_CLIENT_FLAGS::UNIT_CLIENT_FLAG_DISMOUNT_PENDING)) && corpse.Fields().IsLootable()) {
-        if (player->m_obj->m_guid != CGUnit_C::s_activeMover) {
+    if ((Units::Mount(player).m_displayId <= 0 || (player->State().m_clientFlags & UNIT_CLIENT_FLAGS::UNIT_CLIENT_FLAG_DISMOUNT_PENDING)) && corpse.Fields().IsLootable()) {
+        if (player->m_obj->m_guid != Units::s_activeMover) {
             return;
         }
 
-        if (player->GetClientStandState() != UNIT_STANDING) {
-            if (!player->CanAutoStand()) {
+        if (Units::GetClientStandState(player) != UNIT_STANDING) {
+            if (!Units::CanAutoStand(player)) {
                 CGGameUI::DisplayError(ERR_LOOT_NOTSTANDING);
                 return;
             }
@@ -646,9 +651,9 @@ static void OnRightClick(CGObject_C& object) {
         }
 
         player->SetAutoLoot(CGGameUI::IsAutoLooting());
-        player->LootCorpse(corpse, player->CanAutoInteract());
-    } else if (corpse.Fields().IsSkinnable() && CGSpellBook::GetSkinningSpell(&object) && !player->CanAssist(corpse)) {
-        player->HandleSkinning(&object, player->CanAutoInteract(), true);
+        player->LootCorpse(corpse, Units::CanAutoInteract(player));
+    } else if (corpse.Fields().IsSkinnable() && CGSpellBook::GetSkinningSpell(&object) && !Units::CanAssist(player, corpse)) {
+        player->HandleSkinning(&object, Units::CanAutoInteract(player), true);
     }
 }
 

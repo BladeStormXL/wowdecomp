@@ -1,4 +1,8 @@
 #include "game/ui/map/TaxiMapFrame.h"
+#include "game/entities/units/UnitAnimation.h"
+#include "game/entities/units/UnitMount.h"
+#include "game/entities/units/UnitReactions.h"
+#include "game/entities/units/UnitSpellRules.h"
 #include "game/data/db/DBClient.h"
 #include "game/data/records/TaxiNodesRec.h"
 #include "game/data/records/TaxiPathRec.h"
@@ -165,7 +169,7 @@ int32_t TaxiNodeCost(uint32_t index) {
         return 0;
     }
 
-    CGUnit_C* taxiUnit = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(CGTaxiMap::m_unit, TYPE_UNIT, __FILE__, __LINE__));
+    Unit taxiUnit = Unit::Find(CGTaxiMap::m_unit);
 
     if (!taxiUnit) {
         return 0;
@@ -175,17 +179,17 @@ int32_t TaxiNodeCost(uint32_t index) {
     uint32_t nodeID = node.m_rec->m_ID;
 
     if (nodeID && nodeID <= CGTaxiMap::m_maxNodeID && s_paths.m_data[s_currentNode->m_ID - 1].m_paths.m_data[nodeID - 1]) {
-        return static_cast<int32_t>((1.0f - taxiUnit->GetPlayerDiscount(player)) * s_paths.m_data[s_currentNode->m_ID - 1].m_paths.m_data[nodeID - 1]->m_Cost);
+        return static_cast<int32_t>((1.0f - Units::GetPlayerDiscount(taxiUnit, player)) * s_paths.m_data[s_currentNode->m_ID - 1].m_paths.m_data[nodeID - 1]->m_Cost);
     }
 
     if (!node.m_noDirectPath) {
         return 0;
     }
 
-    UNIT_REACTION reaction = taxiUnit->UnitReaction(player);
-    FactionTemplateRec* factionTemplate = g_factionTemplateDB.GetRecord(taxiUnit->m_unit->unitFieldFactiontemplate);
+    UNIT_REACTION reaction = Units::UnitReaction(taxiUnit, player);
+    FactionTemplateRec* factionTemplate = g_factionTemplateDB.GetRecord(taxiUnit.Fields().unitFieldFactiontemplate);
 
-    if (factionTemplate && !CGUnit_C::FactionHasReputation(factionTemplate->m_faction)) {
+    if (factionTemplate && !Units::FactionHasReputation(factionTemplate->m_faction)) {
         reaction = UNIT_REACTION_NEUTRAL;
     }
 
@@ -203,7 +207,7 @@ void CGTaxiMap::TakeTaxiNode(uint32_t index) {
 
     CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
 
-    if (player->IsMounted()) {
+    if (Units::IsMounted(player)) {
         CGGameUI::DisplayError(ERR_TAXIPLAYERALREADYMOUNTED);
         return;
     }
@@ -349,7 +353,7 @@ void CGTaxiMap::RecursePath(uint32_t iToNode, uint32_t parent, int32_t cost) {
     TaxiNodesRec* node = s_taxiNodes.m_data[iToNode].m_rec;
 
     if (node && player) {
-        FactionTemplateRec* factionTemplate = g_factionTemplateDB.GetRecord(player->m_unit->unitFieldFactiontemplate);
+        FactionTemplateRec* factionTemplate = g_factionTemplateDB.GetRecord(player->Fields().unitFieldFactiontemplate);
 
         if (factionTemplate) {
             int32_t mount0 = node->m_mountCreatureID[0];
@@ -586,16 +590,16 @@ void CGTaxiMap::SetupMap(const WOWGUID& unit, int32_t node, const uint64_t* node
         return;
     }
 
-    if ((player->GetClientStandState() != UNIT_STANDING)) {
+    if ((Units::GetClientStandState(player) != UNIT_STANDING)) {
         player->ChangeStandState(UNIT_STANDING);
     }
 
-    if (player->IsMounted()) {
-        player->Dismount();
+    if (Units::IsMounted(player)) {
+        Units::Dismount(player);
     }
 
-    if (player->IsCancelShapeshiftAtFlightMaster()) {
-        player->CancelShapeshift();
+    if (Units::IsCancelShapeshiftAtFlightMaster(player)) {
+        Units::CancelShapeshift(player);
     }
 }
 

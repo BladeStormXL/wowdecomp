@@ -352,12 +352,15 @@ void CCharacterComponent::ChangeNewer() {
 
 void CCharacterComponent::ChooseNewer() {
     NewerCharacter& newer = *this->m_newer;
+    // Looking for files may ask an extension, and it may give another list: that one is chosen the next time.
+    newer.chosen = true;
+
     if (this->m_data.creature) {
         newer.look = CharacterLooks::ChooseCreature(*newer.model, *this->m_data.creature);
     } else {
         const bool follows = this->m_data.subject.kind != CharacterSubject::Kind::Nobody;
-        newer.look = CharacterLooks::Choose(*newer.model, CharacterChoices::ValuesOf(this->m_data.preferences), follows ? CharacterChoices::Of(this->m_data.subject.guid) : std::span<const GivenChoice>());
         newer.chosenRevision = follows ? CharacterChoices::RevisionOf(this->m_data.subject.guid) : 0;
+        newer.look = CharacterLooks::Choose(*newer.model, CharacterChoices::ValuesOf(this->m_data.preferences), follows ? CharacterChoices::Of(this->m_data.subject.guid) : std::span<const GivenChoice>());
     }
 
     // Who reads the parts may start with them before the first look is whole. After that they change with what is shown.
@@ -378,8 +381,6 @@ void CCharacterComponent::ChooseNewer() {
     for (const uint32_t file : newer.look.parts.boneSets) {
         newer.boneSets.push_back(ModelBoneSetFile::Of(file));
     }
-
-    newer.chosen = true;
 }
 
 bool CCharacterComponent::FilesLoaded(bool wait) {

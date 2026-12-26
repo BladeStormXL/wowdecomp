@@ -74,7 +74,14 @@
 #include "game/app/LoadingScreen.h"
 #include "game/entities/movement/Movement_C.h"
 #include "game/entities/players/Player_C.h"
-#include "game/entities/units/Unit_C.h"
+#include <cstdint>
+#include <windows.h>
+#include "engine/base/Types.h"
+#include "game/entities/units/Types.h"
+#include "game/entities/units/Unit.h"
+#include "game/entities/units/UnitLook.h"
+#include "game/entities/units/UnitMissiles.h"
+#include "game/entities/units/UnitState.h"
 #include "game/entities/objects/WGUID.h"
 #include "game/entities/manager/ObjectMgrClient.h"
 #include "game/world/camera/Camera.h"
@@ -123,6 +130,7 @@
 #include "game/app/DebugFeatures.h"
 #endif
 #include <cstring>
+#include <vector>
 #include "game/entities/objects/Object_C.h"
 #include "game/world/shadows/ProjectTex.h"
 #include "game/world/visibility/CWorldSceneRender.h"
@@ -1423,7 +1431,7 @@ void CWorldScene::RenderEntitys() {
         CM2Model* model = entity->model;
 
         if (model && model->IsLoaded(0, 0) && !(entity->staticFlags & MAP_STATIC_FLAGS::MAP_STATIC_FLAG_HIDDEN)) {
-            CGUnit_C* unit = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(WOWGUID{ entity->funcParam64 }, TYPE_UNIT, __FILE__, __LINE__));
+            Unit unit = Unit::Find(WOWGUID{ entity->funcParam64 });
 
             if (!unit) {
                 if (entity->staticFlags & MAP_STATIC_FLAGS::MAP_STATIC_FLAG_CAST_BLOB_SHADOW) {
@@ -1433,8 +1441,8 @@ void CWorldScene::RenderEntitys() {
                     CWorldScene::RequestModelStreaming(model, &info.m_bounds);
                 }
             } else {
-                if ((entity->staticFlags & MAP_STATIC_FLAGS::MAP_STATIC_FLAG_CAST_BLOB_SHADOW) && unit->m_unit->standState != UNIT_SUBMERGED) {
-                    CAaBox standBox = unit->GetStandBox();
+                if ((entity->staticFlags & MAP_STATIC_FLAGS::MAP_STATIC_FLAG_CAST_BLOB_SHADOW) && unit.Fields().standState != UNIT_SUBMERGED) {
+                    CAaBox standBox = Units::GetStandBox(unit);
                     CWorldScene::RequestModelStreaming(model, &standBox);
                 }
 
@@ -1925,12 +1933,7 @@ void CWorldScene::RenderMapObjDefGroups() {
     CShadowCache::SetShadowMapGenericGlobal();
     BuildingDraw::Begin();
 
-    CMapObjDefGroup* group = CWorldScene::sortTable.visMapObjDefGroupList.Head();
-
-    while (group) {
-        CMapObjDefGroup* next = CWorldScene::sortTable.visMapObjDefGroupList.Next(group);
-        group->visLink.Unlink();
-
+    const auto render = [](CMapObjDefGroup* group) {
         CMapBaseObjLink* parentLink = group->m_parentLinkList.Head();
         STORM_ASSERT(parentLink);
         CMapObjDef* mapObjDef = static_cast<CMapObjDef*>(parentLink->ref);
@@ -1967,20 +1970,36 @@ void CWorldScene::RenderMapObjDefGroups() {
             BuildingDraw::SetGroup(*mapObjDef, *group, lighting, highlighted);
             mapObj->RenderGroup(group->groupNum, mapObjDef->invMat, &group->frustumList);
         }
+    };
 
-        CWFrustum* frustum = group->frustumList.Head();
+    static std::vector<CMapObjDefGroup*> s_visible;
+    s_visible.clear();
+    CMapObjDefGroup* group = CWorldScene::sortTable.visMapObjDefGroupList.Head();
+
+    while (group) {
+        CMapObjDefGroup* next = CWorldScene::sortTable.visMapObjDefGroupList.Next(group);
+        group->visLink.Unlink();
+        s_visible.push_back(group);
+        render(group);
+        group = next;
+    }
+
+    // They need their frusta a second time.
+    for (CMapObjDefGroup* left : BuildingDraw::End()) {
+        render(left);
+    }
+
+    for (CMapObjDefGroup* visible : s_visible) {
+        CWFrustum* frustum = visible->frustumList.Head();
 
         while (frustum) {
-            CWFrustum* nextFrustum = group->frustumList.Next(frustum);
+            CWFrustum* nextFrustum = visible->frustumList.Next(frustum);
             frustum->link.Unlink();
             CWorldScene::frustumFreeList.LinkToTail(frustum);
             frustum = nextFrustum;
         }
-
-        group = next;
     }
 
-    BuildingDraw::End();
     STORM_ASSERT(frustumIndex > 0);
 
     CWorldScene::frustumIndex--;
@@ -3366,7 +3385,7 @@ void CWorldScene::Render(const C3Vector& cameraPos, float time
         scene->m_flags &= ~CM2Scene::SCENE_FLAGS::WORLD_ANIMATION_ACTIVE;
     }
 
-    CGUnit_C::UpdateMissileTrajectoryTargeting();
+    Units::UpdateMissileTrajectoryTargeting();
     {
         PROFILE_ZONE_N("Shadows");
         CShadowQuery::Update();

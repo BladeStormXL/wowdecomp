@@ -137,7 +137,6 @@ int32_t CM2Shared::FinishLoadingSkinProfile() {
 
     this->m_load->geometry->Finish();
     this->m_skeletonFile = std::move(this->m_load->skeletonFile);
-    this->m_keysSkeletonFile = std::move(this->m_load->keysSkeletonFile);
     this->m_model = std::move(this->m_load->model);
     this->m_skin = std::move(this->m_load->skin);
     this->m_geometry = std::move(this->m_load->geometry);
@@ -569,12 +568,8 @@ bool CM2Shared::FindKeysFile(uint32_t index, std::string& fileName) const {
     }
 
     const ModelSequence& sequence = skeleton.sequences[index];
-    std::span<const SkeletonData::KeysFile> files = this->m_model->keysFiles.empty() ? skeleton.keysFiles : this->m_model->keysFiles;
-
-    if (files.empty() && this->m_keysSkeletonFile && this->m_keysSkeletonFile->data) {
-        files = this->m_keysSkeletonFile->data->keysFiles;
-    }
-
+    const bool ofParent = skeleton.ParentSequence(index) != SkeletonData::NONE;
+    const std::span<const SkeletonData::KeysFile> files = this->m_model->keysFiles.empty() || ofParent ? skeleton.keysFiles : this->m_model->keysFiles;
     char name[260];
 
     if (files.empty() && !this->m_model->filesByNumber) {

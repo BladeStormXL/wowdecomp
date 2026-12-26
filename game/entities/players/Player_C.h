@@ -10,7 +10,14 @@
 #include "game/network/Types.h"
 #include "game/entities/items/Bag_C.h"
 #include "game/entities/items/Items.h"
-#include "game/entities/units/Unit_C.h"
+#include "game/entities/players/PlayerBehaviour.h"
+#include "engine/models/M2Model.h"
+#include "game/data/records/SpellVisualKitRec.h"
+#include "game/entities/objects/Object_C.h"
+#include "game/entities/units/Types.h"
+#include "game/entities/units/Unit.h"
+#include "game/entities/units/UnitState.h"
+#include "game/entities/units/UnitTracking.h"
 #include "game/entities/players/Player.h"
 #include "game/entities/objects/WGUID.h"
 #include "game/ui/abilities/TradeSkillFrame.h"
@@ -19,6 +26,7 @@ class CGPartyMemberState;
 struct CClientObjCreate;
 class CDataStore;
 class CGPetition;
+class Corpse;
 class GameObject;
 struct CreatureModelRow;
 class SpellRec;
@@ -111,8 +119,18 @@ enum ITEM_REFUND_RESULT : uint32_t {
     ITEM_REFUND_RESULT_CURRENCY_FULL = 11,
 };
 
-class CGPlayer_C : public CGUnit_C, public CGPlayer {
+class CGPlayer_C : public CGObject_C, public CGPlayer {
     public:
+    /** What the client keeps of it as a unit beside its fields. */
+    UnitState& State() const {
+        return static_cast<UnitState&>(*this->m_state);
+    }
+
+    /** The fields the server sends of it as a unit. */
+    CGUnitData& Fields() const {
+        return static_cast<UnitFields*>(this->m_obj)->m_unit;
+    }
+
     // Build 12340 UI outcomes; 13 and 18 share ALREADY_ON without proved distinct meanings.
     enum QUEST_INVALID_REASON : int32_t {
         LOW_LEVEL = 1,
@@ -319,7 +337,7 @@ class CGPlayer_C : public CGUnit_C, public CGPlayer {
     static void __stdcall TalkToGuildBanker(const WOWGUID& guid);
     static void __stdcall ShopFromMerchant(const WOWGUID& guid);
     static void __stdcall Uninvite(WOWGUID guid, const char* name);
-    static bool UnitIsTrivial(const CGUnit_C* unit);
+    static bool UnitIsTrivial(Unit unit);
     static void __stdcall UnSilencePlayer(WOWGUID guid, bool silence);
 
     int32_t unknown_1854;
@@ -348,45 +366,18 @@ class CGPlayer_C : public CGUnit_C, public CGPlayer {
     uint32_t m_playedTimeBase;
     uint32_t m_actionButtonsPending;
 
-    ~CGPlayer_C() override;
-    void Disable() override;
-    void OnSpellEffectClear(CEffect* effect) override;
-    void PlayUnitSound(UNITSOUNDTYPE soundType, BOOL force) override;
-    void PlayFoleySound() override;
-    const CGUnitVirtualItem* GetVirtualItem(VIRTUAL_MONSTER_SLOT slot, bool ignoreDisarm) const override;
-    uint32_t GetVirtualItemDisplayID(VIRTUAL_MONSTER_SLOT slot) const override;
-    int32_t GetVirtualItemDisplayRec(VIRTUAL_MONSTER_SLOT slot, ItemDisplayInfoRec& rec) const override;
-    int32_t GetSpellRank(const SpellRec* spell) const override;
-    void GetDefenseSkillRank(int32_t& rank, int32_t& bonus) const override;
-    void GetAttackSkillRank(int32_t hand, int32_t& rank, int32_t& bonus) const override;
-    int32_t GetSpellCastingTime(const SpellRec* spell) const override;
+    ~CGPlayer_C();
     void StopDance();
     void Dance();
     void StartDance(PlayerDance* dance);
     void DanceMoveComplete();
     void PlayDanceMove(const DanceMovesRec* move);
     void DestructActivePlayer();
-    const CGBag_C* GetBag() const override;
-    CGBag_C* GetBag() override;
-    void GetAFKText(char* buffer, uint32_t size) const override;
-    void GetDNDText(char* buffer, uint32_t size) const override;
-    void GetGMText(char* buffer, uint32_t size) const override;
-    void GetDevText(char* buffer, uint32_t size) const override;
-    protected:
-    uint32_t GetImpactType() const override;
-    public:
-    const CGUnitVirtualItem* GetDefendingItem() const override;
-    bool IsDeadOrGhost() const override;
-    UNITSTANDSTATE GetClientStandState() const override;
-    void Reenable() override;
-    void PostReenable() override;
-    void PreAnimate(CGWorldFrame* worldFrame) override;
-    void ShouldRender(uint32_t flags, int32_t& culled, int32_t& hidden) override;
 
     void AutoBankItem(WOWGUID bagGuid, uint32_t slot);
     void AutoStoreBankItem(WOWGUID bagGuid, uint32_t slot);
     bool CanTrackObject(GameObject object);
-    bool CanTrackUnit(const CGUnit_C* unit);
+    bool CanTrackUnit(Unit unit);
     int32_t CheckBinderDistance();
     int32_t CheckSpiritHealerDistance();
     int32_t CheckTalentMasterDistance();
@@ -483,13 +474,13 @@ class CGPlayer_C : public CGUnit_C, public CGPlayer {
     static void UpdateXRayVision(const SpellRec* spell);
     static int32_t XRayVisionEffectProc(WOWGUID guid, void* param);
     bool ToggleFarSight(CGObject_C* object);
-    void UpdateAttackPosition(const CGUnit_C* target);
+    void UpdateAttackPosition(Unit target);
     void UpdateQuestStatus(CGObject_C* object);
-    void UpdateTaxiStatus(CGUnit_C* unit);
+    void UpdateTaxiStatus(Unit unit);
     void HandleRepopRequest(bool automatic);
     void SetClientStandState(UNITSTANDSTATE standState);
     void SetCombatMode();
-    CGUnit_C* GetPossessedUnit();
+    Unit GetPossessedUnit();
     int32_t OnLootResponse(uint32_t eventTime, CDataStore* msg);
     void ClearLootingObject();
     void LootCorpse(Corpse corpse, bool autoInteract);
@@ -514,11 +505,11 @@ class CGPlayer_C : public CGUnit_C, public CGPlayer {
     void DelKnownSpell(int32_t spellId, BOOL silent);
     bool VehicleAllowsInteraction() const;
     void SetAutoLoot(int32_t autoLoot);
-    bool CanInteract(const CGUnit_C* unit) const;
-    void LootUnit(CGUnit_C* unit, bool autoInteract);
+    bool CanInteract(Unit unit) const;
+    void LootUnit(Unit unit, bool autoInteract);
     void HandleSkinning(CGObject_C* object, bool autoInteract, bool updateAutoLoot);
-    void HandleOnRightClick(CGUnit_C* unit, bool autoInteract);
-    bool CTMAttackUnit(CGUnit_C* unit);
+    void HandleOnRightClick(Unit unit, bool autoInteract);
+    bool CTMAttackUnit(Unit unit);
     void CombatModeEnter(const WOWGUID& target, int32_t queueRanged, BOOL silent);
     void MeleeModeEnter(const WOWGUID& target);
     void ExitAutoCombatMode();
@@ -558,13 +549,14 @@ class CGPlayer_C : public CGUnit_C, public CGPlayer {
     void MeleeModeLeave();
 
 #ifdef WOWDECOMP_DEBUG_FEATURES
-    // Debug feature (Unit_C_Debug.cpp), stripped from the 3.3.5 release build.
+    // Debug feature (UnitDebug.cpp), stripped from the 3.3.5 release build.
     static void TogglePlayerBounds();
 #endif
 
-    private:
     void UnsetActiveMirrorHandlers();
 };
+
+inline Unit::Unit(const CGPlayer_C* player) : m_object(const_cast<CGPlayer_C*>(player)) {}
 
 class PlaySpellVisuaKitData {
     public:

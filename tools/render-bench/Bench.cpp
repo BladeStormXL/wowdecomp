@@ -130,7 +130,8 @@ static const char USAGE[] =
     "                     the answers to <scene>-queries.txt: two builds that answer the same write the same bytes\n"
     "  -hits <count>      after the picture of each scene, points at its models that many times as the mouse does, and\n"
     "                     writes what it finds to <scene>-hits.txt, which compares in the same way\n"
-    "  -seen 1            after the picture of each scene, writes the models it drew to <scene>-seen.txt, with their places\n"
+    "  -seen 1            after the picture of each scene, writes the models it drew to <scene>-seen.txt, with their places,\n"
+    "                     and prints the light and the fog of the place\n"
     "  -shadows 1         compares what the game's program and ours draw in the shadow of the maps of each scene, in place of\n"
     "                     its pictures; fails when no scene has a shadow outside, or none inside: the scenes\n"
     "                     of shadow-scenes.txt, next to the sources, have both at every quality\n"
@@ -643,6 +644,12 @@ static void WriteResults(const Scene& scene) {
 
     if (s_buildings.drawn || s_buildings.loading || s_buildings.refused || s_buildings.notReady) {
         printf("; buildings: %u batches by the player's programs, %u whose programs are not ready, %u refused, %u not ready", s_buildings.drawn, s_buildings.loading, s_buildings.refused, s_buildings.notReady);
+    }
+
+    // Of the last frame.
+    if (const BuildingDraw::StockCounts& stock = BuildingDraw::LastStockCounts(); stock.groups || stock.left) {
+        printf("; stock groups: %u by the player's programs, %u left to the game's (%u batches of another blend, %u without memory, %u not ready), %u batches in view", stock.groups, stock.left, stock.otherBlend,
+            stock.noMemory, stock.notReady, stock.batches);
     }
 
     if (s_passes.bytes) {
@@ -1398,8 +1405,12 @@ void __wrap__Z14GxScenePresentv() {
             s_exitCode = EXIT_SCENE;
         }
 
-        if (s_options.seen && !ModelSeenWrite((s_options.out + "\\" + s_scenes[s_scene].name + "-seen.txt").c_str())) {
-            s_exitCode = EXIT_SCENE;
+        if (s_options.seen) {
+            WorldPrintLight(s_scenes[s_scene].name.c_str());
+
+            if (!ModelSeenWrite((s_options.out + "\\" + s_scenes[s_scene].name + "-seen.txt").c_str())) {
+                s_exitCode = EXIT_SCENE;
+            }
         }
 
         s_takePicture = false;

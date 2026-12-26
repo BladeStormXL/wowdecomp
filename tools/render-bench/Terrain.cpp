@@ -286,6 +286,19 @@ struct Sums {
     uint64_t buildingsWithSets = 0;
     uint64_t chunksOverDrawnLayers = 0;
     uint64_t mostLayers = 0;
+    /// Of the drawn layers, those that reflect and those that are overbright. [0] the tiles in one file, [1] those in several.
+    struct Special {
+        uint64_t layers = 0;
+        uint64_t reflecting = 0;
+        uint64_t overbright = 0;
+        uint64_t chunks = 0;
+        uint64_t chunksReflecting = 0;
+        uint64_t chunksOverbright = 0;
+        /// The chunks of each folder, reflecting and overbright.
+        std::map<std::string, std::pair<uint32_t, uint32_t>> folders;
+    };
+    Special special[2];
+    bool isModern = false;
     uint64_t texturesByNumber = 0;
     uint64_t texturesWithHeight = 0;
     uint64_t texturesWithScale = 0;
@@ -460,6 +473,24 @@ bool Use(const TerrainTile& tile, bool bigWeights, Sums& sums) {
                 firstScale = firstScale != 0.0f ? firstScale : scale;
                 moving += (layer.flags & TerrainLayer::F_ANIMATED) && scale != 1.0f;
             }
+        }
+
+        Sums::Special& special = sums.special[sums.isModern];
+        const std::span<const TerrainLayer> layersDrawn = tile.DrawnLayers(chunk);
+        const auto reflecting = std::ranges::count_if(layersDrawn, [](const TerrainLayer& layer) { return (layer.flags & TerrainLayer::F_REFLECTION) != 0; });
+        const auto overbright = std::ranges::count_if(layersDrawn, [](const TerrainLayer& layer) { return (layer.flags & TerrainLayer::F_OVERBRIGHT) != 0; });
+        special.layers += layersDrawn.size();
+        special.reflecting += reflecting;
+        special.overbright += overbright;
+        special.chunks++;
+        special.chunksReflecting += reflecting != 0;
+        special.chunksOverbright += overbright != 0;
+
+        if (reflecting || overbright) {
+            const std::string name = sums.tile;
+            auto& [ofReflecting, ofOverbright] = special.folders[name.substr(0, name.rfind('\\'))];
+            ofReflecting += reflecting != 0;
+            ofOverbright += overbright != 0;
         }
 
         sums.chunksOfSeveralScales += severalScales;
@@ -977,6 +1008,7 @@ bool TerrainCheck(uint32_t damagedSeconds, const char* layersOf) {
         fileBytes += file.size;
         heldBytes += tile->block.size;
         sums.tile = name.c_str();
+        sums.isModern = modern;
         faults += !Use(*tile, map.bigWeights, sums);
 
         if (layersOf && lower.find(layersOf) != std::string::npos) {
@@ -1004,6 +1036,16 @@ bool TerrainCheck(uint32_t damagedSeconds, const char* layersOf) {
     printf("ground: %llu chunks, %llu with holes (%llu cells), %llu with colours, %llu with baked shadows\n", count(static_cast<uint64_t>(tilesRead) * TERRAIN_CHUNKS_PER_TILE), count(sums.chunksWithHoles),
         count(sums.holeCells), count(sums.chunksWithColors), count(sums.chunksWithShadows));
     printf("layers: %llu, %llu with weights, %llu of them packed; %llu textures\n", count(sums.layers), count(sums.weightedLayers), count(sums.packedLayers), count(sums.textures));
+    for (uint32_t kind = 0; kind < 2; kind++) {
+        const Sums::Special& special = sums.special[kind];
+        printf("drawn layers of %s: %llu in %llu chunks; %llu reflect, in %llu chunks; %llu are overbright, in %llu chunks\n", kind ? "newer tiles" : "tiles in one file", count(special.layers), count(special.chunks),
+            count(special.reflecting), count(special.chunksReflecting), count(special.overbright), count(special.chunksOverbright));
+
+        for (const auto& [folder, chunks] : special.folders) {
+            printf("    %s: %u chunks that reflect, %u overbright\n", folder.c_str(), chunks.first, chunks.second);
+        }
+    }
+
     printf("placements: %llu models, %llu buildings, %llu named by the chunks; %llu sounds; %llu tiles with flying bounds\n", count(sums.doodads), count(sums.buildings), count(sums.refs), count(sums.emitters),
         count(sums.flightBounds));
     printf("liquids: %llu, %u of the old kinds, %u with heights and no vertices of their own\n", count(sums.liquids), notes.oldLiquids, notes.liquidsWithoutVertices);

@@ -6,7 +6,7 @@
 #include "game/entities/objects/WGUID.h"
 
 class CGObject_C;
-class CGUnit_C;
+class Unit;
 class SpellRec;
 struct SpellVisualRow;
 enum MISS_REASON : int32_t;
@@ -120,8 +120,8 @@ void End(const Moment& moment);
 
 // ---- The moments of the client.
 
-void PrecastStart(CGUnit_C* caster, const SpellRec* spell, WOWGUID target);
-void PrecastEnd(CGUnit_C* caster, int32_t spellId, WOWGUID target, bool failed);
+void PrecastStart(Unit caster, const SpellRec* spell, WOWGUID target);
+void PrecastEnd(Unit caster, int32_t spellId, WOWGUID target, bool failed);
 
 /// What the cast of a spell hit and missed, for Go.
 struct GoTargets {
@@ -137,12 +137,12 @@ struct GoTargets {
 };
 
 /** The cast went: the kits of the cast, the missiles, and the impact at once when the spell has no speed. */
-void Go(CGUnit_C* caster, const SpellRec* spell, const GoTargets& targets);
-void AuraStart(CGUnit_C* unit, const SpellRec* spell, WOWGUID caster);
+void Go(Unit caster, const SpellRec* spell, const GoTargets& targets);
+void AuraStart(Unit unit, const SpellRec* spell, WOWGUID caster);
 /** @param last  the unit has no other aura of this spell: what the aura shows ends */
-void AuraEnd(CGUnit_C* unit, const SpellRec* spell, WOWGUID caster, bool last);
-void ChannelStart(CGUnit_C* caster, const SpellRec* spell, WOWGUID target);
-void ChannelEnd(CGUnit_C* caster, int32_t spellId);
+void AuraEnd(Unit unit, const SpellRec* spell, WOWGUID caster, bool last);
+void ChannelStart(Unit caster, const SpellRec* spell, WOWGUID target);
+void ChannelEnd(Unit caster, int32_t spellId);
 /**
  * An area begins. Its object updates no effect itself and may be without any model: its effects are among those no
  * object holds, and know the area as their starter.

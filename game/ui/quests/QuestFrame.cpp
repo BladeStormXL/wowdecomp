@@ -20,7 +20,11 @@
 #include "game/data/names/NameCache.h"
 #include "game/data/cache/ItemStats.h"
 #include "game/entities/items/Items.h"
-#include "game/entities/units/Unit_C.h"
+#include <windows.h>
+#include "game/entities/objects/Object_C.h"
+#include "game/entities/units/Types.h"
+#include "game/entities/units/UnitNames.h"
+#include "game/entities/units/UnitState.h"
 #include "game/entities/players/Player.h"
 #include "game/entities/units/Unit.h"
 #include "game/ui/quests/QuestLog.h"
@@ -315,7 +319,7 @@ void CGQuestInfo::AddReward(const char* title, const uint32_t* choiceItems, cons
 
     CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
 
-    if (player && static_cast<int32_t>(player->m_unit->unitFieldLevel) < static_cast<int32_t>(player->m_player->m_playerFieldMaxLevel)) {
+    if (player && static_cast<int32_t>(player->Fields().unitFieldLevel) < static_cast<int32_t>(player->m_player->m_playerFieldMaxLevel)) {
         CGQuestInfo::m_rewardXP = xp;
     } else {
         CGQuestInfo::m_rewardXP = 0;
@@ -711,7 +715,7 @@ void CGQuestInfo::DeclineQuest() {
         return;
     }
 
-    if ((object->m_obj->m_type & TYPE_UNIT) && (static_cast<CGUnit_C*>(object)->m_unit->unitNpcFlags & UNIT_NPC_FLAGS::UNIT_NPC_FLAG_GOSSIP) && ClntObjMgrGetActivePlayerObj()) {
+    if ((object->m_obj->m_type & TYPE_UNIT) && (Unit::From(object).Fields().unitNpcFlags & UNIT_NPC_FLAGS::UNIT_NPC_FLAG_GOSSIP) && ClntObjMgrGetActivePlayerObj()) {
         CGPlayer_C::TalkToGossip(CGQuestInfo::m_npc);
         CGQuestInfo::m_responseSent = 1;
         return;
@@ -1357,7 +1361,7 @@ static int32_t Script_GetRewardTitle(lua_State* L) {
     }
 
     char text[256];
-    SStrPrintf(text, sizeof(text), format, player ? player->GetUnitName(nullptr, 1) : "");
+    SStrPrintf(text, sizeof(text), format, player ? Units::GetUnitName(player, nullptr, 1) : "");
     lua_pushstring(L, text);
     return 1;
 }

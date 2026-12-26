@@ -20,19 +20,20 @@ BuildingScene s_own;
 int32_t s_ownFrame = -1;
 C44Matrix s_ownView;
 
-/// The models of the world: on a map of the newer files, and on the others where the setting asks for it.
+/// The models of the world: on a map these programs draw, and on the others where the setting asks for it.
 bool Applies(const CM2Scene& scene) {
-    return &scene == World::s_m2Scene && (CMap::s_map.filesByNumber || CWorldParam::cvar_modernModelsEverywhere->m_intValue != 0);
+    return &scene == World::s_m2Scene && (CMap::DrawsNewer() || CWorldParam::cvar_modernModelsEverywhere->m_intValue != 0);
 }
 
-/// On a stock map the models of the stock files keep the programs of the game: what is drawn from the stock files alone does not change.
+/// On a map the programs of the game draw, the models of the stock files keep them: what is drawn from the stock files alone does not change.
 bool TakesStockModels() {
-    return CMap::s_map.filesByNumber && CWorldParam::cvar_modernStockModels->m_intValue != 0;
+    return CMap::DrawsNewer() && CWorldParam::cvar_modernStockModels->m_intValue != 0;
 }
 
-/// On a stock map a model outside has the light of a stock one: the sun its place lets through, and the ambient colour of a unit.
+/// There a model outside has the light of a stock one: the sun its place lets through, and the ambient colour of a unit. FitLight then fits it
+/// to the shadows of the game. Where these programs draw the map all of it has the light of the frame, and nothing is fitted.
 bool HasOwnLight() {
-    return !CMap::s_map.filesByNumber;
+    return !CMap::DrawsNewer();
 }
 
 void FitLight(ModernPrograms::Light& light) {

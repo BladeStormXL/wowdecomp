@@ -19,7 +19,9 @@
 #include "game/entities/objects/Types.h"
 #include "game/entities/units/AuraData.h"
 #include "game/entities/units/Types.h"
-#include "game/entities/units/Unit_C.h"
+#include <cstdint>
+#include "game/entities/units/Unit.h"
+#include "game/entities/units/UnitKeyBones.h"
 #include "game/network/Types.h"
 #include "game/spells/Types.h"
 #include "game/sound/SoundInterface2.h"
@@ -1018,8 +1020,8 @@ uint32_t Held(uint64_t guid, uint32_t start, int32_t target) {
 }
 
 uint32_t Torso(uint64_t guid) {
-    CGUnit_C* unit = static_cast<CGUnit_C*>(Object(guid));
-    return unit ? unit->GetCurrentTorsoAnimId() : 0;
+    Unit unit = Unit::From(Object(guid));
+    return unit ? Units::GetCurrentTorsoAnimId(unit) : 0;
 }
 
 uint32_t KitsStarted() {

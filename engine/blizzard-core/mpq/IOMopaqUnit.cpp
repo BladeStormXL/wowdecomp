@@ -12,9 +12,6 @@
 #include "engine/base/Processor.h"
 #include "engine/blizzard-core/threads/Lock.h"
 #include "engine/blizzard-core/text/String.h"
-extern "C" {
-#include "third-party/zlib/contrib/blast/blast.h"
-}
 #include "third-party/zlib/zlib.h"
 
 IOMopaqUnit::IOMopaqUnit(System_SFile::ARCHIVEREC* archive, const char* name, bool ownsMemory, IOUnit* next) : IOUnitWithIdentifier<'mpq '>(next, ownsMemory), m_position(0), m_archive(archive), m_name((name ? static_cast<uint32_t>(strlen(name)) : 0) + 1) {
@@ -186,7 +183,7 @@ IOUnit* IOMopaqSectorReadUnit::Create(IOUnitContainer* container, uint32_t fileS
         return next;
     }
 
-    uint32_t sectorCount = (fileSize + sectorSize - 1) / sectorSize;
+    uint32_t sectorCount = static_cast<uint32_t>((static_cast<uint64_t>(fileSize) + sectorSize - 1) / sectorSize);
 
     bool ownsMemory;
     void* memory = IOUnitContainer::Alloc(container, sizeof(IOMopaqSectorReadUnit), &ownsMemory);
@@ -254,18 +251,9 @@ bool IOMopaqSectorReadUnit::DecompressBlocks(IOMopaqSectorReadUnit* unit, uint32
         uint32_t method = unit->m_flags & System_SFile::MPQ_FILE_COMPRESS_MASK;
 
         if (method == System_SFile::MPQ_FILE_IMPLODE) {
-            System_SComp::PkwareBuffer buffer;
-            buffer.m_output = dest;
-            buffer.m_outputPos = 0;
-            buffer.m_outputSize = sectorSize;
-            buffer.m_input = source;
-            buffer.m_inputSize = compressedSize;
-
-            if (blast(System_SComp::PkwareBufferRead, &buffer, System_SComp::PkwareBufferWrite, &buffer, nullptr, nullptr)) {
+            if (!System_SComp::PkwareDecompress(dest, &outSize, source, compressedSize)) {
                 return false;
             }
-
-            outSize = buffer.m_outputPos;
         } else if (method != System_SFile::MPQ_FILE_COMPRESS || !System_SComp::Decompress(dest, &outSize, source, compressedSize)) {
             return false;
         }
@@ -456,18 +444,27 @@ bool IOMopaqSectorReadUnit::Read(void* buffer, int64_t offset, uint32_t count, u
         }
     }
 
+    if (offset < 0 || offset > this->m_fileSize) {
+        return false;
+    }
+
     uint32_t start = static_cast<uint32_t>(offset);
 
-    if (start + count > this->m_fileSize) {
+    if (count > this->m_fileSize - start) {
         if (!bytesRead) {
             return false;
         }
 
         count = this->m_fileSize - start;
+
+        if (!count) {
+            *bytesRead = 0;
+            return true;
+        }
     }
 
     uint32_t first = start / this->m_sectorSize;
-    uint32_t sectors = (this->m_sectorSize + start + count - 1) / this->m_sectorSize - first;
+    uint32_t sectors = static_cast<uint32_t>((static_cast<uint64_t>(this->m_sectorSize) + start + count - 1) / this->m_sectorSize) - first;
     uint32_t workerCount;
 
     if (sectors >= 8) {
@@ -714,6 +711,11 @@ bool IOMopaqSectorReadUnit::ReadRun(uint32_t first, uint32_t count, uint8_t** de
     uint32_t total = lastSize + this->m_sectorSize * (count - 1);
 
     if (*scratchLeft < size) {
+        // The packed data is read at the end of its own room: more of it than there is room would start before it.
+        if (size > total) {
+            return false;
+        }
+
         if (!this->m_next->Read(*dest + total - size, start, size, nullptr)) {
             return false;
         }

@@ -108,7 +108,7 @@ void EntitiesPlace() {
             printf("no ground under creature %d at %.1f %.1f %.1f\n", creature.display, creature.position.x, creature.position.y, creature.position.z);
         }
 
-        // As CGUnit_C::UpdateWorldObject.
+        // As Units::UpdateWorldObject.
         C44Matrix matrix;
         matrix.Translate(creature.position);
         matrix.RotateAroundZ(creature.facing);

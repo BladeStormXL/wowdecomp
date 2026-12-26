@@ -4,61 +4,13 @@
 #include <cstdint>
 #include <windows.h>
 #include "game/entities/objects/Types.h"
-#include "game/entities/objects/Object.h"
+#include "game/entities/objects/Object_C.h"
 #include "game/entities/objects/WGUID.h"
 #include "engine/math/C3Vector.h"
 
-class CGUnitData;
-enum EMOTE_FLAGS : int32_t;
-class CMovement_C;
-
-class CGUnit {
-    public:
-    int32_t GetQuestGreenRange() const;
-    static const int32_t NUM_MIRROR_FIELDS = 123;
-    static const uint32_t MIRROR_INDEX_NOT_FOUND = 142;
-    static const uint32_t s_mirrorFieldIndices[NUM_MIRROR_FIELDS];
-
-    static uint32_t GetSavedIndexFromDataIndex(uint32_t fieldIndex, uint32_t count, uint32_t unused_local);
-    static uint32_t DescriptorToMirrorOffset(uint32_t offset, uint32_t size, uint32_t local, uint32_t base);
-    static int32_t TotalFieldsSaved();
-    static uint32_t GetDataSize();
-    static uint32_t TotalFields() {
-        return GetDataSize() / sizeof(uint32_t);
-    }
-    static float __stdcall GetPowerRegenBase(POWER_TYPE powerType, uint8_t inCombat);
-
-    CGUnitData* m_unit;
-    void* m_unitMirror;
-    CMovement_C* m_movement; // Port: how it moves, in a box of its entity, from the constructor to the end of the destructor
-
-    C3Vector GetVelocity() const;
-
-    bool CanSwim() const;
-    BOOL CanPlayEmote(EMOTE_FLAGS emoteFlags, int32_t targeted, int32_t* standUp) const;
-    void GetResistanceAndBuffs(int32_t school, int32_t* baseValue, int32_t* total, int32_t* effective, int32_t* positive, int32_t* negative) const;
-    const WOWGUID* GetOwnerGUID() const;
-    uint32_t GetMaxHealth() const;
-    bool HasCreator() const;
-    bool HasSummoner() const;
-    bool IsPossessedBy(const WOWGUID& guid) const;
-    bool IsCharmed() const;
-    bool IsSitting() const;
-    bool IsGuildMaster() const;
-    int32_t GetSpellCostModifier(int32_t schoolMask) const;
-    float GetSpellCostMultiplier(int32_t schoolMask) const;
-    float GetMeleeRange(const CGUnit* target) const;
-    int32_t GetEffectiveStat(int32_t statNumber) const;
-    BOOL HasAuraState(int32_t state) const;
-    BOOL IsOnFlyingSpline() const;
-    BOOL IsOnSpline() const;
-    BOOL IsSplineMover() const;
-    bool IsStunned() const;
-    BOOL IsJumping() const;
-    BOOL CanMove() const;
-    float GetFacing(float facing) const;
-    float GetPowerRegen(POWER_TYPE powerType, bool inCombat) const;
-};
+class CGPlayer_C;
+struct UnitBehaviour;
+struct UnitState;
 
 class CGUnitData {
     public:
@@ -254,18 +206,95 @@ class CGUnitData {
     uint32_t unitFieldPadding;
 };
 
-inline uint32_t CGUnit::GetDataSize() {
-    return sizeof(CGObjectData) + sizeof(CGUnitData);
+static_assert(sizeof(CGUnitData) == CGUnitData::FIELD_ID::UNIT_END * sizeof(uint32_t), "the fields of a unit");
+
+/** The fields of a unit as the server sends them, those of every object first. */
+struct UnitFields : CGObjectData {
+    CGUnitData m_unit;
+
+    // The words whose old value is kept beside the fields, for who watches them: those of every object, then these.
+    static constexpr int32_t NUM_SAVED_FIELDS = 123;
+    static constexpr uint32_t NOT_SAVED = 142;
+    static const uint32_t s_savedFields[NUM_SAVED_FIELDS];
+
+    static uint32_t GetSavedIndexFromDataIndex(uint32_t index, uint32_t count);
+    static uint32_t DescriptorToMirrorOffset(uint32_t offset, uint32_t size, uint32_t base);
+    static int32_t TotalFieldsSaved();
+    static constexpr uint32_t GetDataSize();
+    static constexpr uint32_t TotalFields();
+};
+
+static_assert(sizeof(UnitFields) == sizeof(CGObjectData) + sizeof(CGUnitData), "the fields of a unit follow those of the object");
+
+constexpr uint32_t UnitFields::GetDataSize() {
+    return sizeof(UnitFields);
 }
 
-inline BOOL CGUnit::IsSplineMover() const {
-    return this->IsOnSpline();
+constexpr uint32_t UnitFields::TotalFields() {
+    return sizeof(UnitFields) / sizeof(uint32_t);
 }
 
-inline bool CGUnit::IsStunned() const {
-    return (this->m_unit->unitFieldFlags & UNIT_FLAGS::UNIT_FLAG_STUNNED) != 0;
-}
+/**
+ * A unit in the world of the client, or none: what a function takes and gives back. A creature, a pet, a vehicle; a
+ * player is one too. It is as good as the object behind it: valid until the object goes. What outlives a call keeps the
+ * GUID and asks again.
+ */
+class Unit {
+    public:
+    Unit() = default;
+    Unit(std::nullptr_t) {}
+    /** A player is a unit. */
+    Unit(const CGPlayer_C* player);
 
-inline uint32_t CGUnit::GetMaxHealth() const {
-    return this->m_unit->unitFieldMaxhealth;
-}
+    /** The unit with this GUID; none when it is not there or is something else. */
+    static Unit Find(WOWGUID guid);
+
+    /** The object itself when it is a unit. */
+    static Unit From(const CGObject_C* object) {
+        return object && (object->m_typeId == ID_UNIT || object->m_typeId == ID_PLAYER) ? Unit(object) : Unit();
+    }
+
+    /** An object known to be a unit, for the functions of its table. */
+    static Unit Of(const CGObject_C& object) {
+        return Unit(&object);
+    }
+
+    explicit operator bool() const {
+        return this->m_object != nullptr;
+    }
+
+    CGObject_C* Object() const {
+        return this->m_object;
+    }
+
+    CGObject_C* operator->() const {
+        return this->m_object;
+    }
+
+    CGObject_C& operator*() const {
+        return *this->m_object;
+    }
+
+    friend bool operator==(Unit unit, Unit other) {
+        return unit.m_object == other.m_object;
+    }
+
+    WOWGUID Guid() const {
+        return this->m_object->m_obj->m_guid;
+    }
+
+    /** The fields the server sends. */
+    CGUnitData& Fields() const {
+        return static_cast<UnitFields*>(this->m_object->m_obj)->m_unit;
+    }
+
+    /** What the client keeps of it beside its fields. */
+    UnitState& State() const;
+    /** What it does as the kind of unit it is. */
+    const UnitBehaviour& Behaviour() const;
+
+    private:
+    explicit Unit(const CGObject_C* object) : m_object(const_cast<CGObject_C*>(object)) {}
+
+    CGObject_C* m_object = nullptr;
+};

@@ -113,7 +113,7 @@ int32_t CGSkillInfo::GetSkillCostField(const SkillRaceClassInfoRec* info, int32_
 static bool SpellTableAddSkillLineRec(int32_t race, int32_t classId, const SkillLineAbilityRec* ability) {
     CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
 
-    if (player && race != player->m_unit->raceID && classId != player->m_unit->classId) {
+    if (player && race != player->Fields().raceID && classId != player->Fields().classId) {
         return false;
     }
 
@@ -240,7 +240,7 @@ SkillLineAbilityRec* SpellTableLookupAbility(int32_t race, int32_t classId, int3
         return nullptr;
     }
 
-    if (player->m_unit->raceID == race && player->m_unit->classId == classId) {
+    if (player->Fields().raceID == race && player->Fields().classId == classId) {
         return nullptr;
     }
 

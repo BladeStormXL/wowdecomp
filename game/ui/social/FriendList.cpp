@@ -31,7 +31,10 @@
 #include <cctype>
 #include "game/entities/manager/ObjectMgrClient.h"
 #include "game/ui/support/Tutorial.h"
-#include "game/entities/units/Unit_C.h"
+#include <windows.h>
+#include "game/entities/units/Unit.h"
+#include "game/entities/units/UnitNames.h"
+#include "game/entities/units/UnitReactions.h"
 #include <cstdint>
 #include "engine/ui/script/FrameScript_Object.h"
 #include "engine/ui/xml/LoadXML.h"
@@ -508,13 +511,13 @@ int32_t CompareWhoResults(const void* a, const void* b) {
 }
 
 static void PrintWho(const char* name, int32_t race, int32_t classId, const char* guild, int32_t level, int32_t zone, int32_t gender) {
-    const char* raceName = CGUnit_C::GetDisplayRaceNameFromRecord(g_chrRacesDB.GetRecord(race), gender, nullptr);
+    const char* raceName = Units::GetDisplayRaceNameFromRecord(g_chrRacesDB.GetRecord(race), gender, nullptr);
 
     if (!raceName) {
         raceName = FrameScript_GetText("UNKNOWN", -1, GENDER_NOT_APPLICABLE);
     }
 
-    const char* className = CGUnit_C::GetDisplayClassNameFromRecord(g_chrClassesDB.GetRecord(classId), gender, nullptr);
+    const char* className = Units::GetDisplayClassNameFromRecord(g_chrClassesDB.GetRecord(classId), gender, nullptr);
 
     if (!className) {
         className = FrameScript_GetText("UNKNOWN", -1, GENDER_NOT_APPLICABLE);
@@ -759,13 +762,13 @@ bool __stdcall FriendList::MatchesFilter(CGPlayer_C* player, const char* filter)
         return true;
     }
 
-    ChrRacesRec* race = g_chrRacesDB.GetRecord(player->m_unit->raceID);
+    ChrRacesRec* race = g_chrRacesDB.GetRecord(player->Fields().raceID);
 
     if (race && SStrStrUTF8I(race->m_name_lang, filter)) {
         return true;
     }
 
-    ChrClassesRec* chrClass = g_chrClassesDB.GetRecord(player->m_unit->classId);
+    ChrClassesRec* chrClass = g_chrClassesDB.GetRecord(player->Fields().classId);
 
     if (chrClass && SStrStrUTF8I(chrClass->m_name_lang, filter)) {
         return true;
@@ -828,8 +831,8 @@ int32_t FriendList::DoLocalWho() {
             continue;
         }
 
-        uint8_t race = player->m_unit->raceID;
-        uint8_t classId = player->m_unit->classId;
+        uint8_t race = player->Fields().raceID;
+        uint8_t classId = player->Fields().classId;
 
         if (!((1 << race) & this->m_whoRaceMask) || !((1 << classId) & this->m_whoClassMask)) {
             continue;
@@ -864,11 +867,11 @@ int32_t FriendList::DoLocalWho() {
             continue;
         }
 
-        if (player == self && !self->CanCooperate(player)) {
+        if (player == self && !Units::CanCooperate(self, player)) {
             continue;
         }
 
-        int32_t level = player->m_unit->unitFieldLevel;
+        int32_t level = player->Fields().unitFieldLevel;
 
         if (level < this->m_whoMinLevel || level > this->m_whoMaxLevel) {
             continue;
@@ -907,10 +910,10 @@ int32_t FriendList::DoLocalWho() {
             }
 
             WhoResult& entry = FriendList::s_whoResults[FriendList::s_numWhoResults];
-            entry.m_level = player->m_unit->unitFieldLevel;
-            entry.m_class = player->m_unit->classId;
-            entry.m_race = player->m_unit->raceID;
-            entry.m_gender = player->GetDisplaySex();
+            entry.m_level = player->Fields().unitFieldLevel;
+            entry.m_class = player->Fields().classId;
+            entry.m_race = player->Fields().raceID;
+            entry.m_gender = Units::GetDisplaySex(player);
             entry.m_zone = CGGameUI::m_areaID;
             FriendList::s_totalWhoResults++;
             added++;
@@ -918,7 +921,7 @@ int32_t FriendList::DoLocalWho() {
         }
 
         if (print) {
-            PrintWho(buffer, player->m_unit->raceID, player->m_unit->classId, player->GetPlayerGuildNameText(), player->m_unit->unitFieldLevel, CGGameUI::m_areaID, player->GetDisplaySex());
+            PrintWho(buffer, player->Fields().raceID, player->Fields().classId, player->GetPlayerGuildNameText(), player->Fields().unitFieldLevel, CGGameUI::m_areaID, Units::GetDisplaySex(player));
         }
     }
 
@@ -1526,10 +1529,10 @@ void FriendList::HandleStatus(FRIEND_RESULT status, WOWGUID guid, CDataStore* ms
             this->FriendRemoved(guid);
             CGAutoCompleteName::RemoveFlags(guid, AUTOCOMPLETE_FLAG_FRIEND);
             friendChange = true;
-            CGUnit_C* unit = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(guid, TYPE_UNIT, __FILE__, __LINE__));
+            Unit unit = Unit::Find(guid);
 
             if (unit) {
-                unit->UpdateUnitNameColor();
+                Units::UpdateUnitNameColor(unit);
             }
 
             goto lookup;
@@ -1561,14 +1564,14 @@ void FriendList::HandleStatus(FRIEND_RESULT status, WOWGUID guid, CDataStore* ms
             CGAutoCompleteName::AddFlags(guid, AUTOCOMPLETE_FLAG_FRIEND, 0, nullptr);
             this->SetConnected(guid, 1);
             friendChange = true;
-            CGUnit_C* unit = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(guid, TYPE_UNIT, __FILE__, __LINE__));
+            Unit unit = Unit::Find(guid);
 
             if (!unit) {
                 record = g_nameDBCache.GetRecord(guid.m_guid, guid, FriendListNameCallbackWithSort, reinterpret_cast<void*>(error), false);
                 break;
             }
 
-            unit->UpdateUnitNameColor();
+            Units::UpdateUnitNameColor(unit);
             record = g_nameDBCache.GetRecord(guid.m_guid, guid, FriendListNameCallbackWithSort, reinterpret_cast<void*>(ERR_FRIEND_ADDED_S), false);
             break;
         }
@@ -2267,7 +2270,7 @@ static int32_t Script_GetWhoInfo(lua_State* L) {
     lua_pushstring(L, result.m_name);
     lua_pushstring(L, result.m_guild);
     lua_pushnumber(L, result.m_level);
-    const char* raceName = CGUnit_C::GetDisplayRaceNameFromRecord(g_chrRacesDB.GetRecord(result.m_race), result.m_gender, nullptr);
+    const char* raceName = Units::GetDisplayRaceNameFromRecord(g_chrRacesDB.GetRecord(result.m_race), result.m_gender, nullptr);
 
     if (!raceName) {
         raceName = FrameScript_GetText("UNKNOWN", -1, GENDER_NOT_APPLICABLE);
@@ -2275,7 +2278,7 @@ static int32_t Script_GetWhoInfo(lua_State* L) {
 
     lua_pushstring(L, raceName);
     ChrClassesRec* chrClass = g_chrClassesDB.GetRecord(result.m_class);
-    const char* className = CGUnit_C::GetDisplayClassNameFromRecord(chrClass, result.m_gender, nullptr);
+    const char* className = Units::GetDisplayClassNameFromRecord(chrClass, result.m_gender, nullptr);
 
     if (!className) {
         className = FrameScript_GetText("UNKNOWN", -1, GENDER_NOT_APPLICABLE);
@@ -2353,7 +2356,7 @@ static int32_t Script_GetFriendInfo(lua_State* L) {
 
     if (chrClass) {
         WOWGUID none = WOWGUID();
-        const char* className = CGUnit_C::GetDisplayClassName(nullptr, g_nameDBCache.GetRecord(info->m_guid.m_guid, none, nullptr, nullptr, false));
+        const char* className = Units::GetDisplayClassName(nullptr, g_nameDBCache.GetRecord(info->m_guid.m_guid, none, nullptr, nullptr, false));
         lua_pushstring(L, className ? className : chrClass->m_name_lang);
     } else {
         lua_pushstring(L, unknown);

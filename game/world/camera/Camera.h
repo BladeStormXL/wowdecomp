@@ -16,7 +16,7 @@
 #include "engine/services/Types.h"
 
 class CGObject_C;
-class CGUnit_C;
+class Unit;
 class CM2Model;
 class CRect;
 class CVehicleCamera_C;
@@ -319,7 +319,7 @@ class CGCamera : public CSimpleCamera {
     void DisableFreeLook(BOOL keepSmoothing);
     void EnableFreeLook();
     C3Vector GetCameraPosition(const C3Vector& target, float distance, const C3Vector& offset);
-    float GetChaseFacing(CGUnit_C* unit) const;
+    float GetChaseFacing(Unit unit) const;
     C3Vector GetSafeWorldPos(CGObject_C* target) const;
     BOOL HasModelCamera();
     BOOL HasTargetOffset();
@@ -381,7 +381,7 @@ class CGCamera : public CSimpleCamera {
     void UpdateTrackingState(int32_t tracking);
     int32_t UpdateInebriation(float drunkness, BOOL immediate);
     float UpdateLiquidSurfaceStatus(CGObject_C* target);
-    void UpdateMountHeightOrOffset(CGUnit_C* unit);
+    void UpdateMountHeightOrOffset(Unit unit);
     void UpdateTargetFacing(CGObject_C* target, float& yaw, float& pitch, float& roll);
     void UpdateTargetHeight(CGObject_C* target, uint32_t time);
     void UpdateVehicleTarget(uint32_t time);

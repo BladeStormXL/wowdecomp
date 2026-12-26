@@ -11,7 +11,7 @@
 #include "engine/base/BitField.h"
 
 struct ATTACKROUNDINFO;
-class CGUnit_C;
+class Unit;
 class CDataStore;
 class SpellRec;
 struct lua_State;
@@ -353,12 +353,12 @@ char* GUIDToHexString(WOWGUID guid, char* buffer);
 WOWGUID StringToGuid(const char* string);
 void UnitCombatLog(const WOWGUID& guid, uint32_t type, int32_t damage, int32_t absorbed, int32_t resisted);
 void UnitCombatLog(const ATTACKROUNDINFO& info);
-void UnitCombatLogUnitDead(CGUnit_C* unit);
+void UnitCombatLogUnitDead(Unit unit);
 void UnitCombatLogCastGo(const WOWGUID& caster, const WOWGUID& target, int32_t spellId);
 void UnitCombatLogSpellFail(const WOWGUID& caster, int32_t spellId, const char* reason);
 struct AuraData;
-void UnitCombatLogAuraDose(CGUnit_C* unit, const AuraData* aura, int32_t spellId, int32_t oldDoses, int32_t newDoses, uint8_t auraType);
-void UnitCombatLogAuraRefreshed(CGUnit_C* unit, const AuraData* aura, int32_t spellId, uint8_t auraType);
+void UnitCombatLogAuraDose(Unit unit, const AuraData* aura, int32_t spellId, int32_t oldDoses, int32_t newDoses, uint8_t auraType);
+void UnitCombatLogAuraRefreshed(Unit unit, const AuraData* aura, int32_t spellId, uint8_t auraType);
 int32_t Packet_SMSG_PERIODICAURALOG(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg);
 int32_t Packet_SMSG_ENCHANTMENTLOG(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg);
 int32_t Packet_SMSG_PARTYKILLLOG(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg);
@@ -373,7 +373,7 @@ void SendToCombatText(COMBAT_TEXT_TYPE type, int32_t amount, int32_t overflow);
 void SendToCombatText(COMBAT_TEXT_TYPE type, int32_t amount);
 void SendToCombatText(COMBAT_TEXT_TYPE type, const char* text);
 void SendToCombatText(COMBAT_TEXT_TYPE type);
-void UnitCombatLogAuraAddedOrRemoved(CGUnit_C* unit, AuraData* aura, const SpellRec* spell, uint8_t harmful, int32_t added);
+void UnitCombatLogAuraAddedOrRemoved(Unit unit, AuraData* aura, const SpellRec* spell, uint8_t harmful, int32_t added);
 void UnitCombatLogProcGo(const WOWGUID& casterGuid, const SpellRec* spell);
 void UnitCombatLogPowerDrain(const WOWGUID& casterGuid, const WOWGUID& targetGuid, int32_t spellId, uint32_t powerType, uint32_t amount, float multiplier, bool periodic, uint32_t timeOffset);
 void UnitCombatLogInterrupt(const WOWGUID& casterGuid, const WOWGUID& targetGuid, int32_t spellId, int32_t interruptedSpellId);

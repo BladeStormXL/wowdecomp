@@ -6,7 +6,18 @@
 #include "game/ui/framework/ScriptEvents.h"
 #include "engine/base/Status.h"
 #include "engine/graphics/textures/Texture.h"
-#include "game/entities/units/Unit_C.h"
+#include <cstdint>
+#include <windows.h>
+#include "engine/base/Types.h"
+#include "engine/math/C3Vector.h"
+#include "engine/storm/stpl.h"
+#include "game/entities/objects/Object_C.h"
+#include "game/entities/units/Types.h"
+#include "game/entities/units/Unit.h"
+#include "game/entities/units/UnitAppearance.h"
+#include "game/entities/units/UnitLook.h"
+#include "game/entities/units/UnitNames.h"
+#include "game/entities/units/UnitState.h"
 #include "game/entities/manager/ObjectMgrClient.h"
 #include "game/ui/framework/GameUI.h"
 #include "game/ui/framework/Types.h"
@@ -116,12 +127,12 @@ void PortraitInitialize() {
 #endif
 }
 
-static BOOL IsPortraitDrawable(CGUnit_C* unit) {
-    if (unit->m_clientFlags & UNIT_CLIENT_FLAGS::UNIT_CLIENT_FLAG_COMPONENT_INITIALIZATION_PENDING) {
+static BOOL IsPortraitDrawable(Unit unit) {
+    if (unit.State().m_clientFlags & UNIT_CLIENT_FLAGS::UNIT_CLIENT_FLAG_COMPONENT_INITIALIZATION_PENDING) {
         return 0;
     }
 
-    if (unit->m_appearance->m_characterComponent && (!unit->m_appearance->m_characterComponent->RenderPrep(0) || (unit->m_appearance->m_characterComponent->m_flags & CCharacterComponent::FLAGS::GEOSETS_DIRTY))) {
+    if (unit.State().m_appearance->m_characterComponent && (!unit.State().m_appearance->m_characterComponent->RenderPrep(0) || (unit.State().m_appearance->m_characterComponent->m_flags & CCharacterComponent::FLAGS::GEOSETS_DIRTY))) {
         return 0;
     }
 
@@ -147,12 +158,12 @@ static bool PortraitsLackLevels() {
 
 /// Whether a portrait kept shows the unit as it is. One drawn while textures of the unit lacked levels is drawn again when some of
 /// them have come back.
-static bool PortraitIsCurrent(const PORTRAITCACHE& cache, const CGUnit_C& unit) {
+static bool PortraitIsCurrent(const PORTRAITCACHE& cache, Unit unit) {
     if (cache.m_dirty) {
         return false;
     }
 
-    return !cache.m_lacked || cache.m_returns == TextureLevelsReturns() || !unit.m_worldModel || unit.m_worldModel->LackedLevels() >= cache.m_lacked;
+    return !cache.m_lacked || cache.m_returns == TextureLevelsReturns() || !unit->m_worldModel || unit->m_worldModel->LackedLevels() >= cache.m_lacked;
 }
 
 void UpdatePendingPortraits() {
@@ -176,14 +187,14 @@ void UpdatePendingPortraits() {
     for (DIRTYFACE* request = s_pendingPortraits.Head(); !s_pendingPortraits.IsEnd(request); request = next) {
         next = s_pendingPortraits.RawNext(request);
         WOWGUID guid = request->m_guid;
-        CGUnit_C* unit = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(guid, TYPE_UNIT, __FILE__, __LINE__));
+        Unit unit = Unit::Find(guid);
 
         if (!unit) {
             s_freePortraits.LinkToTail(request);
             continue;
         }
 
-        if ((unit->m_clientFlags & UNIT_CLIENT_FLAGS::UNIT_CLIENT_FLAG_COMPONENT_INITIALIZATION_PENDING) && !unit->InitializeComponent()) {
+        if ((unit.State().m_clientFlags & UNIT_CLIENT_FLAGS::UNIT_CLIENT_FLAG_COMPONENT_INITIALIZATION_PENDING) && !Units::InitializeComponent(unit)) {
             continue;
         }
 
@@ -319,7 +330,7 @@ static void PortraitCachePurge(PORTRAITCACHE** head, uint32_t maxEntries, BOOL f
     }
 }
 
-static int32_t QueuePortraitUpdate(CGUnit_C* unit, uint32_t flags) {
+static int32_t QueuePortraitUpdate(Unit unit, uint32_t flags) {
     if (g_theGxDevicePtr && g_theGxDevicePtr->CapsIsWindowVisible(-1) && g_theGxDevicePtr && g_theGxDevicePtr->CapsHasContext(-1) && IsPortraitDrawable(unit)) {
         return 0;
     }
@@ -409,7 +420,7 @@ static TSFixedArray<uint8_t>* GetAlphaMask(uint32_t size) {
     return mask;
 }
 
-static int32_t AddPendingPortraitFlags(CGUnit_C* unit, uint32_t flags) {
+static int32_t AddPendingPortraitFlags(Unit unit, uint32_t flags) {
     for (DIRTYFACE* request = s_pendingPortraits.Head(); request; request = s_pendingPortraits.Next(request)) {
         if (request->m_guid == unit->m_obj->m_guid) {
             request->m_flags |= flags;
@@ -523,14 +534,14 @@ void SetPortraitTexture(CSimpleTexture* texture, const char* fileName) {
     texFile.Close();
 }
 
-void RenderPortraitTexture(CSimpleTexture* texture, CGUnit_C* unit) {
+void RenderPortraitTexture(CSimpleTexture* texture, Unit unit) {
     if (!texture || !unit || AddPendingPortraitFlags(unit, UI_MODEL_UPDATE_PORTRAIT)) {
         return;
     }
 
-    if (unit->GetPortraitTextureName() && *unit->GetPortraitTextureName()) {
+    if (Units::GetPortraitTextureName(unit) && *Units::GetPortraitTextureName(unit)) {
         char fileName[260];
-        SStrPrintf(fileName, sizeof(fileName), "interface\\icons\\%s", unit->GetPortraitTextureName());
+        SStrPrintf(fileName, sizeof(fileName), "interface\\icons\\%s", Units::GetPortraitTextureName(unit));
         SetPortraitTexture(texture, fileName);
         return;
     }
@@ -539,16 +550,16 @@ void RenderPortraitTexture(CSimpleTexture* texture, CGUnit_C* unit) {
         WOWGUID guid = unit->m_obj->m_guid;
         PLAYERPORTRAIT* portrait = s_playerPortraits.Ptr(guid.GetLow(), CHashKeyGUID(guid.m_guid));
 
-        if (portrait && PortraitIsCurrent(portrait->cache, *unit)) {
+        if (portrait && PortraitIsCurrent(portrait->cache, unit)) {
             texture->SetTexture(portrait->cache.m_texture);
             PortraitCacheTouch(&s_playerPortraitCache, &portrait->cache);
             return;
         }
     } else {
-        uint32_t displayId = unit->GetPortraitDisplayId();
+        uint32_t displayId = Units::GetPortraitDisplayId(unit);
         UNITPORTRAIT* portrait = s_unitPortraits.Ptr(displayId, HASHKEY_NONE());
 
-        if (portrait && PortraitIsCurrent(portrait->cache, *unit)) {
+        if (portrait && PortraitIsCurrent(portrait->cache, unit)) {
             texture->SetTexture(portrait->cache.m_texture);
             PortraitCacheTouch(&s_unitPortraitCache, &portrait->cache);
             return;
@@ -671,7 +682,7 @@ void RenderPortraitTexture(CSimpleTexture* texture, CGUnit_C* unit) {
         cache = &portrait->cache;
         PortraitCacheTouch(&s_playerPortraitCache, cache);
     } else {
-        uint32_t displayId = unit->GetPortraitDisplayId();
+        uint32_t displayId = Units::GetPortraitDisplayId(unit);
         UNITPORTRAIT* portrait = s_unitPortraits.Ptr(displayId, HASHKEY_NONE());
 
         if (!portrait) {
@@ -832,7 +843,7 @@ void RenderPortraitTexture(CSimpleTexture* texture, CGUnit_C* unit) {
     }
 }
 
-int32_t ReadyModelForUI(CGUnit_C* unit, uint32_t flags) {
+int32_t ReadyModelForUI(Unit unit, uint32_t flags) {
     if (!unit || AddPendingPortraitFlags(unit, flags)) {
         return 0;
     }
