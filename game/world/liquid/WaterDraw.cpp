@@ -459,7 +459,7 @@ void WaterDraw::Register() {
     s_waterDetail = Add("waterDetail", "With modernWater: 0 for the water of the game, 1 mirrors the colour of the sky alone, 2 and 3 what is on the screen too (0-3)", "3");
     s_reflectionMode = Add("reflectionMode", "With modernWater: lowers what the water mirrors, on the scale of waterDetail (0-3). 0 mirrors nothing", "3");
     s_rippleDetail = Add("rippleDetail", "With modernWater: the ripples on the water (0-2). Those of the game are drawn at every level", "2");
-    s_refraction = Add("refraction", "With modernWater: what lies under the water is seen bent through it (0-2). 0 for a water nothing is seen through, 1 from a smaller picture", "2");
+    s_refraction = Add("refraction", "What lies under the water, with modernWater, and behind the particles that bend it is seen bent through them (0-2). 0 for a water nothing is seen through and particles that bend nothing, 1 from a smaller picture", "2");
     s_modernWaterBelow = Add("modernWaterBelow", "With modernWater: the same programs for a surface seen from under it too (0-1). They only bend what is over it, and the game draws no sky there while the camera is in a liquid", "0");
 }
 
