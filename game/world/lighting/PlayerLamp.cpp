@@ -47,12 +47,13 @@ CM2Model* FindBody() {
     return player ? player->GetObjectModel() : IsLit() ? s_body : nullptr;
 }
 
-/// Widens a ball so that it holds a model and all that hangs from it. The first one with bounds sets its middle.
+/// Widens a ball so that it holds what is drawn of a model and of all that hangs from it. The first one with bounds sets its middle.
+/// One that is not drawn may stand where it stood long ago.
 bool AddModel(CM2Model& model, CAaSphere& ball) {
-    const CAaSphere own = model.GetCurrentBoundingSphere();
     bool isDrawn = ModelFilePrograms::IsTaken(model);
+    const CAaSphere own = model.GetCurrentBoundingSphere();
 
-    if (own.r > 0.0f) {
+    if (isDrawn && own.r > 0.0f) {
         if (ball.r > 0.0f) {
             const C3Vector away = own.c - ball.c;
             ball.r = std::max(ball.r, std::sqrt(away.x * away.x + away.y * away.y + away.z * away.z) + own.r);
