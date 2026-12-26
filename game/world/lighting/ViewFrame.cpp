@@ -7,6 +7,7 @@
 #include "engine/console/ConsoleVar.h"
 #include "engine/graphics/shader-effects/ShadowRecords.h"
 #include "engine/math/C44Matrix.h"
+#include "engine/math/geometry/CAaSphere.h"
 #include "engine/models/M2Light.h"
 #include "engine/models/M2Scene.h"
 #include "game/world/World.h"
@@ -135,6 +136,19 @@ void ViewFrame::FindLamps() {
         lamp.colour = { 1.0f, 1.0f, 1.0f };
         lamp.start = PlayerLamp::START;
         lamp.end = PlayerLamp::END;
+        CAaSphere ball;
+
+        if (PlayerLamp::FindBearer(ball)) {
+            ModernPrograms::Lamp bearer;
+            bearer.place = Values(ball.c - eye);
+            bearer.end = ball.r;
+
+            // Out of sight nothing is made for it.
+            if (ReachesView(this->m_frame.frame, bearer)) {
+                lamp.bearerPlace = bearer.place;
+                lamp.bearerReach = bearer.end;
+            }
+        }
 
         // The first of all: a far camera would else have those near it take its place.
         if (ReachesView(this->m_frame.frame, lamp)) {

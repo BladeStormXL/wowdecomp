@@ -124,6 +124,7 @@ static const char USAGE[] =
     "                     squares of every tile of the map of each scene\n"
     "  -player <x>,<y>,<z>,<facing>  where the feet of a character stand, in the world and in degrees: its light is drawn, not\n"
     "                     the character\n"
+    "  -bearer 1          the first creature of each scene stands for the character: it is not lit by that light; 2: it is\n"
     "  -fly <x>,<y>       with -chunks 1, 2 or 4: once a scene is loaded, the camera flies that many yards along the\n"
     "                     world's x and y\n"
     "  -queries <count>   asks the world that many points around the camera of each scene, once it is loaded, and writes\n"
@@ -2209,6 +2210,8 @@ static int Run(int argc, char** argv) {
             if (sscanf(value, "%f,%f,%f,%f", &feet.x, &feet.y, &feet.z, &facing) == 4) {
                 PlayerLamp::StandAt(feet, facing * DEG_TO_RAD);
             }
+        } else if (option == "-bearer") {
+            EntitiesBearLamp(atoi(value) == 1 ? LampBearer::First : LampBearer::Beside);
         } else if (option == "-ground") {
             s_options.ground = static_cast<float>(atof(value));
         } else if (option == "-queries") {
