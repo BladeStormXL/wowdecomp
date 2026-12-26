@@ -29,7 +29,7 @@
 #include "game/entities/objects/Object_C.h"
 #include "game/entities/objects/Types.h"
 #include "game/entities/objects/WGUID.h"
-#include "game/entities/players/Player_C.h"
+#include "game/entities/players/PlayerSpells.h"
 #include "game/entities/units/Types.h"
 #include "game/entities/units/Unit.h"
 #include "game/entities/units/UnitAnimation.h"

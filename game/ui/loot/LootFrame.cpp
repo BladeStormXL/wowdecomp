@@ -7,7 +7,10 @@
 #include "game/entities/items/Bag_C.h"
 #include "game/entities/game-objects/GameObjects.h"
 #include "game/entities/items/Items.h"
-#include "game/entities/players/Player_C.h"
+#include "game/entities/objects/WGUID.h"
+#include "game/entities/players/Player.h"
+#include "game/entities/players/PlayerLoot.h"
+#include "game/entities/players/PlayerState.h"
 #include <windows.h>
 #include "game/entities/objects/Object_C.h"
 #include "game/entities/units/Unit.h"

@@ -9,7 +9,10 @@
 #include "game/data/cache/DBCacheInstances.h"
 #include "game/data/records/CurrencyTypesRec.h"
 #include "game/data/cache/ItemStats.h"
-#include "game/entities/players/Player_C.h"
+#include <windows.h>
+#include "game/entities/appearance/Types.h"
+#include "game/entities/objects/WGUID.h"
+#include "game/entities/players/PlayerFieldChanges.h"
 #include "game/entities/players/Player.h"
 #include "game/entities/manager/ObjectMgrClient.h"
 #include "game/ui/framework/GameUI.h"

@@ -12,7 +12,9 @@
 #include "game/entities/movement/MovementGlobals.h"
 #include "game/entities/movement/Movement_C.h"
 #include "game/entities/objects/Types.h"
-#include "game/entities/players/Player_C.h"
+#include "game/entities/objects/WGUID.h"
+#include "game/entities/players/Player.h"
+#include "game/entities/players/PlayerState.h"
 #include "game/entities/units/Types.h"
 #include <cstdint>
 #include "engine/math/C3Vector.h"

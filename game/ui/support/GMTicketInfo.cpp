@@ -9,7 +9,10 @@
 #include "game/ui/framework/Types.h"
 #include <ctime>
 #include <malloc.h>
-#include "game/entities/players/Player_C.h"
+#include <windows.h>
+#include "engine/math/C3Vector.h"
+#include "game/entities/players/Player.h"
+#include "game/entities/players/PlayerTravel.h"
 #include "game/entities/manager/ObjectMgrClient.h"
 #include "game/ui/chat/ChatFrame.h"
 #include <cstdint>

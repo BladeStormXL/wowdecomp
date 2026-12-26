@@ -56,7 +56,11 @@
 #include "game/entities/effects/Effect_C.h"
 #include "game/entities/game-objects/GameObjects.h"
 #include "game/entities/effects/Missile_C.h"
-#include "game/entities/players/Player_C.h"
+#include "game/entities/objects/WGUID.h"
+#include "game/entities/players/Player.h"
+#include "game/entities/players/PlayerLoot.h"
+#include "game/entities/players/PlayerState.h"
+#include "game/entities/players/Players.h"
 #include <cstdint>
 #include <windows.h>
 #include "engine/base/Types.h"

@@ -4,7 +4,8 @@
 #include <cstring>
 #include "engine/console/ConsoleVar.h"
 #include "game/data/db/DBClient.h"
-#include "game/entities/players/Player_C.h"
+#include "game/entities/players/Player.h"
+#include "game/entities/units/Types.h"
 #include "game/entities/manager/ObjectMgrClient.h"
 #include "game/sound/SoundInterface2.h"
 

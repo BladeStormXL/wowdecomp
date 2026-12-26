@@ -21,7 +21,10 @@
 #include "game/ui/framework/ScriptEvents.h"
 #include "third-party/lua-5.1/src/lua.h"
 #include "third-party/lua-5.1/src/lauxlib.h"
-#include "game/entities/players/Player_C.h"
+#include <windows.h>
+#include "engine/storm/stpl.h"
+#include "game/entities/players/Player.h"
+#include "game/entities/players/Players.h"
 #include "game/data/records/SpellIconRec.h"
 #include "game/data/cache/DBCacheInstances.h"
 #include "game/data/names/NameCache.h"

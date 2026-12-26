@@ -5,7 +5,7 @@
 #include "engine/base/CDataStore.h"
 #include "game/network/Types.h"
 #include "game/network/client-services/ClientServices.h"
-#include "game/entities/players/Player_C.h"
+#include "game/entities/players/PlayerSpells.h"
 #include "game/entities/manager/ObjectMgrClient.h"
 #include "engine/ui/xml/LoadXML.h"
 #include "third-party/lua-5.1/src/lauxlib.h"

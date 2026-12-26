@@ -16,14 +16,14 @@
 // Player quest log size (FrameXML MAX_QUESTLOG_QUESTS).
 static const uint32_t MAX_QUESTLOG_QUESTS = 25;
 
-// Currency caps returned by GetHonorCurrency and GetMaxArenaCurrency (inferred names).
+// The most honor and arena points one may hold.
 constexpr uint32_t MAX_HONOR_CURRENCY = 75000;
 constexpr uint32_t MAX_ARENA_CURRENCY = 10000;
 
-// Daily quests tracked per player; GetMaxDailyQuests returns it (inferred name).
+// The daily quests of one day.
 constexpr int32_t MAX_DAILY_QUESTS = 25;
 
-// Inferred name: skill slots in the player update fields.
+// The skills a player has room for.
 constexpr int32_t NUM_PLAYER_SKILLS = 128;
 
 enum COMBAT_RATING : int32_t {
@@ -55,10 +55,10 @@ enum COMBAT_RATING : int32_t {
     NUM_COMBAT_RATINGS = 25,
 };
 
-// FrameXML MAX_ARENA_TEAMS.
+// The arena teams a player may be in.
 constexpr uint32_t MAX_ARENA_TEAMS = 3;
 
-// Per-team entries of m_playerFieldArenaTeamInfo11; names inferred from TrinityCore ArenaTeamInfoType.
+// What m_playerFieldArenaTeamInfo11 holds of each team.
 enum ARENA_TEAM_INFO : uint32_t {
     ARENA_TEAM_INFO_ID = 0,
     ARENA_TEAM_INFO_TYPE = 1,
@@ -82,7 +82,7 @@ constexpr uint32_t QUESTLOG_FLAGS_NUM_COUNTS = 4;
 struct PlayerState;
 
 struct PlayerQuestLogEntry {
-    uint16_t GetCount(uint32_t n) const { // (inferred)
+    uint16_t GetCount(uint32_t n) const {
         STORM_ASSERT(n < QUESTLOG_FLAGS_NUM_COUNTS);
         return this->m_counts[n];
     }
@@ -482,6 +482,7 @@ class CGPlayerLocalData : public CGPlayerData {
             uint8_t m_auraVision;
         };
     };
+
     uint32_t m_playerFieldWatchedFactionIndex;
     uint32_t m_playerFieldCombatRating1 [COMBAT_RATING::NUM_COMBAT_RATINGS];
     uint32_t m_playerFieldArenaTeamInfo11 [MAX_ARENA_TEAMS * NUM_ARENA_TEAM_INFO_FIELDS];

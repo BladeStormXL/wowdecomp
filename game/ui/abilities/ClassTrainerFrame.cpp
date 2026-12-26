@@ -13,7 +13,10 @@
 #include "game/data/records/SpellRec.h"
 #include "game/spells/Spell_C.h"
 #include "game/spells/SpellEnums.h"
-#include "game/entities/players/Player_C.h"
+#include <windows.h>
+#include "game/entities/objects/WGUID.h"
+#include "game/entities/players/PlayerSkills.h"
+#include "game/entities/players/PlayerTalk.h"
 #include "game/entities/players/Player.h"
 #include "game/entities/units/Unit.h"
 #include "game/ui/abilities/SpellBookFrame.h"

@@ -11,7 +11,10 @@
 #include "game/entities/game-objects/GameObjects.h"
 #include "game/entities/items/Items.h"
 #include "game/entities/manager/ObjectMgrClient.h"
-#include "game/entities/players/Player_C.h"
+#include "game/entities/objects/WGUID.h"
+#include "game/entities/players/Player.h"
+#include "game/entities/players/PlayerState.h"
+#include "game/entities/players/PlayerTalk.h"
 #include <cstdint>
 #include "engine/math/C3Vector.h"
 #include "engine/math/geometry/CAaBox.h"

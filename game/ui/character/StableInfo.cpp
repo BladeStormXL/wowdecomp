@@ -12,7 +12,11 @@
 #include "engine/storm/storm.h"
 #include "game/spells/SpellEnums.h"
 #include "game/spells/Spell_C.h"
-#include "game/entities/players/Player_C.h"
+#include "game/entities/objects/WGUID.h"
+#include "game/entities/players/Player.h"
+#include "game/entities/players/PlayerState.h"
+#include "game/entities/players/Players.h"
+#include "game/network/Types.h"
 #include "game/entities/manager/ObjectMgrClient.h"
 #include <cstdint>
 #include "engine/ui/script/FrameScript_Object.h"

@@ -21,7 +21,12 @@
 #include "game/data/records/ChatChannelsRec.h"
 #include "game/sound/voice/VoiceChat.h"
 #include "game/data/names/ValidateName.h"
-#include "game/entities/players/Player_C.h"
+#include "game/entities/objects/WGUID.h"
+#include "game/entities/players/Player.h"
+#include "game/entities/players/PlayerGroup.h"
+#include "game/entities/players/PlayerSkills.h"
+#include "game/entities/players/PlayerStance.h"
+#include "game/entities/players/Players.h"
 #include "game/entities/units/UnitCombatLog_C.h"
 #include <windows.h>
 #include "engine/math/CImVector.h"

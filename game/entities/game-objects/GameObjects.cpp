@@ -29,7 +29,14 @@
 #include "game/entities/manager/CClientObjCreate.h"
 #include "game/entities/manager/ObjectMgrClient.h"
 #include "game/entities/objects/Types.h"
-#include "game/entities/players/Player_C.h"
+#include "game/entities/items/Bag_C.h"
+#include "game/entities/objects/WGUID.h"
+#include "game/entities/players/Player.h"
+#include "game/entities/players/PlayerLoot.h"
+#include "game/entities/players/PlayerQuests.h"
+#include "game/entities/players/PlayerState.h"
+#include "game/entities/players/Players.h"
+#include "game/entities/units/UnitTracking.h"
 #include <cstdint>
 #include <windows.h>
 #include "engine/base/Types.h"

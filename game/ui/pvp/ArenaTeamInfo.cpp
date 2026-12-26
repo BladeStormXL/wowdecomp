@@ -4,7 +4,7 @@
 #include "game/ui/framework/Types.h"
 #include "game/network/client-services/ClientServices.h"
 #include "game/network/Types.h"
-#include "game/entities/players/Player_C.h"
+#include "game/entities/objects/WGUID.h"
 #include "game/entities/players/Player.h"
 #include "game/entities/manager/ObjectMgrClient.h"
 #include "game/data/cache/DBCacheInstances.h"

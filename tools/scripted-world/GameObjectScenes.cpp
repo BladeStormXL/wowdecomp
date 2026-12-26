@@ -29,7 +29,10 @@
 #include "game/entities/objects/ObjectFade.h"
 #include "game/entities/objects/Object_C.h"
 #include "game/entities/objects/Types.h"
-#include "game/entities/players/Player_C.h"
+#include "game/entities/objects/WGUID.h"
+#include "game/entities/players/Player.h"
+#include "game/entities/players/PlayerLoot.h"
+#include "game/entities/players/PlayerState.h"
 #include <cstdint>
 #include "engine/math/C3Vector.h"
 #include "engine/math/geometry/CAaBox.h"

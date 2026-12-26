@@ -56,7 +56,12 @@
 #include "game/data/records/ItemVisualEffectsRec.h"
 #include "game/data/records/ItemVisualsRec.h"
 #include "game/data/records/ParticleColorRec.h"
-#include "game/entities/players/Player_C.h"
+#include <windows.h>
+#include "engine/math/C3Vector.h"
+#include "engine/storm/stpl.h"
+#include "game/entities/appearance/Types.h"
+#include "game/entities/players/Players.h"
+#include "game/entities/units/Types.h"
 #include "engine/math/cmath.h"
 
 static int32_t s_itemPriority[NUM_ITEM_SLOT][NUM_COMPONENT_SECTIONS] = {

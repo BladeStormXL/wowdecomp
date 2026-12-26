@@ -64,7 +64,8 @@
 #include "game/world/liquid/Liquid.h"
 #include "game/app/LoadingScreen.h"
 #include "game/entities/movement/Movement_C.h"
-#include "game/entities/players/Player_C.h"
+#include "game/entities/players/Player.h"
+#include "game/entities/players/PlayerState.h"
 #include <cstdint>
 #include <windows.h>
 #include "engine/base/Types.h"

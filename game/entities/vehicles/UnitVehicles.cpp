@@ -5,7 +5,8 @@
 #include "engine/math/cmath.h"
 #include "game/data/records/VehicleRec.h"
 #include "game/data/records/VehicleSeatRec.h"
-#include "game/entities/players/Player_C.h"
+#include "game/entities/players/Player.h"
+#include "game/entities/players/PlayerState.h"
 #include <cstdint>
 #include <windows.h>
 #include "game/entities/movement/Movement.h"

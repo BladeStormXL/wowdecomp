@@ -1,7 +1,12 @@
 #include "game/ui/trade/Trade_C.h"
 #include "engine/base/CDataStore.h"
 #include "game/network/Types.h"
-#include "game/entities/players/Player_C.h"
+#include <cstdint>
+#include <windows.h>
+#include "game/entities/objects/WGUID.h"
+#include "game/entities/players/Player.h"
+#include "game/entities/players/PlayerItems.h"
+#include "game/entities/players/Players.h"
 #include "game/entities/manager/ObjectMgrClient.h"
 #include "game/network/client-services/ClientServices.h"
 #include "game/data/names/NameCache.h"

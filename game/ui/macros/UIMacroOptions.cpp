@@ -10,7 +10,12 @@
 #include "game/data/records/CreatureFamilyRec.h"
 #include "game/data/records/SpellRec.h"
 #include "game/data/records/VehicleSeatRec.h"
-#include "game/entities/players/Player_C.h"
+#include "game/entities/appearance/Types.h"
+#include "game/entities/items/Bag_C.h"
+#include "game/entities/items/Items.h"
+#include "game/entities/objects/WGUID.h"
+#include "game/entities/players/Player.h"
+#include "game/entities/players/PlayerState.h"
 #include <cstdint>
 #include "engine/models/M2Model.h"
 #include "engine/storm/stpl.h"

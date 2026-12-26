@@ -4,7 +4,10 @@
 #include "game/ui/map/MinimapFrame.h"
 #include "engine/graphics/device/CGxDevice.h"
 #include "engine/graphics/textures/Texture.h"
-#include "game/entities/players/Player_C.h"
+#include "game/entities/objects/WGUID.h"
+#include "game/entities/players/Player.h"
+#include "game/entities/players/PlayerState.h"
+#include "game/entities/players/PlayerTravel.h"
 #include <new>
 #include <typeinfo>
 #include "engine/base/Coordinate.h"

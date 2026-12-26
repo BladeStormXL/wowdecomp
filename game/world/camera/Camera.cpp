@@ -27,7 +27,9 @@
 #include "game/data/records/VehicleRec.h"
 #include "game/entities/movement/SplineMove.h"
 #include "game/entities/movement/Movement.h"
-#include "game/entities/players/Player_C.h"
+#include "game/entities/objects/WGUID.h"
+#include "game/entities/players/PlayerState.h"
+#include "game/entities/players/Players.h"
 #include <windows.h>
 #include "engine/base/Types.h"
 #include "engine/math/C3Vector.h"

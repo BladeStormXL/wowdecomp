@@ -9,7 +9,11 @@
 #include "game/data/names/ValidateName.h"
 #include "game/data/cache/DBCacheInstances.h"
 #include "game/entities/manager/ObjectMgrClient.h"
-#include "game/entities/players/Player_C.h"
+#include <windows.h>
+#include "game/entities/appearance/Types.h"
+#include "game/entities/objects/WGUID.h"
+#include "game/entities/players/PlayerItems.h"
+#include "game/entities/players/Players.h"
 #include <ctime>
 #include "engine/storm/storm.h"
 #include "game/app/Client.h"

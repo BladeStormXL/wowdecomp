@@ -1,6 +1,8 @@
 #include "game/spells/SpellTable.h"
 #include "game/data/db/DBClient.h"
-#include "game/entities/players/Player_C.h"
+#include <cstdint>
+#include "engine/storm/stpl.h"
+#include "game/entities/players/Player.h"
 #include "game/entities/objects/Types.h"
 #include "game/entities/manager/ObjectMgrClient.h"
 #include "engine/memory/CDataAllocator.h"

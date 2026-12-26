@@ -8,7 +8,10 @@
 #include "game/data/names/ValidateName.h"
 #include "game/data/cache/CGPetition.h"
 #include "game/entities/players/Player.h"
-#include "game/entities/players/Player_C.h"
+#include "game/entities/objects/WGUID.h"
+#include "game/entities/players/PlayerPetitions.h"
+#include "game/entities/players/PlayerTalk.h"
+#include "game/entities/players/Players.h"
 #include "game/entities/manager/ObjectMgrClient.h"
 #include <cstdint>
 #include "engine/ui/script/FrameScript_Object.h"

@@ -1,5 +1,7 @@
 #include "game/ui/guild/CGTabardCreationFrame.h"
-#include "game/entities/players/Player_C.h"
+#include "game/entities/objects/WGUID.h"
+#include "game/entities/players/Player.h"
+#include "game/entities/players/PlayerGuild.h"
 #include "game/entities/manager/ObjectMgrClient.h"
 #include "game/ui/framework/GameUI.h"
 #include "engine/ui/script/FrameScript.h"

@@ -5,7 +5,11 @@
 #include <cstdlib>
 #include "engine/ui/script/FrameScript.h"
 #include "game/spells/SpellTable.h"
-#include "game/entities/players/Player_C.h"
+#include "engine/storm/stpl.h"
+#include "game/entities/players/PlayerCombat.h"
+#include "game/entities/players/PlayerFieldChanges.h"
+#include "game/entities/players/PlayerSkills.h"
+#include "game/entities/players/Players.h"
 #include "game/entities/players/Player.h"
 #include "game/entities/manager/ObjectMgrClient.h"
 #include "game/ui/framework/Types.h"

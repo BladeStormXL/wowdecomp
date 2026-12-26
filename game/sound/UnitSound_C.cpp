@@ -10,7 +10,8 @@
 #include "engine/math/crandom.h"
 #include "game/data/cache/CreatureStats_C.h"
 #include "game/data/db/DBClient.h"
-#include "game/entities/players/Player_C.h"
+#include "game/entities/players/Player.h"
+#include "game/entities/players/PlayerState.h"
 #include "game/entities/units/UnitCombat_C.h"
 #include <cstdint>
 #include <windows.h>

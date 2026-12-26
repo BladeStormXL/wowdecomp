@@ -1,5 +1,7 @@
 #include "game/entities/players/Player.h"
-#include "game/entities/players/Player_C.h"
+#include <cstdint>
+#include "game/entities/manager/ObjectMgrClient.h"
+#include "game/entities/objects/WGUID.h"
 #include "game/entities/objects/MirrorCheck.h"
 #include "game/entities/units/Unit.h"
 
@@ -1093,18 +1095,6 @@ uint32_t PlayerFields::GetSavedIndexFromDataIndex(uint32_t index, uint32_t count
     return PlayerFields::NOT_SAVED;
 }
 
-float Players::GetDrunknessTurnValue(Player player) {
-    int32_t drunk = player.PlayerData().inebriation;
-    int32_t fakeDrunk = player.PlayerData().playerFakeInebriation;
-    int32_t value = drunk > fakeDrunk ? drunk : fakeDrunk;
-
-    if (value >= 100) {
-        value = 100;
-    }
-
-    return static_cast<uint8_t>(value) * 0.01f;
-}
-
 int32_t PlayerFields::TotalFieldsSaved() {
     return UnitFields::TotalFieldsSaved() + (PlayerFields::NUM_SAVED_FIELDS + PlayerFields::NUM_SAVED_LOCAL_FIELDS);
 }
@@ -1113,30 +1103,6 @@ int32_t PlayerFields::TotalRemoteFieldsSaved() {
     return UnitFields::TotalFieldsSaved() + sizeof(PlayerFields::s_savedFields) / sizeof(PlayerFields::s_savedFields[0]);
 }
 
-bool Players::IsDrunk(Player player) {
-    return player.PlayerData().inebriation || player.PlayerData().playerFakeInebriation;
-}
-
-uint32_t Players::GetBuybackPrice(Player player, uint32_t slot) {
-    if (slot < 12) {
-        return player.PlayerData().m_playerFieldBuybackPrice1[slot];
-    }
-
-    return 0;
-}
-
-bool Players::HasPvpMedal(Player player, uint32_t medal) {
-    return (player.PlayerData().m_playerFieldPvpMedals & (1 << (medal - 1))) != 0;
-}
-
-bool Players::HasAuraVision(Player player, uint8_t vision) {
-    return (player.PlayerData().m_auraVision & (1 << (vision - 1))) != 0;
-}
-
-PlayerQuestLogEntry* Players::GetQuestLogEntry(Player player, uint32_t slot) {
-    if (slot > MAX_QUESTLOG_QUESTS) {
-        return nullptr;
-    }
-
-    return &player.PlayerData().playerQuestLog[slot];
+Player Player::Find(WOWGUID guid) {
+    return Player::From(ClntObjMgrObjectPtr(guid, TYPE_PLAYER, __FILE__, __LINE__));
 }

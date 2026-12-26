@@ -7,11 +7,28 @@
 #include "game/data/db/DBClient.h"
 #include "game/data/records/MaterialRec.h"
 #include "game/entities/items/Items.h"
-#include "game/entities/players/Player_C.h"
+#include <cstdint>
+#include <windows.h>
+#include "engine/math/C3Vector.h"
+#include "game/entities/items/Bag_C.h"
+#include "game/entities/objects/Object_C.h"
+#include "game/entities/objects/WGUID.h"
+#include "game/entities/players/Player.h"
+#include "game/entities/players/PlayerBehaviour.h"
+#include "game/entities/players/PlayerItems.h"
+#include "game/entities/players/PlayerState.h"
+#include "game/entities/units/Types.h"
+#include "game/entities/units/UnitState.h"
 #include "game/entities/manager/ObjectMgrClient.h"
 #include "game/sound/UnitSound_C.h"
 #include "engine/math/crandom.h"
 #include "game/sound/SoundInterface2.h"
+
+void PlayerInitializeSounds() {
+}
+
+void PlayerShutdownSounds() {
+}
 
 uint32_t PlayerBase::GetImpactType(const CGObject_C& object) {
     Player player = Player::Of(object);

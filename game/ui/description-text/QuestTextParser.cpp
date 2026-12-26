@@ -13,7 +13,11 @@
 #include "game/data/records/SpellRec.h"
 #include "game/spells/Spell_C.h"
 #include "game/data/cache/ItemStats.h"
-#include "game/entities/players/Player_C.h"
+#include "game/entities/objects/WGUID.h"
+#include "game/entities/players/PlayerCombat.h"
+#include "game/entities/players/PlayerItems.h"
+#include "game/entities/players/PlayerTravel.h"
+#include "game/entities/players/Players.h"
 #include <cstdint>
 #include <windows.h>
 #include "engine/base/Types.h"

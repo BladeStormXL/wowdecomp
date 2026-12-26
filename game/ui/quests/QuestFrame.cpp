@@ -9,7 +9,12 @@
 #include "game/network/client-services/ClientServices.h"
 #include <cstring>
 #include "engine/storm/storm.h"
-#include "game/entities/players/Player_C.h"
+#include "game/entities/items/Bag_C.h"
+#include "game/entities/objects/WGUID.h"
+#include "game/entities/players/PlayerItems.h"
+#include "game/entities/players/PlayerQuests.h"
+#include "game/entities/players/PlayerState.h"
+#include "game/entities/players/PlayerTalk.h"
 #include "game/ui/chat/ChatFrame.h"
 #include <cstdlib>
 #include "game/data/db/DBClient.h"

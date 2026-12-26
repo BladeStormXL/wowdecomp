@@ -19,7 +19,9 @@
 #include "game/world/camera/Camera.h"
 #include "game/ui/framework/WorldFrame.h"
 #include "engine/math/cmath.h"
-#include "game/entities/players/Player_C.h"
+#include "game/entities/objects/WGUID.h"
+#include "game/entities/players/Player.h"
+#include "game/entities/players/PlayerState.h"
 #include "game/ui/input/InputControl.h"
 #include "game/world/World.h"
 #include <cmath>

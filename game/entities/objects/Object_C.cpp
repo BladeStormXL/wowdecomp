@@ -56,7 +56,12 @@
 #include "game/spells/Spell_C.h"
 #include "game/spells/SpellEnums.h"
 #include <cmath>
-#include "game/entities/players/Player_C.h"
+#include "game/entities/items/Bag_C.h"
+#include "game/entities/objects/WGUID.h"
+#include "game/entities/players/Player.h"
+#include "game/entities/players/PlayerSpells.h"
+#include "game/entities/players/PlayerState.h"
+#include "game/entities/players/Players.h"
 #include "game/sound/SoundInterface2.h"
 #include "game/data/records/SpellVisualKitRec.h"
 #include "engine/platform/TimeManager.h"

@@ -12,7 +12,11 @@
 #include "game/entities/manager/ObjectMgrClient.h"
 #include "game/entities/items/Items.h"
 #include "game/data/cache/DBCacheInstances.h"
-#include "game/entities/players/Player_C.h"
+#include "game/entities/objects/WGUID.h"
+#include "game/entities/players/Player.h"
+#include "game/entities/players/PlayerItems.h"
+#include "game/entities/players/PlayerState.h"
+#include "game/entities/players/Players.h"
 #include <cstdint>
 #include "engine/ui/script/FrameScript_Object.h"
 #include "third-party/lua-5.1/src/lua.h"

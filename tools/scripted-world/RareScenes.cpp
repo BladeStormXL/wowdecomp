@@ -8,7 +8,10 @@
 #include "game/entities/effects/Missile_C.h"
 #include "game/entities/objects/Types.h"
 #include "game/entities/units/AuraData.h"
-#include "game/entities/players/Player_C.h"
+#include "game/entities/appearance/Types.h"
+#include "game/entities/objects/WGUID.h"
+#include "game/entities/players/Player.h"
+#include "game/entities/players/PlayerState.h"
 #include "game/entities/units/Types.h"
 #include "game/entities/units/UnitCombat_C.h"
 #include <cstdint>

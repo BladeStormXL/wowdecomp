@@ -15,7 +15,13 @@
 #include "game/spells/SpellTable.h"
 #include "game/data/cache/ItemStats.h"
 #include "game/entities/items/Items.h"
-#include "game/entities/players/Player_C.h"
+#include <windows.h>
+#include "game/entities/appearance/Types.h"
+#include "game/entities/items/Bag_C.h"
+#include "game/entities/objects/WGUID.h"
+#include "game/entities/players/Player.h"
+#include "game/entities/players/PlayerSkills.h"
+#include "game/entities/players/PlayerState.h"
 #include "game/entities/manager/ObjectMgrClient.h"
 #include "game/ui/framework/ScriptEvents.h"
 #include <cstdio>

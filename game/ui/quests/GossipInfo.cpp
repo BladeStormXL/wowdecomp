@@ -12,7 +12,11 @@
 #include "engine/math/crandom.h"
 #include "game/data/cache/DBCacheInstances.h"
 #include "game/data/cache/NPCText.h"
-#include "game/entities/players/Player_C.h"
+#include "game/entities/objects/WGUID.h"
+#include "game/entities/players/Player.h"
+#include "game/entities/players/PlayerQuests.h"
+#include "game/entities/players/PlayerSkills.h"
+#include "game/entities/players/Players.h"
 #include <windows.h>
 #include "game/entities/objects/Object_C.h"
 #include "game/entities/units/Types.h"

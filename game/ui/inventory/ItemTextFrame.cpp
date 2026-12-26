@@ -9,7 +9,11 @@
 #include "game/entities/items/Bag_C.h"
 #include "game/entities/game-objects/GameObjects.h"
 #include "game/entities/items/Items.h"
-#include "game/entities/players/Player_C.h"
+#include <windows.h>
+#include "game/entities/objects/WGUID.h"
+#include "game/entities/players/Player.h"
+#include "game/entities/players/PlayerItems.h"
+#include "game/entities/players/PlayerSkills.h"
 #include "game/entities/manager/ObjectMgrClient.h"
 #include "game/ui/chat/ChatFrame.h"
 #include "game/ui/framework/GameUI.h"

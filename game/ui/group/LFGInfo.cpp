@@ -28,7 +28,9 @@
 #include <cstdint>
 #include "engine/ui/script/FrameScript_Object.h"
 #include "engine/console/ConsoleVar.h"
-#include "game/entities/players/Player_C.h"
+#include "game/entities/objects/WGUID.h"
+#include "game/entities/players/Player.h"
+#include "game/entities/players/PlayerState.h"
 #include "game/entities/units/AuraData.h"
 #include "game/data/records/ChrClassesRec.h"
 #include "engine/ui/xml/LoadXML.h"

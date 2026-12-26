@@ -43,7 +43,10 @@
 #include "game/sound/SoundInterface2.h"
 #include "game/ui/abilities/SpellBookFrame.h"
 #include "game/entities/game-objects/GameObjects.h"
-#include "game/entities/players/Player_C.h"
+#include <windows.h>
+#include "engine/storm/stpl.h"
+#include "game/entities/objects/WGUID.h"
+#include "game/entities/players/Player.h"
 #include "game/entities/manager/ObjectMgrClient.h"
 #include "game/world/World.h"
 

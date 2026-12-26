@@ -32,7 +32,9 @@
 #include "game/ui/inventory/ContainerFrame.h"
 #include "game/ui/abilities/SpellBookFrame.h"
 #include "game/entities/items/Bag_C.h"
-#include "game/entities/players/Player_C.h"
+#include "game/entities/objects/WGUID.h"
+#include "game/entities/players/Player.h"
+#include "game/entities/players/PlayerState.h"
 #include "game/ui/macros/MacroConditions.h"
 #include <cstdint>
 #include "engine/ui/script/FrameScript_Object.h"

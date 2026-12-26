@@ -20,7 +20,11 @@
 #include "third-party/lua-5.1/src/lua.h"
 #include "game/entities/items/Bag_C.h"
 #include "game/entities/items/Items.h"
-#include "game/entities/players/Player_C.h"
+#include <windows.h>
+#include "engine/storm/stpl.h"
+#include "game/entities/objects/WGUID.h"
+#include "game/entities/players/Player.h"
+#include "game/entities/players/PlayerState.h"
 #include "game/entities/manager/ObjectMgrClient.h"
 #include "game/ui/input/InputControl.h"
 #include "game/ui/framework/GameUI.h"

@@ -15,7 +15,9 @@
 #include "game/data/db/DBClient.h"
 #include "game/data/records/SpellIconRec.h"
 #include "game/data/records/SpellRec.h"
-#include "game/entities/players/Player_C.h"
+#include "game/entities/objects/WGUID.h"
+#include "game/entities/players/Player.h"
+#include "game/entities/players/Players.h"
 #include <cstdint>
 #include "engine/math/CImVector.h"
 #include "game/entities/units/Types.h"

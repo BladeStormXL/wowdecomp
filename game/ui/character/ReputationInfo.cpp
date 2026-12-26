@@ -9,7 +9,12 @@
 #include "engine/storm/storm.h"
 #include "game/data/db/DBClient.h"
 #include "game/data/records/FactionRec.h"
-#include "game/entities/players/Player_C.h"
+#include <windows.h>
+#include "engine/storm/stpl.h"
+#include "game/entities/objects/Object_C.h"
+#include "game/entities/objects/WGUID.h"
+#include "game/entities/units/Types.h"
+#include "game/network/Types.h"
 #include "game/entities/manager/ObjectMgrClient.h"
 #include "game/ui/chat/ChatFrame.h"
 #include "game/ui/framework/Types.h"

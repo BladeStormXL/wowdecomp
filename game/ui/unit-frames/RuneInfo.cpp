@@ -6,7 +6,9 @@
 #include "game/data/records/SpellRec.h"
 #include "game/data/records/SpellRuneCostRec.h"
 #include "game/spells/Spell_C.h"
-#include "game/entities/players/Player_C.h"
+#include <cstdint>
+#include "game/entities/players/Player.h"
+#include "game/entities/players/PlayerSpells.h"
 #include "game/entities/manager/ObjectMgrClient.h"
 #include "engine/base/CDataStore.h"
 #include "engine/ui/script/FrameScript.h"
