@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cctype>
+#include <chrono>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
@@ -16,6 +17,7 @@
 #include "engine/event/Event.h"
 #include "engine/graphics/device/CGxDevice.h"
 #include "engine/graphics/device/Gx.h"
+#include "engine/graphics/device/GxPerf.h"
 #include "engine/graphics/device/gpu-resources/CGxTex.h"
 #include "engine/graphics/device/gpu-resources/CGxTexFlags.h"
 #include "engine/graphics/textures/Texture.h"
@@ -57,6 +59,9 @@
 // -extra <model>/<model>...: each and its corpse has these extra models, each the number of a file, the sections it shows and its
 // textures by kind: file:section,section:kind=file:kind=file. -extra parts: those of its look. -extra-then: half way through -hold
 // they have this list instead. -point 1: the mouse goes to what stands out the most of their extra models. -emote <Emotes>: what they do all the time.
+// -alone 1: they show nothing but their extra models. -abreast <n>: they stand in rows of n. -opacity <0 to 1>: half way through
+// -hold they fade to it. -bodiless 1: half way through -hold the server hides their bodies. -measure <n>: how long a frame takes,
+// from n of them.
 
 static ArgumentEntry s_people("people");
 static ArgumentEntry s_dressed("dressed");
@@ -71,6 +76,11 @@ static ArgumentEntry s_extraThen("extra-then");
 static ArgumentEntry s_emote("emote");
 static ArgumentEntry s_point("point");
 static ArgumentEntry s_bones("bones");
+static ArgumentEntry s_alone("alone");
+static ArgumentEntry s_abreast("abreast");
+static ArgumentEntry s_opacity("opacity");
+static ArgumentEntry s_bodiless("bodiless");
+static ArgumentEntry s_measure("measure");
 static ArgumentEntry s_swimming("swimming");
 
 static const float SPOT[4] = { -8833.38f, 628.63f, 94.01f, 0.6f };
@@ -410,6 +420,39 @@ static std::vector<GivenChoice> GivenChoices() {
     return given;
 }
 
+/// Counts the time of the frames of -measure: all of it, that of the main thread on the processor, and that of the card.
+static void MeasureFrames(Script& script) {
+    struct Times {
+        std::chrono::steady_clock::time_point start;
+        double startOfThread = 0.0;
+        double card = 0.0;
+        uint64_t draws = 0;
+        uint32_t frames = 0;
+    };
+
+    const auto ofThread = [] {
+        FILETIME made, ended, kernel, user;
+        GetThreadTimes(GetCurrentThread(), &made, &ended, &kernel, &user);
+        const auto ms = [](const FILETIME& time) { return static_cast<double>(static_cast<uint64_t>(time.dwHighDateTime) << 32 | time.dwLowDateTime) / 10000.0; };
+        return ms(kernel) + ms(user);
+    };
+    const auto times = std::make_shared<Times>();
+    script.After(2000, "their frames are counted", [times, ofThread] {
+        times->start = std::chrono::steady_clock::now();
+        times->startOfThread = ofThread();
+    });
+    script.When("enough of them", [times] {
+#ifdef WOWDECOMP_DEBUG_FEATURES
+        times->card += GxPerfCounter(GxPerf_GpuMicroseconds) / 1000.0;
+        times->draws += GxPerfCounter(GxPerf_Batches);
+#endif
+        return ++times->frames >= static_cast<uint32_t>(atoi(Option("measure", "1")));
+    }, 600000, [times, ofThread] {
+        const double all = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - times->start).count();
+        Trace("%u frames of %zu people: %.3f ms each, the main thread at work %.3f, the card %.3f, %llu draws", times->frames, s_persons.size(), all / times->frames, (ofThread() - times->startOfThread) / times->frames, times->card / times->frames, static_cast<unsigned long long>(times->draws / times->frames));
+    });
+}
+
 /// The character targets each of the people of -people.
 static void TargetInTurn(Script& script) {
     if (!atoi(Option("in-turn", "0"))) {
@@ -445,10 +488,13 @@ static void SceneCharacters(Script& script) {
         const float ahead[2] = { std::cos(SPOT[3]), std::sin(SPOT[3]) };
         const float distance = static_cast<float>(atof(Option("ahead", "4")));
 
+        const float apart = static_cast<float>(atof(Option("apart", "1.5")));
+        const size_t abreast = Option("abreast", nullptr) ? std::max(atoi(Option("abreast", "1")), 1) : texts.size();
+
         for (size_t i = 0; i < texts.size(); i++) {
-            const float side = (static_cast<float>(i) - static_cast<float>(texts.size() - 1) * 0.5f) * static_cast<float>(atof(Option("apart", "1.5")));
+            const float side = (static_cast<float>(i % abreast) - static_cast<float>(abreast - 1) * 0.5f) * apart;
             const auto at = [&](float far) { return std::pair(SPOT[0] + ahead[0] * far - ahead[1] * side, SPOT[1] + ahead[1] * far + ahead[0] * side); };
-            const auto [x, y] = at(distance);
+            const auto [x, y] = at(distance + static_cast<float>(i / abreast) * apart);
             s_persons.push_back(MakePerson(700 + static_cast<uint32_t>(i), texts[i], x, y, SPOT[3] + 3.14159f));
             s_persons.back().Set(F_UNIT_NPC_EMOTESTATE, static_cast<uint32_t>(atoi(Option("emote", "0"))));
             update.Create(s_persons.back());
@@ -485,11 +531,8 @@ static void SceneCharacters(Script& script) {
         script.After(100, "they take extra models", [] {
             GiveExtraModels("extra");
 
-            // A look that is shown again gives its textures again, now to them too.
-            for (const Thing& person : s_persons) {
-                const std::vector<GivenChoice> given = GivenChoices();
-                CharacterChoices::Set(person.guid, nullptr, 0);
-                CharacterChoices::Set(person.guid, given.data(), static_cast<uint32_t>(given.size()));
+            for (size_t i = 0; atoi(Option("alone", "0")) && i < s_persons.size(); i++) {
+                ComponentOf(s_persons[i].guid)->m_data.model2->SetGeometryVisible(0, UINT32_MAX, 0);
             }
         });
         script.After(1500, "they have them", TraceExtraModels);
@@ -520,8 +563,34 @@ static void SceneCharacters(Script& script) {
         }
     }
 
+    if (Option("measure", nullptr)) {
+        MeasureFrames(script);
+    }
+
     TargetInTurn(script);
     const uint32_t hold = static_cast<uint32_t>(atoi(Option("hold", "6000")));
+
+    if (Option("opacity", nullptr)) {
+        script.After(hold / 2, "they fade", [] {
+            for (const Thing& person : s_persons) {
+                ClntObjMgrObjectPtr(WOWGUID{ person.guid }, TYPE_OBJECT, __FILE__, __LINE__)->DoFade(static_cast<float>(atof(Option("opacity", "1"))), 1000);
+            }
+        });
+    }
+
+    if (atoi(Option("bodiless", "0"))) {
+        script.After(hold / 2, "their bodies are hidden", [] {
+            constexpr uint16_t FLAGS = F_UNIT + CGUnitData::UNIT_FIELD_FLAGS_2;
+            Update update;
+
+            for (Thing& person : s_persons) {
+                person.Set(FLAGS, UNIT_FLAGS2::UNIT_FLAG2_HIDE_BODY);
+                update.Values(person, { FLAGS });
+            }
+
+            update.Send();
+        });
+    }
 
     if (Option("extra-then", nullptr)) {
         script.After(hold / 2, "they take other extra models", [] { GiveExtraModels("extra-then"); });

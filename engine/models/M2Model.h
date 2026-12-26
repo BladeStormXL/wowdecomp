@@ -4,6 +4,7 @@
 #include <cstdint>
 #include <memory>
 #include <span>
+#include <vector>
 #include <windows.h>
 #include "engine/models/Types.h"
 #include "engine/graphics/device/Types.h"
@@ -183,6 +184,11 @@ class CM2Model {
     public:
     // SetWorldTransform resolves this sentinel from the model file options.
     static const uint32_t USE_MODEL_ALIGNMENT = 0xFFFFFFFFu;
+    /// A texture the game gave for a kind of texture of the model.
+    struct GivenTexture {
+        uint32_t kind = 0;
+        std::shared_ptr<HTEXTURE__> texture;
+    };
     /// A batch with less is not drawn.
     static constexpr float LEAST_ALPHA = 0.0001f;
     /// A batch with less lets what is behind it through.
@@ -315,6 +321,8 @@ class CM2Model {
     std::unique_ptr<ModelBoneSets> m_boneSets;
     /// Set while the model is an extra one of the look of its parent: SetExtraModels.
     std::unique_ptr<ExtraModelOnBody> m_onBody;
+    /// The textures it was given of kinds its own file does not have: an extra model that comes later may.
+    std::vector<GivenTexture> m_otherTextures;
 #ifdef WOWDECOMP_DEBUG_FEATURES
     // Debug feature: which bounds the model shows (0.5.3 CModelBase::m_boundsModel, with m_flags bit 1 telling a
     // sphere from a box). Appended after the 3.3.5 layout.
@@ -423,8 +431,8 @@ class CM2Model {
      * hit and cast a shadow with it, and are drawn wherever it is. A copy of the model has them too. On the main thread, whether the
      * model is loaded or not.
      *
-     * One that is new is seen at once when its files were read before. A texture this model has no use for itself reaches them only
-     * when it is given after them: ReplaceTexture passes it on.
+     * One that is new is seen at once when its files were read before. They show the textures this model was given, before or after
+     * them, for the kinds they are given none for.
      *
      * @param models    all of them, each with another file or other textures than the rest. Those that are there stay, and show the
      *                  sections asked for now; those that are not among them go

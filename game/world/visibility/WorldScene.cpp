@@ -400,8 +400,9 @@ void CWorldScene::BuildHorizonProjection(C44Matrix* projection) {
 }
 
 void CWorldScene::CullModelRecursive(CM2Model* model) {
-    CAaBox box = model->GetCurrentBoundingBox();
-    model->m_runtimeFlags = (model->m_runtimeFlags & ~M2_FLAGS::M2_CULLED) | ((CWorldScene::frustumStack[CWorldScene::frustumIndex].Cull(box) == WorldCull_outside) << M2_BITS::M2_BIT_CULLED);
+    // An extra model is where its body is, which has been looked at before it.
+    const bool isOutside = model->IsExtraModel() ? model->m_attachParent->m_runtimeFlags & M2_FLAGS::M2_CULLED : CWorldScene::frustumStack[CWorldScene::frustumIndex].Cull(model->GetCurrentBoundingBox()) == WorldCull_outside;
+    model->m_runtimeFlags = (model->m_runtimeFlags & ~M2_FLAGS::M2_CULLED) | (isOutside << M2_BITS::M2_BIT_CULLED);
 
     for (CM2Model* attached = model->m_attachList; attached; attached = attached->m_attachNext) {
         CWorldScene::CullModelRecursive(attached);

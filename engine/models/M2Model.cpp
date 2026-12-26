@@ -267,7 +267,7 @@ BOOL CM2Model::CanUpdateNonReadyTextures() {
     }
 
     for (CM2Model* model = this->m_attachList; model; model = model->m_attachNext) {
-        if (!model->CanUpdateNonReadyTextures()) {
+        if (!model->CanUpdateNonReadyTextures() && !model->IsRefusedExtraModel()) {
             return 0;
         }
     }
@@ -844,6 +844,13 @@ void CM2Model::SetWorldTransform(const C3Vector& position, float rotation, float
     matrix.d2 = position.z;
 }
 
+/// Counts one more user of a texture for as long as what is returned lives.
+static std::shared_ptr<HTEXTURE__> ShareTexture(HTEXTURE texture) {
+    // The handle is the address of the counted object: TextureClose.
+    static_cast<CHandleObject*>(static_cast<void*>(texture))->m_refcount++;
+    return { texture, TextureClose };
+}
+
 void CM2Model::ReplaceTexture(uint32_t type, HTEXTURE texture) {
     if (!(this->m_runtimeFlags & M2_FLAGS::M2_INITIALIZED)) {
         CM2ModelCall* call = new (__FILE__, __LINE__) CM2ModelCall();
@@ -864,6 +871,14 @@ void CM2Model::ReplaceTexture(uint32_t type, HTEXTURE texture) {
     const ModelDraws& draws = this->m_shared->GetDraws();
     const std::span<const ModelTexture> textures = this->m_shared->Model().textures;
     this->ReleaseMaterials();
+
+    if (std::ranges::find(textures, type, &ModelTexture::kind) == textures.end()) {
+        std::erase_if(this->m_otherTextures, [type](const GivenTexture& given) { return given.kind == type; });
+
+        if (texture) {
+            this->m_otherTextures.push_back({ type, ShareTexture(texture) });
+        }
+    }
 
     for (uint32_t i = 0; i < textures.size(); i++) {
         if (textures[i].kind != type) {
@@ -1929,6 +1944,10 @@ void CM2Model::SetExtraModels(std::span<const ExtraModel> models) {
                 if (textures[i].kind && this->m_textures[i] != this->m_shared->m_textures[i]) {
                     model->ReplaceTexture(textures[i].kind, this->m_textures[i]);
                 }
+            }
+
+            for (const GivenTexture& given : this->m_otherTextures) {
+                model->ReplaceTexture(given.kind, given.texture.get());
             }
         }
 
@@ -5749,6 +5768,10 @@ int32_t CM2Model::InitializeLoaded() {
             HTEXTURE texture = this->m_model30 ? this->m_model30->m_textures[i] : this->m_shared->m_textures[i];
             this->m_textures[i] = texture ? reinterpret_cast<HTEXTURE>(HandleDuplicate(reinterpret_cast<HOBJECT>(texture))) : nullptr;
         }
+    }
+
+    if (this->m_model30) {
+        this->m_otherTextures = this->m_model30->m_otherTextures;
     }
 
     if (!model.textureWeights.empty()) {

@@ -1286,8 +1286,11 @@ void CM2Scene::MakeElements(uint32_t& additiveCount) {
         model->m_drawPrev = nullptr;
         model->m_drawNext = nullptr;
 
+        // Extra models are part of their body: hidden with it, while what else is attached to it stays.
+        const CM2Model& body = model->IsExtraModel() ? *model->m_attachParent : *model;
+
         // It may ask for the textures of the model: not for the threads.
-        if (!model->IsDrawable(0, 0) || (model->m_runtimeFlags & M2_FLAGS::M2_UNKNOWN_4000)) {
+        if (!model->IsDrawable(0, 0) || (body.m_runtimeFlags & M2_FLAGS::M2_UNKNOWN_4000)) {
             continue;
         }
 
