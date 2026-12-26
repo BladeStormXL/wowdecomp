@@ -34,7 +34,20 @@
 #include "engine/blizzard-core/files/SFile2-Core.h"
 #include "engine/ui/script/FrameScript.h"
 #include "game/data/db/DBClient.h"
-#include "game/entities/units/Unit_C.h"
+#include <windows.h>
+#include "engine/base/Types.h"
+#include "engine/math/C3Vector.h"
+#include "engine/math/CImVector.h"
+#include "game/entities/units/Types.h"
+#include "game/entities/units/Unit.h"
+#include "game/entities/units/UnitEffects.h"
+#include "game/entities/units/UnitFacing.h"
+#include "game/entities/units/UnitInteraction.h"
+#include "game/entities/units/UnitNames.h"
+#include "game/entities/units/UnitReactions.h"
+#include "game/entities/units/UnitState.h"
+#include "game/entities/units/Units.h"
+#include "game/network/Types.h"
 #include "game/ui/pvp/CGWorldStateInfo.h"
 #include "game/world/lighting/DayNight__DNInfo.h"
 #include "engine/graphics/shader-effects/CShaderEffect.h"
@@ -523,7 +536,7 @@ void CGMinimapFrame::InitializeGame() {
 int32_t CGMinimapFrame::CountAvailableTrackingTypes() {
     int32_t count = 0;
     CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
-    uint32_t classMask = player ? 1 << player->m_unit->classId : 0;
+    uint32_t classMask = player ? 1 << player->Fields().classId : 0;
 
     for (uint32_t i = 0; i < sizeof(CGMinimapFrame::s_trackingTypes) / sizeof(CGMinimapFrame::s_trackingTypes[0]); i++) {
         uint32_t mask = CGMinimapFrame::s_trackingTypes[i].m_classMask;
@@ -539,7 +552,7 @@ int32_t CGMinimapFrame::CountAvailableTrackingTypes() {
 const TrackingTypeInfo* CGMinimapFrame::GetTrackingTypeByIndex(int32_t index) {
     int32_t count = 0;
     CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
-    uint32_t classMask = player ? 1 << player->m_unit->classId : 0;
+    uint32_t classMask = player ? 1 << player->Fields().classId : 0;
 
     for (uint32_t i = 0; i < sizeof(CGMinimapFrame::s_trackingTypes) / sizeof(CGMinimapFrame::s_trackingTypes[0]); i++) {
         uint32_t mask = CGMinimapFrame::s_trackingTypes[i].m_classMask;
@@ -1005,7 +1018,7 @@ void CGMinimapFrame::Render() {
         vehicleColor.a = 0xAA;
         CImVector* playerColor;
 
-        if (param.m_player->m_vehiclePassenger && param.m_player->m_vehiclePassenger->m_state) {
+        if (param.m_player->State().m_vehiclePassenger && param.m_player->State().m_vehiclePassenger->m_state) {
             playerColor = &vehicleColor;
         } else {
             playerColor = &iconColor;
@@ -1013,9 +1026,9 @@ void CGMinimapFrame::Render() {
 
         for (uint32_t i = 0; i < CGBattlefieldInfo::m_numVehicles; i++) {
             WOWGUID vehicleGuid = i < CGBattlefieldInfo::m_numVehicles ? CGBattlefieldInfo::m_vehicleGuids[i] : WOWGUID();
-            CGUnit_C* vehicle = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(vehicleGuid, TYPE_UNIT, __FILE__, __LINE__));
+            Unit vehicle = Unit::Find(vehicleGuid);
 
-            if (!vehicle || vehicle->IsDeadOrGhost()) {
+            if (!vehicle || Units::IsDeadOrGhost(vehicle)) {
                 continue;
             }
 
@@ -1030,7 +1043,7 @@ void CGMinimapFrame::Render() {
             }
 
             WOWGUID playerGuid = param.m_player->m_obj->m_guid;
-            CGUnitData* unitData = vehicle->m_unit;
+            CGUnitData* unitData = &vehicle.Fields();
 
             if (unitData->unitFieldFlags & UNIT_FLAGS::UNIT_FLAG_POSSESSED) {
                 const WOWGUID& controller = unitData->unitFieldCharmedby ? unitData->unitFieldCharmedby : unitData->unitFieldCreatedby;
@@ -1041,7 +1054,7 @@ void CGMinimapFrame::Render() {
                 }
             }
 
-            VehicleRec* vehicleRec = vehicle->m_vehicle ? vehicle->m_vehicle->m_vehicleRec : nullptr;
+            VehicleRec* vehicleRec = vehicle.State().m_vehicle ? vehicle.State().m_vehicle->m_vehicleRec : nullptr;
 
             if (!vehicleRec || !(vehicleRec->m_flags & VehicleRec::FLAGS::BATTLEFIELD_VEHICLE)) {
                 continue;
@@ -1051,11 +1064,11 @@ void CGMinimapFrame::Render() {
 
             switch (vehicleRec->m_uiLocomotionType) {
                 case VEHICLE_UI_LOCOMOTION_DRIVE:
-                    list = (vehicle->m_unit->unitFieldFlags & UNIT_FLAGS::UNIT_FLAG_POSSESSED) ? &s_objInfo[MINIMAP_VEHICLE_GROUND_OCCUPIED] : &s_objInfo[MINIMAP_VEHICLE_GROUND_UNOCCUPIED];
+                    list = (vehicle.Fields().unitFieldFlags & UNIT_FLAGS::UNIT_FLAG_POSSESSED) ? &s_objInfo[MINIMAP_VEHICLE_GROUND_OCCUPIED] : &s_objInfo[MINIMAP_VEHICLE_GROUND_UNOCCUPIED];
                     break;
 
                 case VEHICLE_UI_LOCOMOTION_FLY:
-                    list = (vehicle->m_unit->unitFieldFlags & UNIT_FLAGS::UNIT_FLAG_POSSESSED) ? &s_objInfo[MINIMAP_VEHICLE_AIR_OCCUPIED] : &s_objInfo[MINIMAP_VEHICLE_AIR_UNOCCUPIED];
+                    list = (vehicle.Fields().unitFieldFlags & UNIT_FLAGS::UNIT_FLAG_POSSESSED) ? &s_objInfo[MINIMAP_VEHICLE_AIR_OCCUPIED] : &s_objInfo[MINIMAP_VEHICLE_AIR_UNOCCUPIED];
                     break;
 
                 case VEHICLE_UI_LOCOMOTION_AIRSHIP_HORDE:
@@ -1237,7 +1250,7 @@ int32_t CGMinimapFrame::ObjectEnumProc(WOWGUID guid, void* param) {
     if (objectType == HEIR_TYPE_GAMEOBJECT) {
         GameObject gameObject = GameObject::From(object);
 
-        if (GameObjects::IsTracked(gameObject) && static_cast<CGUnit_C*>(player)->CanInteract(gameObject)) {
+        if (GameObjects::IsTracked(gameObject) && Units::CanInteract(Unit(player), gameObject)) {
             type = MINIMAP_OBJECT;
         } else {
             uint32_t status = object->m_questStatus;
@@ -1265,17 +1278,17 @@ int32_t CGMinimapFrame::ObjectEnumProc(WOWGUID guid, void* param) {
             return 1;
         }
 
-        CGUnit_C* unit = static_cast<CGUnit_C*>(object);
-        const WOWGUID& controller = unit->m_unit->unitFieldCharmedby ? unit->m_unit->unitFieldCharmedby : unit->m_unit->unitFieldSummonedby;
+        Unit unit = Unit::From(object);
+        const WOWGUID& controller = unit.Fields().unitFieldCharmedby ? unit.Fields().unitFieldCharmedby : unit.Fields().unitFieldSummonedby;
 
         if (controller == ClntObjMgrGetActivePlayer()) {
             type = MINIMAP_PET;
         } else {
-            if (unit->m_unit->unitFieldHealth <= 0 && !unit->CanInteractWhileDead()) {
+            if (unit.Fields().unitFieldHealth <= 0 && !Units::CanInteractWhileDead(unit)) {
                 return 1;
             }
 
-            if (unit->IsTracked() && player->CanInteract(unit)) {
+            if (Units::IsTracked(unit) && player->CanInteract(unit)) {
                 const TrackingTypeInfo* info = CGMinimapFrame::s_trackingInfo;
                 STORM_ASSERT(info);
 
@@ -1302,14 +1315,14 @@ int32_t CGMinimapFrame::ObjectEnumProc(WOWGUID guid, void* param) {
                     }
 
                     if (unit->m_obj->m_type & TYPE_PLAYER) {
-                        if (player->CanAttack(unit)) {
+                        if (Units::CanAttack(player, unit)) {
                             type = MINIMAP_PLAYER_HOSTILE;
                         } else {
-                            int32_t faction = static_cast<CGPlayer_C*>(unit)->GetPVPFactionIndex();
+                            int32_t faction = static_cast<CGPlayer_C*>(unit.Object())->GetPVPFactionIndex();
                             type = MINIMAP_PLAYER_SAME_FACTION - (faction != player->GetPVPFactionIndex());
                         }
                     } else {
-                        UNIT_REACTION reaction = unit->UnitReaction(player);
+                        UNIT_REACTION reaction = Units::UnitReaction(unit, player);
 
                         if (reaction < UNIT_REACTION_FRIENDLY) {
                             type = (reaction > UNIT_REACTION_HOSTILE) + MINIMAP_MONSTER_HOSTILE;
@@ -2291,7 +2304,7 @@ int32_t CGMinimapFrame::OnLayerTrackUpdate(const CMouseEvent& evt) {
 
             if (s_objInfo[i][j].tracked && object) {
                 STORM_ASSERT(object->IsA(TYPE_UNIT));
-                const char* title = static_cast<CGUnit_C*>(object)->GetUnitTitle();
+                const char* title = Units::GetUnitTitle(Unit::From(object));
 
                 if (title) {
                     uint32_t length = SStrLen(text);

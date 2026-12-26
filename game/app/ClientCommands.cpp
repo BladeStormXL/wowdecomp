@@ -249,7 +249,7 @@ int32_t CCommand_SetRawPos(const char* command, const char* arguments) {
     SStrTokenize(&arguments, token, sizeof(token), whitespace, nullptr);
     rawPosition.z = token[0] ? SStrToFloat(token) : 0.0f;
 
-    C3Vector position = player->m_movement->GetPosition(rawPosition);
+    C3Vector position = player->State().m_movement->GetPosition(rawPosition);
 
     if (!World::IsValidPosition(position, 0.0f)) {
         ConsoleWrite("Coordinates out of range\n", DEFAULT_COLOR);

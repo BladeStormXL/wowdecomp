@@ -1,4 +1,5 @@
 #include "game/ui/abilities/TradeSkillFrame.h"
+#include "game/entities/units/UnitSpellRules.h"
 #include "engine/ui/script/FrameScript.h"
 #include "game/ui/framework/Types.h"
 #include "game/spells/Spell_C.h"
@@ -917,14 +918,14 @@ bool CGTradeSkillInfo::GetTradeSkillListLink(int32_t spellId, char* buffer, uint
         return false;
     }
 
-    int32_t race = player->m_unit->raceID;
-    int32_t classId = player->m_unit->classId;
+    int32_t race = player->Fields().raceID;
+    int32_t classId = player->Fields().classId;
     uint8_t bits = 0;
     uint8_t bit = 0;
     char* out = &buffer[SStrLen(buffer)];
 
     for (uint32_t i = 0; i < count; i++) {
-        if (player->IsSpellKnown(ability->m_spell) && SpellTableMatchRaceClass(race, classId, ability->m_raceMask, ability->m_classMask, 0, 0)) {
+        if (Units::IsSpellKnown(player, ability->m_spell) && SpellTableMatchRaceClass(race, classId, ability->m_raceMask, ability->m_classMask, 0, 0)) {
             bits |= 1 << bit;
         }
 

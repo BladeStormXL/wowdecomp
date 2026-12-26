@@ -1,4 +1,7 @@
 #include "game/ui/quests/QuestLog.h"
+#include "game/entities/units/UnitNames.h"
+#include "game/entities/units/UnitPower.h"
+#include "game/entities/units/Units.h"
 #include "engine/base/CDataStore.h"
 #include "game/network/Types.h"
 #include "game/entities/players/Player_C.h"
@@ -108,7 +111,7 @@ int32_t CGQuestLog::GetQuestGreenRange() {
         return 0;
     }
 
-    uint32_t index = static_cast<int32_t>(player->m_unit->unitFieldLevel) / 5;
+    uint32_t index = static_cast<int32_t>(player->Fields().unitFieldLevel) / 5;
 
     if (index >= 20) {
         index = 19;
@@ -827,11 +830,11 @@ static int32_t QSortQuestLogEntries(const void* a, const void* b) {
 
     if (player) {
         if (levelA == -1) {
-            levelA = player->m_unit->unitFieldLevel;
+            levelA = player->Fields().unitFieldLevel;
         }
 
         if (levelB == -1) {
-            levelB = player->m_unit->unitFieldLevel;
+            levelB = player->Fields().unitFieldLevel;
         }
     }
 
@@ -895,7 +898,7 @@ int32_t GetQuestLevel(int32_t questId) {
     CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
 
     if (player && quest->m_level == 0xFFFFFFFF) {
-        return player->m_unit->unitFieldLevel;
+        return player->Fields().unitFieldLevel;
     }
 
     return quest->m_level;
@@ -1468,11 +1471,11 @@ int32_t CGQuestLog::GetQuestLeaderBoardByID(int32_t questId, QuestLogLeaderBoard
         char needed[64];
         char current[64];
         SStrPrintf(buffer, sizeof(buffer), "FACTION_STANDING_LABEL%d", rank + 1);
-        SStrCopy(needed, player->GetFrameScriptText(buffer, -1), sizeof(needed));
+        SStrCopy(needed, Units::GetFrameScriptText(player, buffer, -1), sizeof(needed));
 
         if (showProgress) {
             SStrPrintf(buffer, sizeof(buffer), "FACTION_STANDING_LABEL%d", CGReputationInfo::GetFactionStandingReaction(quest->m_friendlyFactionId) + 1);
-            SStrCopy(current, player->GetFrameScriptText(buffer, -1), sizeof(current));
+            SStrCopy(current, Units::GetFrameScriptText(player, buffer, -1), sizeof(current));
             SStrPrintf(buffer, sizeof(buffer), FrameScript_GetFormat("QUEST_FACTION_NEEDED", -1, GENDER_NOT_APPLICABLE), faction->m_name_lang, current, needed);
             params->m_complete = GetRepListRepValue(quest->m_friendlyFactionId) >= amount;
         } else {
@@ -3448,7 +3451,7 @@ static int32_t Script_GetQuestLogChoiceInfo(lua_State* L) {
 
 static int32_t Script_GetQuestLogRewardMoney(lua_State* L) {
     CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
-    bool maxLevel = player && static_cast<int32_t>(player->m_unit->unitFieldLevel) >= static_cast<int32_t>(player->m_player->m_playerFieldMaxLevel);
+    bool maxLevel = player && static_cast<int32_t>(player->Fields().unitFieldLevel) >= static_cast<int32_t>(player->m_player->m_playerFieldMaxLevel);
     WOWGUID none = { 0 };
     QuestCache* quest = g_questDBCache.GetRecord(CGQuestLog::m_selectedQuest, none, nullptr, nullptr, false);
     int32_t money = 0;
@@ -3624,7 +3627,7 @@ static int32_t Script_GetQuestLink(lua_State* L) {
     }
 
     CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
-    int32_t level = player && quest->m_level == 0xFFFFFFFF ? player->m_unit->unitFieldLevel : quest->m_level;
+    int32_t level = player && quest->m_level == 0xFFFFFFFF ? player->Fields().unitFieldLevel : quest->m_level;
     lua_pushstring(L, CGTooltip::GetQuestLink(questId, level));
     return 1;
 }
@@ -3831,7 +3834,7 @@ static int32_t Script_GetQuestLogRewardXP(lua_State* L) {
     int32_t xp = 0;
 
     if (player && quest) {
-        int32_t level = player->m_unit->unitFieldLevel;
+        int32_t level = player->Fields().unitFieldLevel;
 
         if (level < static_cast<int32_t>(player->m_player->m_playerFieldMaxLevel)) {
             xp = CalculateExperience(questId, level);
@@ -3840,27 +3843,27 @@ static int32_t Script_GetQuestLogRewardXP(lua_State* L) {
                 WOWGUID guid = GetPartyMemberGUID(i);
                 CGPlayer_C* member = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(guid, TYPE_PLAYER, __FILE__, __LINE__));
 
-                if (!member || !player->IsRAFPlayer(guid) || !(player->GetDistanceToPos(member->GetPosition()) < 10000.0f)) {
+                if (!member || !player->IsRAFPlayer(guid) || !(Units::GetDistanceToPos(player, member->GetPosition()) < 10000.0f)) {
                     continue;
                 }
 
                 int32_t questLevel = quest->m_level;
 
                 if (questLevel != -1) {
-                    int32_t playerLevel = player->m_unit->unitFieldLevel;
+                    int32_t playerLevel = player->Fields().unitFieldLevel;
 
-                    if (playerLevel > questLevel + player->GetQuestGreenRange()) {
+                    if (playerLevel > questLevel + Units::GetQuestGreenRange(player)) {
                         continue;
                     }
 
-                    int32_t memberLevel = member->m_unit->unitFieldLevel;
+                    int32_t memberLevel = member->Fields().unitFieldLevel;
 
-                    if (memberLevel > questLevel + member->GetQuestGreenRange() || playerLevel < static_cast<int32_t>(quest->m_requiredLevel) || memberLevel < static_cast<int32_t>(quest->m_requiredLevel)) {
+                    if (memberLevel > questLevel + Units::GetQuestGreenRange(member) || playerLevel < static_cast<int32_t>(quest->m_requiredLevel) || memberLevel < static_cast<int32_t>(quest->m_requiredLevel)) {
                         continue;
                     }
                 }
 
-                if (static_cast<int32_t>(player->m_unit->unitFieldLevel) < 60) {
+                if (static_cast<int32_t>(player->Fields().unitFieldLevel) < 60) {
                     xp *= 3;
                 }
             }
@@ -3890,7 +3893,7 @@ static int32_t Script_GetQuestLogRewardTitle(lua_State* L) {
 
     if (player) {
         gender = player->m_player->sex;
-        name = player->GetUnitName(nullptr, 1);
+        name = Units::GetUnitName(player, nullptr, 1);
     } else {
         gender = UNITSEX_MALE;
         name = "";

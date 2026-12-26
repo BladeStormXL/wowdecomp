@@ -12,7 +12,7 @@
 
 class CAaBox;
 class CGTooltip;
-class CGUnit_C;
+class Unit;
 class CMapBaseObj;
 class Item;
 class GameObjectStats;
@@ -132,7 +132,7 @@ namespace GameObjects {
     bool IsLocked(GameObject object, int32_t* spellId, int32_t* skillValue, int32_t* requiredSkill, Item* key, uint32_t* entry);
     bool IsValidOpenAction(GameObject object, LOCK_ACTION action);
     bool IsValidTargetForSpell(GameObject object, const WOWGUID& item, int32_t spellId);
-    UNIT_REACTION GetReaction(GameObject object, const CGUnit_C* unit);
+    UNIT_REACTION GetReaction(GameObject object, Unit unit);
 
     // ---- How it shows
 

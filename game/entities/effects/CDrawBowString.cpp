@@ -7,9 +7,15 @@
 #include "engine/models/M2Model.h"
 #include "game/data/cache/DBCacheInstances.h"
 #include "game/data/cache/GuildStats.h"
-#include "game/entities/units/Unit_C.h"
+#include <cstdint>
+#include "engine/math/C3Vector.h"
+#include "engine/math/CImVector.h"
+#include "game/entities/objects/Object_C.h"
+#include "game/entities/units/Types.h"
+#include "game/entities/units/Unit.h"
+#include "game/entities/units/UnitState.h"
 
-void CDrawBowString::DrawBowString(CM2Model* model, const CM2Lighting* lighting, CGUnit_C* unit) {
+void CDrawBowString::DrawBowString(CM2Model* model, const CM2Lighting* lighting, Unit unit) {
     if (unit && !unit->m_worldModel) {
         return;
     }
@@ -40,7 +46,7 @@ void CDrawBowString::DrawBowString(CM2Model* model, const CM2Lighting* lighting,
     C3Vector bottom = model->GetEventPosition(M2_EVENT_ID::WeaponBottom_WTB);
     C3Vector hand(0.0f, 0.0f, 0.0f);
 
-    if (unit && (unit->m_animFlags & UNIT_ANIM_FLAGS::UNIT_ANIM_FLAG_RANGED_WEAPON_LOADED)) {
+    if (unit && (unit.State().m_animation.m_animFlags & UNIT_ANIM_FLAGS::UNIT_ANIM_FLAG_RANGED_WEAPON_LOADED)) {
         if (unit->m_worldModel->HasAttachment(MODEL_ATTACHMENT_ID::ATTACH_HANDARROW)) {
             hand = unit->m_worldModel->GetAttachmentPosition(MODEL_ATTACHMENT_ID::ATTACH_HANDARROW);
         } else if (unit->m_worldModel->HasAttachment(MODEL_ATTACHMENT_ID::ATTACH_HANDR)) {
@@ -108,5 +114,5 @@ bool GuildGetGuildTabard(WOWGUID guid, int32_t guildID, void (*callback)(int32_t
 }
 
 void CDrawBowString::UnitDrawBowStringCB(CM2Model* model, const CM2Lighting* lighting, void* arg) {
-    CDrawBowString::DrawBowString(model, lighting, static_cast<CGUnit_C*>(arg));
+    CDrawBowString::DrawBowString(model, lighting, Unit::From(static_cast<CGObject_C*>(arg)));
 }

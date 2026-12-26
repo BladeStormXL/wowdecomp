@@ -9,7 +9,16 @@
 #include "game/world/weather/Sand.h"
 #include "game/world/weather/Rain.h"
 #include <cmath>
-#include "game/entities/units/Unit_C.h"
+#include "engine/base/Types.h"
+#include "engine/math/C3Vector.h"
+#include "engine/math/CImVector.h"
+#include "engine/math/geometry/CAaBox.h"
+#include "engine/storm/stpl.h"
+#include "game/entities/movement/Movement.h"
+#include "game/entities/objects/Object_C.h"
+#include "game/entities/units/Unit.h"
+#include "game/entities/units/UnitMotion.h"
+#include "game/entities/units/UnitState.h"
 #include "game/entities/manager/ObjectMgrClient.h"
 #include "game/world/World.h"
 #include "engine/platform/TimeManager.h"
@@ -574,12 +583,12 @@ void Weather::Update() {
     WOWGUID activePlayer = ClntObjMgrGetActivePlayer();
 
     if (activePlayer) {
-        CGUnit_C* player = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(activePlayer, TYPE_PLAYER, __FILE__, __LINE__));
+        Unit player = Unit::From(ClntObjMgrObjectPtr(activePlayer, TYPE_PLAYER, __FILE__, __LINE__));
 
         if (player) {
             C3Vector delta(this->m_playerVelocityX, this->m_playerVelocityY, 0.0f);
 
-            if (CMath::sqrt_(delta.y * delta.y + delta.x * delta.x) < 1.0f || (player->m_unit->unitFieldFlags & UNIT_FLAGS::UNIT_FLAG_ON_TAXI)) {
+            if (CMath::sqrt_(delta.y * delta.y + delta.x * delta.x) < 1.0f || (player.Fields().unitFieldFlags & UNIT_FLAGS::UNIT_FLAG_ON_TAXI)) {
                 this->m_facing = player->GetFacing();
             } else {
                 delta.Normalize();
@@ -591,7 +600,7 @@ void Weather::Update() {
                 }
             }
 
-            this->m_onTaxi = (player->m_unit->unitFieldFlags & UNIT_FLAGS::UNIT_FLAG_ON_TAXI) != 0;
+            this->m_onTaxi = (player.Fields().unitFieldFlags & UNIT_FLAGS::UNIT_FLAG_ON_TAXI) != 0;
             C3Vector position = player->GetPosition();
             this->m_positionX = position.x;
             this->m_positionY = position.y;
@@ -600,7 +609,7 @@ void Weather::Update() {
             Weather* weather = World::s_weather;
 
             if (weather->m_transportVelocityX * weather->m_transportVelocityX + weather->m_transportVelocityY * weather->m_transportVelocityY + weather->m_transportVelocityZ * weather->m_transportVelocityZ <= 2.0f) {
-                this->m_speed = player->m_movement->m_currentSpeed;
+                this->m_speed = player.State().m_movement->m_currentSpeed;
             } else {
                 this->m_speed = CMath::sqrt_(this->m_transportVelocityX * this->m_transportVelocityX + this->m_transportVelocityY * this->m_transportVelocityY);
             }
@@ -801,11 +810,11 @@ void Weather::UpdatePosDeltas() {
     WOWGUID activePlayer = ClntObjMgrGetActivePlayer();
 
     if (activePlayer) {
-        CGUnit_C* player = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(activePlayer, TYPE_PLAYER, __FILE__, __LINE__));
+        Unit player = Unit::From(ClntObjMgrObjectPtr(activePlayer, TYPE_PLAYER, __FILE__, __LINE__));
 
         if (player) {
             playerPos = player->GetPosition();
-            playerVelocity = player->m_movement->m_moveDir * player->m_movement->m_currentSpeed;
+            playerVelocity = player.State().m_movement->m_moveDir * player.State().m_movement->m_currentSpeed;
 
             if (player->GetTransportGUID()) {
                 CGObject_C* transport = ClntObjMgrObjectPtr(WOWGUID{ player->GetTransportGUID() }, TYPE_OBJECT, __FILE__, __LINE__);
@@ -1924,14 +1933,14 @@ void Snow::UpdatePackets() {
         WOWGUID active = ClntObjMgrGetActivePlayer();
 
         if (active) {
-            CGUnit_C* player = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(active, TYPE_PLAYER, __FILE__, __LINE__));
+            Unit player = Unit::From(ClntObjMgrObjectPtr(active, TYPE_PLAYER, __FILE__, __LINE__));
 
-            if (player && player->m_movement->m_spline && !(player->m_movement->m_spline->flags & SPLINEFLAG_NO_SPLINE)) {
-                C3Spline_CatmullRom* spline = player->GetSpline();
+            if (player && player.State().m_movement->m_spline && !(player.State().m_movement->m_spline->flags & SPLINEFLAG_NO_SPLINE)) {
+                C3Spline_CatmullRom* spline = Units::GetSpline(player);
 
                 if (spline && spline->pointCount > 2) {
-                    float elapsed = player->GetSplineElapsedTime();
-                    float duration = player->GetSplineDuration();
+                    float elapsed = Units::GetSplineElapsedTime(player);
+                    float duration = Units::GetSplineDuration(player);
 
                     if (duration > 0.0f) {
                         Weather* weather = World::s_weather;

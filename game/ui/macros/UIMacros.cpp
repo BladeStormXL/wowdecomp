@@ -6,7 +6,14 @@
 #include "game/data/records/SpellRec.h"
 #include "game/data/cache/ItemStats.h"
 #include "game/entities/items/Items.h"
-#include "game/entities/units/Unit_C.h"
+#include <windows.h>
+#include "engine/models/M2Model.h"
+#include "engine/storm/stpl.h"
+#include "game/data/records/SpellVisualKitRec.h"
+#include "game/entities/objects/Object_C.h"
+#include "game/entities/units/AuraData.h"
+#include "game/entities/units/Unit.h"
+#include "game/entities/units/UnitAuras.h"
 #include "game/entities/manager/ObjectMgrClient.h"
 #include "game/ui/action-bars/PetInfo.h"
 #include "game/ui/macros/UIMacroOptions.h"
@@ -169,13 +176,13 @@ void CGUIMacros::GetFullIconPath(uint32_t id, char* buffer, uint32_t size) {
                 int32_t iconId = spell.m_spellIconID;
 
                 if (spell.m_activeIconID) {
-                    CGUnit_C* unit = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(macro->spellFlags ? CGPetInfo::GetPet(0) : ClntObjMgrGetActivePlayer(), TYPE_UNIT, __FILE__, __LINE__));
+                    Unit unit = Unit::Find(macro->spellFlags ? CGPetInfo::GetPet(0) : ClntObjMgrGetActivePlayer());
 
                     if (unit) {
-                        uint32_t count = unit->GetAuraCount();
+                        uint32_t count = Units::GetAuraCount(unit);
 
                         for (uint32_t i = 0; i < count; i++) {
-                            if (unit->GetAuraSpellId(i) == spell.m_ID && (unit->GetAuraFlags(i) & AURA_FLAG_CANCELABLE)) {
+                            if (Units::GetAuraSpellId(unit, i) == spell.m_ID && (Units::GetAuraFlags(unit, i) & AURA_FLAG_CANCELABLE)) {
                                 iconId = spell.m_activeIconID;
                                 break;
                             }

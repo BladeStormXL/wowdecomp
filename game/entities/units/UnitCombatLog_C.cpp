@@ -17,7 +17,18 @@
 #include "game/entities/game-objects/GameObject.h"
 #include "game/data/cache/ItemStats.h"
 #include "game/entities/game-objects/GameObjects.h"
-#include "game/entities/units/Unit_C.h"
+#include <windows.h>
+#include "engine/math/CImVector.h"
+#include "engine/storm/stpl.h"
+#include "game/entities/objects/Object_C.h"
+#include "game/entities/units/Types.h"
+#include "game/entities/units/Unit.h"
+#include "game/entities/units/UnitFight.h"
+#include "game/entities/units/UnitNames.h"
+#include "game/entities/units/UnitPower.h"
+#include "game/entities/units/UnitReactions.h"
+#include "game/entities/units/UnitSpellRules.h"
+#include "game/network/Types.h"
 #include "game/entities/players/Player_C.h"
 #include "game/entities/manager/ObjectMgrClient.h"
 #include "game/ui/chat/ChatFrame.h"
@@ -492,9 +503,9 @@ const char* CombatLogEntry::ResolveName(PendingCombatLogData* data, const char**
                 break;
             }
 
-            CGUnit_C* unit = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(data->m_guid, TYPE_UNIT, __FILE__, __LINE__));
+            Unit unit = Unit::Find(data->m_guid);
 
-            if (unit ? record->m_timestamp == unit->m_unit->unitFieldPetNameTimestamp : !pending) {
+            if (unit ? record->m_timestamp == unit.Fields().unitFieldPetNameTimestamp : !pending) {
                 name = record->m_name;
                 break;
             }
@@ -556,14 +567,14 @@ const char* CombatLogEntry::GetObjectName(const WOWGUID& guid, uint32_t mask, co
         uint64_t type = guid.GetType();
 
         if (type == WOWGUID_TYPE_CREATURE || type == WOWGUID_TYPE_VEHICLE) {
-            CGUnit_C* unit = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(guid, TYPE_UNIT, __FILE__, __LINE__));
+            Unit unit = Unit::Find(guid);
 
             if (!unit) {
                 data->m_type = PendingCombatLogData::NAME_SOURCE::NAME_SOURCE_CREATURE;
                 data->m_id = guid.GetEntry();
-            } else if (unit->m_unit->unitFieldPetnumber) {
+            } else if (unit.Fields().unitFieldPetnumber) {
                 data->m_type = PendingCombatLogData::NAME_SOURCE::NAME_SOURCE_PET;
-                data->m_id = unit->m_unit->unitFieldPetnumber;
+                data->m_id = unit.Fields().unitFieldPetnumber;
             } else {
                 data->m_id = unit->m_obj->m_entryID;
                 data->m_type = PendingCombatLogData::NAME_SOURCE::NAME_SOURCE_CREATURE;
@@ -628,24 +639,24 @@ uint32_t GetCombatLogFlags(const WOWGUID& guid) {
     bool inGroup = inRaid || CGPartyInfo::GetNumPartyMembers();
     WOWGUID owner = guid;
     CGObject_C* object = ClntObjMgrObjectPtr(guid, TYPE_OBJECT, __FILE__, __LINE__);
-    CGUnit_C* unit = nullptr;
+    Unit unit = nullptr;
 
     if (object) {
         if (object->m_typeId == ID_UNIT || object->m_typeId == ID_PLAYER) {
-            unit = static_cast<CGUnit_C*>(object);
+            unit = Unit::From(object);
 
-            if (unit->GetOwnerGUID()->m_guid) {
-                owner = *unit->GetOwnerGUID();
+            if (Units::GetOwnerGUID(unit)->m_guid) {
+                owner = *Units::GetOwnerGUID(unit);
             }
         } else if (object->m_obj->m_type & TYPE_GAMEOBJECT) {
             owner = GameObject::From(object).Fields().m_createdBy;
         }
 
         if (owner != guid && !owner.IsPlayer()) {
-            CGUnit_C* ownerUnit = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(owner, TYPE_UNIT, __FILE__, __LINE__));
+            Unit ownerUnit = Unit::Find(owner);
 
-            if (ownerUnit && ownerUnit->GetOwnerGUID()->m_guid) {
-                owner = *ownerUnit->GetOwnerGUID();
+            if (ownerUnit && Units::GetOwnerGUID(ownerUnit)->m_guid) {
+                owner = *Units::GetOwnerGUID(ownerUnit);
             }
         }
     }
@@ -662,7 +673,7 @@ uint32_t GetCombatLogFlags(const WOWGUID& guid) {
                 flags = type == WOWGUID_TYPE_PET ? COMBATLOG_OBJECT::COMBATLOG_OBJECT_TYPE_PET : COMBATLOG_OBJECT::COMBATLOG_OBJECT_TYPE_NPC;
             }
         } else {
-            const WOWGUID& controller = unit->m_unit->unitFieldCharmedby.m_guid ? unit->m_unit->unitFieldCharmedby : unit->m_unit->unitFieldSummonedby;
+            const WOWGUID& controller = unit.Fields().unitFieldCharmedby.m_guid ? unit.Fields().unitFieldCharmedby : unit.Fields().unitFieldSummonedby;
             flags = controller.m_guid ? COMBATLOG_OBJECT::COMBATLOG_OBJECT_TYPE_PET : COMBATLOG_OBJECT::COMBATLOG_OBJECT_TYPE_GUARDIAN;
         }
     } else {
@@ -685,7 +696,7 @@ uint32_t GetCombatLogFlags(const WOWGUID& guid) {
             CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
 
             if (player) {
-                UNIT_REACTION reaction = unit->UnitReaction(player);
+                UNIT_REACTION reaction = Units::UnitReaction(unit, player);
 
                 if (reaction >= UNIT_REACTION_FRIENDLY) {
                     flags |= COMBATLOG_OBJECT::COMBATLOG_OBJECT_REACTION_FRIENDLY;
@@ -865,10 +876,10 @@ bool ShouldShowFeedback(const ATTACKROUNDINFO& info) {
 
 void UnitCombatLog(const ATTACKROUNDINFO& info) {
     if (info.hitInfo & HIT_INFO_FLAGS::HIT_INFO_FLAG_RAGE_GAIN) {
-        CGUnit_C* attacker = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(info.attacker, TYPE_UNIT, __FILE__, __LINE__));
+        Unit attacker = Unit::Find(info.attacker);
 
         if (attacker) {
-            attacker->ModifyPredictedPower(POWER_TYPE_RAGE, info.rageGained);
+            Units::ModifyPredictedPower(attacker, POWER_TYPE_RAGE, info.rageGained);
         }
     }
 
@@ -1082,7 +1093,7 @@ void UnitCombatLogInstakill(const WOWGUID& casterGuid, const WOWGUID& targetGuid
     }
 }
 
-void UnitCombatLogAuraDose(CGUnit_C* unit, const AuraData* aura, int32_t spellId, int32_t oldDoses, int32_t newDoses, uint8_t auraType) {
+void UnitCombatLogAuraDose(Unit unit, const AuraData* aura, int32_t spellId, int32_t oldDoses, int32_t newDoses, uint8_t auraType) {
     SpellRec spell;
 
     if (g_spellDB.GetRecord(spellId, &spell) && !(spell.m_attributes & (SPELL_ATTR0::SPELL_ATTR0_DO_NOT_DISPLAY_SPELLBOOK_AURA_ICON_COMBAT_LOG | SPELL_ATTR0::SPELL_ATTR0_DO_NOT_LOG)) && *spell.m_name_lang && spell.m_cumulativeAura > 1) {
@@ -1101,10 +1112,10 @@ void UnitCombatLogDamageShield(const WOWGUID& victimGuid, const WOWGUID& casterG
     SpellRec spell;
 
     if (g_spellDB.GetRecord(spellId, &spell) && !(spell.m_attributes & (SPELL_ATTR0::SPELL_ATTR0_DO_NOT_DISPLAY_SPELLBOOK_AURA_ICON_COMBAT_LOG | SPELL_ATTR0::SPELL_ATTR0_DO_NOT_LOG)) && *spell.m_name_lang) {
-        CGUnit_C* caster = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(casterGuid, TYPE_UNIT, __FILE__, __LINE__));
+        Unit caster = Unit::Find(casterGuid);
 
         if (caster) {
-            caster->ModifyPredictedHealth(-damage);
+            Units::ModifyPredictedHealth(caster, -damage);
         }
 
         CombatLogEntry* entry = GetCombatLogEntry(victimGuid, casterGuid, COMBAT_LOG_EVENT::COMBAT_LOG_EVENT_DAMAGE_SHIELD, &spell);
@@ -1702,10 +1713,10 @@ void UnitCombatLogHeal(const WOWGUID& casterGuid, const WOWGUID& targetGuid, int
         return;
     }
 
-    CGUnit_C* target = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(targetGuid, TYPE_UNIT, __FILE__, __LINE__));
+    Unit target = Unit::Find(targetGuid);
 
     if (target) {
-        target->ModifyPredictedHealth(amount);
+        Units::ModifyPredictedHealth(target, amount);
     }
 
     SpellRec spell;
@@ -1720,10 +1731,10 @@ void UnitCombatLogEnergize(const WOWGUID& casterGuid, const WOWGUID& targetGuid,
         return;
     }
 
-    CGUnit_C* target = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(targetGuid, TYPE_UNIT, __FILE__, __LINE__));
+    Unit target = Unit::Find(targetGuid);
 
     if (target) {
-        target->ModifyPredictedPower(static_cast<POWER_TYPE>(powerType), amount);
+        Units::ModifyPredictedPower(target, static_cast<POWER_TYPE>(powerType), amount);
     }
 
     SpellRec spell;
@@ -1733,8 +1744,8 @@ void UnitCombatLogEnergize(const WOWGUID& casterGuid, const WOWGUID& targetGuid,
     }
 }
 
-void UnitCombatLogAuraAddedOrRemoved(CGUnit_C* unit, AuraData* aura, const SpellRec* spell, uint8_t harmful, int32_t added) {
-    if (unit->m_unit->unitFieldHealth <= 0 && !added) {
+void UnitCombatLogAuraAddedOrRemoved(Unit unit, AuraData* aura, const SpellRec* spell, uint8_t harmful, int32_t added) {
+    if (unit.Fields().unitFieldHealth <= 0 && !added) {
         return;
     }
 
@@ -1801,10 +1812,10 @@ int32_t CombatLog::HandleSpellLogMiss(CDataStore* msg, int32_t timeOffset) {
         } else if (found && !(spell.m_attributes & SPELL_ATTR0::SPELL_ATTR0_DO_NOT_LOG)) {
             CGGameUI::ShowSpellMissFeedback(target, missType);
             UnitCombatLogSpellMissed(caster, target, spellId, missType, true, false, timeOffset);
-            CGUnit_C* unit = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(target, TYPE_UNIT, __FILE__, __LINE__));
+            Unit unit = Unit::Find(target);
 
             if (unit) {
-                unit->AddWorldText(caster, missType, &spell, false);
+                Units::AddWorldText(unit, caster, missType, &spell, false);
             }
         }
     }
@@ -1838,11 +1849,11 @@ int32_t CombatLog::HandleSpellHealLog(CDataStore* msg, int32_t timeOffset) {
     }
 
     if (!(spell.m_attributes & SPELL_ATTR0::SPELL_ATTR0_DO_NOT_LOG)) {
-        CGUnit_C* unit = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(target, TYPE_UNIT, __FILE__, __LINE__));
+        Unit unit = Unit::Find(target);
 
         if (unit && !amount && absorbed) {
             WOWGUID source = caster;
-            unit->AddWorldText(source, MISS_ABSORBED, &spell, true);
+            Units::AddWorldText(unit, source, MISS_ABSORBED, &spell, true);
         }
 
         WOWGUID dest = target;
@@ -1912,10 +1923,10 @@ void SendHealEvent(int32_t event, const WOWGUID& source, const WOWGUID& dest, co
             SendToCombatText(crit ? COMBAT_TEXT_TYPE::COMBAT_TEXT_HEAL_CRIT : COMBAT_TEXT_TYPE::COMBAT_TEXT_HEAL, GetObjectNameFromGuid(source), amount);
         }
     } else {
-        CGUnit_C* unit = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(dest, TYPE_UNIT, __FILE__, __LINE__));
+        Unit unit = Unit::Find(dest);
 
         if (unit) {
-            unit->AddWorldHealingText(source, amount, spell, crit, 0);
+            Units::AddWorldHealingText(unit, source, amount, spell, crit, 0);
         }
     }
 }
@@ -1963,10 +1974,10 @@ void UnitCombatLogPowerDrain(const WOWGUID& casterGuid, const WOWGUID& targetGui
         return;
     }
 
-    CGUnit_C* target = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(targetGuid, TYPE_UNIT, __FILE__, __LINE__));
+    Unit target = Unit::Find(targetGuid);
 
     if (target) {
-        target->ModifyPredictedPower(static_cast<POWER_TYPE>(powerType), -static_cast<int32_t>(amount));
+        Units::ModifyPredictedPower(target, static_cast<POWER_TYPE>(powerType), -static_cast<int32_t>(amount));
     }
 
     SpellRec spell;
@@ -2040,7 +2051,7 @@ void DisplayMechanicEffect(const WOWGUID* unitGuid, const WOWGUID* sourceGuid, c
     wide[0] = ToUpper(wide[0]);
     SUniConvertUTF16to8(state, 64, wide, STORM_MAX_STR, nullptr, nullptr);
 
-    CGUnit_C* unit = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(*unitGuid, TYPE_UNIT, __FILE__, __LINE__));
+    Unit unit = Unit::Find(*unitGuid);
 
     if (s_combatTextActiveUnit == *sourceGuid) {
         SStrCopy(text, state, STORM_MAX_STR);
@@ -2114,7 +2125,7 @@ void UnitCombatLogSpellMechanic(const WOWGUID& guid, const AuraData* aura, const
 }
 
 void UnitCombatLogCastStart(const WOWGUID& caster, const WOWGUID& target, int32_t spellId) {
-    CGUnit_C* unit = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(caster, TYPE_UNIT, __FILE__, __LINE__));
+    Unit unit = Unit::Find(caster);
 
     if (!unit) {
         return;
@@ -2122,7 +2133,7 @@ void UnitCombatLogCastStart(const WOWGUID& caster, const WOWGUID& target, int32_
 
     SpellRec spell;
 
-    if (g_spellDB.GetRecord(spellId, &spell) && !SpellIsHiddenInCombatLog(&spell) && unit->GetSpellCastingTime(&spell)) {
+    if (g_spellDB.GetRecord(spellId, &spell) && !SpellIsHiddenInCombatLog(&spell) && Units::GetSpellCastingTime(unit, &spell)) {
         WOWGUID dest = { 0 };
         CombatLogEntry* entry = GetCombatLogEntry(caster, dest, COMBAT_LOG_EVENT::COMBAT_LOG_EVENT_SPELL_CAST_START, &spell);
         QueueCombatLogEntry(entry, 0);
@@ -2130,7 +2141,7 @@ void UnitCombatLogCastStart(const WOWGUID& caster, const WOWGUID& target, int32_
 }
 
 void UnitCombatLogCastGo(const WOWGUID& caster, const WOWGUID& target, int32_t spellId) {
-    CGUnit_C* unit = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(caster, TYPE_UNIT, __FILE__, __LINE__));
+    Unit unit = Unit::Find(caster);
 
     if (!unit) {
         return;
@@ -2142,7 +2153,7 @@ void UnitCombatLogCastGo(const WOWGUID& caster, const WOWGUID& target, int32_t s
         return;
     }
 
-    if (!unit->GetSpellCastingTime(&spell)) {
+    if (!Units::GetSpellCastingTime(unit, &spell)) {
         CombatLogEntry* entry = GetCombatLogEntry(caster, target, COMBAT_LOG_EVENT::COMBAT_LOG_EVENT_SPELL_CAST_SUCCESS, &spell);
         QueueCombatLogEntry(entry, 0);
     }
@@ -2205,7 +2216,7 @@ void CombatLog::AddSpellRemoveEntry(const WOWGUID& source, const WOWGUID& dest, 
     }
 }
 
-void UnitCombatLogAuraRefreshed(CGUnit_C* unit, const AuraData* aura, int32_t spellId, uint8_t auraType) {
+void UnitCombatLogAuraRefreshed(Unit unit, const AuraData* aura, int32_t spellId, uint8_t auraType) {
     SpellRec spell;
 
     if (!g_spellDB.GetRecord(spellId, &spell) || (spell.m_attributes & (SPELL_ATTR0::SPELL_ATTR0_DO_NOT_DISPLAY_SPELLBOOK_AURA_ICON_COMBAT_LOG | SPELL_ATTR0::SPELL_ATTR0_DO_NOT_LOG)) || !*spell.m_name_lang || (spell.m_attributes & SPELL_ATTR0::SPELL_ATTR0_PASSIVE) || (spell.m_attributesExF & SPELL_ATTR6::SPELL_ATTR6_NO_AURA_LOG)) {
@@ -2224,10 +2235,10 @@ void UnitCombatLogAuraRefreshed(CGUnit_C* unit, const AuraData* aura, int32_t sp
 
 void SendDamageEvent(int32_t event, const WOWGUID& source, const WOWGUID& dest, const SpellRec* spell, int32_t damage, int32_t overkill, uint32_t school, int32_t resisted, int32_t blocked, int32_t absorbed, bool crit, bool glancing, bool crushing, uint32_t timeOffset) {
     if (event != COMBAT_LOG_EVENT::COMBAT_LOG_EVENT_SWING_DAMAGE) {
-        CGUnit_C* unit = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(dest, TYPE_UNIT, __FILE__, __LINE__));
+        Unit unit = Unit::Find(dest);
 
         if (unit) {
-            unit->ModifyPredictedHealth(-damage);
+            Units::ModifyPredictedHealth(unit, -damage);
         }
     }
 
@@ -2269,10 +2280,10 @@ void UnitCombatLogSpellDamage(const WOWGUID& source, const WOWGUID& dest, int32_
     }
 
     if (damage) {
-        CGUnit_C* unit = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(dest, TYPE_UNIT, __FILE__, __LINE__));
+        Unit unit = Unit::Find(dest);
 
         if (unit) {
-            unit->TriggerDamageFeedback();
+            Units::TriggerDamageFeedback(unit);
         }
 
         int32_t event = periodic ? COMBAT_LOG_EVENT::COMBAT_LOG_EVENT_SPELL_PERIODIC_DAMAGE : ((spell.m_attributesExC & SPELL_ATTR3::SPELL_ATTR3_NORMAL_RANGED_ATTACK) ? COMBAT_LOG_EVENT::COMBAT_LOG_EVENT_RANGE_DAMAGE : COMBAT_LOG_EVENT::COMBAT_LOG_EVENT_SPELL_DAMAGE);
@@ -2424,17 +2435,17 @@ int32_t CombatLog::HandleSpellNonMeleeDamageLog(CDataStore* msg, int32_t timeOff
 
     if (found && !(spell.m_attributes & SPELL_ATTR0::SPELL_ATTR0_DO_NOT_LOG)) {
         CGGameUI::ShowCombatFeedback(target, damage, school, feedbackHitInfo);
-        CGUnit_C* unit = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(target, TYPE_UNIT, __FILE__, __LINE__));
+        Unit unit = Unit::Find(target);
 
         if (unit) {
             if (damage) {
-                unit->AddWorldDamageText(caster, damage, &spell, crit, false, false);
+                Units::AddWorldDamageText(unit, caster, damage, &spell, crit, false, false);
             } else if (absorbed) {
-                unit->AddWorldText(caster, MISS_ABSORBED, &spell, false);
+                Units::AddWorldText(unit, caster, MISS_ABSORBED, &spell, false);
             } else if (blocked) {
-                unit->AddWorldText(caster, MISS_BLOCKED, &spell, false);
+                Units::AddWorldText(unit, caster, MISS_BLOCKED, &spell, false);
             } else if (resisted) {
-                unit->AddWorldText(caster, MISS_RESIST, &spell, false);
+                Units::AddWorldText(unit, caster, MISS_RESIST, &spell, false);
             }
         }
     }
@@ -2478,9 +2489,9 @@ int32_t CombatLog::HandlePeriodicAuraLog(CDataStore* msg, int32_t timeOffset) {
     msg->Get(count);
 
     SpellRec spell;
-    CGUnit_C* unit;
+    Unit unit;
 
-    if (!g_spellDB.GetRecord(spellId, &spell) || !(unit = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(target, TYPE_UNIT, __FILE__, __LINE__)))) {
+    if (!g_spellDB.GetRecord(spellId, &spell) || !(unit = Unit::Find(target))) {
         msg->m_read = msg->m_size;
         return 1;
     }
@@ -2510,11 +2521,11 @@ int32_t CombatLog::HandlePeriodicAuraLog(CDataStore* msg, int32_t timeOffset) {
 
                 if (!(spell.m_attributes & SPELL_ATTR0::SPELL_ATTR0_DO_NOT_LOG)) {
                     if (damage) {
-                        unit->AddWorldDamageText(caster, damage, &spell, crit != 0, true, false);
+                        Units::AddWorldDamageText(unit, caster, damage, &spell, crit != 0, true, false);
                     } else if (absorbed) {
-                        unit->AddWorldText(caster, MISS_ABSORBED, &spell, true);
+                        Units::AddWorldText(unit, caster, MISS_ABSORBED, &spell, true);
                     } else if (resisted) {
-                        unit->AddWorldText(caster, MISS_RESIST, &spell, true);
+                        Units::AddWorldText(unit, caster, MISS_RESIST, &spell, true);
                     }
 
                     uint32_t feedbackHitInfo = HIT_INFO_FLAGS::HIT_INFO_FLAG_NONE;
@@ -2552,7 +2563,7 @@ int32_t CombatLog::HandlePeriodicAuraLog(CDataStore* msg, int32_t timeOffset) {
 
                 if (!(spell.m_attributes & SPELL_ATTR0::SPELL_ATTR0_DO_NOT_LOG)) {
                     if (!amount && absorbed) {
-                        unit->AddWorldText(caster, MISS_ABSORBED, &spell, true);
+                        Units::AddWorldText(unit, caster, MISS_ABSORBED, &spell, true);
                     }
 
                     CGGameUI::ShowHealingFeedback(target, amount, crit != 0);
@@ -2601,7 +2612,7 @@ int32_t Packet_SMSG_PERIODICAURALOG(void* param, NETMESSAGE msgId, uint32_t time
     return CombatLog::HandlePeriodicAuraLog(msg, 0);
 }
 
-void UnitCombatLogUnitDead(CGUnit_C* unit) {
+void UnitCombatLogUnitDead(Unit unit) {
     int32_t event = COMBAT_LOG_EVENT::COMBAT_LOG_EVENT_UNIT_DIED;
     WOWGUID none = WOWGUID();
     CreatureStats_C* creature = g_creatureDBCache.GetRecord(unit->m_obj->m_entryID, none, nullptr, nullptr, false);
@@ -2611,7 +2622,7 @@ void UnitCombatLogUnitDead(CGUnit_C* unit) {
     } else {
         SpellRec spell;
 
-        if (!g_spellDB.GetRecord(unit->m_unit->unitCreatedBySpell, &spell) && spell.m_effect[0] == SPELL_EFFECT_SUMMON) {
+        if (!g_spellDB.GetRecord(unit.Fields().unitCreatedBySpell, &spell) && spell.m_effect[0] == SPELL_EFFECT_SUMMON) {
             SummonPropertiesRec* summon = g_summonPropertiesDB.GetRecord(spell.m_effectMiscValueB[0]);
 
             if (summon && static_cast<uint32_t>(summon->m_slot - SUMMON_SLOT_TOTEM_1) <= (SUMMON_SLOT_TOTEM_4 - SUMMON_SLOT_TOTEM_1)) {
@@ -2972,11 +2983,11 @@ void CombatLogEntry::PackEvent(char* buffer, uint32_t size) {
 }
 
 void UnitCombatLog(const WOWGUID& guid, uint32_t type, int32_t damage, int32_t absorbed, int32_t resisted) {
-    CGUnit_C* unit = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(guid, TYPE_UNIT, __FILE__, __LINE__));
+    Unit unit = Unit::Find(guid);
 
     if (unit) {
-        unit->ModifyPredictedHealth(-damage);
-        unit->TriggerDamageFeedback();
+        Units::ModifyPredictedHealth(unit, -damage);
+        Units::TriggerDamageFeedback(unit);
     }
 
     CombatLogEntry* entry = GetCombatLogEntry(WOWGUID(), guid, COMBAT_LOG_EVENT::COMBAT_LOG_EVENT_ENVIRONMENTAL_DAMAGE, nullptr);
