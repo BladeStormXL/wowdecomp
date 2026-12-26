@@ -42,7 +42,7 @@
 
 CRndSeed g_rndSeed(0);
 WOW_LOCALE s_locale;
-WowClientDB<Startup_StringsRec> g_startup_StringsDB;
+RecordTable<Startup_StringsRec> g_startup_StringsDB;
 uint8_t s_expansionLevel;
 CVar* g_accountListVar;
 CVar* g_accountNameVar;
@@ -255,7 +255,6 @@ bool StartupOpenData(const char* basePath) {
     SFile::EnableDirectAccess(0);
     SFile::SetBasePath(basePath);
     SFile::SetDataPath("Data\\");
-    CVar::Register("dbCompress", "Database compression", CVAR_FLAGS::CVAR_NONE, "-1", nullptr, CATEGORY_DEFAULT, false, nullptr, false);
     CVar* localeVar = CVar::Register("locale", "Set the game locale", CVAR_FLAGS::CVAR_NONE, "enUS", nullptr, CATEGORY_DEFAULT, false, nullptr, false);
 
     if (!SelectLocale()) {

@@ -700,7 +700,7 @@ void Units::RefreshDataPointers(Unit unit) {
         unit.State().m_appearance->m_bloodRec = stockModel ? g_unitBloodLevelsDB.GetRecord(stockModel->bloodId) : nullptr;
 
         if (!unit.State().m_appearance->m_bloodRec) {
-            unit.State().m_appearance->m_bloodRec = g_unitBloodLevelsDB.GetNumRecords() > 0 ? g_unitBloodLevelsDB.m_records : nullptr;
+            unit.State().m_appearance->m_bloodRec = g_unitBloodLevelsDB.GetRecordByIndex(0);
         }
     }
 

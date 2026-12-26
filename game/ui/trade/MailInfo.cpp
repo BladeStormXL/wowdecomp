@@ -1480,9 +1480,8 @@ static int32_t Script_SelectPackage(lua_State* L) {
     }
 
     int32_t index = static_cast<int32_t>(lua_tonumber(L, 1)) - 1;
-    const PackageRec* rec;
 
-    if (index >= 0 && index < g_packageDB.GetNumRecords() && (rec = &g_packageDB.m_records[index])) {
+    if (const PackageRec* rec = g_packageDB.GetRecordByIndex(index)) {
         CGMailInfo::m_selectedPackage = rec->m_id;
         return 0;
     }

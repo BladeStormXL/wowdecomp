@@ -77,7 +77,7 @@ add_library(DB STATIC
     data/cache/DBCacheInstances.cpp
     data/cache/GameObjectStats_C.cpp
     data/db/DBClient.cpp
-    data/db/WowClientDB.cpp
+    data/db/RecordTable.cpp
     data/db/sdbItemSubclass.cpp
     data/tables/CharacterLooks.cpp
     data/tables/ClientTables.cpp

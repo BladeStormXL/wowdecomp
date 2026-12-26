@@ -51,9 +51,8 @@ static int32_t FindFirstPathNode(uint32_t pathId) {
 
     do {
         int32_t mid = (high + low) / 2;
-        TaxiPathNodeRec* records = g_taxiPathNodeDB.GetNumRecords() <= 0 ? nullptr : g_taxiPathNodeDB.m_records;
 
-        if (records[mid].m_PathID >= static_cast<int32_t>(pathId)) {
+        if (g_taxiPathNodeDB.GetRecordByIndex(mid)->m_PathID >= static_cast<int32_t>(pathId)) {
             high = mid;
         } else {
             low = mid + 1;
@@ -61,9 +60,7 @@ static int32_t FindFirstPathNode(uint32_t pathId) {
     } while (low < high);
 
     if (low < g_taxiPathNodeDB.GetNumRecords()) {
-        TaxiPathNodeRec* records = g_taxiPathNodeDB.GetNumRecords() <= 0 ? nullptr : g_taxiPathNodeDB.m_records;
-
-        if (records[low].m_PathID == static_cast<int32_t>(pathId)) {
+        if (g_taxiPathNodeDB.GetRecordByIndex(low)->m_PathID == static_cast<int32_t>(pathId)) {
             return low;
         }
     }
@@ -103,11 +100,7 @@ void ShipPath::BuildLegs() {
         return;
     }
 
-    TaxiPathNodeRec* node = nullptr;
-
-    if (index >= 0 && index < g_taxiPathNodeDB.GetNumRecords()) {
-        node = &g_taxiPathNodeDB.m_records[index];
-    }
+    TaxiPathNodeRec* node = g_taxiPathNodeDB.GetRecordByIndex(index);
 
     int32_t teleport = 0;
 
@@ -161,13 +154,9 @@ void ShipPath::BuildLegs() {
         teleport = node->m_flags & TAXI_PATH_NODE_FLAG_TELEPORT;
         index++;
 
-        if (index < 0 || index >= g_taxiPathNodeDB.GetNumRecords()) {
-            break;
-        }
+        node = g_taxiPathNodeDB.GetRecordByIndex(index);
 
-        node = &g_taxiPathNodeDB.m_records[index];
-
-        if (node->m_PathID != static_cast<int32_t>(this->m_taxiPathId)) {
+        if (!node || node->m_PathID != static_cast<int32_t>(this->m_taxiPathId)) {
             break;
         }
     }

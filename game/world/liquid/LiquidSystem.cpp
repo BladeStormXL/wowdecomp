@@ -2,7 +2,7 @@
 #include "engine/storm/storm.h"
 #include "engine/graphics/device/CGxDevice.h"
 #include "engine/services/SysMessage.h"
-#include "game/data/db/WowClientDB.h"
+#include "game/data/db/RecordTable.h"
 #include "game/data/records/LiquidMaterialRec.h"
 #include "game/data/records/LiquidTypeRec.h"
 #include "engine/base/Handle.h"
@@ -20,9 +20,9 @@ float Liquid::s_worldCoordScale = 1.0f;
 
 int32_t Liquid::s_specularEnabled = 1;
 
-IDatabase<LiquidMaterialRec>* Liquid::s_liquidMaterialDB;
+RecordTable<LiquidMaterialRec>* Liquid::s_liquidMaterialDB;
 
-IDatabase<LiquidTypeRec>* Liquid::s_liquidTypeDB;
+RecordTable<LiquidTypeRec>* Liquid::s_liquidTypeDB;
 
 char Liquid::s_shaderPath[256];
 
@@ -54,7 +54,7 @@ inline void Liquid::CMaterialBank::Initialize() {
     }
 }
 
-int32_t Liquid::Initialize(BOOL useCameraRelativeCoords, float worldCoordScale, int32_t shadersEnabled, const char* shaderPostfix, IDatabase<LiquidTypeRec>* liquidTypeDB, IDatabase<LiquidMaterialRec>* liquidMaterialDB) {
+int32_t Liquid::Initialize(BOOL useCameraRelativeCoords, float worldCoordScale, int32_t shadersEnabled, const char* shaderPostfix, RecordTable<LiquidTypeRec>* liquidTypeDB, RecordTable<LiquidMaterialRec>* liquidMaterialDB) {
     STORM_ASSERT(SStrLen(shaderPostfix) < 256 - 1);
 
     SStrCopy(Liquid::s_shaderPath, shaderPostfix, sizeof(Liquid::s_shaderPath));

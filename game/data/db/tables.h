@@ -1,11 +1,8 @@
 #pragma once
 
 #include <cstdint>
-#include "engine/storm/storm.h"
-#include "game/data/records/GameTablesRec.h"
-#include "game/data/db/WowClientDB.h"
 
-// Indices in tables.cpp's client game-table registry.
+// The tables of numbers of the client that have a row for each level and a column for each class or rating.
 enum GAME_TABLE : int32_t {
     GAME_TABLE_BARBER_SHOP_COST_BASE = 0,
     GAME_TABLE_COMBAT_RATINGS = 1,
@@ -23,42 +20,3 @@ enum GAME_TABLE : int32_t {
 };
 
 float GetGameTableValue(GAME_TABLE tableEnum, int32_t rowIndex, int32_t columnIndex);
-
-class ClientGameTableBase {
-    public:
-    virtual float EvaluateTable(uint32_t rowIndex, uint32_t columnIndex) = 0;
-
-    ClientGameTableBase(const char* name);
-    void Initialize();
-
-    private:
-    const char* m_name;
-
-    protected:
-    const GameTablesRec* m_info;
-};
-
-template <class T>
-class ClientGameTable : public ClientGameTableBase {
-    public:
-    float EvaluateTable(uint32_t rowIndex, uint32_t columnIndex) override;
-
-    ClientGameTable(const char* name, WowClientDB<T>* db);
-
-    private:
-    WowClientDB<T>* m_db;
-};
-
-template <class T>
-ClientGameTable<T>::ClientGameTable(const char* name, WowClientDB<T>* db) : ClientGameTableBase(name) {
-    this->m_db = db;
-}
-
-template <class T>
-float ClientGameTable<T>::EvaluateTable(uint32_t rowIndex, uint32_t columnIndex) {
-    STORM_ASSERT(rowIndex < static_cast<uint32_t>(m_info->m_numRows));
-    STORM_ASSERT(columnIndex < static_cast<uint32_t>(m_info->m_numColumns));
-    const T* rec = this->m_db->GetRecord(rowIndex + columnIndex * this->m_info->m_numRows);
-    STORM_ASSERT(rec);
-    return rec->m_data;
-}

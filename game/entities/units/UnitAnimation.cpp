@@ -1104,7 +1104,7 @@ int32_t Units::FindDefaultAnimForTier(Unit unit, int32_t tier, uint32_t* anim) {
         return 0;
     }
 
-    AnimationDataRec* rec = g_animationDataDB.m_records;
+    AnimationDataRec* rec = g_animationDataDB.GetRecordByIndex(0);
     uint32_t id;
 
     if (!tier && rec && !rec->m_behaviorID && !rec->m_behaviorTier) {

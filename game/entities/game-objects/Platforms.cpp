@@ -255,7 +255,7 @@ namespace Platform {
 namespace Lift {
     // The keys of an entry follow each other in the table, from the first one.
     template <typename Record>
-    static const Record* FindKeys(const WowClientDB<Record>& table, int32_t Record::*owner, int32_t entry, uint32_t& count) {
+    static const Record* FindKeys(const RecordTable<Record>& table, int32_t Record::*owner, int32_t entry, uint32_t& count) {
         int32_t total = table.GetNumRecords();
         int32_t low = 0;
         int32_t high = total;

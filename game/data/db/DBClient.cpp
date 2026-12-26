@@ -1,5 +1,9 @@
 #include "game/data/db/DBClient.h"
-#include "engine/console/ConsoleVar.h"
+#include <algorithm>
+#include <atomic>
+#include <iterator>
+#include <thread>
+#include <vector>
 #include "engine/console/IConsole.h"
 #include "engine/storm/storm.h"
 #include "engine/storm/stpl.h"
@@ -8,8 +12,6 @@
 #include "game/data/tables/CreatureLooks.h"
 
 const char* g_localeNames[NUM_DB_LOCALES] = { "deDE", "enGB", "enUS", "esES", "frFR", "koKR", "zhCN", "zhTW", "enCN", "enTW", "esMX", "ruRU" };
-
-int32_t g_clientDbPerformCompress;
 
 static int32_t s_physicalDamageClassID = -1;
 
@@ -23,714 +25,513 @@ static TSFixedArray<uint32_t> s_terrainTypeSoundIDs;
 
 static TSFixedArray<const ItemSubClassRec*> s_weaponSubclasses;
 
-WowClientDB<AchievementRec> g_achievementDB;
-
-WowClientDB<Achievement_CriteriaRec> g_achievement_CriteriaDB;
-
-WowClientDB<Achievement_CategoryRec> g_achievement_CategoryDB;
-
-WowClientDB<AnimationDataRec> g_animationDataDB;
-
-WowClientDB<AreaGroupRec> g_areaGroupDB;
-
-WowClientDB<AreaPOIRec> g_areaPOIDB;
-
-WowClientDB<AreaTableRec> g_areaTableDB;
-
-WowClientDB<AreaTriggerRec> g_areaTriggerDB;
-
-WowClientDB<AttackAnimKitsRec> g_attackAnimKitsDB;
-
-WowClientDB<AttackAnimTypesRec> g_attackAnimTypesDB;
-
-WowClientDB<AuctionHouseRec> g_auctionHouseDB;
-
-WowClientDB<BankBagSlotPricesRec> g_bankBagSlotPricesDB;
-
-WowClientDB<BannedAddOnsRec> g_bannedAddOnsDB;
-
-WowClientDB<BarberShopStyleRec> g_barberShopStyleDB;
-
-WowClientDB<BattlemasterListRec> g_battlemasterListDB;
-
-WowClientDB<CameraShakesRec> g_cameraShakesDB;
-
-WowClientDB<Cfg_CategoriesRec> g_cfg_CategoriesDB;
-
-WowClientDB<Cfg_ConfigsRec> g_cfg_ConfigsDB;
-
-WowClientDB<CharBaseInfoRec> g_charBaseInfoDB;
-
-WowClientDB<CharHairGeosetsRec> g_charHairGeosetsDB;
-
-WowClientDB<CharSectionsRec> g_charSectionsDB;
-
-WowClientDB<CharStartOutfitRec> g_charStartOutfitDB;
-
-WowClientDB<CharTitlesRec> g_charTitlesDB;
-
-WowClientDB<CharacterFacialHairStylesRec> g_characterFacialHairStylesDB;
-
-WowClientDB<ChatChannelsRec> g_chatChannelsDB;
-
-WowClientDB<ChatProfanityRec> g_chatProfanityDB;
-
-WowClientDB<ChrClassesRec> g_chrClassesDB;
-
-WowClientDB<ChrRacesRec> g_chrRacesDB;
-
-WowClientDB<CinematicCameraRec> g_cinematicCameraDB;
-
-WowClientDB<CinematicSequencesRec> g_cinematicSequencesDB;
-
-WowClientDB<CreatureDisplayInfoExtraRec> g_creatureDisplayInfoExtraDB;
-
-WowClientDB<CreatureDisplayInfoRec> g_creatureDisplayInfoDB;
-
-WowClientDB<CreatureFamilyRec> g_creatureFamilyDB;
-
-WowClientDB<CreatureModelDataRec> g_creatureModelDataDB;
-
-WowClientDB<CreatureMovementInfoRec> g_creatureMovementInfoDB;
-
-WowClientDB<CreatureSoundDataRec> g_creatureSoundDataDB;
-
-WowClientDB<CreatureSpellDataRec> g_creatureSpellDataDB;
-
-WowClientDB<CreatureTypeRec> g_creatureTypeDB;
-
-WowClientDB<CurrencyTypesRec> g_currencyTypesDB;
-
-WowClientDB<CurrencyCategoryRec> g_currencyCategoryDB;
-
-WowClientDB<DanceMovesRec> g_danceMovesDB;
-
-WowClientDB<DeathThudLookupsRec> g_deathThudLookupsDB;
-
-WowClientDB<DeclinedWordRec> g_declinedWordDB;
-
-WowClientDB<DeclinedWordCasesRec> g_declinedWordCasesDB;
-
-WowClientDB<DestructibleModelDataRec> g_destructibleModelDataDB;
-
-WowClientDB<DungeonEncounterRec> g_dungeonEncounterDB;
-
-WowClientDB<DungeonMapRec> g_dungeonMapDB;
-
-WowClientDB<DungeonMapChunkRec> g_dungeonMapChunkDB;
-
-WowClientDB<DurabilityCostsRec> g_durabilityCostsDB;
-
-WowClientDB<DurabilityQualityRec> g_durabilityQualityDB;
-
-WowClientDB<EmotesRec> g_emotesDB;
-
-WowClientDB<EmotesTextDataRec> g_emotesTextDataDB;
-
-WowClientDB<EmotesTextSoundRec> g_emotesTextSoundDB;
-
-WowClientDB<EmotesTextRec> g_emotesTextDB;
-
-WowClientDB<EnvironmentalDamageRec> g_environmentalDamageDB;
-
-WowClientDB<ExhaustionRec> g_exhaustionDB;
-
-WowClientDB<FactionGroupRec> g_factionGroupDB;
-
-WowClientDB<FactionRec> g_factionDB;
-
-WowClientDB<FactionTemplateRec> g_factionTemplateDB;
-
-WowClientDB<FileDataRec> g_fileDataDB;
-
-WowClientDB<FootprintTexturesRec> g_footprintTexturesDB;
-
-WowClientDB<FootstepTerrainLookupRec> g_footstepTerrainLookupDB;
-
-WowClientDB<GameObjectArtKitRec> g_gameObjectArtKitDB;
-
-WowClientDB<GameObjectDisplayInfoRec> g_gameObjectDisplayInfoDB;
-
-WowClientDB<GameTablesRec> g_gameTablesDB;
-
-WowClientDB<GameTipsRec> g_gameTipsDB;
-
-WowClientDB<GemPropertiesRec> g_gemPropertiesDB;
-
-WowClientDB<GlyphPropertiesRec> g_glyphPropertiesDB;
-
-WowClientDB<GlyphSlotRec> g_glyphSlotDB;
-
-WowClientDB<GMSurveyAnswersRec> g_gmSurveyAnswersDB;
-
-WowClientDB<GMSurveyCurrentSurveyRec> g_gmSurveyCurrentSurveyDB;
-
-WowClientDB<GMSurveyQuestionsRec> g_gmSurveyQuestionsDB;
-
-WowClientDB<GMSurveySurveysRec> g_gmSurveySurveysDB;
-
-WowClientDB<GMTicketCategoryRec> g_gmTicketCategoryDB;
-
-WowClientDB<GroundEffectDoodadRec> g_groundEffectDoodadDB;
-
-WowClientDB<GroundEffectTextureRec> g_groundEffectTextureDB;
-
-WowClientDB<gtBarberShopCostBaseRec> g_gtBarberShopCostBaseDB;
-
-WowClientDB<gtCombatRatingsRec> g_gtCombatRatingsDB;
-
-WowClientDB<gtChanceToMeleeCritRec> g_gtChanceToMeleeCritDB;
-
-WowClientDB<gtChanceToMeleeCritBaseRec> g_gtChanceToMeleeCritBaseDB;
-
-WowClientDB<gtChanceToSpellCritRec> g_gtChanceToSpellCritDB;
-
-WowClientDB<gtChanceToSpellCritBaseRec> g_gtChanceToSpellCritBaseDB;
-
-WowClientDB<gtNPCManaCostScalerRec> g_gtNPCManaCostScalerDB;
-
-WowClientDB<gtOCTClassCombatRatingScalarRec> g_gtOCTClassCombatRatingScalarDB;
-
-WowClientDB<gtOCTRegenHPRec> g_gtOCTRegenHPDB;
-
-WowClientDB<gtOCTRegenMPRec> g_gtOCTRegenMPDB;
-
-WowClientDB<gtRegenHPPerSptRec> g_gtRegenHPPerSptDB;
-
-WowClientDB<gtRegenMPPerSptRec> g_gtRegenMPPerSptDB;
-
-WowClientDB<HelmetGeosetVisDataRec> g_helmetGeosetVisDataDB;
-
-WowClientDB<HolidayDescriptionsRec> g_holidayDescriptionsDB;
-
-WowClientDB<HolidayNamesRec> g_holidayNamesDB;
-
-WowClientDB<HolidaysRec> g_holidaysDB;
-
-WowClientDB<ItemRec> g_itemDB;
-
-WowClientDB<ItemBagFamilyRec> g_itemBagFamilyDB;
-
-WowClientDB<ItemClassRec> g_itemClassDB;
-
-WowClientDB<ItemCondExtCostsRec> g_itemCondExtCostsDB;
-
-WowClientDB_RLE<ItemDisplayInfoRec> g_itemDisplayInfoDB;
-
-WowClientDB<ItemExtendedCostRec> g_itemExtendedCostDB;
-
-WowClientDB<ItemGroupSoundsRec> g_itemGroupSoundsDB;
-
-WowClientDB<ItemLimitCategoryRec> g_itemLimitCategoryDB;
-
-WowClientDB<ItemPetFoodRec> g_itemPetFoodDB;
-
-WowClientDB<ItemPurchaseGroupRec> g_itemPurchaseGroupDB;
-
-WowClientDB<ItemRandomPropertiesRec> g_itemRandomPropertiesDB;
-
-WowClientDB<ItemRandomSuffixRec> g_itemRandomSuffixDB;
-
-WowClientDB<ItemSetRec> g_itemSetDB;
-
-WowClientDB<ItemSubClassMaskRec> g_itemSubClassMaskDB;
-
-WowClientDB<ItemSubClassRec> g_itemSubClassDB;
-
-WowClientDB<ItemVisualEffectsRec> g_itemVisualEffectsDB;
-
-WowClientDB<ItemVisualsRec> g_itemVisualsDB;
-
-WowClientDB<LanguageWordsRec> g_languageWordsDB;
-
-WowClientDB<LanguagesRec> g_languagesDB;
-
-WowClientDB<LfgDungeonExpansionRec> g_lfgDungeonExpansionDB;
-
-WowClientDB<LfgDungeonGroupRec> g_lfgDungeonGroupDB;
-
-WowClientDB<LfgDungeonsRec> g_lfgDungeonsDB;
-
-WowClientDB<LiquidTypeRec> g_liquidTypeDB;
-
-WowClientDB<LiquidMaterialRec> g_liquidMaterialDB;
-
-WowClientDB<LoadingScreensRec> g_loadingScreensDB;
-
-WowClientDB<LoadingScreenTaxiSplinesRec> g_loadingScreenTaxiSplinesDB;
-
-WowClientDB<LockRec> g_lockDB;
-
-WowClientDB<LockTypeRec> g_lockTypeDB;
-
-WowClientDB<MailTemplateRec> g_mailTemplateDB;
-
-WowClientDB<MapRec> g_mapDB;
-
-WowClientDB<MapDifficultyRec> g_mapDifficultyDB;
-
-WowClientDB<MaterialRec> g_materialDB;
-
-WowClientDB<MovieRec> g_movieDB;
-
-WowClientDB<MovieFileDataRec> g_movieFileDataDB;
-
-WowClientDB<MovieVariationRec> g_movieVariationDB;
-
-WowClientDB<NameGenRec> g_nameGenDB;
-
-WowClientDB<NPCSoundsRec> g_npcSoundsDB;
-
-WowClientDB<NamesProfanityRec> g_namesProfanityDB;
-
-WowClientDB<NamesReservedRec> g_namesReservedDB;
-
-WowClientDB<OverrideSpellDataRec> g_overrideSpellDataDB;
-
-WowClientDB<PackageRec> g_packageDB;
-
-WowClientDB<PageTextMaterialRec> g_pageTextMaterialDB;
-
-WowClientDB<PaperDollItemFrameRec> g_paperDollItemFrameDB;
-
-WowClientDB<ParticleColorRec> g_particleColorDB;
-
-WowClientDB<PetPersonalityRec> g_petPersonalityDB;
-
-WowClientDB<PowerDisplayRec> g_powerDisplayDB;
-
-WowClientDB<PvpDifficultyRec> g_pvpDifficultyDB;
-
-WowClientDB<QuestFactionRewardRec> g_questFactionRewardDB;
-
-WowClientDB<QuestInfoRec> g_questInfoDB;
-
-WowClientDB<QuestSortRec> g_questSortDB;
-
-WowClientDB<QuestXPRec> g_questXPDB;
-
-WowClientDB<ResistancesRec> g_resistancesDB;
-
-WowClientDB<RandPropPointsRec> g_randPropPointsDB;
-
-WowClientDB<ScalingStatDistributionRec> g_scalingStatDistributionDB;
-
-WowClientDB<ScalingStatValuesRec> g_scalingStatValuesDB;
-
-WowClientDB<ScreenEffectRec> g_screenEffectDB;
-
-WowClientDB<ServerMessagesRec> g_serverMessagesDB;
-
-WowClientDB<SheatheSoundLookupsRec> g_sheatheSoundLookupsDB;
-
-WowClientDB<SkillCostsDataRec> g_skillCostsDataDB;
-
-WowClientDB<SkillLineAbilityRec> g_skillLineAbilityDB;
-
-WowClientDB<SkillLineCategoryRec> g_skillLineCategoryDB;
-
-WowClientDB<SkillLineRec> g_skillLineDB;
-
-WowClientDB<SkillRaceClassInfoRec> g_skillRaceClassInfoDB;
-
-WowClientDB<SkillTiersRec> g_skillTiersDB;
-
-WowClientDB<SoundAmbienceRec> g_soundAmbienceDB;
-
-WowClientDB<SoundEntriesRec> g_soundEntriesDB;
-
-WowClientDB<SoundEmittersRec> g_soundEmittersDB;
-
-WowClientDB<SoundProviderPreferencesRec> g_soundProviderPreferencesDB;
-
-WowClientDB<SoundSamplePreferencesRec> g_soundSamplePreferencesDB;
-
-WowClientDB<SoundWaterTypeRec> g_soundWaterTypeDB;
-
-WowClientDB<SpamMessagesRec> g_spamMessagesDB;
-
-WowClientDB<SpellCastTimesRec> g_spellCastTimesDB;
-
-WowClientDB<SpellCategoryRec> g_spellCategoryDB;
-
-WowClientDB<SpellChainEffectsRec> g_spellChainEffectsDB;
-
-WowClientDB<SpellDescriptionVariablesRec> g_spellDescriptionVariablesDB;
-
-WowClientDB<SpellDifficultyRec> g_spellDifficultyDB;
-
-WowClientDB<SpellDispelTypeRec> g_spellDispelTypeDB;
-
-WowClientDB<SpellDurationRec> g_spellDurationDB;
-
-WowClientDB<SpellEffectCameraShakesRec> g_spellEffectCameraShakesDB;
-
-WowClientDB<SpellFocusObjectRec> g_spellFocusObjectDB;
-
-WowClientDB<SpellIconRec> g_spellIconDB;
-
-WowClientDB<SpellItemEnchantmentRec> g_spellItemEnchantmentDB;
-
-WowClientDB<SpellItemEnchantmentConditionRec> g_spellItemEnchantmentConditionDB;
-
-WowClientDB<SpellMechanicRec> g_spellMechanicDB;
-
-WowClientDB<SpellMissileRec> g_spellMissileDB;
-
-WowClientDB<SpellMissileMotionRec> g_spellMissileMotionDB;
-
-WowClientDB<SpellRadiusRec> g_spellRadiusDB;
-
-WowClientDB<SpellRangeRec> g_spellRangeDB;
-
-WowClientDB<SpellRuneCostRec> g_spellRuneCostDB;
-
-WowClientDB_RLE<SpellRec> g_spellDB;
-
-WowClientDB<SpellShapeshiftFormRec> g_spellShapeshiftFormDB;
-
-WowClientDB<SpellVisualEffectNameRec> g_spellVisualEffectNameDB;
-
-WowClientDB<SpellVisualKitRec> g_spellVisualKitDB;
-
-WowClientDB<SpellVisualKitAreaModelRec> g_spellVisualKitAreaModelDB;
-
-WowClientDB<SpellVisualKitModelAttachRec> g_spellVisualKitModelAttachDB;
-
-WowClientDB<SpellVisualRec> g_spellVisualDB;
-
-WowClientDB<StableSlotPricesRec> g_stableSlotPricesDB;
-
-WowClientDB<StationeryRec> g_stationeryDB;
-
-WowClientDB<StringLookupsRec> g_stringLookupsDB;
-
-WowClientDB<SummonPropertiesRec> g_summonPropertiesDB;
-
-WowClientDB<TalentRec> g_talentDB;
-
-WowClientDB<TalentTabRec> g_talentTabDB;
-
-WowClientDB<TaxiNodesRec> g_taxiNodesDB;
-
-WowClientDB<TaxiPathNodeRec> g_taxiPathNodeDB;
-
-WowClientDB<TaxiPathRec> g_taxiPathDB;
-
-WowClientDB<TeamContributionPointsRec> g_teamContributionPointsDB;
-
-WowClientDB<TerrainTypeRec> g_terrainTypeDB;
-
-WowClientDB<TerrainTypeSoundsRec> g_terrainTypeSoundsDB;
-
-WowClientDB<TotemCategoryRec> g_totemCategoryDB;
-
-WowClientDB<TransportAnimationRec> g_transportAnimationDB;
-
-WowClientDB<TransportPhysicsRec> g_transportPhysicsDB;
-
-WowClientDB<TransportRotationRec> g_transportRotationDB;
-
-WowClientDB<UISoundLookupsRec> g_uiSoundLookupsDB;
-
-WowClientDB<UnitBloodLevelsRec> g_unitBloodLevelsDB;
-
-WowClientDB<UnitBloodRec> g_unitBloodDB;
-
-WowClientDB<VehicleRec> g_vehicleDB;
-
-WowClientDB<VehicleSeatRec> g_vehicleSeatDB;
-
-WowClientDB<VehicleUIIndicatorRec> g_vehicleUIIndicatorDB;
-
-WowClientDB<VehicleUIIndSeatRec> g_vehicleUIIndSeatDB;
-
-WowClientDB<VocalUISoundsRec> g_vocalUISoundsDB;
-
-WowClientDB<WMOAreaTableRec> g_wmoAreaTableDB;
-
-WowClientDB<WeaponImpactSoundsRec> g_weaponImpactSoundsDB;
-
-WowClientDB<WeaponSwingSounds2Rec> g_weaponSwingSounds2DB;
-
-WowClientDB<WeatherRec> g_weatherDB;
-
-WowClientDB<WorldMapAreaRec> g_worldMapAreaDB;
-
-WowClientDB<WorldMapContinentRec> g_worldMapContinentDB;
-
-WowClientDB<WorldMapOverlayRec> g_worldMapOverlayDB;
-
-WowClientDB<WorldMapTransformsRec> g_worldMapTransformsDB;
-
-WowClientDB<WorldSafeLocsRec> g_worldSafeLocsDB;
-
-WowClientDB<WorldStateUIRec> g_worldStateUIDB;
-
-WowClientDB<ZoneIntroMusicTableRec> g_zoneIntroMusicTableDB;
-
-WowClientDB<ZoneMusicRec> g_zoneMusicDB;
-
-WowClientDB<WorldStateZoneSoundsRec> g_worldStateZoneSoundsDB;
-
-WowClientDB<WorldChunkSoundsRec> g_worldChunkSoundsDB;
-
-WowClientDB<SoundEntriesAdvancedRec> g_soundEntriesAdvancedDB;
-
-WowClientDB<ObjectEffectRec> g_objectEffectDB;
-
-WowClientDB<ObjectEffectGroupRec> g_objectEffectGroupDB;
-
-WowClientDB<ObjectEffectModifierRec> g_objectEffectModifierDB;
-
-WowClientDB<ObjectEffectPackageRec> g_objectEffectPackageDB;
-
-WowClientDB<ObjectEffectPackageElemRec> g_objectEffectPackageElemDB;
-
-WowClientDB<SoundFilterRec> g_soundFilterDB;
-
-WowClientDB<SoundFilterElemRec> g_soundFilterElemDB;
-
-WowClientDB_RLE<LightIntBandRec> g_lightIntBandDB;
-
-WowClientDB_RLE<LightFloatBandRec> g_lightFloatBandDB;
-
-
-static void StaticDBLoadAll(void (WowClientDB_Base::*loadFunction)(const char*, int32_t)) {
-    (g_achievementDB.*loadFunction)(__FILE__, __LINE__);
-    (g_achievement_CriteriaDB.*loadFunction)(__FILE__, __LINE__);
-    (g_achievement_CategoryDB.*loadFunction)(__FILE__, __LINE__);
-    (g_animationDataDB.*loadFunction)(__FILE__, __LINE__);
-    (g_areaGroupDB.*loadFunction)(__FILE__, __LINE__);
-    (g_areaPOIDB.*loadFunction)(__FILE__, __LINE__);
-    (g_areaTableDB.*loadFunction)(__FILE__, __LINE__);
-    (g_areaTriggerDB.*loadFunction)(__FILE__, __LINE__);
-    (g_attackAnimKitsDB.*loadFunction)(__FILE__, __LINE__);
-    (g_attackAnimTypesDB.*loadFunction)(__FILE__, __LINE__);
-    (g_auctionHouseDB.*loadFunction)(__FILE__, __LINE__);
-    (g_bankBagSlotPricesDB.*loadFunction)(__FILE__, __LINE__);
-    (g_bannedAddOnsDB.*loadFunction)(__FILE__, __LINE__);
-    (g_barberShopStyleDB.*loadFunction)(__FILE__, __LINE__);
-    (g_battlemasterListDB.*loadFunction)(__FILE__, __LINE__);
-    (g_cameraShakesDB.*loadFunction)(__FILE__, __LINE__);
-    (g_cfg_CategoriesDB.*loadFunction)(__FILE__, __LINE__);
-    (g_cfg_ConfigsDB.*loadFunction)(__FILE__, __LINE__);
-    (g_charBaseInfoDB.*loadFunction)(__FILE__, __LINE__);
-    (g_charHairGeosetsDB.*loadFunction)(__FILE__, __LINE__);
-    (g_charSectionsDB.*loadFunction)(__FILE__, __LINE__);
-    (g_charStartOutfitDB.*loadFunction)(__FILE__, __LINE__);
-    (g_charTitlesDB.*loadFunction)(__FILE__, __LINE__);
-    (g_characterFacialHairStylesDB.*loadFunction)(__FILE__, __LINE__);
-    (g_chatChannelsDB.*loadFunction)(__FILE__, __LINE__);
-    (g_chatProfanityDB.*loadFunction)(__FILE__, __LINE__);
-    (g_chrClassesDB.*loadFunction)(__FILE__, __LINE__);
-    (g_chrRacesDB.*loadFunction)(__FILE__, __LINE__);
-    (g_cinematicCameraDB.*loadFunction)(__FILE__, __LINE__);
-    (g_cinematicSequencesDB.*loadFunction)(__FILE__, __LINE__);
-    (g_creatureDisplayInfoDB.*loadFunction)(__FILE__, __LINE__);
-    (g_creatureDisplayInfoExtraDB.*loadFunction)(__FILE__, __LINE__);
-    (g_creatureFamilyDB.*loadFunction)(__FILE__, __LINE__);
-    (g_creatureModelDataDB.*loadFunction)(__FILE__, __LINE__);
-    (g_creatureMovementInfoDB.*loadFunction)(__FILE__, __LINE__);
-    (g_creatureSoundDataDB.*loadFunction)(__FILE__, __LINE__);
-    (g_creatureSpellDataDB.*loadFunction)(__FILE__, __LINE__);
-    (g_creatureTypeDB.*loadFunction)(__FILE__, __LINE__);
-    (g_currencyTypesDB.*loadFunction)(__FILE__, __LINE__);
-    (g_currencyCategoryDB.*loadFunction)(__FILE__, __LINE__);
-    (g_danceMovesDB.*loadFunction)(__FILE__, __LINE__);
-    (g_deathThudLookupsDB.*loadFunction)(__FILE__, __LINE__);
-    (g_destructibleModelDataDB.*loadFunction)(__FILE__, __LINE__);
-    (g_dungeonEncounterDB.*loadFunction)(__FILE__, __LINE__);
-    (g_dungeonMapDB.*loadFunction)(__FILE__, __LINE__);
-    (g_dungeonMapChunkDB.*loadFunction)(__FILE__, __LINE__);
-    (g_durabilityCostsDB.*loadFunction)(__FILE__, __LINE__);
-    (g_durabilityQualityDB.*loadFunction)(__FILE__, __LINE__);
-    (g_emotesDB.*loadFunction)(__FILE__, __LINE__);
-    (g_emotesTextDB.*loadFunction)(__FILE__, __LINE__);
-    (g_emotesTextDataDB.*loadFunction)(__FILE__, __LINE__);
-    (g_emotesTextSoundDB.*loadFunction)(__FILE__, __LINE__);
-    (g_environmentalDamageDB.*loadFunction)(__FILE__, __LINE__);
-    (g_exhaustionDB.*loadFunction)(__FILE__, __LINE__);
-    (g_factionDB.*loadFunction)(__FILE__, __LINE__);
-    (g_factionGroupDB.*loadFunction)(__FILE__, __LINE__);
-    (g_factionTemplateDB.*loadFunction)(__FILE__, __LINE__);
-    (g_fileDataDB.*loadFunction)(__FILE__, __LINE__);
-    (g_footprintTexturesDB.*loadFunction)(__FILE__, __LINE__);
-    (g_footstepTerrainLookupDB.*loadFunction)(__FILE__, __LINE__);
-    (g_gameObjectArtKitDB.*loadFunction)(__FILE__, __LINE__);
-    (g_gameObjectDisplayInfoDB.*loadFunction)(__FILE__, __LINE__);
-    (g_gameTablesDB.*loadFunction)(__FILE__, __LINE__);
-    (g_gameTipsDB.*loadFunction)(__FILE__, __LINE__);
-    (g_gemPropertiesDB.*loadFunction)(__FILE__, __LINE__);
-    (g_glyphPropertiesDB.*loadFunction)(__FILE__, __LINE__);
-    (g_glyphSlotDB.*loadFunction)(__FILE__, __LINE__);
-    (g_gmSurveyAnswersDB.*loadFunction)(__FILE__, __LINE__);
-    (g_gmSurveyCurrentSurveyDB.*loadFunction)(__FILE__, __LINE__);
-    (g_gmSurveyQuestionsDB.*loadFunction)(__FILE__, __LINE__);
-    (g_gmSurveySurveysDB.*loadFunction)(__FILE__, __LINE__);
-    (g_gmTicketCategoryDB.*loadFunction)(__FILE__, __LINE__);
-    (g_groundEffectDoodadDB.*loadFunction)(__FILE__, __LINE__);
-    (g_groundEffectTextureDB.*loadFunction)(__FILE__, __LINE__);
-    (g_gtBarberShopCostBaseDB.*loadFunction)(__FILE__, __LINE__);
-    (g_gtCombatRatingsDB.*loadFunction)(__FILE__, __LINE__);
-    (g_gtChanceToMeleeCritDB.*loadFunction)(__FILE__, __LINE__);
-    (g_gtChanceToMeleeCritBaseDB.*loadFunction)(__FILE__, __LINE__);
-    (g_gtChanceToSpellCritDB.*loadFunction)(__FILE__, __LINE__);
-    (g_gtChanceToSpellCritBaseDB.*loadFunction)(__FILE__, __LINE__);
-    (g_gtNPCManaCostScalerDB.*loadFunction)(__FILE__, __LINE__);
-    (g_gtOCTClassCombatRatingScalarDB.*loadFunction)(__FILE__, __LINE__);
-    (g_gtOCTRegenHPDB.*loadFunction)(__FILE__, __LINE__);
-    (g_gtOCTRegenMPDB.*loadFunction)(__FILE__, __LINE__);
-    (g_gtRegenHPPerSptDB.*loadFunction)(__FILE__, __LINE__);
-    (g_gtRegenMPPerSptDB.*loadFunction)(__FILE__, __LINE__);
-    (g_helmetGeosetVisDataDB.*loadFunction)(__FILE__, __LINE__);
-    (g_holidayDescriptionsDB.*loadFunction)(__FILE__, __LINE__);
-    (g_holidayNamesDB.*loadFunction)(__FILE__, __LINE__);
-    (g_holidaysDB.*loadFunction)(__FILE__, __LINE__);
-    (g_itemDB.*loadFunction)(__FILE__, __LINE__);
-    (g_itemBagFamilyDB.*loadFunction)(__FILE__, __LINE__);
-    (g_itemClassDB.*loadFunction)(__FILE__, __LINE__);
-    (g_itemCondExtCostsDB.*loadFunction)(__FILE__, __LINE__);
-    (g_itemDisplayInfoDB.*loadFunction)(__FILE__, __LINE__);
-    (g_itemExtendedCostDB.*loadFunction)(__FILE__, __LINE__);
-    (g_itemGroupSoundsDB.*loadFunction)(__FILE__, __LINE__);
-    (g_itemLimitCategoryDB.*loadFunction)(__FILE__, __LINE__);
-    (g_itemPetFoodDB.*loadFunction)(__FILE__, __LINE__);
-    (g_itemPurchaseGroupDB.*loadFunction)(__FILE__, __LINE__);
-    (g_itemRandomPropertiesDB.*loadFunction)(__FILE__, __LINE__);
-    (g_itemRandomSuffixDB.*loadFunction)(__FILE__, __LINE__);
-    (g_itemSetDB.*loadFunction)(__FILE__, __LINE__);
-    (g_itemSubClassDB.*loadFunction)(__FILE__, __LINE__);
-    (g_itemSubClassMaskDB.*loadFunction)(__FILE__, __LINE__);
-    (g_itemVisualEffectsDB.*loadFunction)(__FILE__, __LINE__);
-    (g_itemVisualsDB.*loadFunction)(__FILE__, __LINE__);
-    (g_languageWordsDB.*loadFunction)(__FILE__, __LINE__);
-    (g_languagesDB.*loadFunction)(__FILE__, __LINE__);
-    (g_lfgDungeonExpansionDB.*loadFunction)(__FILE__, __LINE__);
-    (g_lfgDungeonGroupDB.*loadFunction)(__FILE__, __LINE__);
-    (g_lfgDungeonsDB.*loadFunction)(__FILE__, __LINE__);
-    (g_lightFloatBandDB.*loadFunction)(__FILE__, __LINE__);
-    (g_lightIntBandDB.*loadFunction)(__FILE__, __LINE__);
-    (g_liquidTypeDB.*loadFunction)(__FILE__, __LINE__);
-    (g_liquidMaterialDB.*loadFunction)(__FILE__, __LINE__);
-    (g_loadingScreensDB.*loadFunction)(__FILE__, __LINE__);
-    (g_loadingScreenTaxiSplinesDB.*loadFunction)(__FILE__, __LINE__);
-    (g_lockDB.*loadFunction)(__FILE__, __LINE__);
-    (g_lockTypeDB.*loadFunction)(__FILE__, __LINE__);
-    (g_mailTemplateDB.*loadFunction)(__FILE__, __LINE__);
-    (g_mapDB.*loadFunction)(__FILE__, __LINE__);
-    (g_mapDifficultyDB.*loadFunction)(__FILE__, __LINE__);
-    (g_materialDB.*loadFunction)(__FILE__, __LINE__);
-    (g_movieDB.*loadFunction)(__FILE__, __LINE__);
-    (g_movieFileDataDB.*loadFunction)(__FILE__, __LINE__);
-    (g_movieVariationDB.*loadFunction)(__FILE__, __LINE__);
-    (g_nameGenDB.*loadFunction)(__FILE__, __LINE__);
-    (g_npcSoundsDB.*loadFunction)(__FILE__, __LINE__);
-    (g_namesProfanityDB.*loadFunction)(__FILE__, __LINE__);
-    (g_namesReservedDB.*loadFunction)(__FILE__, __LINE__);
-    (g_overrideSpellDataDB.*loadFunction)(__FILE__, __LINE__);
-    (g_packageDB.*loadFunction)(__FILE__, __LINE__);
-    (g_pageTextMaterialDB.*loadFunction)(__FILE__, __LINE__);
-    (g_paperDollItemFrameDB.*loadFunction)(__FILE__, __LINE__);
-    (g_particleColorDB.*loadFunction)(__FILE__, __LINE__);
-    (g_petPersonalityDB.*loadFunction)(__FILE__, __LINE__);
-    (g_powerDisplayDB.*loadFunction)(__FILE__, __LINE__);
-    (g_pvpDifficultyDB.*loadFunction)(__FILE__, __LINE__);
-    (g_questFactionRewardDB.*loadFunction)(__FILE__, __LINE__);
-    (g_questInfoDB.*loadFunction)(__FILE__, __LINE__);
-    (g_questSortDB.*loadFunction)(__FILE__, __LINE__);
-    (g_questXPDB.*loadFunction)(__FILE__, __LINE__);
-    (g_resistancesDB.*loadFunction)(__FILE__, __LINE__);
-    (g_randPropPointsDB.*loadFunction)(__FILE__, __LINE__);
-    (g_scalingStatDistributionDB.*loadFunction)(__FILE__, __LINE__);
-    (g_scalingStatValuesDB.*loadFunction)(__FILE__, __LINE__);
-    (g_screenEffectDB.*loadFunction)(__FILE__, __LINE__);
-    (g_serverMessagesDB.*loadFunction)(__FILE__, __LINE__);
-    (g_sheatheSoundLookupsDB.*loadFunction)(__FILE__, __LINE__);
-    (g_skillCostsDataDB.*loadFunction)(__FILE__, __LINE__);
-    (g_skillLineAbilityDB.*loadFunction)(__FILE__, __LINE__);
-    (g_skillLineCategoryDB.*loadFunction)(__FILE__, __LINE__);
-    (g_skillLineDB.*loadFunction)(__FILE__, __LINE__);
-    (g_skillRaceClassInfoDB.*loadFunction)(__FILE__, __LINE__);
-    (g_skillTiersDB.*loadFunction)(__FILE__, __LINE__);
-    (g_soundAmbienceDB.*loadFunction)(__FILE__, __LINE__);
-    (g_soundEmittersDB.*loadFunction)(__FILE__, __LINE__);
-    (g_soundEntriesDB.*loadFunction)(__FILE__, __LINE__);
-    (g_soundProviderPreferencesDB.*loadFunction)(__FILE__, __LINE__);
-    (g_soundSamplePreferencesDB.*loadFunction)(__FILE__, __LINE__);
-    (g_soundWaterTypeDB.*loadFunction)(__FILE__, __LINE__);
-    (g_spamMessagesDB.*loadFunction)(__FILE__, __LINE__);
-    (g_spellCastTimesDB.*loadFunction)(__FILE__, __LINE__);
-    (g_spellCategoryDB.*loadFunction)(__FILE__, __LINE__);
-    (g_spellChainEffectsDB.*loadFunction)(__FILE__, __LINE__);
-    (g_spellDB.*loadFunction)(__FILE__, __LINE__);
-    (g_spellDescriptionVariablesDB.*loadFunction)(__FILE__, __LINE__);
-    (g_spellDifficultyDB.*loadFunction)(__FILE__, __LINE__);
-    (g_spellDispelTypeDB.*loadFunction)(__FILE__, __LINE__);
-    (g_spellDurationDB.*loadFunction)(__FILE__, __LINE__);
-    (g_spellEffectCameraShakesDB.*loadFunction)(__FILE__, __LINE__);
-    (g_spellFocusObjectDB.*loadFunction)(__FILE__, __LINE__);
-    (g_spellIconDB.*loadFunction)(__FILE__, __LINE__);
-    (g_spellItemEnchantmentDB.*loadFunction)(__FILE__, __LINE__);
-    (g_spellItemEnchantmentConditionDB.*loadFunction)(__FILE__, __LINE__);
-    (g_spellMechanicDB.*loadFunction)(__FILE__, __LINE__);
-    (g_spellMissileDB.*loadFunction)(__FILE__, __LINE__);
-    (g_spellMissileMotionDB.*loadFunction)(__FILE__, __LINE__);
-    (g_spellRadiusDB.*loadFunction)(__FILE__, __LINE__);
-    (g_spellRangeDB.*loadFunction)(__FILE__, __LINE__);
-    (g_spellRuneCostDB.*loadFunction)(__FILE__, __LINE__);
-    (g_spellShapeshiftFormDB.*loadFunction)(__FILE__, __LINE__);
-    (g_spellVisualDB.*loadFunction)(__FILE__, __LINE__);
-    (g_spellVisualEffectNameDB.*loadFunction)(__FILE__, __LINE__);
-    (g_spellVisualKitDB.*loadFunction)(__FILE__, __LINE__);
-    (g_spellVisualKitAreaModelDB.*loadFunction)(__FILE__, __LINE__);
-    (g_spellVisualKitModelAttachDB.*loadFunction)(__FILE__, __LINE__);
-    (g_stableSlotPricesDB.*loadFunction)(__FILE__, __LINE__);
-    (g_stationeryDB.*loadFunction)(__FILE__, __LINE__);
-    (g_stringLookupsDB.*loadFunction)(__FILE__, __LINE__);
-    (g_summonPropertiesDB.*loadFunction)(__FILE__, __LINE__);
-    (g_talentDB.*loadFunction)(__FILE__, __LINE__);
-    (g_talentTabDB.*loadFunction)(__FILE__, __LINE__);
-    (g_taxiNodesDB.*loadFunction)(__FILE__, __LINE__);
-    (g_taxiPathDB.*loadFunction)(__FILE__, __LINE__);
-    (g_taxiPathNodeDB.*loadFunction)(__FILE__, __LINE__);
-    (g_teamContributionPointsDB.*loadFunction)(__FILE__, __LINE__);
-    (g_terrainTypeDB.*loadFunction)(__FILE__, __LINE__);
-    (g_terrainTypeSoundsDB.*loadFunction)(__FILE__, __LINE__);
-    (g_totemCategoryDB.*loadFunction)(__FILE__, __LINE__);
-    (g_transportAnimationDB.*loadFunction)(__FILE__, __LINE__);
-    (g_transportPhysicsDB.*loadFunction)(__FILE__, __LINE__);
-    (g_transportRotationDB.*loadFunction)(__FILE__, __LINE__);
-    (g_uiSoundLookupsDB.*loadFunction)(__FILE__, __LINE__);
-    (g_unitBloodDB.*loadFunction)(__FILE__, __LINE__);
-    (g_unitBloodLevelsDB.*loadFunction)(__FILE__, __LINE__);
-    (g_vehicleDB.*loadFunction)(__FILE__, __LINE__);
-    (g_vehicleSeatDB.*loadFunction)(__FILE__, __LINE__);
-    (g_vehicleUIIndicatorDB.*loadFunction)(__FILE__, __LINE__);
-    (g_vehicleUIIndSeatDB.*loadFunction)(__FILE__, __LINE__);
-    (g_vocalUISoundsDB.*loadFunction)(__FILE__, __LINE__);
-    (g_wmoAreaTableDB.*loadFunction)(__FILE__, __LINE__);
-    (g_weaponImpactSoundsDB.*loadFunction)(__FILE__, __LINE__);
-    (g_weaponSwingSounds2DB.*loadFunction)(__FILE__, __LINE__);
-    (g_weatherDB.*loadFunction)(__FILE__, __LINE__);
-    (g_worldMapAreaDB.*loadFunction)(__FILE__, __LINE__);
-    (g_worldMapTransformsDB.*loadFunction)(__FILE__, __LINE__);
-    (g_worldMapContinentDB.*loadFunction)(__FILE__, __LINE__);
-    (g_worldMapOverlayDB.*loadFunction)(__FILE__, __LINE__);
-    (g_worldSafeLocsDB.*loadFunction)(__FILE__, __LINE__);
-    (g_worldStateUIDB.*loadFunction)(__FILE__, __LINE__);
-    (g_zoneIntroMusicTableDB.*loadFunction)(__FILE__, __LINE__);
-    (g_zoneMusicDB.*loadFunction)(__FILE__, __LINE__);
-    (g_worldStateZoneSoundsDB.*loadFunction)(__FILE__, __LINE__);
-    (g_worldChunkSoundsDB.*loadFunction)(__FILE__, __LINE__);
-    (g_soundEntriesAdvancedDB.*loadFunction)(__FILE__, __LINE__);
-    (g_objectEffectDB.*loadFunction)(__FILE__, __LINE__);
-    (g_objectEffectGroupDB.*loadFunction)(__FILE__, __LINE__);
-    (g_objectEffectModifierDB.*loadFunction)(__FILE__, __LINE__);
-    (g_objectEffectPackageDB.*loadFunction)(__FILE__, __LINE__);
-    (g_objectEffectPackageElemDB.*loadFunction)(__FILE__, __LINE__);
-    (g_soundFilterDB.*loadFunction)(__FILE__, __LINE__);
-    (g_soundFilterElemDB.*loadFunction)(__FILE__, __LINE__);
+RecordTable<AchievementRec> g_achievementDB;
+RecordTable<Achievement_CriteriaRec> g_achievement_CriteriaDB;
+RecordTable<Achievement_CategoryRec> g_achievement_CategoryDB;
+RecordTable<AnimationDataRec> g_animationDataDB;
+RecordTable<AreaGroupRec> g_areaGroupDB;
+RecordTable<AreaPOIRec> g_areaPOIDB;
+RecordTable<AreaTableRec> g_areaTableDB;
+RecordTable<AreaTriggerRec> g_areaTriggerDB;
+RecordTable<AttackAnimKitsRec> g_attackAnimKitsDB;
+RecordTable<AttackAnimTypesRec> g_attackAnimTypesDB;
+RecordTable<AuctionHouseRec> g_auctionHouseDB;
+RecordTable<BankBagSlotPricesRec> g_bankBagSlotPricesDB;
+RecordTable<BannedAddOnsRec> g_bannedAddOnsDB;
+RecordTable<BarberShopStyleRec> g_barberShopStyleDB;
+RecordTable<BattlemasterListRec> g_battlemasterListDB;
+RecordTable<CameraShakesRec> g_cameraShakesDB;
+RecordTable<Cfg_CategoriesRec> g_cfg_CategoriesDB;
+RecordTable<Cfg_ConfigsRec> g_cfg_ConfigsDB;
+RecordTable<CharBaseInfoRec> g_charBaseInfoDB;
+RecordTable<CharHairGeosetsRec> g_charHairGeosetsDB;
+RecordTable<CharSectionsRec> g_charSectionsDB;
+RecordTable<CharStartOutfitRec> g_charStartOutfitDB;
+RecordTable<CharTitlesRec> g_charTitlesDB;
+RecordTable<CharacterFacialHairStylesRec> g_characterFacialHairStylesDB;
+RecordTable<ChatChannelsRec> g_chatChannelsDB;
+RecordTable<ChatProfanityRec> g_chatProfanityDB;
+RecordTable<ChrClassesRec> g_chrClassesDB;
+RecordTable<ChrRacesRec> g_chrRacesDB;
+RecordTable<CinematicCameraRec> g_cinematicCameraDB;
+RecordTable<CinematicSequencesRec> g_cinematicSequencesDB;
+RecordTable<CreatureDisplayInfoExtraRec> g_creatureDisplayInfoExtraDB;
+RecordTable<CreatureDisplayInfoRec> g_creatureDisplayInfoDB;
+RecordTable<CreatureFamilyRec> g_creatureFamilyDB;
+RecordTable<CreatureModelDataRec> g_creatureModelDataDB;
+RecordTable<CreatureMovementInfoRec> g_creatureMovementInfoDB;
+RecordTable<CreatureSoundDataRec> g_creatureSoundDataDB;
+RecordTable<CreatureSpellDataRec> g_creatureSpellDataDB;
+RecordTable<CreatureTypeRec> g_creatureTypeDB;
+RecordTable<CurrencyTypesRec> g_currencyTypesDB;
+RecordTable<CurrencyCategoryRec> g_currencyCategoryDB;
+RecordTable<DanceMovesRec> g_danceMovesDB;
+RecordTable<DeathThudLookupsRec> g_deathThudLookupsDB;
+RecordTable<DeclinedWordRec> g_declinedWordDB;
+RecordTable<DeclinedWordCasesRec> g_declinedWordCasesDB;
+RecordTable<DestructibleModelDataRec> g_destructibleModelDataDB;
+RecordTable<DungeonEncounterRec> g_dungeonEncounterDB;
+RecordTable<DungeonMapRec> g_dungeonMapDB;
+RecordTable<DungeonMapChunkRec> g_dungeonMapChunkDB;
+RecordTable<DurabilityCostsRec> g_durabilityCostsDB;
+RecordTable<DurabilityQualityRec> g_durabilityQualityDB;
+RecordTable<EmotesRec> g_emotesDB;
+RecordTable<EmotesTextDataRec> g_emotesTextDataDB;
+RecordTable<EmotesTextSoundRec> g_emotesTextSoundDB;
+RecordTable<EmotesTextRec> g_emotesTextDB;
+RecordTable<EnvironmentalDamageRec> g_environmentalDamageDB;
+RecordTable<ExhaustionRec> g_exhaustionDB;
+RecordTable<FactionGroupRec> g_factionGroupDB;
+RecordTable<FactionRec> g_factionDB;
+RecordTable<FactionTemplateRec> g_factionTemplateDB;
+RecordTable<FileDataRec> g_fileDataDB;
+RecordTable<FootprintTexturesRec> g_footprintTexturesDB;
+RecordTable<FootstepTerrainLookupRec> g_footstepTerrainLookupDB;
+RecordTable<GameObjectArtKitRec> g_gameObjectArtKitDB;
+RecordTable<GameObjectDisplayInfoRec> g_gameObjectDisplayInfoDB;
+RecordTable<GameTablesRec> g_gameTablesDB;
+RecordTable<GameTipsRec> g_gameTipsDB;
+RecordTable<GemPropertiesRec> g_gemPropertiesDB;
+RecordTable<GlyphPropertiesRec> g_glyphPropertiesDB;
+RecordTable<GlyphSlotRec> g_glyphSlotDB;
+RecordTable<GMSurveyAnswersRec> g_gmSurveyAnswersDB;
+RecordTable<GMSurveyCurrentSurveyRec> g_gmSurveyCurrentSurveyDB;
+RecordTable<GMSurveyQuestionsRec> g_gmSurveyQuestionsDB;
+RecordTable<GMSurveySurveysRec> g_gmSurveySurveysDB;
+RecordTable<GMTicketCategoryRec> g_gmTicketCategoryDB;
+RecordTable<GroundEffectDoodadRec> g_groundEffectDoodadDB;
+RecordTable<GroundEffectTextureRec> g_groundEffectTextureDB;
+RecordTable<gtBarberShopCostBaseRec> g_gtBarberShopCostBaseDB;
+RecordTable<gtCombatRatingsRec> g_gtCombatRatingsDB;
+RecordTable<gtChanceToMeleeCritRec> g_gtChanceToMeleeCritDB;
+RecordTable<gtChanceToMeleeCritBaseRec> g_gtChanceToMeleeCritBaseDB;
+RecordTable<gtChanceToSpellCritRec> g_gtChanceToSpellCritDB;
+RecordTable<gtChanceToSpellCritBaseRec> g_gtChanceToSpellCritBaseDB;
+RecordTable<gtNPCManaCostScalerRec> g_gtNPCManaCostScalerDB;
+RecordTable<gtOCTClassCombatRatingScalarRec> g_gtOCTClassCombatRatingScalarDB;
+RecordTable<gtOCTRegenHPRec> g_gtOCTRegenHPDB;
+RecordTable<gtOCTRegenMPRec> g_gtOCTRegenMPDB;
+RecordTable<gtRegenHPPerSptRec> g_gtRegenHPPerSptDB;
+RecordTable<gtRegenMPPerSptRec> g_gtRegenMPPerSptDB;
+RecordTable<HelmetGeosetVisDataRec> g_helmetGeosetVisDataDB;
+RecordTable<HolidayDescriptionsRec> g_holidayDescriptionsDB;
+RecordTable<HolidayNamesRec> g_holidayNamesDB;
+RecordTable<HolidaysRec> g_holidaysDB;
+RecordTable<ItemRec> g_itemDB;
+RecordTable<ItemBagFamilyRec> g_itemBagFamilyDB;
+RecordTable<ItemClassRec> g_itemClassDB;
+RecordTable<ItemCondExtCostsRec> g_itemCondExtCostsDB;
+RecordTable<ItemDisplayInfoRec> g_itemDisplayInfoDB;
+RecordTable<ItemExtendedCostRec> g_itemExtendedCostDB;
+RecordTable<ItemGroupSoundsRec> g_itemGroupSoundsDB;
+RecordTable<ItemLimitCategoryRec> g_itemLimitCategoryDB;
+RecordTable<ItemPetFoodRec> g_itemPetFoodDB;
+RecordTable<ItemPurchaseGroupRec> g_itemPurchaseGroupDB;
+RecordTable<ItemRandomPropertiesRec> g_itemRandomPropertiesDB;
+RecordTable<ItemRandomSuffixRec> g_itemRandomSuffixDB;
+RecordTable<ItemSetRec> g_itemSetDB;
+RecordTable<ItemSubClassMaskRec> g_itemSubClassMaskDB;
+RecordTable<ItemSubClassRec> g_itemSubClassDB;
+RecordTable<ItemVisualEffectsRec> g_itemVisualEffectsDB;
+RecordTable<ItemVisualsRec> g_itemVisualsDB;
+RecordTable<LanguageWordsRec> g_languageWordsDB;
+RecordTable<LanguagesRec> g_languagesDB;
+RecordTable<LfgDungeonExpansionRec> g_lfgDungeonExpansionDB;
+RecordTable<LfgDungeonGroupRec> g_lfgDungeonGroupDB;
+RecordTable<LfgDungeonsRec> g_lfgDungeonsDB;
+RecordTable<LiquidTypeRec> g_liquidTypeDB;
+RecordTable<LiquidMaterialRec> g_liquidMaterialDB;
+RecordTable<LoadingScreensRec> g_loadingScreensDB;
+RecordTable<LoadingScreenTaxiSplinesRec> g_loadingScreenTaxiSplinesDB;
+RecordTable<LockRec> g_lockDB;
+RecordTable<LockTypeRec> g_lockTypeDB;
+RecordTable<MailTemplateRec> g_mailTemplateDB;
+RecordTable<MapRec> g_mapDB;
+RecordTable<MapDifficultyRec> g_mapDifficultyDB;
+RecordTable<MaterialRec> g_materialDB;
+RecordTable<MovieRec> g_movieDB;
+RecordTable<MovieFileDataRec> g_movieFileDataDB;
+RecordTable<MovieVariationRec> g_movieVariationDB;
+RecordTable<NameGenRec> g_nameGenDB;
+RecordTable<NPCSoundsRec> g_npcSoundsDB;
+RecordTable<NamesProfanityRec> g_namesProfanityDB;
+RecordTable<NamesReservedRec> g_namesReservedDB;
+RecordTable<OverrideSpellDataRec> g_overrideSpellDataDB;
+RecordTable<PackageRec> g_packageDB;
+RecordTable<PageTextMaterialRec> g_pageTextMaterialDB;
+RecordTable<PaperDollItemFrameRec> g_paperDollItemFrameDB;
+RecordTable<ParticleColorRec> g_particleColorDB;
+RecordTable<PetPersonalityRec> g_petPersonalityDB;
+RecordTable<PowerDisplayRec> g_powerDisplayDB;
+RecordTable<PvpDifficultyRec> g_pvpDifficultyDB;
+RecordTable<QuestFactionRewardRec> g_questFactionRewardDB;
+RecordTable<QuestInfoRec> g_questInfoDB;
+RecordTable<QuestSortRec> g_questSortDB;
+RecordTable<QuestXPRec> g_questXPDB;
+RecordTable<ResistancesRec> g_resistancesDB;
+RecordTable<RandPropPointsRec> g_randPropPointsDB;
+RecordTable<ScalingStatDistributionRec> g_scalingStatDistributionDB;
+RecordTable<ScalingStatValuesRec> g_scalingStatValuesDB;
+RecordTable<ScreenEffectRec> g_screenEffectDB;
+RecordTable<ServerMessagesRec> g_serverMessagesDB;
+RecordTable<SheatheSoundLookupsRec> g_sheatheSoundLookupsDB;
+RecordTable<SkillCostsDataRec> g_skillCostsDataDB;
+RecordTable<SkillLineAbilityRec> g_skillLineAbilityDB;
+RecordTable<SkillLineCategoryRec> g_skillLineCategoryDB;
+RecordTable<SkillLineRec> g_skillLineDB;
+RecordTable<SkillRaceClassInfoRec> g_skillRaceClassInfoDB;
+RecordTable<SkillTiersRec> g_skillTiersDB;
+RecordTable<SoundAmbienceRec> g_soundAmbienceDB;
+RecordTable<SoundEntriesRec> g_soundEntriesDB;
+RecordTable<SoundEmittersRec> g_soundEmittersDB;
+RecordTable<SoundProviderPreferencesRec> g_soundProviderPreferencesDB;
+RecordTable<SoundSamplePreferencesRec> g_soundSamplePreferencesDB;
+RecordTable<SoundWaterTypeRec> g_soundWaterTypeDB;
+RecordTable<SpamMessagesRec> g_spamMessagesDB;
+RecordTable<SpellCastTimesRec> g_spellCastTimesDB;
+RecordTable<SpellCategoryRec> g_spellCategoryDB;
+RecordTable<SpellChainEffectsRec> g_spellChainEffectsDB;
+RecordTable<SpellDescriptionVariablesRec> g_spellDescriptionVariablesDB;
+RecordTable<SpellDifficultyRec> g_spellDifficultyDB;
+RecordTable<SpellDispelTypeRec> g_spellDispelTypeDB;
+RecordTable<SpellDurationRec> g_spellDurationDB;
+RecordTable<SpellEffectCameraShakesRec> g_spellEffectCameraShakesDB;
+RecordTable<SpellFocusObjectRec> g_spellFocusObjectDB;
+RecordTable<SpellIconRec> g_spellIconDB;
+RecordTable<SpellItemEnchantmentRec> g_spellItemEnchantmentDB;
+RecordTable<SpellItemEnchantmentConditionRec> g_spellItemEnchantmentConditionDB;
+RecordTable<SpellMechanicRec> g_spellMechanicDB;
+RecordTable<SpellMissileRec> g_spellMissileDB;
+RecordTable<SpellMissileMotionRec> g_spellMissileMotionDB;
+RecordTable<SpellRadiusRec> g_spellRadiusDB;
+RecordTable<SpellRangeRec> g_spellRangeDB;
+RecordTable<SpellRuneCostRec> g_spellRuneCostDB;
+RecordTable<SpellRec> g_spellDB;
+RecordTable<SpellShapeshiftFormRec> g_spellShapeshiftFormDB;
+RecordTable<SpellVisualEffectNameRec> g_spellVisualEffectNameDB;
+RecordTable<SpellVisualKitRec> g_spellVisualKitDB;
+RecordTable<SpellVisualKitAreaModelRec> g_spellVisualKitAreaModelDB;
+RecordTable<SpellVisualKitModelAttachRec> g_spellVisualKitModelAttachDB;
+RecordTable<SpellVisualRec> g_spellVisualDB;
+RecordTable<StableSlotPricesRec> g_stableSlotPricesDB;
+RecordTable<StationeryRec> g_stationeryDB;
+RecordTable<StringLookupsRec> g_stringLookupsDB;
+RecordTable<SummonPropertiesRec> g_summonPropertiesDB;
+RecordTable<TalentRec> g_talentDB;
+RecordTable<TalentTabRec> g_talentTabDB;
+RecordTable<TaxiNodesRec> g_taxiNodesDB;
+RecordTable<TaxiPathNodeRec> g_taxiPathNodeDB;
+RecordTable<TaxiPathRec> g_taxiPathDB;
+RecordTable<TeamContributionPointsRec> g_teamContributionPointsDB;
+RecordTable<TerrainTypeRec> g_terrainTypeDB;
+RecordTable<TerrainTypeSoundsRec> g_terrainTypeSoundsDB;
+RecordTable<TotemCategoryRec> g_totemCategoryDB;
+RecordTable<TransportAnimationRec> g_transportAnimationDB;
+RecordTable<TransportPhysicsRec> g_transportPhysicsDB;
+RecordTable<TransportRotationRec> g_transportRotationDB;
+RecordTable<UISoundLookupsRec> g_uiSoundLookupsDB;
+RecordTable<UnitBloodLevelsRec> g_unitBloodLevelsDB;
+RecordTable<UnitBloodRec> g_unitBloodDB;
+RecordTable<VehicleRec> g_vehicleDB;
+RecordTable<VehicleSeatRec> g_vehicleSeatDB;
+RecordTable<VehicleUIIndicatorRec> g_vehicleUIIndicatorDB;
+RecordTable<VehicleUIIndSeatRec> g_vehicleUIIndSeatDB;
+RecordTable<VocalUISoundsRec> g_vocalUISoundsDB;
+RecordTable<WMOAreaTableRec> g_wmoAreaTableDB;
+RecordTable<WeaponImpactSoundsRec> g_weaponImpactSoundsDB;
+RecordTable<WeaponSwingSounds2Rec> g_weaponSwingSounds2DB;
+RecordTable<WeatherRec> g_weatherDB;
+RecordTable<WorldMapAreaRec> g_worldMapAreaDB;
+RecordTable<WorldMapContinentRec> g_worldMapContinentDB;
+RecordTable<WorldMapOverlayRec> g_worldMapOverlayDB;
+RecordTable<WorldMapTransformsRec> g_worldMapTransformsDB;
+RecordTable<WorldSafeLocsRec> g_worldSafeLocsDB;
+RecordTable<WorldStateUIRec> g_worldStateUIDB;
+RecordTable<ZoneIntroMusicTableRec> g_zoneIntroMusicTableDB;
+RecordTable<ZoneMusicRec> g_zoneMusicDB;
+RecordTable<WorldStateZoneSoundsRec> g_worldStateZoneSoundsDB;
+RecordTable<WorldChunkSoundsRec> g_worldChunkSoundsDB;
+RecordTable<SoundEntriesAdvancedRec> g_soundEntriesAdvancedDB;
+RecordTable<ObjectEffectRec> g_objectEffectDB;
+RecordTable<ObjectEffectGroupRec> g_objectEffectGroupDB;
+RecordTable<ObjectEffectModifierRec> g_objectEffectModifierDB;
+RecordTable<ObjectEffectPackageRec> g_objectEffectPackageDB;
+RecordTable<ObjectEffectPackageElemRec> g_objectEffectPackageElemDB;
+RecordTable<SoundFilterRec> g_soundFilterDB;
+RecordTable<SoundFilterElemRec> g_soundFilterElemDB;
+RecordTable<LightIntBandRec> g_lightIntBandDB;
+RecordTable<LightFloatBandRec> g_lightFloatBandDB;
+
+template <auto& TABLE>
+static bool ReadTable(Formats::ReadReport& fault) {
+    return TABLE.Read(fault);
+}
+
+// Every table the client reads at its start.
+static constexpr bool (*STOCK_TABLES[])(Formats::ReadReport& fault) = {
+    &ReadTable<g_achievementDB>,
+    &ReadTable<g_achievement_CriteriaDB>,
+    &ReadTable<g_achievement_CategoryDB>,
+    &ReadTable<g_animationDataDB>,
+    &ReadTable<g_areaGroupDB>,
+    &ReadTable<g_areaPOIDB>,
+    &ReadTable<g_areaTableDB>,
+    &ReadTable<g_areaTriggerDB>,
+    &ReadTable<g_attackAnimKitsDB>,
+    &ReadTable<g_attackAnimTypesDB>,
+    &ReadTable<g_auctionHouseDB>,
+    &ReadTable<g_bankBagSlotPricesDB>,
+    &ReadTable<g_bannedAddOnsDB>,
+    &ReadTable<g_barberShopStyleDB>,
+    &ReadTable<g_battlemasterListDB>,
+    &ReadTable<g_cameraShakesDB>,
+    &ReadTable<g_cfg_CategoriesDB>,
+    &ReadTable<g_cfg_ConfigsDB>,
+    &ReadTable<g_charBaseInfoDB>,
+    &ReadTable<g_charHairGeosetsDB>,
+    &ReadTable<g_charSectionsDB>,
+    &ReadTable<g_charStartOutfitDB>,
+    &ReadTable<g_charTitlesDB>,
+    &ReadTable<g_characterFacialHairStylesDB>,
+    &ReadTable<g_chatChannelsDB>,
+    &ReadTable<g_chatProfanityDB>,
+    &ReadTable<g_chrClassesDB>,
+    &ReadTable<g_chrRacesDB>,
+    &ReadTable<g_cinematicCameraDB>,
+    &ReadTable<g_cinematicSequencesDB>,
+    &ReadTable<g_creatureDisplayInfoDB>,
+    &ReadTable<g_creatureDisplayInfoExtraDB>,
+    &ReadTable<g_creatureFamilyDB>,
+    &ReadTable<g_creatureModelDataDB>,
+    &ReadTable<g_creatureMovementInfoDB>,
+    &ReadTable<g_creatureSoundDataDB>,
+    &ReadTable<g_creatureSpellDataDB>,
+    &ReadTable<g_creatureTypeDB>,
+    &ReadTable<g_currencyTypesDB>,
+    &ReadTable<g_currencyCategoryDB>,
+    &ReadTable<g_danceMovesDB>,
+    &ReadTable<g_deathThudLookupsDB>,
+    &ReadTable<g_destructibleModelDataDB>,
+    &ReadTable<g_dungeonEncounterDB>,
+    &ReadTable<g_dungeonMapDB>,
+    &ReadTable<g_dungeonMapChunkDB>,
+    &ReadTable<g_durabilityCostsDB>,
+    &ReadTable<g_durabilityQualityDB>,
+    &ReadTable<g_emotesDB>,
+    &ReadTable<g_emotesTextDB>,
+    &ReadTable<g_emotesTextDataDB>,
+    &ReadTable<g_emotesTextSoundDB>,
+    &ReadTable<g_environmentalDamageDB>,
+    &ReadTable<g_exhaustionDB>,
+    &ReadTable<g_factionDB>,
+    &ReadTable<g_factionGroupDB>,
+    &ReadTable<g_factionTemplateDB>,
+    &ReadTable<g_fileDataDB>,
+    &ReadTable<g_footprintTexturesDB>,
+    &ReadTable<g_footstepTerrainLookupDB>,
+    &ReadTable<g_gameObjectArtKitDB>,
+    &ReadTable<g_gameObjectDisplayInfoDB>,
+    &ReadTable<g_gameTablesDB>,
+    &ReadTable<g_gameTipsDB>,
+    &ReadTable<g_gemPropertiesDB>,
+    &ReadTable<g_glyphPropertiesDB>,
+    &ReadTable<g_glyphSlotDB>,
+    &ReadTable<g_gmSurveyAnswersDB>,
+    &ReadTable<g_gmSurveyCurrentSurveyDB>,
+    &ReadTable<g_gmSurveyQuestionsDB>,
+    &ReadTable<g_gmSurveySurveysDB>,
+    &ReadTable<g_gmTicketCategoryDB>,
+    &ReadTable<g_groundEffectDoodadDB>,
+    &ReadTable<g_groundEffectTextureDB>,
+    &ReadTable<g_gtBarberShopCostBaseDB>,
+    &ReadTable<g_gtCombatRatingsDB>,
+    &ReadTable<g_gtChanceToMeleeCritDB>,
+    &ReadTable<g_gtChanceToMeleeCritBaseDB>,
+    &ReadTable<g_gtChanceToSpellCritDB>,
+    &ReadTable<g_gtChanceToSpellCritBaseDB>,
+    &ReadTable<g_gtNPCManaCostScalerDB>,
+    &ReadTable<g_gtOCTClassCombatRatingScalarDB>,
+    &ReadTable<g_gtOCTRegenHPDB>,
+    &ReadTable<g_gtOCTRegenMPDB>,
+    &ReadTable<g_gtRegenHPPerSptDB>,
+    &ReadTable<g_gtRegenMPPerSptDB>,
+    &ReadTable<g_helmetGeosetVisDataDB>,
+    &ReadTable<g_holidayDescriptionsDB>,
+    &ReadTable<g_holidayNamesDB>,
+    &ReadTable<g_holidaysDB>,
+    &ReadTable<g_itemDB>,
+    &ReadTable<g_itemBagFamilyDB>,
+    &ReadTable<g_itemClassDB>,
+    &ReadTable<g_itemCondExtCostsDB>,
+    &ReadTable<g_itemDisplayInfoDB>,
+    &ReadTable<g_itemExtendedCostDB>,
+    &ReadTable<g_itemGroupSoundsDB>,
+    &ReadTable<g_itemLimitCategoryDB>,
+    &ReadTable<g_itemPetFoodDB>,
+    &ReadTable<g_itemPurchaseGroupDB>,
+    &ReadTable<g_itemRandomPropertiesDB>,
+    &ReadTable<g_itemRandomSuffixDB>,
+    &ReadTable<g_itemSetDB>,
+    &ReadTable<g_itemSubClassDB>,
+    &ReadTable<g_itemSubClassMaskDB>,
+    &ReadTable<g_itemVisualEffectsDB>,
+    &ReadTable<g_itemVisualsDB>,
+    &ReadTable<g_languageWordsDB>,
+    &ReadTable<g_languagesDB>,
+    &ReadTable<g_lfgDungeonExpansionDB>,
+    &ReadTable<g_lfgDungeonGroupDB>,
+    &ReadTable<g_lfgDungeonsDB>,
+    &ReadTable<g_lightFloatBandDB>,
+    &ReadTable<g_lightIntBandDB>,
+    &ReadTable<g_liquidTypeDB>,
+    &ReadTable<g_liquidMaterialDB>,
+    &ReadTable<g_loadingScreensDB>,
+    &ReadTable<g_loadingScreenTaxiSplinesDB>,
+    &ReadTable<g_lockDB>,
+    &ReadTable<g_lockTypeDB>,
+    &ReadTable<g_mailTemplateDB>,
+    &ReadTable<g_mapDB>,
+    &ReadTable<g_mapDifficultyDB>,
+    &ReadTable<g_materialDB>,
+    &ReadTable<g_movieDB>,
+    &ReadTable<g_movieFileDataDB>,
+    &ReadTable<g_movieVariationDB>,
+    &ReadTable<g_nameGenDB>,
+    &ReadTable<g_npcSoundsDB>,
+    &ReadTable<g_namesProfanityDB>,
+    &ReadTable<g_namesReservedDB>,
+    &ReadTable<g_overrideSpellDataDB>,
+    &ReadTable<g_packageDB>,
+    &ReadTable<g_pageTextMaterialDB>,
+    &ReadTable<g_paperDollItemFrameDB>,
+    &ReadTable<g_particleColorDB>,
+    &ReadTable<g_petPersonalityDB>,
+    &ReadTable<g_powerDisplayDB>,
+    &ReadTable<g_pvpDifficultyDB>,
+    &ReadTable<g_questFactionRewardDB>,
+    &ReadTable<g_questInfoDB>,
+    &ReadTable<g_questSortDB>,
+    &ReadTable<g_questXPDB>,
+    &ReadTable<g_resistancesDB>,
+    &ReadTable<g_randPropPointsDB>,
+    &ReadTable<g_scalingStatDistributionDB>,
+    &ReadTable<g_scalingStatValuesDB>,
+    &ReadTable<g_screenEffectDB>,
+    &ReadTable<g_serverMessagesDB>,
+    &ReadTable<g_sheatheSoundLookupsDB>,
+    &ReadTable<g_skillCostsDataDB>,
+    &ReadTable<g_skillLineAbilityDB>,
+    &ReadTable<g_skillLineCategoryDB>,
+    &ReadTable<g_skillLineDB>,
+    &ReadTable<g_skillRaceClassInfoDB>,
+    &ReadTable<g_skillTiersDB>,
+    &ReadTable<g_soundAmbienceDB>,
+    &ReadTable<g_soundEmittersDB>,
+    &ReadTable<g_soundEntriesDB>,
+    &ReadTable<g_soundProviderPreferencesDB>,
+    &ReadTable<g_soundSamplePreferencesDB>,
+    &ReadTable<g_soundWaterTypeDB>,
+    &ReadTable<g_spamMessagesDB>,
+    &ReadTable<g_spellCastTimesDB>,
+    &ReadTable<g_spellCategoryDB>,
+    &ReadTable<g_spellChainEffectsDB>,
+    &ReadTable<g_spellDB>,
+    &ReadTable<g_spellDescriptionVariablesDB>,
+    &ReadTable<g_spellDifficultyDB>,
+    &ReadTable<g_spellDispelTypeDB>,
+    &ReadTable<g_spellDurationDB>,
+    &ReadTable<g_spellEffectCameraShakesDB>,
+    &ReadTable<g_spellFocusObjectDB>,
+    &ReadTable<g_spellIconDB>,
+    &ReadTable<g_spellItemEnchantmentDB>,
+    &ReadTable<g_spellItemEnchantmentConditionDB>,
+    &ReadTable<g_spellMechanicDB>,
+    &ReadTable<g_spellMissileDB>,
+    &ReadTable<g_spellMissileMotionDB>,
+    &ReadTable<g_spellRadiusDB>,
+    &ReadTable<g_spellRangeDB>,
+    &ReadTable<g_spellRuneCostDB>,
+    &ReadTable<g_spellShapeshiftFormDB>,
+    &ReadTable<g_spellVisualDB>,
+    &ReadTable<g_spellVisualEffectNameDB>,
+    &ReadTable<g_spellVisualKitDB>,
+    &ReadTable<g_spellVisualKitAreaModelDB>,
+    &ReadTable<g_spellVisualKitModelAttachDB>,
+    &ReadTable<g_stableSlotPricesDB>,
+    &ReadTable<g_stationeryDB>,
+    &ReadTable<g_stringLookupsDB>,
+    &ReadTable<g_summonPropertiesDB>,
+    &ReadTable<g_talentDB>,
+    &ReadTable<g_talentTabDB>,
+    &ReadTable<g_taxiNodesDB>,
+    &ReadTable<g_taxiPathDB>,
+    &ReadTable<g_taxiPathNodeDB>,
+    &ReadTable<g_teamContributionPointsDB>,
+    &ReadTable<g_terrainTypeDB>,
+    &ReadTable<g_terrainTypeSoundsDB>,
+    &ReadTable<g_totemCategoryDB>,
+    &ReadTable<g_transportAnimationDB>,
+    &ReadTable<g_transportPhysicsDB>,
+    &ReadTable<g_transportRotationDB>,
+    &ReadTable<g_uiSoundLookupsDB>,
+    &ReadTable<g_unitBloodDB>,
+    &ReadTable<g_unitBloodLevelsDB>,
+    &ReadTable<g_vehicleDB>,
+    &ReadTable<g_vehicleSeatDB>,
+    &ReadTable<g_vehicleUIIndicatorDB>,
+    &ReadTable<g_vehicleUIIndSeatDB>,
+    &ReadTable<g_vocalUISoundsDB>,
+    &ReadTable<g_wmoAreaTableDB>,
+    &ReadTable<g_weaponImpactSoundsDB>,
+    &ReadTable<g_weaponSwingSounds2DB>,
+    &ReadTable<g_weatherDB>,
+    &ReadTable<g_worldMapAreaDB>,
+    &ReadTable<g_worldMapTransformsDB>,
+    &ReadTable<g_worldMapContinentDB>,
+    &ReadTable<g_worldMapOverlayDB>,
+    &ReadTable<g_worldSafeLocsDB>,
+    &ReadTable<g_worldStateUIDB>,
+    &ReadTable<g_zoneIntroMusicTableDB>,
+    &ReadTable<g_zoneMusicDB>,
+    &ReadTable<g_worldStateZoneSoundsDB>,
+    &ReadTable<g_worldChunkSoundsDB>,
+    &ReadTable<g_soundEntriesAdvancedDB>,
+    &ReadTable<g_objectEffectDB>,
+    &ReadTable<g_objectEffectGroupDB>,
+    &ReadTable<g_objectEffectModifierDB>,
+    &ReadTable<g_objectEffectPackageDB>,
+    &ReadTable<g_objectEffectPackageElemDB>,
+    &ReadTable<g_soundFilterDB>,
+    &ReadTable<g_soundFilterElemDB>,
+};
+
+// Each table is a file of its own and touches no other: every processor takes the next one until none is left.
+static void ReadStockTables() {
+    std::vector<Formats::ReadReport> faults(std::size(STOCK_TABLES));
+    std::atomic<size_t> next = 0;
+    const auto read = [&] {
+        for (size_t table = next++; table < std::size(STOCK_TABLES); table = next++) {
+            STOCK_TABLES[table](faults[table]);
+        }
+    };
+
+    std::vector<std::thread> helpers;
+
+    for (size_t i = 1; i < std::min<size_t>(std::thread::hardware_concurrency(), std::size(STOCK_TABLES)); i++) {
+        helpers.emplace_back(read);
+    }
+
+    read();
+
+    for (std::thread& helper : helpers) {
+        helper.join();
+    }
+
+    for (const Formats::ReadReport& fault : faults) {
+        if (fault.Refused()) {
+            StockFiles::Refuse(fault);
+        }
+    }
 }
 
 int32_t GetPhysicalDamageClassID() {
@@ -889,22 +690,7 @@ static void InitWeaponSubclasses() {
 }
 
 void ClientDBInitialize() {
-    CVar* cvar = CVar::Lookup("dbCompress");
-
-    if (cvar) {
-        switch (cvar->m_intValue) {
-            case -1:
-            case 1:
-                g_clientDbPerformCompress = 1;
-                break;
-
-            case 0:
-                g_clientDbPerformCompress = 0;
-                break;
-        }
-    }
-
-    StaticDBLoadAll(&WowClientDB_Base::Load);
+    ReadStockTables();
     ClientTables::Load();
     CreatureLooks::Load();
     GameTablesInitialize();
