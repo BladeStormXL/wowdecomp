@@ -241,10 +241,11 @@ bool Players::VehicleAllowsInteraction(Player player) {
     return seat && (seat->m_flags & VEHICLE_SEAT_FLAGS::VEHICLE_SEAT_FLAG_ALLOWS_INTERACTION);
 }
 
-bool Players::CanInteract(Player player, Unit unit) {
-    bool isPlayer = (player->m_obj->m_type & TYPE_PLAYER) != 0;
+bool Players::CanInteract(Unit player, Unit unit) {
+    const Player own = Player::From(player);
+    const bool isPlayer = static_cast<bool>(own);
 
-    if (isPlayer && (player.PlayerData().playerFlags & PLAYER_FLAGS::PLAYER_FLAG_GHOST) && (!unit.State().m_stats || !(unit.State().m_stats->m_typeFlags & CREATURE_TYPE_FLAGS::CREATURE_TYPE_FLAG_VISIBLE_TO_GHOSTS))) {
+    if (isPlayer && (own.PlayerData().playerFlags & PLAYER_FLAGS::PLAYER_FLAG_GHOST) && (!unit.State().m_stats || !(unit.State().m_stats->m_typeFlags & CREATURE_TYPE_FLAGS::CREATURE_TYPE_FLAG_VISIBLE_TO_GHOSTS))) {
         return false;
     }
 

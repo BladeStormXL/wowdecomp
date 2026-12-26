@@ -60,7 +60,7 @@ namespace Players {
     bool ToggleFarSight(Player player, CGObject_C* object);
     Unit GetPossessedUnit(Player player);
     bool VehicleAllowsInteraction(Player player);
-    bool CanInteract(Player player, Unit unit);
+    bool CanInteract(Unit player, Unit unit);
     void PostInit(Player player, uint32_t time, const CClientObjCreate& create, bool reenable);
 
     inline uint32_t GetDuelTeam(Player player) {

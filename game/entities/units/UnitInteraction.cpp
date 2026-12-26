@@ -293,7 +293,7 @@ bool Units::CanInteractNow(Unit unit, Unit other) {
         return false;
     }
 
-    return Players::CanInteract(Player::From(unit), other);
+    return Players::CanInteract(unit, other);
 }
 
 void UnitBase::OnRightClick(CGObject_C& object) {
