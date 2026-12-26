@@ -213,7 +213,7 @@ class CMapObjGroup {
     VBBList::Block* vertsBlock;
     /// Of a newer building: what a few of its surfaces read beside vertsBlock (BuildingLayersVertex). Null until one of them is drawn.
     VBBList::Block* layersBlock;
-    /// Of a newer building with doors, for the programs of the newer client: PrepareFirstColors.
+    /// For the programs of the newer client, of a newer building with doors or of a stock one: PrepareFirstColors, PrepareStockColors.
     VBBList::Block* firstColorsBlock;
     VBBList::Block* transparencyVertsBlock;
     VBBList::Block* indicesBlock;
@@ -302,6 +302,16 @@ class CMapObjGroup {
      * @return             false when there is no memory for them
      */
     bool PrepareFirstColors(CGxBuf*& colors);
+    /**
+     * The same of a group of a stock building, as the programs of the newer client expect them (StockBuildingLight): those of PrepareBuffers
+     * stay as the programs of the game do. Once the group is faded toward its doors.
+     *
+     * @return null when there is no memory for them
+     */
+    CGxBuf* PrepareStockColors();
+    /// Has the vertices of PrepareBuffers and SetVertexVB in GxVBF_PNC2T2 from now on, whatever the materials of the group ask for: the
+    /// programs of the game draw both formats alike.
+    void UseTwoColors();
     bool GetTris(const CWFrustum& frustum, uint32_t flags, uint16_t faceIgnoreFlags, World::TriData* triData, CMapObjDef* mapObjDef);
     bool GetTris(const C3Segment& seg, float* dist, uint32_t flags, uint16_t faceIgnoreFlags, World::TriData* triData, CMapObjDef* mapObjDef);
     bool GetTris(const CAaBox& box, uint32_t flags, uint16_t faceIgnoreFlags, World::TriData* triData, CMapObjDef* mapObjDef);

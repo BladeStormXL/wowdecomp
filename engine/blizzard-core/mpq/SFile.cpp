@@ -318,9 +318,14 @@ bool Blizzard::Mopaq::SFileLoadFile(System_SFile::ARCHIVEREC* handle, const char
 
     if (SFileOpenFileEx(handle, name, md5, flags, &file)) {
         uint32_t bytes = SFileGetFileSize(file, nullptr);
-        buffer = static_cast<uint8_t*>(SMemAlloc(bytes + extra, __FILE__, __LINE__, 0));
+        // The size comes from the archive: with the extra bytes it may be more than 32 bits hold.
+        const bool fits = extra <= UINT32_MAX - bytes;
 
-        if (SFileReadFile(file, buffer, bytes, nullptr)) {
+        if (fits) {
+            buffer = static_cast<uint8_t*>(SMemAlloc(bytes + extra, __FILE__, __LINE__, 0));
+        }
+
+        if (fits && SFileReadFile(file, buffer, bytes, nullptr)) {
             if (extra) {
                 memset(buffer + bytes, 0, extra);
             }

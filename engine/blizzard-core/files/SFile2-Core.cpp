@@ -1147,6 +1147,13 @@ int32_t STORMAPI SFile::ReadFile(SArchive* archive, const char* name, void** dat
     }
 
     uint32_t fileSize = SFileGetFileSize(file, nullptr);
+
+    // The size comes from the archive: with the extra bytes it may be more than 32 bits hold.
+    if (extra > UINT32_MAX - fileSize) {
+        SFileCloseFile(file);
+        return 0;
+    }
+
     uint8_t* buffer = static_cast<uint8_t*>(Blizzard::Memory::Allocate(fileSize + extra));
 
     if (overlapped) {

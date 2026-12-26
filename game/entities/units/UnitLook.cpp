@@ -746,7 +746,7 @@ static void ShowUnitInFrames(CCharacterComponent& component) {
 
 /// A player in the world follows its choices.
 CharacterSubject Units::SubjectOf(Unit player) {
-    return { CharacterSubject::Kind::Itself, player->m_obj->m_guid.m_guid, &player, &RemakeUnit, &ShowUnitInFrames };
+    return { CharacterSubject::Kind::Itself, player->m_obj->m_guid.m_guid, player.Object(), &RemakeUnit, &ShowUnitInFrames };
 }
 
 int32_t Units::InitializeExtendedDisplay(Unit unit, Player player, BOOL hasDisplayInfo) {

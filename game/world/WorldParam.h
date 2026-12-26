@@ -42,6 +42,8 @@ class CWorldParam {
     /// CMap::LoadModelsByNumber reads it when a map is loaded.
     static CVar* cvar_modernModels;
     static CVar* cvar_modernStockModels;
+    /// CMap::LoadWdt reads it when a map is loaded: CMap::DrawsNewer.
+    static CVar* cvar_modernStockMaps;
     static CVar* cvar_modernModelsEverywhere;
     static CVar* cvar_modernParticles;
     static CVar* cvar_modernGroundLightScale;

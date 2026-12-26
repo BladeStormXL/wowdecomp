@@ -11,6 +11,7 @@
 #include <limits>
 #include <map>
 #include <memory>
+#include <set>
 #include <span>
 #include <string>
 #include <vector>
@@ -25,6 +26,7 @@
 #include "game/world/buildings/BuildingLights.h"
 #include "game/world/buildings/BuildingRead.h"
 #include "game/world/buildings/MapObjGroup.h"
+#include "game/world/buildings/StockBuildingLight.h"
 #include "game/world/queries/AaBsp.h"
 #include "engine/services/WorldFileNames.h"
 #include "tools/render-bench/Startup.h"
@@ -613,6 +615,363 @@ bool CheckOddLamps() {
     return !wrong;
 }
 
+/**
+ * The stock buildings whose colours multiply the light of the day, which no program of the newer client does: those without the unified
+ * renderer, by the colours of their batches lit as outside.
+ */
+struct PaintedOutsides {
+    /// 0x7F leaves the light as it is: these are it less and more what rounding takes, and what is seen as darker.
+    static constexpr uint8_t PLAIN = 0x7D;
+    static constexpr uint8_t DARKER = 0x66;
+    static constexpr uint8_t LIGHTER = 0x81;
+
+    struct Root {
+        bool isUnified = false;
+        uint32_t outsideGroups = 0;
+        uint32_t coloredGroups = 0;
+        uint32_t paintedGroups = 0;
+        uint64_t vertices = 0;
+        uint64_t painted = 0;
+        uint64_t darker = 0;
+    };
+
+    std::map<std::string, Root> roots;
+
+    void Add(const std::string& root, const BuildingRootFacts& facts, const BuildingGroup& group) {
+        Root& sum = this->roots[root];
+        sum.isUnified = facts.flags & BuildingRoot::UNIFIED_RENDER;
+        const size_t first = size_t{ group.transBatchCount } + group.intBatchCount;
+
+        if (first >= group.batches.size()) {
+            return;
+        }
+
+        sum.outsideGroups++;
+        sum.coloredGroups += !group.colors.empty();
+        uint64_t painted = 0;
+
+        for (const BuildingBatch& batch : group.batches.subspan(first)) {
+            for (size_t i = batch.vertexStart; batch.count && i <= batch.vertexEnd; i++) {
+                sum.vertices++;
+
+                if (i < group.colors.size()) {
+                    const CImVector& color = group.colors[i];
+                    const uint8_t least = std::min({ color.r, color.g, color.b });
+                    painted += least < PLAIN || std::max({ color.r, color.g, color.b }) > LIGHTER;
+                    sum.darker += least < DARKER;
+                }
+            }
+        }
+
+        sum.painted += painted;
+        sum.paintedGroups += painted != 0;
+    }
+
+    void Print() const {
+        uint32_t unified = 0, plain = 0, colored = 0, painted = 0, mostly = 0;
+
+        for (const auto& [name, root] : this->roots) {
+            unified += root.isUnified;
+
+            if (root.isUnified) {
+                continue;
+            }
+
+            plain += !root.coloredGroups;
+            colored += root.coloredGroups != 0;
+            painted += root.painted != 0;
+            mostly += root.darker * 10 >= root.vertices && root.darker;
+
+            if (root.painted) {
+                printf("  painted outside: %s: %u of %u outside groups, %llu of %llu vertices, %llu of them under 4 fifths of the light\n", name.c_str(), root.paintedGroups, root.outsideGroups,
+                    static_cast<unsigned long long>(root.painted), static_cast<unsigned long long>(root.vertices), static_cast<unsigned long long>(root.darker));
+            }
+        }
+
+        printf("stock roots with groups: %zu, %u unified; of the others %u have no colours on batches lit as outside, %u have some, %u of them other than plain anywhere, %u darker by a fifth of the light on a tenth of the vertices\n",
+            this->roots.size(), unified, plain, colored, painted, mostly);
+    }
+};
+
+/** What the programs of the newer client are asked to draw of the stock buildings, and what they have nothing for. */
+struct StockBatches {
+    static constexpr uint32_t BLENDS = 12;
+
+    uint64_t batches = 0;
+    uint64_t between = 0;
+    uint64_t rooms = 0;
+    uint64_t outside = 0;
+    uint64_t windows = 0;
+    uint64_t glowing = 0;
+    uint64_t unlit = 0;
+    /// Of the material, whatever is asked for it.
+    std::array<uint64_t, BLENDS> blends = {};
+    uint32_t groups = 0;
+    uint32_t groupsLeft = 0;
+    uint32_t groupsWithoutColors = 0;
+    /// Between inside and outside, with a way to mix the game does not hear there.
+    uint64_t betweenBlended = 0;
+    /// Two layers, and no colours to say how much of each.
+    uint64_t layersWithoutColors = 0;
+    /** The vertices that batches of two kinds share: they have the light of one of them. */
+    struct Shared {
+        uint64_t vertices = 0;
+        /// Those whose colour is not black.
+        uint64_t colored = 0;
+        uint32_t groups = 0;
+        std::string first;
+
+        void Add(const std::string& name, uint64_t ofGroup, uint64_t coloredOfGroup) {
+            this->vertices += ofGroup;
+            this->colored += coloredOfGroup;
+            this->groups += ofGroup != 0;
+            this->first = this->first.empty() && ofGroup ? name : this->first;
+        }
+    };
+
+    Shared roomAndOutside;
+    /// Those of a room between the first and the last vertex of an outside batch, whether that draws them or not.
+    Shared roomInOutside;
+    Shared betweenAndRoom;
+    Shared betweenAndOutside;
+    std::set<std::string> rootsWithoutAlphaFix;
+    std::set<std::string> unifiedRootsFaded;
+    std::string firstLeft;
+
+    void Add(const std::string& name, const std::string& rootName, const BuildingRoot& root, const BuildingGroup& group) {
+        bool isLeft = false;
+        this->groups++;
+        this->groupsWithoutColors += group.colors.empty();
+
+        if (root.flags & BuildingRoot::NO_VERTEX_ALPHA_FIX && !group.colors.empty()) {
+            this->rootsWithoutAlphaFix.insert(rootName);
+        }
+
+        if (group.transBatchCount && root.flags & BuildingRoot::UNIFIED_RENDER && !(root.flags & BuildingRoot::NO_VERTEX_ATTENUATION)) {
+            this->unifiedRootsFaded.insert(rootName);
+        }
+
+        enum KIND : uint8_t { BETWEEN = 1, ROOM = 2, OUTSIDE = 4, IN_OUTSIDE = 8 };
+        std::vector<uint8_t> kinds(group.positions.size());
+
+        for (uint32_t i = 0; i < StockBuildingLight::DrawnBatches(root, group); i++) {
+            const BuildingBatch& batch = group.batches[i];
+            const BuildingMaterial& material = root.materials[batch.material];
+
+            if (!batch.count) {
+                continue;
+            }
+
+            const StockBuildingLight::BatchLight lit = StockBuildingLight::LightOf(root, group, i, false);
+            const bool isRoom = !lit.light.isBetween && !lit.light.isLitAsOutside && i < uint32_t{ group.transBatchCount } + (root.flags & BuildingRoot::UNIFIED_RENDER ? group.batches.size() : group.intBatchCount);
+            this->batches++;
+            this->between += lit.light.isBetween;
+            this->rooms += isRoom;
+            this->outside += !lit.light.isBetween && !isRoom;
+            this->windows += lit.light.isWindow;
+            this->glowing += lit.use.hasGlow && material.flags & BuildingMaterial::F_SIDN;
+            this->unlit += lit.use.isUnlit || lit.light.isUnlit;
+            this->blends[std::min(material.blendMode, BLENDS - 1)]++;
+            this->betweenBlended += lit.use.isSolid && material.blendMode;
+            this->layersWithoutColors += material.shader == static_cast<uint32_t>(BuildingMaterial::FileShader::TwoLayerDiffuse) && group.colors2.empty();
+            isLeft = isLeft || (!lit.use.isSolid && material.blendMode > 3);
+            const uint8_t kind = lit.light.isBetween ? BETWEEN : isRoom ? ROOM : OUTSIDE;
+
+            // Those the corners name: between the first and the last vertex of a batch may be some it does not draw.
+            for (uint32_t corner = batch.indexStart; corner < batch.indexStart + batch.count && corner < group.faces.CornerCount(); corner++) {
+                if (const uint32_t vertex = group.faces.Corner(corner); vertex < kinds.size()) {
+                    kinds[vertex] |= kind;
+                }
+            }
+
+            for (size_t vertex = batch.vertexStart; kind == OUTSIDE && vertex <= batch.vertexEnd && vertex < kinds.size(); vertex++) {
+                kinds[vertex] |= IN_OUTSIDE;
+            }
+        }
+
+        const auto shared = [&](uint8_t both) {
+            uint64_t vertices = 0;
+            uint64_t colored = 0;
+
+            for (size_t i = 0; i < kinds.size(); i++) {
+                if ((kinds[i] & both) == both) {
+                    vertices++;
+                    colored += i < group.colors.size() && (group.colors[i].r || group.colors[i].g || group.colors[i].b);
+                }
+            }
+
+            return std::pair(vertices, colored);
+        };
+        const auto add = [&](Shared& to, uint8_t both) {
+            const auto [vertices, colored] = shared(both);
+            to.Add(name, vertices, colored);
+        };
+        add(this->roomAndOutside, ROOM | OUTSIDE);
+        add(this->roomInOutside, ROOM | IN_OUTSIDE);
+        add(this->betweenAndRoom, BETWEEN | ROOM);
+        add(this->betweenAndOutside, BETWEEN | OUTSIDE);
+        this->groupsLeft += isLeft;
+        this->firstLeft = isLeft && this->firstLeft.empty() ? name : this->firstLeft;
+    }
+
+    void Print() const {
+        const auto number = [](uint64_t value) { return static_cast<unsigned long long>(value); };
+        printf("stock batches: %llu in %u groups, %u of them without colours; %llu outside, %llu in rooms, %llu between; %llu windows, %llu glow, %llu unlit\n", number(this->batches), this->groups, this->groupsWithoutColors,
+            number(this->outside), number(this->rooms), number(this->between), number(this->windows), number(this->glowing), number(this->unlit));
+        printf("stock batches by blend:");
+
+        for (uint32_t i = 0; i < BLENDS; i++) {
+            if (this->blends[i]) {
+                printf(" %u: %llu", i, number(this->blends[i]));
+            }
+        }
+
+        printf("; %u groups left to the game's programs for it, first: %s\n", this->groupsLeft, this->firstLeft.c_str());
+        printf("stock oddities: %llu batches between with a blend, %llu of two layers without colours for them, %zu roots whose alphas are not mended, %zu unified roots faded toward their doors\n", number(this->betweenBlended),
+            number(this->layersWithoutColors), this->rootsWithoutAlphaFix.size(), this->unifiedRootsFaded.size());
+        const auto print = [&](const char* kinds, const Shared& shared) {
+            printf("stock vertices of two kinds of batches: %s: %llu, %llu of them not black, in %u groups, first: %s\n", kinds, number(shared.vertices), number(shared.colored), shared.groups, shared.first.c_str());
+        };
+        print("a room and outside", this->roomAndOutside);
+        print("a room, in the range of outside", this->roomInOutside);
+        print("between and a room", this->betweenAndRoom);
+        print("between and outside", this->betweenAndOutside);
+    }
+};
+
+/**
+ * A group of each kind of the stock buildings: what light its batches take, and what the programs of the newer client read in the alpha and the
+ * colour of its vertices. The colours of the group itself must stay as they are.
+ */
+bool CheckStockLight() {
+    enum MATERIAL : uint16_t { PLAIN, WINDOW, GLOW, UNLIT, UNFOGGED, MATERIALS };
+    /// Two vertices for a batch: three batches, one of each kind.
+    constexpr uint32_t BATCHES = 3;
+    std::array<BuildingMaterial, MATERIALS> materials;
+    materials[WINDOW].flags = BuildingMaterial::F_WINDOW;
+    materials[GLOW].flags = BuildingMaterial::F_SIDN;
+    materials[UNLIT].flags = BuildingMaterial::F_UNLIT;
+    materials[UNFOGGED].flags = BuildingMaterial::F_UNFOGGED;
+    uint32_t checks = 0;
+    uint32_t wrong = 0;
+
+    struct Kind {
+        BuildingRoot root;
+        BuildingGroup group;
+        std::array<BuildingBatch, BATCHES> batches;
+        std::array<C3Vector, 2 * BATCHES> positions;
+        std::array<CImVector, 2 * BATCHES> colors;
+    };
+
+    const auto make = [&](Kind& kind, uint32_t rootFlags, uint32_t groupFlags, bool hasColors, uint16_t material, uint16_t between, uint16_t rooms) {
+        kind.root.flags = static_cast<decltype(kind.root.flags)>(rootFlags);
+        kind.root.materials = materials;
+        kind.root.ambientColor = CImVector(30, 40, 50, 255);
+        kind.group.flags = groupFlags;
+        kind.group.positions = kind.positions;
+        kind.group.transBatchCount = between;
+        kind.group.intBatchCount = rooms;
+        kind.group.extBatchCount = static_cast<uint16_t>(BATCHES - between - rooms);
+        kind.colors = { CImVector(20, 60, 100, 0), CImVector(127, 127, 127, 255), CImVector(20, 60, 100, 255), CImVector(1, 2, 3, 255), CImVector(127, 126, 127, 255), CImVector(90, 90, 90, 255) };
+
+        for (uint32_t i = 0; i < BATCHES; i++) {
+            kind.batches[i].count = 3;
+            kind.batches[i].vertexStart = 2 * i;
+            kind.batches[i].vertexEnd = 2 * i + 1;
+            kind.batches[i].material = material;
+        }
+
+        kind.group.batches = kind.batches;
+
+        if (hasColors) {
+            kind.group.colors = kind.colors;
+        }
+    };
+
+    const auto check = [&](bool holds, const char* text) {
+        checks++;
+        wrong += !holds;
+
+        if (!holds) {
+            printf("stock light: wrong: %s\n", text);
+        }
+    };
+
+    const auto is = [](const CImVector& color, uint8_t r, uint8_t g, uint8_t b, uint8_t a) { return color.r == r && color.g == g && color.b == b && color.a == a; };
+    const auto isKept = [](const Kind& kind) {
+        Kind same;
+        same.colors = { CImVector(20, 60, 100, 0), CImVector(127, 127, 127, 255), CImVector(20, 60, 100, 255), CImVector(1, 2, 3, 255), CImVector(127, 126, 127, 255), CImVector(90, 90, 90, 255) };
+        return !memcmp(kind.colors.data(), same.colors.data(), sizeof(same.colors));
+    };
+    using StockBuildingLight::Colors;
+    using StockBuildingLight::LightOf;
+    constexpr uint32_t UNIFIED = BuildingRoot::UNIFIED_RENDER;
+
+    {
+        Kind kind;
+        make(kind, UNIFIED, BuildingGroup::F_EXTERIOR, true, GLOW, 0, 0);
+        const auto lit = LightOf(kind.root, kind.group, 2, true);
+        const std::vector<CImVector> colors = StockBuildingLight::MakeColors(kind.root, kind.group);
+        check(StockBuildingLight::ColorsOf(kind.root, kind.group) == Colors::OfVertices && is(colors[0], 100, 60, 20, 255), "the colours of a unified outside are added to the light of the day");
+        check(lit.light.isLitAsOutside && lit.use.hasGlow && !lit.light.hasRoomFog && lit.use.isFogged && isKept(kind), "a unified outside has the light and the fog of outside, and glows");
+    }
+
+    {
+        Kind kind;
+        make(kind, UNIFIED, BuildingGroup::F_EXTERIOR_LIT, false, UNLIT, 0, 0);
+        check(StockBuildingLight::ColorsOf(kind.root, kind.group) == Colors::Outside && LightOf(kind.root, kind.group, 0, false).use.isUnlit, "a unified group lit as outside, without colours and unlit");
+    }
+
+    {
+        Kind kind;
+        make(kind, UNIFIED, 0, true, WINDOW, 0, BATCHES);
+        const auto lit = LightOf(kind.root, kind.group, 0, true);
+        const std::vector<CImVector> colors = StockBuildingLight::MakeColors(kind.root, kind.group);
+        check(is(colors[2], 100, 60, 20, 0) && lit.light.room.r == 50 && lit.light.room.b == 30, "the colours of a unified room are added to the ambient colour of the root");
+        check(lit.light.isWindow && !lit.light.isLitAsOutside && lit.light.hasRoomFog, "a window of a unified room");
+        kind.group.colors = {};
+        check(StockBuildingLight::ColorsOf(kind.root, kind.group) == Colors::Room, "a unified room without colours");
+    }
+
+    {
+        // Both of its ends: in the room, and at the door.
+        Kind kind;
+        make(kind, UNIFIED, 0, true, UNFOGGED, 1, 2);
+        const auto lit = LightOf(kind.root, kind.group, 0, true);
+        const std::vector<CImVector> colors = StockBuildingLight::MakeColors(kind.root, kind.group);
+        check(is(colors[0], 100, 60, 20, 0) && is(colors[1], 0, 0, 0, 255) && colors[2].a == 0, "a door of a unified root: the colours of the room go as the light of outside comes");
+        check(lit.light.isBetween && lit.use.isSolid && !lit.use.isFogged && LightOf(kind.root, kind.group, 1, true).use.isFogged, "a door of a unified root hears the fog of its material, a room does not");
+        kind.group.colors = {};
+        check(StockBuildingLight::ColorsOf(kind.root, kind.group) == Colors::OfVertices && is(StockBuildingLight::MakeColors(kind.root, kind.group)[0], 0, 0, 0, 255), "a door without colours is outside");
+    }
+
+    {
+        // Without the unified renderer, and all three kinds in one group.
+        Kind kind;
+        make(kind, 0, 0, true, GLOW, 1, 1);
+        const std::vector<CImVector> colors = StockBuildingLight::MakeColors(kind.root, kind.group);
+        const auto door = LightOf(kind.root, kind.group, 0, true);
+        const auto room = LightOf(kind.root, kind.group, 1, true);
+        const auto outside = LightOf(kind.root, kind.group, 2, true);
+        check(is(colors[0], 100, 60, 20, 0) && is(colors[1], 0, 0, 0, 255) && is(colors[2], 100, 60, 20, 0) && is(colors[5], 0, 0, 0, 255) && isKept(kind), "without the unified renderer a room has its colours, and an outside none");
+        check(!room.light.room.r && !room.light.room.g && !room.light.room.b && !room.use.hasGlow && room.light.hasRoomFog, "without the unified renderer a room has its colours for its light");
+        check(door.light.isBetween && door.use.hasGlow && !door.light.room.r && !door.light.hasRoomFog, "a door without the unified renderer");
+        check(outside.light.isLitAsOutside && outside.use.hasGlow && !outside.light.isBetween, "an outside batch beside a room");
+    }
+
+    {
+        Kind kind;
+        make(kind, 0, BuildingGroup::F_EXTERIOR, false, UNLIT, 0, 0);
+        const auto lit = LightOf(kind.root, kind.group, 0, true);
+        check(StockBuildingLight::ColorsOf(kind.root, kind.group) == Colors::Outside && lit.use.isUnlit && lit.light.isLitAsOutside && !lit.light.hasRoomFog, "an outside without colours and without the unified renderer");
+        kind.group.colors = kind.colors;
+        check(StockBuildingLight::ColorsOf(kind.root, kind.group) == Colors::Outside && !LightOf(kind.root, kind.group, 0, false).use.isUnlit, "its colours are left out");
+    }
+
+    printf("stock light: %u of %u checks hold\n", checks - wrong, checks);
+    return !wrong;
+}
+
 /** What the lamps of the groups cost. */
 struct LampCounts {
     uint32_t groups = 0;
@@ -930,6 +1289,7 @@ bool BuildingsCheck(uint32_t damagedSeconds) {
     }
 
     std::map<std::string, BuildingRootFacts> facts;
+    std::map<std::string, std::unique_ptr<BuildingRoot>> stockRoots;
     std::map<std::string, uint32_t> unknown;
     std::map<std::string, uint32_t> unread;
     std::map<std::string, bool> groupFilesSeen;
@@ -948,6 +1308,8 @@ bool BuildingsCheck(uint32_t damagedSeconds) {
     std::string mostScaledName;
     uint32_t mostScaled = 0;
     LampCounts lampCounts;
+    PaintedOutsides paintedOutsides;
+    StockBatches stockBatches;
     NamedFiles textures;
     NamedFiles models;
     uint32_t groupsNamedByTable = 0;
@@ -1000,6 +1362,12 @@ bool BuildingsCheck(uint32_t damagedSeconds) {
 
         if (rootFacts.filesByNumber) {
             modernLight.Add(*group);
+        } else {
+            paintedOutsides.Add(rootName, rootFacts, *group);
+
+            if (const auto stockRoot = stockRoots.find(rootName); stockRoot != stockRoots.end()) {
+                stockBatches.Add(name, rootName, *stockRoot->second, *group);
+            }
         }
 
         // The client opens no lower level yet.
@@ -1024,7 +1392,7 @@ bool BuildingsCheck(uint32_t damagedSeconds) {
         }
 
         ReadReport report;
-        const std::unique_ptr<BuildingRoot> root = ReadBuildingRoot(file.All(), report);
+        std::unique_ptr<BuildingRoot> root = ReadBuildingRoot(file.All(), report);
         note(report);
 
         if (!root) {
@@ -1048,6 +1416,7 @@ bool BuildingsCheck(uint32_t damagedSeconds) {
         keep(file, BuildingRootFacts(), true, 0);
 
         if (!root->filesByNumber) {
+            stockRoots[name] = std::move(root);
             counts.seconds += Seconds() - start;
             continue;
         }
@@ -1186,6 +1555,8 @@ bool BuildingsCheck(uint32_t damagedSeconds) {
     };
 
     print("stock", stock);
+    paintedOutsides.Print();
+    stockBatches.Print();
     print("newer", modern);
 
     if (modern.rootsRead) {
@@ -1253,6 +1624,7 @@ bool BuildingsCheck(uint32_t damagedSeconds) {
 
     const bool wide = CheckWideGroup();
     const bool lamps = CheckOddLamps();
+    const bool light = CheckStockLight();
     fflush(stdout);
-    return wide && lamps && !stock.rootsRefused && !stock.groupsRefused && !modern.rootsRefused && !modern.groupsRefused && !modern.groupsMissing && !faults;
+    return wide && lamps && light && !stock.rootsRefused && !stock.groupsRefused && !modern.rootsRefused && !modern.groupsRefused && !modern.groupsMissing && !faults;
 }

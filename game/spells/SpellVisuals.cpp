@@ -462,7 +462,7 @@ MountTransitionObject* SpellVisualsStartMountTransition(Unit unit) {
     return transition;
 }
 
-void LightningObject::CreateFromSpell(CGObject_C* caster, CEffect* effect, uint32_t chainEffectsId, const WOWGUID* targets, uint32_t count, uint32_t spellId, bool persist, bool reverse, LightningObject** lightning, uint32_t maxLightning, const C3Vector* location, int32_t attachment) {
+void LightningObject::CreateFromSpell(Unit caster, CEffect* effect, uint32_t chainEffectsId, const WOWGUID* targets, uint32_t count, uint32_t spellId, bool persist, bool reverse, LightningObject** lightning, uint32_t maxLightning, const C3Vector* location, int32_t attachment) {
     if (!caster || !spellId) {
         return;
     }
@@ -536,8 +536,7 @@ void LightningObject::CreateFromSpell(CGObject_C* caster, CEffect* effect, uint3
         }
 
         if (useLocation) {
-            Unit unit = Unit::From(caster);
-            C44Matrix matrix = unit.State().m_vehiclePassenger ? unit->GetModelMatrix() : unit->GetMatrix();
+            C44Matrix matrix = caster.State().m_vehiclePassenger ? caster->GetModelMatrix() : caster->GetMatrix();
             matrix.d0 = 0.0f;
             matrix.d1 = 0.0f;
             matrix.d2 = 0.0f;
@@ -558,7 +557,7 @@ void LightningObject::CreateFromSpell(CGObject_C* caster, CEffect* effect, uint3
             object->flags |= LightningObject::LIGHTNING_FLAGS::FLAG_RAW_SOURCE_ATTACHMENT_IDS;
         }
 
-        object->InitializeBolts(caster, targets, count, reverse, attachment);
+        object->InitializeBolts(caster.Object(), targets, count, reverse, attachment);
 
         if (persist) {
             object->refCount++;
@@ -590,7 +589,7 @@ void LightningObject::CreateFromSpell(CGObject_C* caster, CEffect* effect, uint3
 
 void SpellVisualsCreateChainLightning(Unit caster, CEffect* effect, uint32_t chainEffectsId, bool persist, bool reverse, uint32_t spellId, const WOWGUID* targets, uint32_t count, LightningObject** lightning, uint32_t maxLightning, const C3Vector* location, int32_t attachment) {
     if (caster) {
-        LightningObject::CreateFromSpell(caster.Object(), effect, chainEffectsId, targets, count, spellId, persist, reverse, lightning, maxLightning, location, attachment);
+        LightningObject::CreateFromSpell(caster, effect, chainEffectsId, targets, count, spellId, persist, reverse, lightning, maxLightning, location, attachment);
     }
 }
 

@@ -6,6 +6,8 @@ add_library(ModernPrograms STATIC
     Building.h
     Container.cpp
     Container.h
+    EdgeSmoothing.cpp
+    EdgeSmoothing.h
     Frame.h
     FrameBlocks.cpp
     FrameBlocks.h

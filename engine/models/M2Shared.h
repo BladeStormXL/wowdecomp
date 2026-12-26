@@ -246,9 +246,8 @@ class CM2Shared {
     ModelLoadState m_loadState = ModelLoadState::Loading;
     /// While the state is Loading.
     std::unique_ptr<ModelFileLoad> m_load;
-    /// The skeleton of m_model when it is of a file of its own, and the one that names the files of the keys: ModelFileLoad.
+    /// The skeleton of m_model when it is of a file of its own: ModelFileLoad.
     std::shared_ptr<ModelSkeletonFile> m_skeletonFile;
-    std::shared_ptr<const ModelSkeletonFile> m_keysSkeletonFile;
     /// Shared with the threads that parse files of keys.
     std::shared_ptr<const ModelData> m_model;
     std::unique_ptr<const ModelSkin> m_skin;

@@ -23,6 +23,7 @@
 #include "engine/ui/script/FrameScript.h"
 #include "engine/ui/xml/LoadListener.h"
 #include "game/ecs/Ecs.h"
+#include "game/entities/appearance/CharacterChoices.h"
 #include "game/extensions/Common.h"
 #include "game/network/Types.h"
 // The test sets up a connection and a network client by hand, which only their own code does otherwise.
@@ -82,6 +83,12 @@ static void Frame() {
 static bool Load() {
     ExtensionTables::Publish();
     return Ecs::ExtensionHostLoadFile((s_folder + L"\\tables_probe.dll").c_str());
+}
+
+/// The list the probe gives at its start and in its last call, which it never takes back.
+static bool LooksAreForgotten() {
+    const uint64_t subject = 0x700000001;
+    return !CharacterChoices::RevisionOf(subject) && CharacterChoices::Of(subject).empty();
 }
 
 // ---- Scripts
@@ -1352,6 +1359,7 @@ int wmain(int argc, wchar_t** argv) {
         CHECK(Logged("ok unknown names and versions answer null") == 1);
         CHECK(Logged("ok progress size and version") == 1 && Logged("ok shaders size and version") == 1);
         CHECK(Logged("ok progress start") == 1 && Logged("ok shaders start") == 1);
+        CHECK(Logged("ok looks size and version") == 1 && Logged("ok looks start, no tables") == 1);
         // It leaves one open.
         CHECK(ProgressWindows() == 1);
         CHECK(Logged("ok lua size and version") == 1 && Logged("ok lua: the first 216 bytes too") == 1 && Logged("ok objects size and version") == 1 && Logged("ok xml size and version") == 1 && Logged("ok interface size and version") == 1 && Logged("ok net size and version") == 1 && Logged("ok files size and version") == 1);
@@ -3174,10 +3182,14 @@ int wmain(int argc, wchar_t** argv) {
     ProgressCases();
     ShaderCases();
     XmlCases();
+    LooksCases();
     CHECK(ProgressWindows() == 1);
 
     Case("every function from another thread does nothing");
     {
+        const uint64_t subject = 0x700000001;
+        const GivenChoice choice = { 0, 101 };
+        const uint32_t revision = CharacterChoices::Set(subject, &choice, 1);
         s_log.clear();
         Run("O_PROBE = ProbeObject(); O_BEFORE = O_PROBE:Number(); ProbeDo('object'); ProbeDo('threads')");
         PrintLog("threads");
@@ -3188,6 +3200,7 @@ int wmain(int argc, wchar_t** argv) {
         Run("T_THREAD = type(ProbeNothing) .. type(PROBE_NOTHING)");
         CHECK(String("T_THREAD") == "nilnil");
         // Nothing was taken away either.
+        CHECK(revision && CharacterChoices::RevisionOf(subject) == revision && CharacterChoices::Of(subject)[0] == choice);
         CHECK(ExtensionTables::g_eventNames && ExtensionTables::g_loadWork && NetClient::s_unknownMessageHandler && SFile::FileExists("Probe\\Alias.txt") && SFile::FileExists("Probe\\Given.txt"));
     }
 
@@ -3228,6 +3241,8 @@ int wmain(int argc, wchar_t** argv) {
         CHECK(Logged("stage 3 secure=1") == 1 && probeObject->m_handle == 0);
         delete probeObject;
         CHECK(Logged("ok progress closing") == 1 && Logged("ok shaders closing") == 1);
+        // The list it gave during the call is gone with all the others.
+        CHECK(Logged("ok looks closing, kept") == 1 && LooksAreForgotten());
         CHECK(!LoadListener::g_elements && !LoadListener::g_parsed && !LoadListener::g_source && !LoadListener::g_loads);
         // The window the DLL opened at its start, and the one it opened during the call.
         CHECK(ProgressWindows() == 0);
@@ -3265,6 +3280,7 @@ int wmain(int argc, wchar_t** argv) {
         CHECK(!Load());
         SetEnvironmentVariableA("EXT_TABLES_PROBE", nullptr);
         CHECK(Logged("refusing to start") == 1 && Logged("did not start") == 1);
+        CHECK(Logged("ok looks start, kept") == 1 && LooksAreForgotten());
         CHECK(ProgressWindows() == 0);
         CHECK(!GetModuleHandleW((s_folder + L"\\tables_probe.dll").c_str()));
         CHECK(!ExtensionTables::g_eventNames && !ExtensionTables::g_loadWork && !ExtensionTables::g_characterCreate && !NetClient::s_unknownMessageHandler);
@@ -3290,12 +3306,28 @@ int wmain(int argc, wchar_t** argv) {
         CHECK(Logged("world-leave serving state=1 toc=1") == 1);
         Ecs::ExtensionHostStop();
         CHECK(Logged("stopped") == 1 && Logged("after-closing") == 0);
+        CHECK(Logged("ok looks start, kept") == 1 && LooksAreForgotten());
         CHECK(!GetModuleHandleW((s_folder + L"\\tables_probe.dll").c_str()));
+        // The function the probe gave went with its code.
+        ShowLook();
         Run("local ok, message = pcall(ProbeAdd, 2, 3); T_STOPPED = tostring(ok) .. ' ' .. message");
         CHECK(String("T_STOPPED") == "false [string \"test\"]:1: the function ProbeAdd of an extension is no longer there");
         CHECK(Message(client, unknown, sizeof(unknown), &read) == 0);
         CHECK(!SFile::FileExists("Probe\\Alias.txt"));
         CHECK(Logged("FAIL") == 0);
+    }
+
+    Case("a small host gives a character its choices");
+    {
+        s_log.clear();
+        ExtensionTables::Publish();
+        CHECK(Ecs::ExtensionHostLoadFile((s_folder + L"\\host_looks.dll").c_str()));
+        Frame();
+        Frame();
+        PrintLog("host-looks");
+        CHECK(s_log.size() == 2 && Logged("host-looks revision 1 drawn 0 newer 0 set 0 kept 0 fates 255 255 255 last 0:999") == 1 && Logged("host-looks cleared 1 left 0") == 1);
+        Ecs::ExtensionHostStop();
+        CHECK(!GetModuleHandleW((s_folder + L"\\host_looks.dll").c_str()));
     }
 
     Case("the function for refused programs blocks on another thread while the host is stopped");

@@ -84,7 +84,7 @@ struct LightningObject : public TSLinkedNode<LightningObject> {
         int32_t attachment;
     };
 
-    static void CreateFromSpell(CGObject_C* caster, CEffect* effect, uint32_t chainEffectsId, const WOWGUID* targets, uint32_t count, uint32_t spellId, bool persist, bool reverse, LightningObject** lightning, uint32_t maxLightning, const C3Vector* location, int32_t attachment);
+    static void CreateFromSpell(Unit caster, CEffect* effect, uint32_t chainEffectsId, const WOWGUID* targets, uint32_t count, uint32_t spellId, bool persist, bool reverse, LightningObject** lightning, uint32_t maxLightning, const C3Vector* location, int32_t attachment);
     LightningObject();
     ~LightningObject();
 

@@ -5,6 +5,7 @@
 #include <unordered_set>
 #include <vector>
 #include "engine/graphics/device/modern-programs/Building.h"
+#include "engine/graphics/device/modern-programs/EdgeSmoothing.h"
 #include "engine/graphics/device/modern-programs/Grass.h"
 #include "engine/graphics/device/modern-programs/Ground.h"
 #include "engine/graphics/device/modern-programs/Model.h"
@@ -185,6 +186,7 @@ static_assert(FieldCount<FogSettings>() == 11 && FieldCount<FogInputs>() == 6 &&
 static_assert(FieldCount<SkySettings>() == 8 && FieldCount<SkyInputs>() == 9 && FieldCount<SkyBox>() == 4 && FieldCount<SkyPlanet>() == 8);
 static_assert(FieldCount<GrassSettings>() == 8 && FieldCount<GrassWays>() == 2 && FieldCount<GrassLampInputs>() == 5);
 static_assert(FieldCount<WaterSettings>() == 4 && FieldCount<WaterHas>() == 2);
+static_assert(FieldCount<SmoothingSettings>() == 4);
 
 // A switch that leaves a value out is an error here, whatever the warnings of the build are.
 #pragma clang diagnostic push
@@ -678,6 +680,23 @@ void WalkWater(Gathering& to) {
     }
 }
 
+/// The smoothing of the edges: every quality of its one way that is drawn.
+void WalkSmoothing(Gathering& to) {
+    for (uint32_t quality = 0; quality < SMOOTHING_QUALITIES; quality++) {
+        for (uint32_t bits = 0; bits < 1u << 2; bits++) {
+            SmoothingSettings settings;
+            settings.cmaa2Quality = quality;
+            settings.cmaa2ExtraSharpness = Bit(bits, 0);
+            settings.cmaa2HalfFloat = Bit(bits, 1);
+            const SmoothingPlan plan = PlanSmoothing(settings, 1920, 1080);
+
+            for (uint32_t i = 0; i < plan.stepCount; i++) {
+                to.Add(plan.steps[i].program, Bones::None);
+            }
+        }
+    }
+}
+
 // ---------------------------------------------------------------------------------------------------------------
 // The lists
 // ---------------------------------------------------------------------------------------------------------------
@@ -727,6 +746,7 @@ struct Lists {
         WalkSky(gathering);
         WalkGrass(gathering);
         WalkWater(gathering);
+        WalkSmoothing(gathering);
 
         for (size_t form = 0; form < std::size(FORMS); form++) {
             for (const bool bonesApart : { false, true }) {

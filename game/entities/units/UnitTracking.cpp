@@ -462,7 +462,7 @@ bool Units::ClickToMove(Unit unit, int32_t type, const WOWGUID* guid, const C3Ve
 }
 
 bool Units::IsValidFollowTarget(Unit unit, Unit otherUnit) {
-    if (otherUnit == unit || !(otherUnit->m_obj->m_type & TYPE_PLAYER) || otherUnit.Fields().unitFieldCharmedby) {
+    if (!otherUnit || otherUnit == unit || !(otherUnit->m_obj->m_type & TYPE_PLAYER) || otherUnit.Fields().unitFieldCharmedby) {
         return false;
     }
 

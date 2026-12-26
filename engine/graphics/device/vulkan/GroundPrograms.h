@@ -13,15 +13,17 @@ namespace GxVk {
 
 /** What chooses the programs of a chunk. */
 struct GroundKind {
-    static constexpr uint32_t COUNT = 12;
+    static constexpr uint32_t COUNT = 24;
 
     /// More than GXVK_GROUND_LAYERS_PER_SET: its pictures take the longer run.
     bool manyLayers = false;
     GroundMix mix = GroundMix::Heights;
     /// One of its layers reflects what is around.
     bool reflects = false;
+    /// One of its layers is overbright, and has to show as such (GroundChunk::showsOverbright).
+    bool overbright = false;
 
-    uint32_t Number() const { return (this->reflects ? 6 : 0) + (this->manyLayers ? 3 : 0) + static_cast<uint32_t>(this->mix); }
+    uint32_t Number() const { return (this->overbright ? 12 : 0) + (this->reflects ? 6 : 0) + (this->manyLayers ? 3 : 0) + static_cast<uint32_t>(this->mix); }
 };
 
 /** The pictures all of the screen shares. Each has one slot as long as the device lives, whatever image is behind it. */

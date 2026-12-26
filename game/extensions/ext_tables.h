@@ -10,12 +10,12 @@ extern "C" {
 
 /*
  * The tables the client gives to its extension host DLL behind get(name, version) of ext_host_api.h: "lua",
- * "interface", "net", "files", "widgets", "objects", "xml", "progress" and "shaders", each with the version its section
- * names. This header stands alone.
+ * "interface", "net", "files", "widgets", "objects", "xml", "progress", "shaders" and "looks", each with the version its
+ * section names. This header stands alone.
  *
- * Every function of "lua", "interface", "net", "files", "widgets", "objects" and "xml" is called on the main thread,
- * the one that calls ext_host_start; from another thread it does nothing and answers 0, null or -1. The few exceptions
- * say so.
+ * Every function of "lua", "interface", "net", "files", "widgets", "objects", "xml" and "looks" is called on the main
+ * thread, the one that calls ext_host_start; from another thread it does nothing and answers 0, null or -1. The few
+ * exceptions say so.
  * The functions of "progress" and "shaders" may be called from any thread.
  *
  * Strings are the client's own bytes, zero-terminated unless a length is given. A function pointer given to the client
@@ -38,6 +38,7 @@ extern "C" {
 #define EXT_XML_VERSION 1u
 #define EXT_PROGRESS_VERSION 1u
 #define EXT_SHADERS_VERSION 1u
+#define EXT_LOOKS_VERSION 1u
 
 /* ---- "lua", version 1: the Lua of the client as it is, and the things a DLL cannot do by itself. */
 
@@ -1005,6 +1006,104 @@ typedef struct ext_shaders_api {
     int (*add_file)(const char* name, ext_shaders_refused refused, void* user);
 } ext_shaders_api;
 
+/* ---- "looks", version 1: the choices that make the look of a character, for the newer player models. */
+
+/*
+ * A character is drawn from one choice (a row of ChrCustomizationChoice) for each option of its model (ChrModel). A
+ * list gives choices to a subject: EXT_LOOK_CREATION, the character of the creation screen, or the GUID of a player,
+ * wherever that player is drawn: selection screen, world, frames of the interface, and the corpse that player leaves.
+ * A list is kept by subject, also when nobody of that subject is there: set before the character comes, it is the look
+ * it comes with. An option the list does not name, or whose entry is left out, is decided by the five bytes of
+ * appearance, then by the class, then by its first choice open to a new character. So without a list a character has
+ * the look of its bytes.
+ *
+ * When a list changes on a character that is drawn, the old look stays until the new one is whole. The last list wins.
+ * A list that names another model has the model made again, on every screen.
+ *
+ * A list lives until clear or until the DLL is unloaded: a change of race, sex or class on the creation screen, leaving
+ * it, a logout and a reload of the interface keep it. After a change of race or sex its entries are
+ * EXT_LOOK_OTHER_MODEL. As all that the client was given, the lists go when EXT_HOST_STAGE_CLOSING has returned.
+ *
+ * Where several characters of one subject are there (a unit of the world and its copies in frames of the interface),
+ * state, list and shown speak of the character itself, never of a copy.
+ *
+ * With the setting hdPlayerModels at 0 a list is kept and answers its revision, `newer` is 0 and its fates are
+ * EXT_LOOK_NOT_JUDGED; it is drawn when the setting comes back. The client reads the setting when it starts.
+ *
+ * Main thread only, from any screen. No function raises a script error, runs a script or touches the taint. The
+ * function of set_shown runs as the code of the client, outside any script.
+ */
+#define EXT_LOOK_CREATION 0ull      /* the subject of the creation screen */
+#define EXT_LOOK_CHOICES_MAX 64u    /* the longest list */
+
+/* What becomes of an entry. Judged on the character of the subject. */
+#define EXT_LOOK_KEPT 0u             /* drawn */
+#define EXT_LOOK_UNKNOWN_CHOICE 1u   /* no such choice in the tables */
+#define EXT_LOOK_OTHER_MODEL 2u      /* its option is one of another model: another race or sex */
+#define EXT_LOOK_OPTION_MISMATCH 3u  /* it names another option than the one of its choice */
+#define EXT_LOOK_DUPLICATE_OPTION 4u /* a later entry names the same option */
+#define EXT_LOOK_NEEDS_CHOICE 5u     /* it needs another choice the look does not have */
+#define EXT_LOOK_NOT_JUDGED 255u     /* no character of the subject with a newer model */
+
+typedef struct ext_look_choice {
+    uint32_t option; /* ChrCustomizationOption; 0: the one of the choice */
+    uint32_t choice; /* ChrCustomizationChoice */
+} ext_look_choice;
+
+typedef struct ext_look_state {
+    uint32_t revision;       /* of the last set or clear; 0: never set. One counter for all subjects, it only grows */
+    uint32_t shown_revision; /* the one the character shows whole; revision when it is done. 0 with a 3.3.5 model */
+    uint32_t drawn;          /* 1: a character of the subject is there; 0: none, and all but revision is 0 */
+    uint32_t newer;          /* 1: it is drawn with a newer model; 0: with a 3.3.5 one, which a list does not change */
+    uint32_t model;          /* ChrModel */
+    uint32_t race, sex, class_id; /* on the creation screen, those chosen there now */
+    uint32_t set_count;      /* entries of the list */
+    uint32_t kept_count;     /* those that are EXT_LOOK_KEPT */
+} ext_look_state;
+
+typedef struct ext_looks_api {
+    uint32_t struct_size;
+    uint32_t version;
+
+    /*
+     * Sets the list of a subject in place of the one it had; copied. Of two entries for one option the later wins. A
+     * count of 0 is clear. A list that leaves the same choice for every option as the one it has changes nothing, in
+     * whatever order; `list` then answers the entries first given. Answers the revision; 0, and nothing is done, when
+     * `choices` is null with a count, when the count is above EXT_LOOK_CHOICES_MAX, or when the data has no newer looks:
+     * so it is before the client has read its tables, which it does after EXT_HOST_STAGE_ENGINE and before the first
+     * load of the login screen (set_load of "interface").
+     */
+    uint32_t (*set)(uint64_t subject, const ext_look_choice* choices, uint32_t count);
+
+    /* Forgets the list of a subject. Answers the revision; 0 when the subject never had a list. */
+    uint32_t (*clear)(uint64_t subject);
+
+    /* Fills `size` bytes of `out` at most. 1 for any subject; 0 when `out` is null. */
+    int (*state)(uint64_t subject, ext_look_state* out, uint32_t size);
+
+    /*
+     * The list as it was set, and in `fates`, when not null, what becomes of each entry, judged now. Writes `capacity`
+     * entries at most; answers the count of the list, so that a null `out` counts.
+     */
+    uint32_t (*list)(uint64_t subject, ext_look_choice* out, uint32_t* fates, uint32_t capacity);
+
+    /*
+     * The whole look of the character of the subject: one choice for each option of its model, in the order of the
+     * options, whether it comes from the list, the bytes or a default. Same rule for `capacity` and the answer; 0
+     * without a character drawn with a newer model. It is the look the list asks for now: the character shows it once
+     * shown_revision is revision.
+     */
+    uint32_t (*shown)(uint64_t subject, ext_look_choice* out, uint32_t capacity);
+
+    /*
+     * Called when a character of `subject` shows a look whole for the first time, then each time the revision it shows
+     * changes. Never from inside `set` or `clear`; they may be called from it, what they change is told later. One
+     * function; null to remove it. An item put on is not told, nor the copies the frames of the interface make of a
+     * character, nor a character drawn with a 3.3.5 model.
+     */
+    void (*set_shown)(void (*fn)(uint64_t subject, uint32_t revision));
+} ext_looks_api;
+
 /* ---- Sizes, x64. A packing option of your compiler that changes one of them stops the build here. */
 
 #define EXT_TABLE_SIZE_IS(type, size) typedef char type##_size_is_##size[sizeof(type) == (size) ? 1 : -1]
@@ -1027,6 +1126,11 @@ EXT_TABLE_SIZE_IS(ext_progress_desc, 40);
 EXT_TABLE_SIZE_IS(ext_progress_api, 40);
 EXT_TABLE_SIZE_IS(ext_shaders_info, 32);
 EXT_TABLE_SIZE_IS(ext_shaders_api, 40);
+EXT_TABLE_SIZE_IS(ext_look_choice, 8);
+EXT_TABLE_SIZE_IS(ext_look_state, 40);
+EXT_TABLE_PLACE_IS(ext_look_state, class_id, 28);
+EXT_TABLE_SIZE_IS(ext_looks_api, 56);
+EXT_TABLE_PLACE_IS(ext_looks_api, set_shown, 48);
 
 /* The size of a table whose last used function is `member`: test it against struct_size. */
 #define EXT_TABLE_NEEDS(type, member) ((uint32_t)(offsetof(type, member) + sizeof(((type*)0)->member)))

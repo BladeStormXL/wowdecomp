@@ -98,8 +98,7 @@ struct SkyColours {
  */
 struct SkyLight {
     SkyColours colours;
-    /// The colour of the band of fog over the horizon, which a sky box may ask for. Which colour of the tables it is rests
-    /// on names alone.
+    /// The colour of the band of fog over the horizon, which a sky box may ask for: the colour at the end of the fog.
     Vector3 bandColour;
     /// Toward the sun, in the world's axes. Zero: no glow, and the clouds take no sun.
     Vector3 towardSun;
@@ -272,8 +271,9 @@ ProgramPair SkyPrograms(SkyPart part, bool layered);
 //
 // The places are those of a sphere of radius 1 whose centre is under the eye: a height on the sphere is told in half turns
 // from its top, 0, to its bottom, 1. The heights of the dome and of the clouds are the caller's. Each is one ring of
-// vertices, evenly around from the world's y toward its x, and the top and the bottom one vertex. The vertices are in the
-// order of the heights, and the triangles too: from each height to the next, around as the vertices are.
+// vertices, evenly around from the world's y toward its x, and the top and the bottom one vertex. The vertices of the dome and
+// of the clouds are in the order of the heights, and their triangles too: from each height to the next, around as the vertices
+// are.
 
 /// The most vertices around a ring.
 constexpr uint32_t SKY_MOST_SEGMENTS = 64;
@@ -296,7 +296,8 @@ struct SkyCloudRing {
     /// How much of the clouds is seen there, 0 to 1.
     float alpha = 1.0f;
     /// How far from its middle the picture is read there, in repeats of it: with 0 at the top and 0.5 at the last height the
-    /// whole picture is seen, once. The way from one to the other is how the picture bends over the sky.
+    /// largest circle the picture holds is seen, once, without its corners. The way from one to the other is how the picture
+    /// bends over the sky.
     float reach = 0.0f;
 };
 
@@ -389,7 +390,8 @@ bool FillSkyCloudVertices(const SkyShape& shape, const SkyLight& light, std::spa
 
 /**
  * The four vertices of a sun or a moon, SKY_PLANET_VERTEX_BYTES each: place, colour, coordinates, at locations 0, 1 and 2.
- * It fades out from SkyPlanet::fadeHeight down to the horizon.
+ * It fades out from SkyPlanet::fadeHeight down to the horizon. The first coordinate of its picture grows to the left of who
+ * looks at it.
  *
  * @param alpha   that of its step, which holds SkyPlanet::alpha already
  * @param linear  SkyLight::linear
@@ -510,12 +512,5 @@ ModelState MakeSkyBoxState(const ModelState& state, ModelBlend blend, float alph
  * @return milliseconds into the animation
  */
 double SkyBoxTime(uint32_t flags, double dayShare, double seconds, uint32_t length);
-
-/**
- * The order of the batches of a model of the sky: by their priority plane, rising, then as the file has them.
- *
- * @param order  as many numbers as there are planes
- */
-bool OrderSkyBoxBatches(std::span<const int8_t> planes, std::span<uint32_t> order);
 
 } // namespace ModernPrograms
