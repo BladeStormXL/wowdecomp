@@ -197,7 +197,7 @@ constexpr size_t FieldCount() {
 static_assert(FieldCount<GroundKind>() == 6);
 static_assert(FieldCount<BuildingKind>() == 7 && FieldCount<BuildingQuality>() == 9);
 static_assert(FieldCount<ModelKind>() == 12 && FieldCount<ModelQuality>() == 10);
-static_assert(FieldCount<DecalKind>() == 7);
+static_assert(FieldCount<DecalKind>() == 6);
 static_assert(FieldCount<SceneWays>() == 2 && FieldCount<SunCasterKind>() == 5);
 static_assert(FieldCount<PassSettings>() == 14);
 static_assert(FieldCount<FogSettings>() == 11 && FieldCount<FogInputs>() == 6 && FieldCount<FogBody>() == 27);

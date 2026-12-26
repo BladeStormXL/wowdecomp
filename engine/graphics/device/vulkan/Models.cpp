@@ -777,7 +777,7 @@ bool Models::WriteDecal(const ModelPass& pass, const ModelItem& item, std::span<
     const std::span<std::byte> sheet = this->Allocate(Modern::DECAL_SHEET_BYTES, blocks.sheet);
     const std::span<std::byte> box = this->Allocate(Modern::DECAL_BOX_BYTES, blocks.box);
 
-    if (surface.empty() || sheet.empty() || box.empty() || !Modern::FillDecalSurface(this->m_frame, material, state, decal, quality, copy, surface) || !Modern::FillDecalSheet(ofView, material, state, decal, *item.decal, placed, sheet)
+    if (surface.empty() || sheet.empty() || box.empty() || !Modern::FillDecalSurface(this->m_frame, material, state, quality, copy, surface) || !Modern::FillDecalSheet(ofView, material, state, decal, *item.decal, placed, sheet)
         || !Modern::FillDecalBox(ofView, state, decal, *item.decal, placed, box)) {
         return false;
     }

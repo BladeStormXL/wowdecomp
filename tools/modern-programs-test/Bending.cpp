@@ -66,14 +66,11 @@ void CheckChoice() {
     Expect(hard.drawn && !hard.readsDepth && !hard.halfHeights && hard.heights.pixel.entry == 16, "without the picture of the depth the edges are hard and the heights whole");
 
     for (const BendChoice& none : { ChooseBending({ 0 }, {}), ChooseBending({}, { true, false, false }), ChooseBending({}, { true, true, true }) }) {
-        Expect(none == BendChoice() && DescribeHeights(none, 800, 400) == BendPicture() && PlanBending(none, 5).count == 0, "off, without a copy of the scene and under a liquid nothing is made or drawn");
+        Expect(none == BendChoice() && DescribeHeights(none, 800, 400) == BendPicture(), "off, without a copy of the scene and under a liquid nothing is made or drawn");
     }
 
     Expect(DescribeHeights(best, 1920, 1080) == BendPicture{ 1920, 1080, 1920 * 1080 * 2 } && DescribeHeights(ChooseBending({ 1 }, {}), 801, 401) == BendPicture{ 401, 201, 401 * 201 * 2 }, "the size of the heights");
     Expect(DescribeHeights(best, 0, 1080) == BendPicture() && DescribeHeights(ChooseBending({ 1 }, {}), 0xFFFFFFFF, 1).width == 0x80000000u, "a picture without a width, and the widest");
-
-    const BendPlan plan = PlanBending(best, 1);
-    Expect(plan.count == 4 && plan.steps == std::array{ BendStep::ClearHeights, BendStep::DrawHeights, BendStep::CopyScene, BendStep::Apply } && PlanBending(best, 0).count == 0, "the steps, none without a particle");
 }
 
 /// The sums of the program that draws over the screen, for one pixel of the heights. How far away the scene is read, in shares of

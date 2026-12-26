@@ -119,17 +119,6 @@ BendPicture DescribeHeights(const BendChoice& choice, uint32_t width, uint32_t h
     return picture;
 }
 
-BendPlan PlanBending(const BendChoice& choice, uint32_t emitters) {
-    BendPlan plan;
-
-    if (choice.drawn && emitters) {
-        plan.steps = { BendStep::ClearHeights, BendStep::DrawHeights, BendStep::CopyScene, BendStep::Apply };
-        plan.count = BEND_STEPS;
-    }
-
-    return plan;
-}
-
 bool FillBendPlaces(std::span<std::byte> to) {
     PlacesBlock block;
 

@@ -17,14 +17,15 @@
 //
 //     the mesh        DecalBoxVertices and DecalBoxIndices, a box of 1 around 0, the same for all
 //     faces           those turned away from the eye alone: every pixel of the box comes once, and they are still there with the eye
-//                     inside the box, where the others are behind it
+//                     inside the box, where the others are behind it. A model that is placed mirrored turns the box over: the caller
+//                     then cuts the other faces
 //     depth           neither tested nor written: what is behind the box or in front of it is cut by the program. The depth
 //                     buffer may be bound to nothing. A caller that wants the test keeps what is behind the depth held: the
 //                     back faces with greater or equal
 //     blending        by ModelMaterial::blend, as the other batches of a model
-//     when            after every solid thing and the sky, before the copy of the scene the water takes and before the fog
-//                     over the screen, so that both have it. After that fog with DecalState::afterScreenFog. Never between what writes
-//                     SceneFrame::viewDepth and the solid things that are not in it
+//     when            after the solid things of the place and the sky, before the copy of the scene the water takes and before the fog
+//                     over the screen, so that both have it. What moves is in SceneFrame::viewDepth as well and would be painted:
+//                     characters, and what covers them, are drawn after the decals. So is a solid thing that is not in viewDepth
 //
 // The program finds the depth of its own pixel by the number of the pixel and not by the clip space, and the way to it by what the
 // vertices give at this pixel. So a viewport moved by a part of a pixel changes nothing, as long as the depth was drawn with the same.
@@ -77,6 +78,12 @@ struct DecalShape {
  */
 bool MakeDecalShape(std::span<const DecalVertex> vertices, DecalShape& shape);
 
+/**
+ * Whether the textures of a batch can be laid by the shape: the set of coordinates its first texture takes may be empty where the other one
+ * made the shape. Asked once, with the shape. For a batch it says no to FillDecalSheet fails, and the batch keeps the drawing it has.
+ */
+bool CanLayDecal(const DecalShape& shape, const ModelMaterial& material);
+
 /// How far the box goes over the sheet and under it, in yards of the world. A guess: the programs take any height and the files
 /// have none. It is what the older client takes for its own batches laid on the ground.
 constexpr float DECAL_REACH = 2.0f;
@@ -84,15 +91,9 @@ constexpr float DECAL_REACH = 2.0f;
 /// What a caller says of a decal beyond the state of the batch.
 struct DecalState {
     /// Over the sheet and under it. The decal is whole on the sheet and fades toward both ends: with t = (distance / reach)^3, held to
-    /// 1, by 1 - t^2 (3 - 2 t). It is at 0.96 half way and at 0.48 at eight tenths. Held above 0.
+    /// 1, by 1 - t^2 (3 - 2 t). It is at 0.96 half way and at 0.48 at eight tenths. Held above 0. The picture is drawn out along the
+    /// walls that stand in the box: the programs could take it from them, and nothing says which files ask for that.
     float reach = DECAL_REACH;
-    /// Faces that turn away from the front of the sheet lose it: by clamp((cosine - 0.7) / 0.3, 0, 1), so nothing at 45 degrees.
-    /// Without, the picture is drawn out along the walls that stand in the box. The programs have both, and nothing says
-    /// which one a file asks for: off changes nothing.
-    bool cutByNormal = false;
-    /// Drawn after the fog over the screen (ScreenFog.h): the batch reads the grid of lit fog itself. Without, that pass puts the
-    /// fog over the decal and what it lies on together.
-    bool afterScreenFog = false;
 };
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -113,9 +114,6 @@ struct DecalKind {
     /// The lights and the shadow of a decal are those of the surface it lies on, so it finds them in the pictures of the screen, blended or
     /// not. With LightSource::Cells it has no lamp and no shadow: these programs know no lists. shadowMaps is not read.
     SceneWays ways;
-    /// The setting projectedTextures of the game, on. Off: such a batch is not drawn at all, as the older client does with its own
-    /// projected batches. That it is so for these is a guess.
-    bool projectedTextures = true;
 
     bool operator==(const DecalKind&) const = default;
 };
@@ -124,8 +122,6 @@ DecalKind MakeDecalKind(const ModelMaterial& material, const ModelQuality& quali
 
 enum class DecalChoice : uint8_t {
     Chosen,
-    /// The setting is off: draw nothing for this batch.
-    Off,
     /// A shader these programs cannot do. They multiply their textures, once or twice, and know neither a mirror of the surroundings, nor
     /// a layer that is added, nor an edge that fades by the eye. The batch keeps the drawing it has.
     Shader,
@@ -172,8 +168,9 @@ constexpr size_t DECAL_SURFACE_BYTES = ModelSurfaceBytes(1);
 constexpr size_t DECAL_SHEET_BYTES = 624;
 constexpr size_t DECAL_BOX_BYTES = 288;
 
-/// Pixel stage, register 0: how the alpha is used, the fogs, the light. That of a batch of a model, but for the fog grid (afterScreenFog).
-bool FillDecalSurface(const SceneFrame& frame, const ModelMaterial& material, const ModelState& state, const DecalState& decal, const ModelQuality& quality, const ModelPlacement& copy, std::span<std::byte> to);
+/// Pixel stage, register 0: how the alpha is used, the fogs, the light. That of a batch of a model, but for the fog grid: the fog over the screen
+/// is put over the decal and what it lies on together, so it never reads the grid.
+bool FillDecalSurface(const SceneFrame& frame, const ModelMaterial& material, const ModelState& state, const ModelQuality& quality, const ModelPlacement& copy, std::span<std::byte> to);
 
 /// Pixel stage, register 1: the way from view space into the box, and how the textures lie on the sheet.
 bool FillDecalSheet(const SceneFrame& frame, const ModelMaterial& material, const ModelState& state, const DecalState& decal, const DecalShape& shape, const ModelPlacement& copy, std::span<std::byte> to);
