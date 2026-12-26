@@ -37,12 +37,13 @@ CVar* s_waterDetail;
 CVar* s_reflectionMode;
 CVar* s_rippleDetail;
 CVar* s_refraction;
+CVar* s_modernWaterBelow;
 
 /// The names of the pictures of a liquid in its row.
 constexpr size_t DEPTH_NAME = 1;
 constexpr size_t WAVES_NAME = 2;
 constexpr size_t FOAM_NAME = 3;
-//// The depth name of the liquids that have the far colour of the rivers at every depth.
+/// The depth name of the liquids that have the far colour of the rivers at every depth.
 constexpr char ONE_COLOUR_NAME[] = "proceduralWmoWaterTex";
 /// How sharp the glint of the sun is.
 constexpr float GLINT_POWER = 50.0f;
@@ -159,7 +160,7 @@ Look& FindLook(uint32_t type, uint32_t object) {
     return found != s_looks.end() ? *found : s_looks.emplace_back(ReadLook(type, object));
 }
 
-//// A place on the grid of the cells of a map. Two sheets that meet work the same corner out from two sides, and what they round apart is a gap
+/// A place on the grid of the cells of a map. Two sheets that meet work the same corner out from two sides, and what they round apart is a gap
 /// a pixel falls through.
 double OnGrid(double value) {
     constexpr double CELL = 1600.0 / 3.0 / 128.0;
@@ -443,6 +444,8 @@ struct Seen {
     Liquid::CInstance* instance = nullptr;
     Sheet* sheet = nullptr;
     float distance = 0.0f;
+    /// The eye is under it.
+    bool under = false;
 };
 
 } // namespace
@@ -453,6 +456,7 @@ void WaterDraw::Register() {
     s_reflectionMode = Add("reflectionMode", "With modernWater: lowers what the water mirrors, on the scale of waterDetail (0-3). 0 mirrors nothing", "3");
     s_rippleDetail = Add("rippleDetail", "With modernWater: the ripples on the water (0-2). Those of the game are drawn at every level", "2");
     s_refraction = Add("refraction", "With modernWater: what lies under the water is seen bent through it (0-2). 0 for a water nothing is seen through, 1 from a smaller picture", "2");
+    s_modernWaterBelow = Add("modernWaterBelow", "With modernWater: the same programs for a surface seen from under it too (0-1). They only bend what is over it, and the game draws no sky there while the camera is in a liquid", "0");
 }
 
 bool WaterDraw::IsWater(uint32_t type) {
@@ -493,6 +497,8 @@ void WaterDraw::Draw(Liquid::CRenderer& renderer) {
     s_places.clear();
     s_parts.clear();
     const C3Vector& eye = CWorldScene::s_activeWorldView;
+    const bool isInLiquid = World::SceneCamLiquidStatus(nullptr) != 0;
+    const bool isDrawnBelow = s_modernWaterBelow->GetInt() != 0;
 
     for (uint32_t i = 0; i < queued.Count(); i++) {
         Liquid::CInstance* const instance = queued[i];
@@ -501,7 +507,11 @@ void WaterDraw::Draw(Liquid::CRenderer& renderer) {
 
         if (sheet && sheet->Build()) {
             const C3Vector way = instance->m_bounds.c - eye;
-            s_seen.push_back({ instance, sheet, way.x * way.x + way.y * way.y + way.z * way.z });
+            const bool isUnder = eye.z < sheet->Lowest() || (isInLiquid && eye.z < sheet->Highest());
+
+            if (isDrawnBelow || !isUnder) {
+                s_seen.push_back({ instance, sheet, way.x * way.x + way.y * way.y + way.z * way.z, isUnder });
+            }
         }
     }
 
@@ -510,7 +520,6 @@ void WaterDraw::Draw(Liquid::CRenderer& renderer) {
     }
 
     std::ranges::stable_sort(s_seen, [](const Seen& a, const Seen& b) { return a.distance > b.distance; });
-    const bool isInLiquid = World::SceneCamLiquidStatus(nullptr) != 0;
     const CGxMatrixStack& toView = g_theGxDevicePtr->m_xforms[GxXform_View];
     WaterPicture picture;
     picture.settings = ReadSettings();
@@ -526,7 +535,7 @@ void WaterDraw::Draw(Liquid::CRenderer& renderer) {
         part.vertices = seen.sheet->Vertices();
         part.indices = seen.sheet->Indices();
         part.indexCount = seen.sheet->IndexCount();
-        part.under = eye.z < seen.sheet->Lowest() || (isInLiquid && eye.z < seen.sheet->Highest());
+        part.under = seen.under;
         part.look = static_cast<uint32_t>(std::ranges::find(s_looksSeen, &look) - s_looksSeen.begin());
         part.place = static_cast<uint32_t>(std::ranges::find(s_worldPlaces, world) - s_worldPlaces.begin());
 

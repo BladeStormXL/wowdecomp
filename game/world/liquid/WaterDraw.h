@@ -14,13 +14,14 @@ class ISheet;
 
 /**
  * Has the water of the maps of CMap::DrawsNewer drawn with the programs of the player's files (WaterRenderer.h): the rivers, the lakes
- * and the seas, on the ground and in the open groups of buildings, whose row of the newer LiquidType says it is that water. All other liquids stay with their materials (Liquid.h), and so
- * does a sheet that is not ready: nothing waits, and nothing is missing.
+ * and the seas, on the ground and in the open groups of buildings, whose row of the newer LiquidType says it is that water. All other
+ * liquids stay with their materials (Liquid.h), and so does a sheet that is not ready, or that is seen from under it: nothing waits,
+ * and nothing is missing.
  *
  * It takes the colours of the light tables from the day and night code, and the light and the fogs of the view from ViewFrame.
  *
- * They are choices of the player, read each frame: modernWater (0 for the water of the game), waterDetail, reflectionMode, rippleDetail and
- * refraction. On the main thread.
+ * They are choices of the player, read each frame: modernWater (0 for the water of the game), waterDetail, reflectionMode, rippleDetail,
+ * refraction and modernWaterBelow. On the main thread.
  */
 namespace WaterDraw {
 

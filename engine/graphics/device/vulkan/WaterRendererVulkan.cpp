@@ -291,7 +291,7 @@ bool WaterRendererVulkan::MakeCopy(bool isHalf) {
     desc.usage = VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT;
     desc.name = "Water scene copy";
 
-    if (this->m_copy.handle && this->m_copy.format == desc.format && this->m_copy.width == desc.width && this->m_copy.height == desc.height) {
+    if (this->m_copySlot && this->m_copy.format == desc.format && this->m_copy.width == desc.width && this->m_copy.height == desc.height) {
         return true;
     }
 
