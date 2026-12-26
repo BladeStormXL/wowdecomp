@@ -24,7 +24,13 @@
 #include "game/data/cache/ItemStats.h"
 #include "game/entities/items/Bag_C.h"
 #include "game/entities/items/Items.h"
-#include "game/entities/players/Player_C.h"
+#include "game/entities/players/Player.h"
+#include "game/entities/players/PlayerCombat.h"
+#include "game/entities/players/PlayerItems.h"
+#include "game/entities/players/PlayerLoot.h"
+#include "game/entities/players/PlayerSpells.h"
+#include "game/entities/players/PlayerState.h"
+#include "game/entities/players/Players.h"
 #include <windows.h>
 #include "engine/math/C3Vector.h"
 #include "engine/storm/stpl.h"
@@ -538,7 +544,7 @@ bool Spell_C_IsUsableAction(Unit unit, const SpellRec* spell, const WOWGUID& tar
 
     if (Units::IsActivePlayer(unit)) {
         bool attack = spell->m_effect[0] == SPELL_EFFECT_ATTACK || (spell->m_attributes & SPELL_ATTR0::SPELL_ATTR0_USES_RANGED_SLOT);
-        uint32_t flags = static_cast<CGPlayer_C*>(unit.Object())->m_player->playerFlags;
+        uint32_t flags = Player::From(unit).PlayerData().playerFlags;
 
         if (flags & PLAYER_FLAGS::PLAYER_FLAG_DISABLE_ATTACKS) {
             if (attack || Spell_C_IsRestrictedAbility(spell)) {
@@ -720,7 +726,7 @@ bool Spell_C_IsUsableAction(Unit unit, const SpellRec* spell, const WOWGUID& tar
         }
     }
 
-    return (!(spell->m_attributesExD & SPELL_ATTR4::SPELL_ATTR4_ONLY_FLYING_AREAS) || static_cast<CGPlayer_C*>(unit.Object())->IsInFlyableZone(1))
+    return (!(spell->m_attributesExD & SPELL_ATTR4::SPELL_ATTR4_ONLY_FLYING_AREAS) || Units::IsInFlyableZone(unit, 1))
         && (!(spell->m_attributesExC & SPELL_ATTR3::SPELL_ATTR3_ONLY_BATTLEGROUNDS) || !map || map->m_instanceType == MAP_INSTANCE_TYPE::MAP_INSTANCE_TYPE_PVP_BATTLEFIELD)
         && (!(spell->m_attributesExF & SPELL_ATTR6::SPELL_ATTR6_NOT_IN_RAID_INSTANCES) || !map || map->m_instanceType != MAP_INSTANCE_TYPE::MAP_INSTANCE_TYPE_RAID_DUNGEON);
 }
@@ -845,8 +851,8 @@ bool PendingSpellCast::IsCharmedUnitCast() const {
         return false;
     }
 
-    CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
-    const WOWGUID& controlled = player->Fields().unitFieldCharm.m_guid ? player->Fields().unitFieldCharm : player->Fields().unitFieldSummon;
+    Player player = ClntObjMgrGetActivePlayerObj();
+    const WOWGUID& controlled = player.Fields().unitFieldCharm.m_guid ? player.Fields().unitFieldCharm : player.Fields().unitFieldSummon;
     return controlled == this->m_data.m_caster;
 }
 
@@ -1102,7 +1108,7 @@ void PendingSpellCast::OnSpellStartPacket(CDataStore* msg) {
             Units::SetTrackingTarget(unit, target, TRACKTYPE_SPELLPRECAST);
         }
     } else if ((this->m_data.m_targetFlags & SPELL_TARGET_TYPE::TARGET_FLAG_UNIT) && this->m_data.m_objectTarget.m_guid && this->m_data.m_objectTarget == ClntObjMgrGetActivePlayer()) {
-        CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
+        Player player = ClntObjMgrGetActivePlayerObj();
 
         if (player && !Units::CanAssist(unit, player, false)) {
             WOWGUID guid = unit->m_obj->m_guid;
@@ -1316,9 +1322,9 @@ void FinishPendingSpellCast(PendingSpellCast* cast, const SpellRec* spell, Unit 
             int32_t nextSpell = spell->m_modalNextSpell;
 
             if (nextSpell == GetModalNextSpell()) {
-                CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
+                Player player = ClntObjMgrGetActivePlayerObj();
 
-                if (player && !player->IsInMelee() && !player->Fields().unitFieldCharmedby.m_guid) {
+                if (player && !Players::IsInMelee(player) && !player.Fields().unitFieldCharmedby.m_guid) {
                     Units::OnAttackIconPressed(player, WOWGUID{ 0 }, 0);
                 }
             } else {
@@ -1353,7 +1359,7 @@ bool Spell_C_HasCooldownOnEvent(const SpellRec* spell, WOWGUID guid) {
 }
 
 void Spell_C_ModifyCategoryRecovery(int32_t& recovery, const SpellRec* spell, int32_t pet) {
-    CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
+    Player player = ClntObjMgrGetActivePlayerObj();
 
     if (!player) {
         return;
@@ -1375,7 +1381,7 @@ void Spell_C_ModifyCategoryRecovery(int32_t& recovery, const SpellRec* spell, in
         }
 
         if ((spell->m_attributes & SPELL_ATTR0::SPELL_ATTR0_USES_RANGED_SLOT) && !(spell->m_attributesExB & SPELL_ATTR2::SPELL_ATTR2_DO_NOT_RESET_COMBAT_TIMERS)) {
-            recovery += player->Fields().unitFieldRangedattacktime;
+            recovery += player.Fields().unitFieldRangedattacktime;
         }
     }
 
@@ -1473,11 +1479,11 @@ int32_t Packet_SMSG_SPELL_FAILURE(void* param, NETMESSAGE msgId, uint32_t time, 
 }
 
 int32_t Packet_SMSG_PET_CAST_FAILED(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg) {
-    CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
+    Player player = ClntObjMgrGetActivePlayerObj();
     WOWGUID pet;
 
     if (player) {
-        pet = player->Fields().unitFieldCharm.m_guid ? player->Fields().unitFieldCharm : player->Fields().unitFieldSummon;
+        pet = player.Fields().unitFieldCharm.m_guid ? player.Fields().unitFieldCharm : player.Fields().unitFieldSummon;
     } else {
         pet = WOWGUID();
     }
@@ -2161,7 +2167,7 @@ void PendingSpellCast::OnSpellGo(CDataStore* msg) {
     }
 
     if (unit && caster == ClntObjMgrGetActivePlayer()) {
-        CGPlayer_C* player = static_cast<CGPlayer_C*>(unit.Object());
+        Player player = Player::From(unit);
 
         if (castItem == ClntObjMgrGetActivePlayer() && !(castFlags & PendingSpellCastData::CastFlags::CAST_SUPPRESS_RECAST_MASK)) {
             CGTradeSkillInfo::DoRecast(spellId);
@@ -2189,7 +2195,7 @@ void PendingSpellCast::OnSpellGo(CDataStore* msg) {
             }
 
             if (type == TYPE_CHEST) {
-                player->OnLootGameObject(hits.m_data[0]);
+                Players::OnLootGameObject(player, hits.m_data[0]);
             }
 
             LOCK_ACTION action = LOCK_ACTION_NOT_FOUND;
@@ -2243,15 +2249,15 @@ void PendingSpellCast::OnSpellGo(CDataStore* msg) {
             int32_t effect = spell.m_effect[i];
 
             if (effect == SPELL_EFFECT_PICKPOCKET || effect == SPELL_EFFECT_SKINNING || effect == SPELL_EFFECT_SKIN_PLAYER_CORPSE || ((effect == SPELL_EFFECT_DISENCHANT || effect == SPELL_EFFECT_PROSPECTING || effect == SPELL_EFFECT_MILLING) && CGGameUI::IsAutoLooting())) {
-                if (!player->m_autoLoot) {
-                    player->SetAutoLoot(g_autoLootDefaultCVar->m_intValue);
+                if (!player.State().m_looting.m_autoLoot) {
+                    Players::SetAutoLoot(player, g_autoLootDefaultCVar->m_intValue);
                 }
 
                 break;
             }
         }
 
-        if (((spell.m_attributesExB & SPELL_ATTR2::SPELL_ATTR2_INITIATE_COMBAT_POST_CAST_ENABLES_AUTO_ATTACK) || (((spell.m_attributes & (SPELL_ATTR0::SPELL_ATTR0_ON_NEXT_SWING_NO_DAMAGE | SPELL_ATTR0::SPELL_ATTR0_ON_NEXT_SWING)) || (spell.m_attributesEx & SPELL_ATTR1::SPELL_ATTR1_INITIATES_COMBAT_ENABLES_AUTO_ATTACK) || (spell.m_attributesExB & SPELL_ATTR2::SPELL_ATTR2_INITIATE_COMBAT_POST_CAST_ENABLES_AUTO_ATTACK)) && (spell.m_interruptFlags & SpellRec::InterruptFlags::INTERRUPT_ON_COMBAT))) && !player->State().m_fight.m_combat.m_attacking.m_guid) {
+        if (((spell.m_attributesExB & SPELL_ATTR2::SPELL_ATTR2_INITIATE_COMBAT_POST_CAST_ENABLES_AUTO_ATTACK) || (((spell.m_attributes & (SPELL_ATTR0::SPELL_ATTR0_ON_NEXT_SWING_NO_DAMAGE | SPELL_ATTR0::SPELL_ATTR0_ON_NEXT_SWING)) || (spell.m_attributesEx & SPELL_ATTR1::SPELL_ATTR1_INITIATES_COMBAT_ENABLES_AUTO_ATTACK) || (spell.m_attributesExB & SPELL_ATTR2::SPELL_ATTR2_INITIATE_COMBAT_POST_CAST_ENABLES_AUTO_ATTACK)) && (spell.m_interruptFlags & SpellRec::InterruptFlags::INTERRUPT_ON_COMBAT))) && !player.State().m_fight.m_combat.m_attacking.m_guid) {
             Units::OnAttackIconPressed(player, hits.m_count ? hits.m_data[0] : WOWGUID{ 0 }, 0);
         }
 
@@ -2795,10 +2801,10 @@ bool SpellIsTrackingAura(const SpellRec* spell) {
 }
 
 int32_t Packet_SMSG_ON_CANCEL_EXPECTED_RIDE_VEHICLE_AURA(void* param, NETMESSAGE msgId, uint32_t time, CDataStore* msg) {
-    CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
+    Player player = ClntObjMgrGetActivePlayerObj();
 
-    if (player && player->State().m_vehiclePassenger) {
-        player->State().m_vehiclePassenger->ClearFlag8();
+    if (player && player.State().m_vehiclePassenger) {
+        player.State().m_vehiclePassenger->ClearFlag8();
     }
 
     return 1;
@@ -2893,7 +2899,7 @@ void Spell_C_CancelAutoRepeat(bool notifyServer) {
     FrameScript_SignalEvent(SCRIPT_EVENT_STOP_AUTOREPEAT_SPELL, nullptr);
 
     if (s_autoRepeatingSpell) {
-        static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__))->MeleeModeLeave();
+        Players::MeleeModeLeave(ClntObjMgrGetActivePlayerObj());
     }
 }
 
@@ -3024,7 +3030,7 @@ bool SpellRec::WillSummonCritter(const SpellRec* spell) {
 }
 
 int32_t Spell_C_GetSpellReagentUses(const SpellRec* spell) {
-    CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
+    Player player = ClntObjMgrGetActivePlayerObj();
 
     if (!player) {
         return 0;
@@ -3395,10 +3401,10 @@ int32_t SpellRec::GetCastTime(const SpellRec* spell, BOOL isPet, BOOL isUnit, BO
         castTime += SPELL_RANGED_CAST_TIME_EXTRA_MS;
 
         if (!isPet) {
-            CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
+            Player player = ClntObjMgrGetActivePlayerObj();
 
             if (player) {
-                CGBag_C* bag = &player->m_bag;
+                CGBag_C* bag = &player.State().m_items.m_bag;
 
                 if (bag) {
                     Item item = Item::Find(WOWGUID{ bag->GetItemGuid(INVSLOT_RANGED) });
@@ -3407,7 +3413,7 @@ int32_t SpellRec::GetCastTime(const SpellRec* spell, BOOL isPet, BOOL isUnit, BO
                         ItemStats_C* stats = g_itemDBCache.GetRecord(item.Entry(), player->m_obj->m_guid, nullptr, nullptr, false);
 
                         if (stats && stats->m_delay) {
-                            uint32_t speed = player->Fields().unitFieldRangedattacktime;
+                            uint32_t speed = player.Fields().unitFieldRangedattacktime;
 
                             if (speed) {
                                 castTime = static_cast<int32_t>(static_cast<float>(speed) / static_cast<int32_t>(stats->m_delay) * castTime);
@@ -3511,8 +3517,8 @@ void Spell_C_GetMinMaxRange(Unit caster, const SpellRec* spell, float* minRange,
     }
 
     if ((spell->m_attributes & SPELL_ATTR0::SPELL_ATTR0_USES_RANGED_SLOT) && (caster->m_obj->m_type & TYPE_PLAYER)) {
-        CGPlayer_C* player = static_cast<CGPlayer_C*>(caster.Object());
-        Item item = Item::Find(WOWGUID{ player->m_bag.GetItemGuid(INVSLOT_RANGED) });
+        Player player = Player::From(caster);
+        Item item = Item::Find(WOWGUID{ player.State().m_items.m_bag.GetItemGuid(INVSLOT_RANGED) });
 
         if (item) {
             ItemStats_C* stats = g_itemDBCache.GetRecord(item.Entry(), caster->m_obj->m_guid, nullptr, nullptr, false);
@@ -3659,8 +3665,8 @@ int32_t Spell_C_GetDuration(const SpellRec* spell, BOOL isPet, BOOL isUnit, int3
     return duration;
 }
 
-bool Spell_C_HasNoReagentCost(CGPlayer_C* player, const SpellRec* spell) {
-    if ((player->Fields().unitFieldFlags & UNIT_FLAGS::UNIT_FLAG_PREPARATION) && (spell->m_attributesExE & SPELL_ATTR5::SPELL_ATTR5_NO_REAGENT_COST_WITH_AURA)) {
+bool Spell_C_HasNoReagentCost(Player player, const SpellRec* spell) {
+    if ((player.Fields().unitFieldFlags & UNIT_FLAGS::UNIT_FLAG_PREPARATION) && (spell->m_attributesExE & SPELL_ATTR5::SPELL_ATTR5_NO_REAGENT_COST_WITH_AURA)) {
         return true;
     }
 
@@ -3669,7 +3675,7 @@ bool Spell_C_HasNoReagentCost(CGPlayer_C* player, const SpellRec* spell) {
     }
 
     for (uint32_t i = 0; i < NUM_SPELL_CLASSES_MASK; i++) {
-        if (spell->m_spellClassMask[i] & player->GetNoReagentCostMask(i)) {
+        if (spell->m_spellClassMask[i] & Players::GetNoReagentCostMask(player, i)) {
             return true;
         }
     }
@@ -4703,7 +4709,7 @@ void Spell_C_SetAutoRepeatingSpell(int32_t spellId) {
     }
 
     if (s_autoRepeatingSpell) {
-        ClntObjMgrGetActivePlayerObj()->MeleeModeLeave();
+        Players::MeleeModeLeave(ClntObjMgrGetActivePlayerObj());
     }
 }
 
@@ -5040,7 +5046,7 @@ void Spell_C_CancelAura(const SpellRec* spell, Unit unit, int32_t auraIndex) {
         }
     }
 
-    if ((spell->m_attributesEx & SPELL_ATTR1::SPELL_ATTR1_TOGGLE_FAR_SIGHT) && !(spell->m_attributesEx & SPELL_ATTR1::SPELL_ATTR1_IS_CHANNELLED) && (unit->m_obj->m_type & TYPE_PLAYER) && static_cast<CGPlayer_C*>(unit.Object())->ToggleFarSight(nullptr)) {
+    if ((spell->m_attributesEx & SPELL_ATTR1::SPELL_ATTR1_TOGGLE_FAR_SIGHT) && !(spell->m_attributesEx & SPELL_ATTR1::SPELL_ATTR1_IS_CHANNELLED) && (unit->m_obj->m_type & TYPE_PLAYER) && Players::ToggleFarSight(Player::From(unit), nullptr)) {
         return;
     }
 
@@ -5212,10 +5218,10 @@ bool Spell_C_IsCurrentSpell(int32_t spellId) {
         return true;
     }
 
-    CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
+    Player player = ClntObjMgrGetActivePlayerObj();
 
     if (spell.m_effect[0] == SPELL_EFFECT_ATTACK) {
-        return player && player->State().m_fight.m_combat.m_attacking;
+        return player && player.State().m_fight.m_combat.m_attacking;
     }
 
     if (spell.m_effect[0] == SPELL_EFFECT_TRADE_SKILL) {
@@ -5238,13 +5244,13 @@ bool Spell_C_IsCurrentSpell(int32_t spellId) {
 }
 
 PendingSpellCast* Spell_C_GetActivePlayerPendingCast() {
-    CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
+    Player player = ClntObjMgrGetActivePlayerObj();
 
     if (!player) {
         return nullptr;
     }
 
-    return GetPendingSpellCast(player->State().m_spells.m_castCount, player->State().m_spells.m_castSpellId, player->m_obj->m_guid);
+    return GetPendingSpellCast(player.State().m_spells.m_castCount, player.State().m_spells.m_castSpellId, player->m_obj->m_guid);
 }
 
 void Spell_C_CancelSpell(PendingSpellCast* cast, bool stopRecast, bool notifyServer, int32_t reason) {
@@ -6017,10 +6023,10 @@ void Spell_C_SpellFailed(PendingSpellCast* cast, const SpellRec* spell, int32_t 
         }
     }
 
-    CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
+    Player player = ClntObjMgrGetActivePlayerObj();
 
     if (player && reason != SPELL_FAILED_DONT_REPORT) {
-        SI2::PlaySpellFizzleSound(spellId, player);
+        SI2::PlaySpellFizzleSound(spellId, player.Object());
     }
 
     UIErrors error = GetSpellFailedError(reason, spell, misc1);
@@ -6173,7 +6179,7 @@ void Spell_C_SpellFailed(PendingSpellCast* cast, const SpellRec* spell, int32_t 
                 return;
             }
 
-            uint32_t powerType = player->Fields().displayPower;
+            uint32_t powerType = player.Fields().displayPower;
 
             if (powerType > POWER_TYPE_RUNIC_POWER) {
                 Spell_C_FailPendingCast(cast, spell, SpellCastResult::SPELL_FAILED_DONT_REPORT);
@@ -6554,18 +6560,18 @@ static int32_t FindAmmoByType(Item item, void* param) {
 }
 
 bool Spell_C_IsActivePlayerCasting() {
-    CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
-    return player && player->State().m_spells.m_castSpellId;
+    Player player = ClntObjMgrGetActivePlayerObj();
+    return player && player.State().m_spells.m_castSpellId;
 }
 
 bool OnCancelCombat() {
-    CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
+    Player player = ClntObjMgrGetActivePlayerObj();
 
-    if (!player || !(player->m_obj->m_type & TYPE_PLAYER) || !(player->m_combatModeFlags & CGPlayer_C::COMBAT_MODE_FLAGS::COMBAT_MODE_AUTO_RANGED)) {
+    if (!player || !(player->m_obj->m_type & TYPE_PLAYER) || !(player.State().m_combatMode.m_combatModeFlags & COMBAT_MODE_FLAGS::COMBAT_MODE_AUTO_RANGED)) {
         return false;
     }
 
-    player->SetCombatMode();
+    Players::SetCombatMode(player);
     return true;
 }
 
@@ -6606,10 +6612,10 @@ bool Spell_C_HaveSpellTokens(Unit unit, const SpellRec* spell, bool report, Pend
 
     STORM_ASSERT(!report || (report && cast));
 
-    CGPlayer_C* player = static_cast<CGPlayer_C*>(unit.Object());
+    Player player = Player::From(unit);
 
     for (uint32_t i = 0; i < sizeof(spell->m_totem) / sizeof(spell->m_totem[0]); i++) {
-        if (spell->m_totem[i] && !player->m_bag.FindItemOfType(spell->m_totem[i], BAG_SEARCH_NONE)) {
+        if (spell->m_totem[i] && !player.State().m_items.m_bag.FindItemOfType(spell->m_totem[i], BAG_SEARCH_NONE)) {
             if (report) {
                 Spell_C_SpellFailed(cast, spell, SPELL_FAILED_TOTEMS, spell->m_totem[i], -1, false);
             }
@@ -6619,7 +6625,7 @@ bool Spell_C_HaveSpellTokens(Unit unit, const SpellRec* spell, bool report, Pend
     }
 
     for (uint32_t i = 0; i < sizeof(spell->m_requiredTotemCategoryID) / sizeof(spell->m_requiredTotemCategoryID[0]); i++) {
-        if (spell->m_requiredTotemCategoryID[i] && !player->m_bag.FindTotemCategory(spell->m_requiredTotemCategoryID[i], BAG_SEARCH_NONE)) {
+        if (spell->m_requiredTotemCategoryID[i] && !player.State().m_items.m_bag.FindTotemCategory(spell->m_requiredTotemCategoryID[i], BAG_SEARCH_NONE)) {
             if (report) {
                 Spell_C_SpellFailed(cast, spell, SPELL_FAILED_TOTEM_CATEGORY, spell->m_requiredTotemCategoryID[i], -1, false);
             }
@@ -6637,7 +6643,7 @@ bool Spell_C_HaveSpellTokens(Unit unit, const SpellRec* spell, bool report, Pend
             continue;
         }
 
-        int32_t count = player->m_bag.GetItemTypeCount(spell->m_reagent[i], BAG_SEARCH_NONE);
+        int32_t count = player.State().m_items.m_bag.GetItemTypeCount(spell->m_reagent[i], BAG_SEARCH_NONE);
         int32_t needed = spell->m_reagentCount[i];
         WOWGUID none = { 0 };
         ItemStats_C* stats = g_itemDBCache.GetRecord(spell->m_reagent[i], none, nullptr, nullptr, false);
@@ -6683,8 +6689,8 @@ bool Spell_C_HaveEquippedSpellItems(Unit unit, const SpellRec* spell, bool check
         slots = (spell->m_attributes & SPELL_ATTR0::SPELL_ATTR0_USES_RANGED_SLOT) ? INVSLOT_MASK_RANGED : INVSLOT_MASK_ALL;
     }
 
-    CGPlayer_C* player = static_cast<CGPlayer_C*>(unit.Object());
-    Item item = player->EquippedItemMeetSpellRequirements(spell, slots);
+    Player player = Player::From(unit);
+    Item item = Players::EquippedItemMeetSpellRequirements(player, spell, slots);
 
     if (!item) {
         if (report) {
@@ -6701,7 +6707,7 @@ bool Spell_C_HaveEquippedSpellItems(Unit unit, const SpellRec* spell, bool check
 
     constexpr uint32_t handRequirements = SPELL_ATTR3::SPELL_ATTR3_REQUIRES_MAIN_HAND_WEAPON | SPELL_ATTR3::SPELL_ATTR3_REQUIRES_OFF_HAND_WEAPON;
 
-    if ((spell->m_attributesExC & handRequirements) == handRequirements && !player->EquippedItemMeetSpellRequirements(spell, INVSLOT_MASK_OFFHAND)) {
+    if ((spell->m_attributesExC & handRequirements) == handRequirements && !Players::EquippedItemMeetSpellRequirements(player, spell, INVSLOT_MASK_OFFHAND)) {
         if (report) {
             Spell_C_SpellFailed(cast, spell, SPELL_FAILED_EQUIPPED_ITEM_CLASS_OFFHAND, spell->m_equippedItemClass, spell->m_equippedItemSubclass, false);
         }
@@ -6753,7 +6759,7 @@ bool Spell_C_HaveEquippedSpellItems(Unit unit, const SpellRec* spell, bool check
     search.m_ammoId = CGCharacterInfo::GetActivePlayerAmmoID(player);
     search.m_item = nullptr;
 
-    if (!player->m_bag.FindItem(FindAmmoByType, &search, BAG_SEARCH_NONE)) {
+    if (!player.State().m_items.m_bag.FindItem(FindAmmoByType, &search, BAG_SEARCH_NONE)) {
         if (report) {
             Spell_C_SpellFailed(cast, spell, SPELL_FAILED_NEED_AMMO, ammoType, -1, false);
         }
@@ -6953,9 +6959,9 @@ void Spell_C_StopTargeting() {
 }
 
 void Spell_C_StopCasting() {
-    CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
+    Player player = ClntObjMgrGetActivePlayerObj();
 
-    if (player && player->State().m_spells.m_castSpellId) {
+    if (player && player.State().m_spells.m_castSpellId) {
         Spell_C_CancelSpell(Spell_C_GetActivePlayerPendingCast(), true, true, SpellCastResult::SPELL_FAILED_DONT_REPORT);
     }
 }
@@ -7480,7 +7486,7 @@ void Spell_C::SendPendingCast(PendingSpellCast* cast, bool hideVisuals) {
             return;
         }
 
-        CGPlayer_C* owner = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(item.Fields().m_itemFieldOwner, TYPE_PLAYER, __FILE__, __LINE__));
+        Player owner = Player::Find(item.Fields().m_itemFieldOwner);
 
         if (!owner) {
             ConsoleWrite("Active player not found", DEFAULT_COLOR);
@@ -7488,7 +7494,7 @@ void Spell_C::SendPendingCast(PendingSpellCast* cast, bool hideVisuals) {
             return;
         }
 
-        uint8_t bag = owner->FindSlotIndex(item.Fields().m_itemFieldContained);
+        uint8_t bag = Players::FindSlotIndex(owner, item.Fields().m_itemFieldContained);
 
         if (Items::GetInventoryType(item) && (bag != INVENTORY_BAG_PLAYER || slot > INVSLOT_TABARD)) {
             Spell_C_SpellFailed(cast, &spell, SPELL_FAILED_EQUIPPED_ITEM, -1, -1, false);
@@ -7552,10 +7558,10 @@ void Spell_C::SendPendingCast(PendingSpellCast* cast, bool hideVisuals) {
     }
 
     if (mover && mover == caster && (spell.m_attributesExG & SPELL_ATTR7::SPELL_ATTR7_PREPARE_FOR_VEHICLE_CONTROL_END)) {
-        CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
+        Player player = ClntObjMgrGetActivePlayerObj();
 
-        if (player && player->State().m_vehiclePassenger) {
-            player->State().m_vehiclePassenger->StopMovement();
+        if (player && player.State().m_vehiclePassenger) {
+            player.State().m_vehiclePassenger->StopMovement();
         }
 
         Units::OnMoveStopLocal(mover, FrameTime::s_curTimeMs);
@@ -7750,7 +7756,7 @@ static bool Spell_C_BeginCast(Unit caster, const SpellRec* spell, WOWGUID target
     }
 
     if ((caster->m_obj->m_type & TYPE_PLAYER) && (spell->m_attributes & SPELL_ATTR0::SPELL_ATTR0_HELD_ITEM_ONLY)) {
-        CGPlayer_C* player = static_cast<CGPlayer_C*>(caster.Object());
+        Player player = Player::From(caster);
         bool found = false;
 
         for (uint32_t i = 0; i < sizeof(spell->m_effect) / sizeof(spell->m_effect[0]); i++) {
@@ -7759,8 +7765,8 @@ static bool Spell_C_BeginCast(Unit caster, const SpellRec* spell, WOWGUID target
             }
 
             Item items[NUM_SPELL_ENCHANT_HANDS];
-            items[0] = player->m_bag.GetItemPointer(INVSLOT_MAINHAND);
-            items[1] = player->m_bag.GetItemPointer(INVSLOT_OFFHAND);
+            items[0] = player.State().m_items.m_bag.GetItemPointer(INVSLOT_MAINHAND);
+            items[1] = player.State().m_items.m_bag.GetItemPointer(INVSLOT_OFFHAND);
 
             if (spell->m_equippedItemSubclass) {
                 for (uint32_t j = 0; j < NUM_SPELL_ENCHANT_HANDS; j++) {
@@ -7825,7 +7831,7 @@ static bool Spell_C_BeginCast(Unit caster, const SpellRec* spell, WOWGUID target
         }
 
         if (!found) {
-            target.m_guid = player->m_bag.m_numSlots > INVSLOT_MAINHAND ? player->m_bag.m_slots[INVSLOT_MAINHAND].m_guid : 0;
+            target.m_guid = player.State().m_items.m_bag.m_numSlots > INVSLOT_MAINHAND ? player.State().m_items.m_bag.m_slots[INVSLOT_MAINHAND].m_guid : 0;
         }
     } else if (!target) {
         target = CGGameUI::m_lockedTarget;
@@ -7857,7 +7863,7 @@ static bool Spell_C_BeginCast(Unit caster, const SpellRec* spell, WOWGUID target
         return false;
     }
 
-    if (Spell_C_HandleSpriteClick(ClntObjMgrGetActivePlayerObj(), cast)) {
+    if (Spell_C_HandleSpriteClick(ClntObjMgrGetActivePlayerObj().Object(), cast)) {
         return true;
     }
 
@@ -7913,7 +7919,7 @@ bool Spell_C_CastSpell(Unit caster, int32_t spellId, Item item, WOWGUID target, 
         melee = false;
 
         if (!item && (unit->m_obj->m_type & TYPE_PLAYER)) {
-            int16_t overrideId = static_cast<int16_t>(static_cast<CGPlayer_C*>(unit.Object())->m_player->m_overrideSpellsID);
+            int16_t overrideId = static_cast<int16_t>(Player::From(unit).PlayerData().m_overrideSpellsID);
 
             if (overrideId) {
                 OverrideSpellDataRec* rec = g_overrideSpellDataDB.GetRecord(overrideId);
@@ -8015,7 +8021,7 @@ bool Spell_C_CastSpell(Unit caster, int32_t spellId, Item item, WOWGUID target, 
     }
 
     if (unit->m_obj->m_type & TYPE_PLAYER) {
-        uint32_t flags = static_cast<CGPlayer_C*>(unit.Object())->m_player->playerFlags;
+        uint32_t flags = Player::From(unit).PlayerData().playerFlags;
 
         if (flags & PLAYER_FLAGS::PLAYER_FLAG_DISABLE_ATTACKS) {
             if (melee || Spell_C_IsRestrictedAbility(&spell)) {
@@ -8097,7 +8103,7 @@ bool Spell_C_CastSpell(Unit caster, int32_t spellId, Item item, WOWGUID target, 
         bool usable;
 
         if (Units::IsActivePlayer(unit)) {
-            Item weapon = Item::Find(WOWGUID{ static_cast<CGPlayer_C*>(unit.Object())->m_bag.GetItemGuid(INVSLOT_RANGED) });
+            Item weapon = Item::Find(WOWGUID{ Player::From(unit).State().m_items.m_bag.GetItemGuid(INVSLOT_RANGED) });
             usable = weapon && Items::IsUsable(weapon);
         } else {
             usable = Units::GetVirtualItem(unit, VIRTUAL_MONSTER_SLOT_RANGED, false) != nullptr;
@@ -8166,7 +8172,7 @@ bool Spell_C_CastSpell(Unit caster, int32_t spellId, Item item, WOWGUID target, 
             return false;
         }
 
-        if ((spell.m_attributes & SPELL_ATTR0::SPELL_ATTR0_HELD_ITEM_ONLY) && (!(unit->m_obj->m_type & TYPE_PLAYER) || !static_cast<CGPlayer_C*>(unit.Object())->m_bag.GetItemGuid(INVSLOT_MAINHAND))) {
+        if ((spell.m_attributes & SPELL_ATTR0::SPELL_ATTR0_HELD_ITEM_ONLY) && (!(unit->m_obj->m_type & TYPE_PLAYER) || !Player::From(unit).State().m_items.m_bag.GetItemGuid(INVSLOT_MAINHAND))) {
             Spell_C_SpellFailed(cast, &spell, SPELL_FAILED_MAINHAND_EMPTY, -1, -1, false);
             return false;
         }
@@ -8216,16 +8222,16 @@ bool Spell_C_CastSpell(Unit caster, int32_t spellId, Item item, WOWGUID target, 
 
     if (!s_targetingSpell) {
         if (autoAttack && !Units::IsInMelee(unit) && Units::IsActivePlayer(unit)) {
-            CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
+            Player player = ClntObjMgrGetActivePlayerObj();
 
-            if (!player->IsInMelee()) {
+            if (!Players::IsInMelee(player)) {
                 Units::OnAttackIconPressed(unit, target, 0);
             }
 
-            player->MeleeModeEnter(target);
+            Players::MeleeModeEnter(player, target);
         }
 
-        if (!s_targetingSpell && spellId == GetModalNextSpell() && Units::IsActivePlayer(unit) && !ClntObjMgrGetActivePlayerObj()->IsInMelee()) {
+        if (!s_targetingSpell && spellId == GetModalNextSpell() && Units::IsActivePlayer(unit) && !Players::IsInMelee(ClntObjMgrGetActivePlayerObj())) {
             Units::OnAttackIconPressed(unit, target, 0);
         }
     }
@@ -8470,7 +8476,7 @@ bool Spell_C_HandleSpriteClick(CGObject_C* object, PendingSpellCast* cast) {
 }
 
 bool Spell_C_HandleGlyphClick(int32_t socket) {
-    CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
+    Player player = ClntObjMgrGetActivePlayerObj();
 
     if (!player) {
         return false;
@@ -8483,7 +8489,7 @@ bool Spell_C_HandleGlyphClick(int32_t socket) {
         return false;
     }
 
-    if (!player->IsGlyphSlotEnabled(socket)) {
+    if (!Players::IsGlyphSlotEnabled(player, socket)) {
         Spell_C_SpellFailed(cast, &spell, SPELL_FAILED_GLYPH_SOCKET_LOCKED, -1, -1, false);
         return false;
     }
@@ -8494,7 +8500,7 @@ bool Spell_C_HandleGlyphClick(int32_t socket) {
         }
 
         GlyphPropertiesRec* properties = g_glyphPropertiesDB.GetRecord(spell.m_effectMiscValue[i]);
-        GlyphSlotRec* slot = g_glyphSlotDB.GetRecord(player->GetGlyphSlot(socket));
+        GlyphSlotRec* slot = g_glyphSlotDB.GetRecord(Players::GetGlyphSlot(player, socket));
 
         if (!properties || !slot) {
             cast = s_targetingSpell;
@@ -8507,7 +8513,7 @@ bool Spell_C_HandleGlyphClick(int32_t socket) {
         }
 
         for (uint32_t j = 0; j < NUM_GLYPH_SLOTS; j++) {
-            if (player->GetGlyph(j) == static_cast<uint32_t>(spell.m_effectMiscValue[i])) {
+            if (Players::GetGlyph(player, j) == static_cast<uint32_t>(spell.m_effectMiscValue[i])) {
                 Spell_C_SpellFailed(s_targetingSpell, &spell, SPELL_FAILED_UNIQUE_GLYPH, -1, -1, false);
                 return false;
             }
@@ -8555,7 +8561,7 @@ int32_t Spell_C_TargetTradeItem() {
 }
 
 void Spell_C_ClickSpell(int32_t spellId, Item item, WOWGUID target) {
-    CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
+    Player player = ClntObjMgrGetActivePlayerObj();
 
     if (!player) {
         return;
@@ -8603,7 +8609,7 @@ bool Spell_C_HandleItemDrop(Item item, Unit unit) {
         return false;
     }
 
-    CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
+    Player player = ClntObjMgrGetActivePlayerObj();
 
     if (!player || unit.Fields().unitFieldCreatedby != player->m_obj->m_guid) {
         return false;
@@ -9083,7 +9089,7 @@ static int32_t Script_SpellCanTargetGlyph(lua_State* L) {
 }
 
 static int32_t Script_CannotBeResurrected(lua_State* L) {
-    CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
+    Player player = ClntObjMgrGetActivePlayerObj();
 
     if (player && Units::HasAuraEffect(player, SPELL_AURA_PREVENT_RESURRECTION)) {
         lua_pushnumber(L, 1.0);
@@ -9099,7 +9105,7 @@ static int32_t Script_SpellTargetItem(lua_State* L) {
         return 0;
     }
 
-    CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
+    Player player = ClntObjMgrGetActivePlayerObj();
 
     if (!player) {
         return 0;
@@ -9108,9 +9114,9 @@ static int32_t Script_SpellTargetItem(lua_State* L) {
     Item item;
 
     if (lua_isnumber(L, 1)) {
-        item = player->m_bag.FindItemOfType(static_cast<int32_t>(lua_tonumber(L, 1)), BAG_SEARCH_NONE);
+        item = player.State().m_items.m_bag.FindItemOfType(static_cast<int32_t>(lua_tonumber(L, 1)), BAG_SEARCH_NONE);
     } else if (lua_isstring(L, 1)) {
-        item = player->m_bag.FindItemByName(lua_tolstring(L, 1, nullptr), 0);
+        item = player.State().m_items.m_bag.FindItemByName(lua_tolstring(L, 1, nullptr), 0);
     } else {
         luaL_error(L, "Usage: SpellTargetItem(itemID|\"name\"|\"itemlink\")");
         return 0;
@@ -9187,9 +9193,9 @@ static int32_t Script_SpellStopCasting(lua_State* L) {
         return 1;
     }
 
-    CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
+    Player player = ClntObjMgrGetActivePlayerObj();
 
-    if (player && player->Fields().unitFieldCharmedby) {
+    if (player && player.Fields().unitFieldCharmedby) {
         lua_pushnil(L);
         return 1;
     }
@@ -9216,7 +9222,7 @@ static int32_t Script_SpellStopCasting(lua_State* L) {
 }
 
 static int32_t Script_CancelItemTempEnchantment(lua_State* L) {
-    CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
+    Player player = ClntObjMgrGetActivePlayerObj();
 
     if (!player) {
         return 0;
@@ -9230,13 +9236,13 @@ static int32_t Script_CancelItemTempEnchantment(lua_State* L) {
     }
 
     int32_t invSlot = slot + 15;
-    Item item = player->m_bag.GetItemPointer(invSlot);
+    Item item = player.State().m_items.m_bag.GetItemPointer(invSlot);
 
     if (!item || !Items::GetEnchantmentId(item, CGItemData::ENCHANTMENT_SLOT::TEMPORARY)) {
         return 0;
     }
 
-    CGPlayer_C::RemoveTempEnchantment(invSlot);
+    Players::RemoveTempEnchantment(invSlot);
     return 0;
 }
 
@@ -9248,7 +9254,7 @@ static int32_t Script_CancelUnitBuff(lua_State* L) {
         return 0;
     }
 
-    CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
+    Player player = ClntObjMgrGetActivePlayerObj();
 
     if (player && player->m_obj->m_guid == info.m_guid) {
         int32_t slot = static_cast<int32_t>(Units::GetSortedAuraSlot(player, info.m_index, info.m_name, info.m_rank, info.m_filter));

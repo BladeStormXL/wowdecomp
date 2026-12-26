@@ -32,6 +32,8 @@ struct ScreenPassCounts {
     uint32_t occlusionDraws = 0;
     uint32_t maskDraws = 0;
     uint32_t lamps = 0;
+    /// Of these, drawn again for who carries the others.
+    uint32_t bearerLamps = 0;
 };
 
 /**
@@ -102,6 +104,9 @@ class ScreenPasses {
     /// What the colours read: slots that never change, with the flat pictures behind them while there is nothing to show.
     uint32_t MaskSlot() const { return this->m_maskSlot; }
     uint32_t LightSlot() const { return this->m_lightSlot; }
+    /// After Draw: the light image for who carries a lamp (Lamp::bearerReach), without that lamp. It holds the part of the screen around
+    /// them alone. 0 when no such lamp is in the light image: that one is for all then.
+    uint32_t BearerLightSlot() const { return this->m_context && this->m_bearersIn == this->m_frames->Current() ? this->m_bearerSlot : 0; }
     /// The depth along the view the prepass wrote, red, in the units of view space, and a sampler that clamps and takes the nearest
     /// texel. Good to read from the end of the prepass on.
     uint32_t ViewDepthSlot() const { return this->Of(ModernPrograms::Picture::LinearDepth).slot; }
@@ -157,6 +162,8 @@ class ScreenPasses {
     bool MakePictures(uint32_t width, uint32_t height, VkSampleCountFlagBits samples);
     bool MakePicture(PictureState& state, const ModernPrograms::PictureDescription& description);
     void LeavePicture(PictureState& state);
+    /// Makes the light image of the bearers like the other one. @return false without memory
+    bool MakeBearerLight();
     void LeavePictures();
     bool MakeCommon();
     /// The buffer of the count and the set it is written through. @return false when the card has them and one could not be made
@@ -173,6 +180,8 @@ class ScreenPasses {
     ModernPrograms::PassSlots Slots() const;
     std::span<uint8_t> WriteRecord(uint32_t number, bool vertex);
     void DrawOver(VkCommandBuffer commands, std::span<const Target> targets, uint32_t width, uint32_t height, VkPipeline pipeline, uint32_t record);
+    /// Clears a light image and adds up some of the lamps whose records were written, on a part of it.
+    void DrawLamps(VkCommandBuffer commands, const PictureState& state, const Slice& rectangles, std::span<const uint32_t> lamps, const VkRect2D& part);
     /// Fills a picture with one value, for a frame whose pass could not be drawn: what reads it finds nothing of an earlier frame.
     void Fill(VkCommandBuffer commands, ModernPrograms::Picture picture, float value);
     /// The mask without a shadow and the picture of the lamps without a lamp.
@@ -193,6 +202,14 @@ class ScreenPasses {
 
     ModernPrograms::PassSettings m_settings;
     std::array<PictureState, ModernPrograms::PICTURES> m_pictures;
+    /// The light image of the bearers. There is none while no other lamp reaches the part of the screen they are on.
+    PictureState m_bearerLight;
+    /// What they read in this submission.
+    uint32_t m_bearerSlot = 0;
+    uint64_t m_bearersIn = 0;
+    /// Whether it was drawn since the last Update, and when it was.
+    bool m_isBearerLightUsed = false;
+    std::chrono::steady_clock::time_point m_bearerLightUsed;
     /// The depth of the prepass where the colours have several samples.
     Image m_ownDepth;
     /// What stands for the maps of the sun where there are none.

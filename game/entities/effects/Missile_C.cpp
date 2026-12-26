@@ -42,7 +42,10 @@
 #include "game/data/records/SpellVisualKitRec.h"
 #include "game/spells/Spell.h"
 #include "game/network/Types.h"
-#include "game/entities/players/Player_C.h"
+#include "game/entities/objects/WGUID.h"
+#include "game/entities/players/Player.h"
+#include "game/entities/players/PlayerSpells.h"
+#include "game/entities/players/PlayerState.h"
 #include "game/entities/units/UnitCombatLog_C.h"
 #include "game/entities/vehicles/VehiclePassenger_C.h"
 #include "game/ui/framework/GameUI.h"
@@ -1228,7 +1231,7 @@ void CMissile::HitTargetAreaEffect(const SpellRec* spell, const SpellVisualRec* 
             data.m_someGUID = this->m_caster;
             caster->PlaySpellVisualKit(data);
         } else {
-            CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
+            Player player = ClntObjMgrGetActivePlayerObj();
 
             if (player) {
                 PlaySpellVisuaKitData data(spell, areaKit, SPELL_VISUAL_KIT_AT_POSITION);

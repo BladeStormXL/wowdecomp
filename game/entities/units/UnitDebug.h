@@ -15,3 +15,11 @@ namespace Units {
     void SetDebugHitRolls(Unit unit, const ATTACKROUNDINFO& info);
 #endif
 }
+
+/** What the debug features show of players. */
+namespace Players {
+#ifdef WOWDECOMP_DEBUG_FEATURES
+    // In no release build.
+    void TogglePlayerBounds();
+#endif
+}

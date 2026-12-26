@@ -64,7 +64,8 @@
 #include "game/world/liquid/Liquid.h"
 #include "game/app/LoadingScreen.h"
 #include "game/entities/movement/Movement_C.h"
-#include "game/entities/players/Player_C.h"
+#include "game/entities/players/Player.h"
+#include "game/entities/players/PlayerState.h"
 #include <cstdint>
 #include <windows.h>
 #include "engine/base/Types.h"
@@ -635,9 +636,9 @@ void CWorld::UpdateTextureCacheBudget() {
 }
 
 int32_t World::QueryCameraFog(SMOFog* fog, CMapObjDef** mapObjDef, uint8_t* found, TSGrowableArray<uint32_t>** groups, float* distance) {
-    CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
+    Player player = ClntObjMgrGetActivePlayerObj();
 
-    if (player && (player->m_player->playerFlags & PLAYER_FLAGS::PLAYER_FLAG_GHOST)) {
+    if (player && (player.PlayerData().playerFlags & PLAYER_FLAGS::PLAYER_FLAG_GHOST)) {
         return 0;
     }
 
@@ -1512,7 +1513,7 @@ void CWorld::Update(C3Vector* camPos, C3Vector* camTarget, C3Vector* position
         World::s_weather->Update();
     }
 
-    CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
+    Player player = ClntObjMgrGetActivePlayerObj();
 
     if (player && !s_disableAreaAmbient) {
         uint32_t areaId;

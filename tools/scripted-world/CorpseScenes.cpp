@@ -25,7 +25,12 @@
 #include "game/entities/objects/ObjectFade.h"
 #include "game/entities/objects/Object_C.h"
 #include "game/entities/objects/Types.h"
-#include "game/entities/players/Player_C.h"
+#include <cstdint>
+#include "engine/math/C3Vector.h"
+#include "game/entities/objects/WGUID.h"
+#include "game/entities/players/Player.h"
+#include "game/entities/players/PlayerState.h"
+#include "game/entities/units/Types.h"
 #include "game/network/Types.h"
 #include "game/spells/SpellEnums.h"
 #include "game/spells/Spell_C.h"

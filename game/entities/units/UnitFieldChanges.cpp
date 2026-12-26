@@ -24,7 +24,12 @@
 #include "game/entities/objects/Object_C.h"
 #include "game/entities/objects/Types.h"
 #include "game/entities/objects/WGUID.h"
-#include "game/entities/players/Player_C.h"
+#include "game/entities/players/Player.h"
+#include "game/entities/players/PlayerFieldChanges.h"
+#include "game/entities/players/PlayerLook.h"
+#include "game/entities/players/PlayerQuests.h"
+#include "game/entities/players/PlayerState.h"
+#include "game/entities/players/PlayerTalk.h"
 #include "game/entities/units/Types.h"
 #include "game/entities/units/Unit.h"
 #include "game/entities/units/UnitAnimation.h"
@@ -563,7 +568,7 @@ void Units::OnLevelChange(Unit unit) {
     effect->Release();
 
     if (unit->m_obj->m_type & TYPE_PLAYER) {
-        static_cast<CGPlayer_C*>(unit.Object())->OnLevelChange();
+        Players::OnLevelChange(Player::From(unit));
     } else {
         Units::UpdateModelScale(unit, nullptr);
     }
@@ -842,7 +847,7 @@ void Units::NPCFlagChanged(Unit unit, uint32_t oldNPCFlags) {
     }
 
     if ((changedNpcFlags & UNIT_NPC_FLAGS::UNIT_NPC_FLAG_MAILBOX) && !(npcFlags & UNIT_NPC_FLAGS::UNIT_NPC_FLAG_MAILBOX) && CGMailInfo::m_object == unit->m_obj->m_guid) {
-        CGPlayer_C::TalkToMailbox(WOWGUID());
+        Players::TalkToMailbox(WOWGUID());
     }
 }
 
@@ -860,7 +865,7 @@ void Units::HandleScaleUpdate(Unit unit, float scale) {
             const CreatureModelRow* modelRec = CreatureLooks::ModelOf(*displayRec);
 
             if (modelRec) {
-                updated = static_cast<CGPlayer_C*>(unit.Object())->UpdateMountedCollisionBox(modelRec->mountHeight, growing);
+                updated = Players::UpdateMountedCollisionBox(Player::From(unit), modelRec->mountHeight, growing);
             }
         }
     }

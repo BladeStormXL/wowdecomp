@@ -72,7 +72,8 @@ namespace Ecs {
         BOX_FACING,     // the way a unit is shown to face, which follows the way it faces: every unit has one, from its birth
         BOX_MOVEMENT,   // how a unit moves: where it is, its flags, its speeds, its path and its queue; every unit has one, from its birth
         BOX_NEWER_VISUALS, // what the newer spell visuals of a unit have still to do
-        BOX_UNIT,       // what the client keeps of a unit beside its fields: every unit has one, from its birth
+        BOX_UNIT,       // what the client keeps of a unit beside its fields: every unit that is no player has one, from its birth
+        BOX_PLAYER,     // what the client keeps of a player, as a unit and as a player: every player has one, from its birth
         BOX_ITEM,       // what the client keeps of an item, a bag being one: every item has one, from its birth
         BOX_BAG,        // the slots of a bag: every bag has one, from its birth
         BOX_DYNAMIC_OBJECT, // what the client keeps of what a spell leaves on the ground: every dynamic object has one, from its birth

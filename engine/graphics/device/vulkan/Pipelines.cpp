@@ -862,6 +862,12 @@ Pipelines::Made Pipelines::MakeCompute(const Program* program, const ComputeOpti
     VkComputePipelineCreateInfo info = { VK_STRUCTURE_TYPE_COMPUTE_PIPELINE_CREATE_INFO };
     Stage(info.stage, specialization, entries, VK_SHADER_STAGE_COMPUTE_BIT, *program);
     info.layout = options.layout ? options.layout : this->m_bindless->Layout();
+    VkPipelineRobustnessCreateInfoEXT bounds = { VK_STRUCTURE_TYPE_PIPELINE_ROBUSTNESS_CREATE_INFO_EXT };
+    bounds.storageBuffers = VK_PIPELINE_ROBUSTNESS_BUFFER_BEHAVIOR_ROBUST_BUFFER_ACCESS_EXT;
+
+    if (options.isBounded && this->m_context->m_features.boundedPipelines) {
+        info.pNext = &bounds;
+    }
 
     Made made;
     const auto start = std::chrono::steady_clock::now();

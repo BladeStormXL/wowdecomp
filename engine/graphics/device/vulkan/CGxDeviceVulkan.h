@@ -14,6 +14,7 @@
 #include "engine/graphics/device/shader-translator/Interface.h"
 
 class BuildingRendererVulkan;
+class EdgeSmoothingRendererVulkan;
 class ModelRendererVulkan;
 class FileParticleRendererVulkan;
 class GroundRendererVulkan;
@@ -137,6 +138,8 @@ class CGxDeviceVulkan : public CGxDevice {
     uint64_t m_lastLoss = 0;
     /// What the back buffer was made for; its size is the window's.
     CGxFormat m_backBufferFormat;
+    /// It was made for EdgeSmoothingRendererVulkan::WantsWritablePicture.
+    bool m_isColorWritable = false;
 
     GxVk::Context m_vk;
     GxVk::Frames m_frames;
@@ -471,6 +474,7 @@ class CGxDeviceVulkan : public CGxDevice {
     BuildingRenderer* Buildings() override;
     ScreenPassRenderer* ScreenPasses() override;
     ScreenFogRenderer* ScreenFog() override;
+    EdgeSmoothingRenderer* EdgeSmoothing() override;
     ModelRenderer* Models() override;
     FileParticleRenderer* FileParticles() override;
     SkyRenderer* Sky() override;
@@ -518,6 +522,7 @@ class CGxDeviceVulkan : public CGxDevice {
     std::unique_ptr<BuildingRendererVulkan> m_buildings;
     std::unique_ptr<ScreenPassRendererVulkan> m_screenPasses;
     std::unique_ptr<ScreenFogRendererVulkan> m_screenFog;
+    std::unique_ptr<EdgeSmoothingRendererVulkan> m_smoothing;
     std::unique_ptr<ModelRendererVulkan> m_models;
     std::unique_ptr<FileParticleRendererVulkan> m_fileParticles;
     std::unique_ptr<SkyRendererVulkan> m_sky;

@@ -9,6 +9,7 @@
 #include "game/data/tables/GroundEffectRows.h"
 #include "game/data/tables/LightRows.h"
 #include "game/data/tables/LiquidRows.h"
+#include "game/data/tables/PlacedObjectRows.h"
 #include "game/data/tables/SpellVisualRows.h"
 #include "game/data/tables/TableRules.h"
 
@@ -56,6 +57,8 @@ void EachTable(Each&& each) {
     each(TableRules::NewerWins<LiquidMaterialRow>());
     each(TableRules::NewerWins<GroundEffectTextureRow>());
     each(TableRules::NewerWins<GroundEffectDoodadRow>());
+    each(TableRule<PlacedObjectRow>{});
+    each(TableRule<PlacedObjectDisplayRow>{});
     each(TableRules::NewerWins<CreatureModelRow>());
     each(TableRules::NewerWins<CreatureDisplayRow>());
     each(TableRule<CreatureDisplayGeosetRow>{});
@@ -492,6 +495,51 @@ void TestNewerWins() {
     }
 }
 
+/// The objects a table places on the maps, as the newer file has them: which are props, and who sees them.
+void TestPlacedObjects() {
+    using enum Built::Store;
+    Built::Table spec;
+    spec.layoutHash = PlacedObjectRow::LAYOUT.hash;
+    // The name, the place, the turn, the id, the map, the display, the flags, the size, the type, the use of the phase, the phase, its group,
+    // one more, the properties.
+    spec.fields.resize(14);
+    spec.fields[0].text = true;
+    spec.fields[1].elements = 3;
+    spec.fields[2].elements = 4;
+    spec.fields[7] = { .store = Common, .defaultValue = FloatBits(1.0f) };
+    spec.fields[13].elements = PlacedObjectRow::PROPERTIES;
+    spec.sections.resize(1);
+    const auto add = [&](uint32_t id, uint32_t type, uint32_t use, uint32_t phase, uint32_t group, uint32_t serverOnly) {
+        Built::Row row;
+        row.id = id;
+        row.values = { {}, { FloatBits(1.5f), FloatBits(-2.0f), FloatBits(3.0f) }, { 0, 0, FloatBits(0.6f), FloatBits(0.8f) }, { id }, { 12 }, { 7 }, { 0 },
+            { FloatBits(id == 1 ? 0.7f : 1.0f) }, { type }, { use }, { phase }, { group }, { 0 }, { 0, 0, serverOnly, 1, 0, 0, 0, 0 } };
+        row.texts.resize(14);
+        row.texts[0] = "a sign";
+        spec.sections[0].rows.push_back(row);
+    };
+    add(1, PlacedObjectRow::TYPE_GENERIC, 0, 0, 0, 0);
+    add(2, PlacedObjectRow::TYPE_GENERIC, 0, 40, 0, 0);
+    add(3, PlacedObjectRow::TYPE_GENERIC, 1, 40, 0, 0);
+    add(4, PlacedObjectRow::TYPE_GENERIC, 2, 40, 0, 0);
+    add(5, PlacedObjectRow::TYPE_GENERIC, 0, 0, 50, 1);
+    add(6, 10, 0, 0, 0, 0);
+
+    std::vector<ReadReport> refused;
+    Table<PlacedObjectRow> table;
+    CHECK(table.Load({ { "modern", Built::Make(spec) } }, {}, refused) && refused.empty() && table.Rows().size() == 6);
+    if (table.Rows().size() != 6) {
+        return;
+    }
+    const PlacedObjectRow& one = *table.Find(1);
+    CHECK(one.position[0] == 1.5f && one.position[1] == -2.0f && one.position[2] == 3.0f && one.rotation[2] == 0.6f && one.rotation[3] == 0.8f);
+    CHECK(one.map == 12 && one.display == 7 && one.scale == 0.7f && table.Find(2)->scale == 1.0f && one.properties[3] == 1);
+    CHECK(one.IsProp() && !table.Find(5)->IsProp() && !table.Find(6)->IsProp());
+    // Outside of all phases, then in the phase of the row.
+    CHECK(one.IsSeen(false) && !table.Find(2)->IsSeen(false) && table.Find(3)->IsSeen(false) && table.Find(4)->IsSeen(false) && !table.Find(5)->IsSeen(false));
+    CHECK(one.IsSeen(true) && table.Find(2)->IsSeen(true) && table.Find(3)->IsSeen(true) && !table.Find(4)->IsSeen(true) && table.Find(5)->IsSeen(true));
+}
+
 // ---- Damaged copies
 
 /// A cut or altered copy of a file.
@@ -661,6 +709,7 @@ int CommandTables(const std::vector<std::string>& arguments) {
     std::printf("joins on tables made in code\n");
     TestJoins();
     TestNewerWins();
+    TestPlacedObjects();
     std::printf("    %d checks failed\n", s_failed);
 
     if (seconds != 0) {

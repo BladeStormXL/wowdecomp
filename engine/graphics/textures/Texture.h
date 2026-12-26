@@ -59,6 +59,8 @@ class CTexture : public CHandleObject, public TSHashObject<CTexture, HASHKEY_TEX
         UNKNOWN_2 = 2,
         USE_ATLAS = 4,
         STREAMING_ASYNC = 0x20,
+        /// Its file cannot be read, and it is of one colour.
+        IS_UNREADABLE = 0x40,
     };
 
     uint16_t flags;
@@ -189,6 +191,8 @@ void TextureGxCacheFlush();
 void TextureIncreasePriority(HTEXTURE texture);
 int32_t TextureIsBlob(HTEXTURE texture);
 int32_t TextureIsLoaded(HTEXTURE texture);
+/** Whether the file of a texture was found damaged. False until TextureIsLoaded says that it is read. */
+bool TextureIsUnreadable(HTEXTURE texture);
 int32_t TextureIsOpaque(HTEXTURE texture);
 int32_t TextureIsReadyNow(HTEXTURE texture);
 int32_t TextureIsSame(HTEXTURE texture, const char* fileName);

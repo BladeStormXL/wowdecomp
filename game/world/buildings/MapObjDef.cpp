@@ -81,7 +81,6 @@
 #include "game/data/records/WMOAreaTableRec.h"
 #include "game/app/LoadingScreen.h"
 #include "game/entities/movement/Movement_C.h"
-#include "game/entities/players/Player_C.h"
 #include <cstdint>
 #include "game/entities/objects/WGUID.h"
 #include "game/entities/manager/ObjectMgrClient.h"

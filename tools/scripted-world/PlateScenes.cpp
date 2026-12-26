@@ -5,7 +5,9 @@
 #include "game/ecs/Ecs.h"
 #include "game/entities/manager/ObjectMgrClient.h"
 #include "game/entities/objects/Types.h"
-#include "game/entities/players/Player_C.h"
+#include "game/entities/objects/WGUID.h"
+#include "game/entities/players/Player.h"
+#include "game/entities/players/PlayerState.h"
 #include "game/entities/units/Types.h"
 #include <cstdint>
 #include "game/entities/objects/Object_C.h"

@@ -31,6 +31,7 @@ class GroundPipelines {
      *         always when the driver refused it
      */
     VkPipeline Get(const PipelineDesc& desc, bool* refused = nullptr, bool ahead = false);
+    /// @param options  always the same for a program
     /// @param refused  set when there will be none, as for Get; the log says so all the same
     VkPipeline GetCompute(const Program* program, const ComputeOptions& options = {}, bool* refused = nullptr);
     /**

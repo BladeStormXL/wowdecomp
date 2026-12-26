@@ -11,6 +11,7 @@
 #include "engine/math/C2iVector.h"
 #include "engine/storm/stpl.h"
 #include "game/entities/objects/WGUID.h"
+#include "game/entities/players/Player.h"
 #include "engine/math/geometry/CRect.h"
 #include "engine/math/geometry/CAaBox.h"
 #include "engine/math/CImVector.h"
@@ -26,7 +27,6 @@ struct lua_State;
 
 class AreaPOIRec;
 class CGMinimapFrame;
-class CGPlayer_C;
 struct CMapEntity;
 class C44Matrix;
 
@@ -106,7 +106,7 @@ struct MEMBERINFO {
 };
 
 struct MINIMAPENUMPARAM {
-    CGPlayer_C* m_player;
+    Player m_player;
     int32_t m_wmoId;
     int32_t m_wmoHash;
     C3Vector m_position;

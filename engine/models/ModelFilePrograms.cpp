@@ -125,6 +125,8 @@ uint32_t s_pass;
 Modern::SceneFrame s_frame;
 /// Of the pass: from what is relative to the camera to the view.
 C44Matrix s_toView;
+/// Of the pass: Source::lampBearer.
+const CM2Model* s_lampBearer = nullptr;
 std::vector<ModelViewSurface> s_surfaces;
 std::vector<Modern::ModelState> s_states;
 std::vector<Modern::ModelPlacement> s_places;
@@ -169,7 +171,7 @@ bool IsStill(const ModelBones& bones, uint32_t bone) {
     return true;
 }
 
-ModelFileBatch MakeBatch(const ModelData& data, const ModelSkin& skin, const ModelDrawnBatches& drawn, const ModelDrawnBatch& drawnBatch, std::span<const ModelVertex> vertices) {
+ModelFileBatch MakeBatch(const ModelData& data, const ModelSkin& skin, const ModelDrawnBatches& drawn, const ModelDrawnBatch& drawnBatch, std::span<const ModelVertex> vertices, bool followsOtherBones) {
     const ModelBatch& batch = drawnBatch.batch;
     const ModelSection& section = skin.sections[batch.section];
     const std::span<const ModelTextureStage> stages = drawn.Stages(batch);
@@ -188,10 +190,10 @@ ModelFileBatch MakeBatch(const ModelData& data, const ModelSkin& skin, const Mod
     // The bones of its vertices, and whether any of them moves.
     const ModelBones& bones = data.skeleton->bones;
     const uint32_t influences = std::min<uint32_t>(section.boneInfluences, 4);
-    bool isStill = true;
+    bool isStill = !followsOtherBones;
 
     if (!influences) {
-        isStill = IsStill(bones, section.bone);
+        isStill &= IsStill(bones, section.bone);
         made.bone = section.bone;
     } else {
         std::array<bool, 256> seen = {};
@@ -296,7 +298,7 @@ void FillFile(CM2Shared& shared, ModelFileSurfaces& file) {
         const std::span<const ModelVertex> vertices = shared.GetGeometry()->Vertices();
 
         for (const ModelDrawnBatch& batch : drawn.batches) {
-            file.batches.push_back(MakeBatch(data, *shared.GetSkin(), drawn, batch, vertices));
+            file.batches.push_back(MakeBatch(data, *shared.GetSkin(), drawn, batch, vertices, shared.m_followsOtherBones));
         }
 
         file.hasGivenTextures = std::ranges::any_of(data.textures, [](const ModelTexture& texture) { return texture.kind != 0; });
@@ -528,6 +530,16 @@ uint32_t FindSurface(WorldRenderer& world, const M2Element& element, ModelFileSu
     return batch.surface;
 }
 
+bool BearsLamp(const CM2Model& model) {
+    const CM2Model* hanging = s_lampBearer ? &model : nullptr;
+
+    while (hanging && hanging != s_lampBearer) {
+        hanging = hanging->m_attachParent;
+    }
+
+    return hanging != nullptr;
+}
+
 /// Has the copies of the last run be those of the run of the same file before it, when they are the same.
 void ShareRun(ModelFileSurfaces& file) {
     const uint32_t last = static_cast<uint32_t>(s_runs.size() - 1);
@@ -652,8 +664,11 @@ void MakeParts(WorldRenderer& world, ModelRenderer& renderer, std::span<const M2
         const uint32_t surface = FindSurface(world, element, file, number);
         const Modern::Light* const light = FindLight(*model.m_currentLighting);
         const Modern::Vector3 highlight = Values(model.m_emissiveColor);
+        const bool bearsLamp = BearsLamp(model);
         bool isAlike = before && before->m_model->m_shared == &shared && before->index == element.index && !isJoined && !(before->m_flags & M2Element::FLAGS::OPTIMIZED) && s_runs.back().copyCount < most
             && s_parts.back().surface == surface && s_parts.back().cover == cover && s_parts.back().shown == shown && AreEqual(s_states[s_parts.back().state], state);
+
+        isAlike = isAlike && s_parts.back().bearsLamp == bearsLamp;
 
         // These programs light all copies of a draw as the first one.
         if (isAlike && batch.lightIsOfDraw) {
@@ -682,6 +697,7 @@ void MakeParts(WorldRenderer& world, ModelRenderer& renderer, std::span<const M2
             part.depthTest = s_sky || !(settings.flags & ModelFileMaterial::F_NO_DEPTH_TEST);
             part.cover = cover;
             part.shown = shown;
+            part.bearsLamp = bearsLamp;
             s_drawn.push_back({ place, 0, &shared, static_cast<uint32_t>(element.index), isJoined });
         }
 
@@ -1097,6 +1113,7 @@ void WriteParts(const CM2Scene& scene, const C44Matrix& toView, std::span<const 
     s_counts.late = ModelFilePrograms::LateModels();
     s_frame = {};
     s_toView = toView;
+    s_lampBearer = s_source.lampBearer ? s_source.lampBearer() : nullptr;
 
     if (!Applies(scene)) {
         return;

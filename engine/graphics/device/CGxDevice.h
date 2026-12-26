@@ -42,6 +42,7 @@ class FileParticleRenderer;
 class GroundRenderer;
 class ScreenPassRenderer;
 class ScreenFogRenderer;
+class EdgeSmoothingRenderer;
 class SkyRenderer;
 class WorldRenderer;
 
@@ -287,6 +288,8 @@ class CGxDevice {
     virtual ScreenPassRenderer* ScreenPasses();
     /// What draws the lit fog with the programs of the player's files (ScreenFogRenderer.h), as World.
     virtual ScreenFogRenderer* ScreenFog();
+    /// What smooths the edges of the back buffer with these programs (EdgeSmoothingRenderer.h), as World.
+    virtual EdgeSmoothingRenderer* EdgeSmoothing();
     /// What draws the newer models with the programs of the player's files (ModelRenderer.h), as World.
     virtual ModelRenderer* Models();
     /// What draws the particles of the newer models with the programs of the player's files (FileParticleRenderer.h), as World.

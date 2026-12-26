@@ -20,7 +20,11 @@
 #include "third-party/lua-5.1/src/lua.h"
 #include "game/entities/items/Bag_C.h"
 #include "game/entities/items/Items.h"
-#include "game/entities/players/Player_C.h"
+#include <windows.h>
+#include "engine/storm/stpl.h"
+#include "game/entities/objects/WGUID.h"
+#include "game/entities/players/Player.h"
+#include "game/entities/players/PlayerState.h"
 #include "game/entities/manager/ObjectMgrClient.h"
 #include "game/ui/input/InputControl.h"
 #include "game/ui/framework/GameUI.h"
@@ -1001,10 +1005,10 @@ int32_t CGUIBindings::ExecKey(uint32_t modifiers, const char* key, BOOL isDown, 
 
         result = 1;
     } else if (!SStrCmpI(command, "ITEM ", 5)) {
-        CGPlayer_C* player;
+        Player player;
         Item item;
 
-        if (!isDown && (player = ClntObjMgrGetActivePlayerObj()) != nullptr && (item = player->m_bag.FindItemByName(command + 5, 0)) != nullptr) {
+        if (!isDown && (player = ClntObjMgrGetActivePlayerObj()) != nullptr && (item = player.State().m_items.m_bag.FindItemByName(command + 5, 0)) != nullptr) {
             WOWGUID target = {};
 
             if (this->IsModifiedClick("SELFCAST")) {

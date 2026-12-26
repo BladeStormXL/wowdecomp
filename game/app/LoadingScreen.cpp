@@ -43,7 +43,10 @@
 #include "game/sound/SoundInterface2.h"
 #include "game/ui/abilities/SpellBookFrame.h"
 #include "game/entities/game-objects/GameObjects.h"
-#include "game/entities/players/Player_C.h"
+#include <windows.h>
+#include "engine/storm/stpl.h"
+#include "game/entities/objects/WGUID.h"
+#include "game/entities/players/Player.h"
 #include "game/entities/manager/ObjectMgrClient.h"
 #include "game/world/World.h"
 
@@ -450,7 +453,7 @@ static bool LoadSimpleBackgroundTexture() {
 }
 
 BOOL IsStillLoading() {
-    CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
+    Player player = ClntObjMgrGetActivePlayerObj();
 
     if (!player || !player->GetTransportGUID()) {
         return 1;
@@ -1133,7 +1136,7 @@ static bool InitializeSpline(uint32_t path, int32_t leg) {
 
 void LoadingScreenEnableShip(uint32_t transportEntry, int32_t transportMap, int32_t mapID) {
     s_simpleMapID = mapID;
-    CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
+    Player player = ClntObjMgrGetActivePlayerObj();
 
     if (player) {
         GameObject transport = GameObject::Find(WOWGUID{ player->GetTransportGUID() });
@@ -1156,7 +1159,7 @@ void LoadingScreenEnableShip(uint32_t transportEntry, int32_t transportMap, int3
 }
 
 void LoadingScreenEnableShipLeg(int32_t entryId, uint32_t leg) {
-    CGPlayer_C* player = ClntObjMgrGetActivePlayerObj();
+    Player player = ClntObjMgrGetActivePlayerObj();
 
     if (player) {
         GameObject transport = GameObject::Find(WOWGUID{ player->GetTransportGUID() });

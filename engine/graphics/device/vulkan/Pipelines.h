@@ -109,6 +109,9 @@ constexpr bool LacksMemory(VkResult result) {
 struct ComputeOptions {
     /// Null: that of all the pipelines (Bindless::Layout).
     VkPipelineLayout layout = VK_NULL_HANDLE;
+    /// Its program may write behind the end of a buffer, and nothing outside of that buffer changes: Features::boundedPipelines, or
+    /// Features::boundedBuffers for all of them.
+    bool isBounded = false;
 
     bool operator==(const ComputeOptions&) const = default;
 };

@@ -657,7 +657,7 @@ bool Models::WriteItem(const ModelPass& pass, const ModelItem& item, const Choic
 
     pixel.material = materialBlocks;
     pixel.glow = scene.unread;
-    pixel.cells = scene.cells;
+    pixel.cells = item.bearsLamp && scene.bearerCells ? scene.bearerCells : scene.cells;
     pixel.scene = this->m_sceneBlock;
     pixel.screen = scene.screen;
     pixel.extraLight = scene.extraLight;
@@ -666,7 +666,11 @@ bool Models::WriteItem(const ModelPass& pass, const ModelItem& item, const Choic
     vertex.edgeFade = materialBlocks + PART_ALIGNMENT;
     vertex.projection = this->m_projection;
     vertex.unread = scene.unread;
-    return Modern::FillModelPixelRecord(this->m_frame, material, this->Quality(), pixel, pixelRecord) && Modern::FillModelVertexRecord(this->m_frame, vertex, vertexRecord);
+    const uint32_t light = this->m_frame.frame.light0;
+    this->m_frame.frame.light0 = item.bearsLamp && pass.bearerLight ? pass.bearerLight : light;
+    const bool isFilled = Modern::FillModelPixelRecord(this->m_frame, material, this->Quality(), pixel, pixelRecord);
+    this->m_frame.frame.light0 = light;
+    return isFilled && Modern::FillModelVertexRecord(this->m_frame, vertex, vertexRecord);
 }
 
 uint32_t Models::Prepare(const ModelPass& pass, const TargetFormats& targets, std::span<const ModelItem> items) {

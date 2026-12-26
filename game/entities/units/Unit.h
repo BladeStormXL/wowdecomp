@@ -8,7 +8,6 @@
 #include "game/entities/objects/WGUID.h"
 #include "engine/math/C3Vector.h"
 
-class CGPlayer_C;
 struct UnitBehaviour;
 struct UnitState;
 
@@ -243,8 +242,6 @@ class Unit {
     public:
     Unit() = default;
     Unit(std::nullptr_t) {}
-    /** A player is a unit. */
-    Unit(const CGPlayer_C* player);
 
     /** The unit with this GUID; none when it is not there or is something else. */
     static Unit Find(WOWGUID guid);
@@ -293,7 +290,7 @@ class Unit {
     /** What it does as the kind of unit it is. */
     const UnitBehaviour& Behaviour() const;
 
-    private:
+    protected:
     explicit Unit(const CGObject_C* object) : m_object(const_cast<CGObject_C*>(object)) {}
 
     CGObject_C* m_object = nullptr;

@@ -27,7 +27,9 @@
 #include "game/data/records/VehicleRec.h"
 #include "game/entities/movement/SplineMove.h"
 #include "game/entities/movement/Movement.h"
-#include "game/entities/players/Player_C.h"
+#include "game/entities/objects/WGUID.h"
+#include "game/entities/players/PlayerState.h"
+#include "game/entities/players/Players.h"
 #include <windows.h>
 #include "engine/base/Types.h"
 #include "engine/math/C3Vector.h"
@@ -1087,7 +1089,7 @@ void CGCamera::SetTarget(CGObject_C* target, int32_t freeLook) {
     float drunkness = 0.0f;
 
     if (target && (target->m_obj->m_type & TYPE_PLAYER)) {
-        drunkness = static_cast<CGPlayer_C*>(target)->GetDrunknessTurnValue();
+        drunkness = Players::GetDrunknessTurnValue(Player::From(target));
     }
 
     this->UpdateInebriation(drunkness, immediate);
@@ -1548,7 +1550,7 @@ void CGCamera::DisableFreeLook(BOOL keepSmoothing) {
 void CGCamera::EnableFreeLook() {
     CGObject_C* target = ClntObjMgrObjectPtr(this->m_targetGUID, TYPE_OBJECT, __FILE__, __LINE__);
 
-    if (target && (target->m_obj->m_type & TYPE_PLAYER) && (static_cast<CGPlayer_C*>(target)->Fields().unitFieldFlags & UNIT_FLAGS::UNIT_FLAG_ON_TAXI) && (static_cast<CGPlayer_C*>(target)->m_player->playerFlags & PLAYER_FLAGS::PLAYER_FLAG_TAXI_BENCHMARK)) {
+    if (target && (target->m_obj->m_type & TYPE_PLAYER) && (Player::From(target).Fields().unitFieldFlags & UNIT_FLAGS::UNIT_FLAG_ON_TAXI) && (Player::From(target).PlayerData().playerFlags & PLAYER_FLAGS::PLAYER_FLAG_TAXI_BENCHMARK)) {
         return;
     }
 
@@ -2216,7 +2218,7 @@ void CGCamera::CalcTargetCamera(CGObject_C* target, uint32_t time) {
     if (flying && !this->m_wasFlying) {
         this->SetDesiredYawAngle(0.0f, 0.0f, 1.0f, OsGetAsyncTimeMs());
 
-        if (unit && (unit->m_obj->m_type & TYPE_PLAYER) && (static_cast<CGPlayer_C*>(unit.Object())->m_player->playerFlags & PLAYER_FLAGS::PLAYER_FLAG_TAXI_BENCHMARK)) {
+        if (unit && (unit->m_obj->m_type & TYPE_PLAYER) && (Player::From(unit).PlayerData().playerFlags & PLAYER_FLAGS::PLAYER_FLAG_TAXI_BENCHMARK)) {
             this->SetDesiredPitchAngle(0.0f, 0.0f, 1.0f, OsGetAsyncTimeMs());
         }
     }
@@ -2252,7 +2254,7 @@ void CGCamera::CalcTargetCamera(CGObject_C* target, uint32_t time) {
     CGInputControl* input = CGInputControl::GetActive();
     float cameraDist = facingDistance + this->m_targetOffset;
 
-    if (swimming && !(unit && (unit->m_obj->m_type & TYPE_PLAYER) && static_cast<CGPlayer_C*>(unit.Object())->GetDrunknessTurnValue() != 0.0f)) {
+    if (swimming && !(unit && (unit->m_obj->m_type & TYPE_PLAYER) && Players::GetDrunknessTurnValue(Player::From(unit)) != 0.0f)) {
         uint32_t state = this->m_state;
         uint32_t surfacing = state & STATE_FLAGS::STATE_LIQUID_SURFACED;
 
@@ -2377,10 +2379,10 @@ void CGCamera::CalcTargetCamera(CGObject_C* target, uint32_t time) {
     }
 
     uint8_t fade = 0xFF;
-    CGPlayer_C* activePlayer = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
+    Player activePlayer = ClntObjMgrGetActivePlayerObj();
     int32_t sharedVehicle = 0;
 
-    if (activePlayer && unit && Units::IsInVehicle(activePlayer) && activePlayer->State().m_vehiclePassenger->m_state != CVehiclePassenger_C::TRANSITION_STATE::STATE_RIDING) {
+    if (activePlayer && unit && Units::IsInVehicle(activePlayer) && activePlayer.State().m_vehiclePassenger->m_state != CVehiclePassenger_C::TRANSITION_STATE::STATE_RIDING) {
         if (activePlayer == unit || activePlayer->GetTransportGUID() == unit->m_obj->m_guid.m_guid) {
             sharedVehicle = 1;
         }
@@ -2534,7 +2536,7 @@ void CGCamera::UpdateFreeLookFacing(float x, float y, float* pitchOut) {
 
     CGObject_C* target = ClntObjMgrObjectPtr(this->m_targetGUID, TYPE_OBJECT, __FILE__, __LINE__);
 
-    if (target && (target->m_obj->m_type & TYPE_PLAYER) && (Unit::From(target).Fields().unitFieldFlags & UNIT_FLAGS::UNIT_FLAG_ON_TAXI) && (static_cast<CGPlayer_C*>(target)->m_player->playerFlags & PLAYER_FLAGS::PLAYER_FLAG_TAXI_BENCHMARK)) {
+    if (target && (target->m_obj->m_type & TYPE_PLAYER) && (Unit::From(target).Fields().unitFieldFlags & UNIT_FLAGS::UNIT_FLAG_ON_TAXI) && (Player::From(target).PlayerData().playerFlags & PLAYER_FLAGS::PLAYER_FLAG_TAXI_BENCHMARK)) {
         return;
     }
 
@@ -2643,10 +2645,10 @@ void CGCamera::SyncFreeLookFacing() {
         pitch = MAX_PITCH_ANGLE;
     }
 
-    CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(this->m_targetGUID, TYPE_PLAYER, __FILE__, __LINE__));
+    Player player = Player::Find(this->m_targetGUID);
     uint32_t state = this->m_state;
 
-    if (!(state & STATE_FLAGS::STATE_TRACKING) && ((state & STATE_FLAGS::STATE_LIQUID_SURFACED) || (state & STATE_FLAGS::STATE_LIQUID_SUBMERGED)) && s_cvCameraDive->m_intValue && (!player || player->GetDrunknessTurnValue() == 0.0f)) {
+    if (!(state & STATE_FLAGS::STATE_TRACKING) && ((state & STATE_FLAGS::STATE_LIQUID_SURFACED) || (state & STATE_FLAGS::STATE_LIQUID_SUBMERGED)) && s_cvCameraDive->m_intValue && (!player || Players::GetDrunknessTurnValue(player) == 0.0f)) {
         float surfacePitch = s_cvCameraSurfacePitch->m_floatValue * DEG_TO_RAD;
         float submergePitch = DEG_TO_RAD * s_cvCameraSubmergePitch->m_floatValue;
 
@@ -2850,9 +2852,9 @@ void CGCamera::SetView(int32_t newView, int32_t blendStyle, int32_t transition) 
     }
 
     if (newView == VIEW_COMMENTATOR) {
-        CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
+        Player player = ClntObjMgrGetActivePlayerObj();
 
-        if (!(player->m_player->playerFlags & PLAYER_FLAGS::PLAYER_FLAG_COMMENTATOR)) {
+        if (!(player.PlayerData().playerFlags & PLAYER_FLAGS::PLAYER_FLAG_COMMENTATOR)) {
             return;
         }
     }

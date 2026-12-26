@@ -4,6 +4,7 @@
 #include <cstring>
 #include <new>
 #include <typeinfo>
+#include <utility>
 #include "engine/models/M2Shared.h"
 #include "engine/base/Handle.h"
 #include "engine/base/Jobs.h"
@@ -146,6 +147,10 @@ int32_t CM2Shared::FinishLoadingSkinProfile() {
     this->m_sequenceKeys.resize(sequences.size());
 
     if (this->m_skeletonFile) {
+        if (!this->m_skeletonFile->refusal.empty()) {
+            CGxDevice::Log("Parent of a skeleton refused: %s", std::exchange(this->m_skeletonFile->refusal, {}).c_str());
+        }
+
         this->m_skeletonKeys = &this->m_skeletonFile->keys;
     } else {
         this->m_ownSkeletonKeys.resize(sequences.size());
@@ -421,6 +426,13 @@ int32_t CM2Shared::Load(SFileImpl* file, int32_t flags, CAaBox* boundingBox) {
     }
 
     return this->Read(file, this->m_load->modelFile, &ModelFileLoad::ReadModelFile, &CM2Shared::LoadSucceededCallback, 126, false);
+}
+
+void CM2Shared::FollowOtherBones() {
+    if (!this->m_followsOtherBones) {
+        this->m_followsOtherBones = true;
+        this->m_fileSurfaces.reset();
+    }
 }
 
 void CM2Shared::CancelAllDeferredSequences() {
