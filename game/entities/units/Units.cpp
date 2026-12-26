@@ -1107,6 +1107,8 @@ void Units::OnDeath(Unit unit) {
         Units::Effects(unit).m_pendingMissiles->DeleteSelf();
     }
 
+    // What the emotes show goes with the other effects: the box forgets it too, for a unit that comes back to start anew.
+    NewerVisuals::ShowEmotes(unit, RunningNewerVisuals::Emotes());
     unit->ClearEffectList(0);
 
     if (unit.State().m_sound) {
