@@ -1,10 +1,7 @@
 #pragma once
 
-#include <cstddef>
 #include <cstdint>
-#include "engine/storm/storm.h"
-
-class SFileImpl;
+#include "engine/formats/tables/StockRows.h"
 
 class VideoHardwareRec {
     public:
@@ -32,28 +29,32 @@ class VideoHardwareRec {
     int32_t m_multisample;
     int32_t m_atlasdisable;
 
-    VideoHardwareRec();
-    ~VideoHardwareRec();
-    static const char* GetFilename();
-    bool Read(SFileImpl* file, const char* stringBuffer);
+    static constexpr const char* STOCK_FILE = "DBFilesClient\\VideoHardware.dbc";
 
-    static int32_t GetNumColumns() {
-        return 23;
-    }
-
-    static int32_t GetRowSize() {
-        return 92;
-    }
-
-    static bool NeedIDAssigned() {
-        return false;
-    }
-
-    int32_t GetID() const {
-        return this->m_id;
-    }
-
-    void SetID(int32_t id) {
-        STORM_ASSERT(0);
+    static consteval auto StockColumns() {
+        return Formats::StockList(
+            Formats::Id(&VideoHardwareRec::m_id),
+            &VideoHardwareRec::m_vendorID,
+            &VideoHardwareRec::m_deviceID,
+            &VideoHardwareRec::m_farclipIdx,
+            &VideoHardwareRec::m_terrainLODDistIdx,
+            &VideoHardwareRec::m_terrainShadowLOD,
+            &VideoHardwareRec::m_detailDoodadDensityIdx,
+            &VideoHardwareRec::m_detailDoodadAlpha,
+            &VideoHardwareRec::m_animatingDoodadIdx,
+            &VideoHardwareRec::m_trilinear,
+            &VideoHardwareRec::m_numLights,
+            &VideoHardwareRec::m_specularity,
+            &VideoHardwareRec::m_waterLODIdx,
+            &VideoHardwareRec::m_particleDensityIdx,
+            &VideoHardwareRec::m_unitDrawDistIdx,
+            &VideoHardwareRec::m_smallCullDistIdx,
+            &VideoHardwareRec::m_resolutionIdx,
+            &VideoHardwareRec::m_baseMipLevel,
+            &VideoHardwareRec::m_oglOverrides,
+            &VideoHardwareRec::m_d3DOverrides,
+            &VideoHardwareRec::m_fixLag,
+            &VideoHardwareRec::m_multisample,
+            &VideoHardwareRec::m_atlasdisable);
     }
 };

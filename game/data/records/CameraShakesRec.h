@@ -1,10 +1,8 @@
 #pragma once
 
-#include <cstddef>
 #include <cstdint>
-#include "engine/storm/storm.h"
+#include "engine/formats/tables/StockRows.h"
 
-class SFileImpl;
 enum CGCameraShakeType : int32_t;
 enum CGCameraDir : int32_t;
 
@@ -19,28 +17,17 @@ class CameraShakesRec {
     float m_phase;
     float m_coefficient;
 
-    CameraShakesRec();
-    ~CameraShakesRec();
-    static const char* GetFilename();
-    bool Read(SFileImpl* file, const char* stringBuffer);
+    static constexpr const char* STOCK_FILE = "DBFilesClient\\CameraShakes.dbc";
 
-    static int32_t GetNumColumns() {
-        return 8;
-    }
-
-    static int32_t GetRowSize() {
-        return 32;
-    }
-
-    static bool NeedIDAssigned() {
-        return false;
-    }
-
-    int32_t GetID() const {
-        return this->m_ID;
-    }
-
-    void SetID(int32_t id) {
-        STORM_ASSERT(0);
+    static consteval auto StockColumns() {
+        return Formats::StockList(
+            Formats::Id(&CameraShakesRec::m_ID),
+            &CameraShakesRec::m_shakeType,
+            &CameraShakesRec::m_direction,
+            &CameraShakesRec::m_amplitude,
+            &CameraShakesRec::m_frequency,
+            &CameraShakesRec::m_duration,
+            &CameraShakesRec::m_phase,
+            &CameraShakesRec::m_coefficient);
     }
 };

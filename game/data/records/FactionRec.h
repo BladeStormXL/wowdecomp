@@ -1,12 +1,9 @@
 #pragma once
 
-#include <cstddef>
 #include <cstdint>
-#include "engine/storm/storm.h"
+#include "engine/formats/tables/StockRows.h"
 
-class SFileImpl;
-
-// Inferred name: race/class reputation entries of a Faction.dbc record.
+// Race/class reputation entries of a Faction.dbc record.
 constexpr int32_t NUM_FACTION_REPUTATION_ENTRIES = 4;
 
 class FactionRec {
@@ -23,28 +20,20 @@ class FactionRec {
     const char* m_name_lang;
     const char* m_description;
 
-    FactionRec();
-    ~FactionRec();
-    static const char* GetFilename();
-    bool Read(SFileImpl* file, const char* stringBuffer);
+    static constexpr const char* STOCK_FILE = "DBFilesClient\\Faction.dbc";
 
-    static int32_t GetNumColumns() {
-        return 57;
-    }
-
-    static int32_t GetRowSize() {
-        return 228;
-    }
-
-    static bool NeedIDAssigned() {
-        return false;
-    }
-
-    int32_t GetID() const {
-        return this->m_ID;
-    }
-
-    void SetID(int32_t id) {
-        STORM_ASSERT(0);
+    static consteval auto StockColumns() {
+        return Formats::StockList(
+            Formats::Id(&FactionRec::m_ID),
+            &FactionRec::m_reputationIndex,
+            &FactionRec::m_reputationRaceMask,
+            &FactionRec::m_reputationClassMask,
+            &FactionRec::m_reputationBase,
+            &FactionRec::m_reputationFlags,
+            &FactionRec::m_parentFactionID,
+            &FactionRec::m_parentFactionMod,
+            &FactionRec::m_parentFactionCap,
+            Formats::Localised(&FactionRec::m_name_lang),
+            Formats::Localised(&FactionRec::m_description));
     }
 };

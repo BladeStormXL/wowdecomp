@@ -1,10 +1,7 @@
 #pragma once
 
-#include <cstddef>
 #include <cstdint>
-#include "engine/storm/storm.h"
-
-class SFileImpl;
+#include "engine/formats/tables/StockRows.h"
 
 class WorldMapAreaRec {
     public:
@@ -20,28 +17,20 @@ class WorldMapAreaRec {
     int32_t m_defaultDungeonFloor;
     int32_t m_parentWorldMapID;
 
-    WorldMapAreaRec();
-    ~WorldMapAreaRec();
-    static const char* GetFilename();
-    bool Read(SFileImpl* file, const char* stringBuffer);
+    static constexpr const char* STOCK_FILE = "DBFilesClient\\WorldMapArea.dbc";
 
-    static int32_t GetNumColumns() {
-        return 11;
-    }
-
-    static int32_t GetRowSize() {
-        return 44;
-    }
-
-    static bool NeedIDAssigned() {
-        return false;
-    }
-
-    int32_t GetID() const {
-        return this->m_ID;
-    }
-
-    void SetID(int32_t id) {
-        STORM_ASSERT(0);
+    static consteval auto StockColumns() {
+        return Formats::StockList(
+            Formats::Id(&WorldMapAreaRec::m_ID),
+            &WorldMapAreaRec::m_mapID,
+            &WorldMapAreaRec::m_areaID,
+            &WorldMapAreaRec::m_areaName,
+            &WorldMapAreaRec::m_locLeft,
+            &WorldMapAreaRec::m_locRight,
+            &WorldMapAreaRec::m_locTop,
+            &WorldMapAreaRec::m_locBottom,
+            &WorldMapAreaRec::m_displayMapID,
+            &WorldMapAreaRec::m_defaultDungeonFloor,
+            &WorldMapAreaRec::m_parentWorldMapID);
     }
 };

@@ -1,12 +1,9 @@
 #pragma once
 
-#include <cstddef>
 #include <cstdint>
-#include "engine/storm/storm.h"
+#include "engine/formats/tables/StockRows.h"
 
-class SFileImpl;
-
-// Inferred name: extended UI state variables of a WorldStateUI.dbc record.
+// Extended UI state variables of a WorldStateUI.dbc record.
 constexpr int32_t NUM_WORLD_STATE_UI_EXTENDED_VARIABLES = 3;
 
 // WorldStateUI.dbc m_type, as the client sorts the rows.
@@ -33,28 +30,22 @@ class WorldStateUIRec {
     const char* m_extendedUi;
     int32_t m_extendedUistateVariable [NUM_WORLD_STATE_UI_EXTENDED_VARIABLES];
 
-    WorldStateUIRec();
-    ~WorldStateUIRec();
-    static const char* GetFilename();
-    bool Read(SFileImpl* file, const char* stringBuffer);
+    static constexpr const char* STOCK_FILE = "DBFilesClient\\WorldStateUI.dbc";
 
-    static int32_t GetNumColumns() {
-        return 63;
-    }
-
-    static int32_t GetRowSize() {
-        return 252;
-    }
-
-    static bool NeedIDAssigned() {
-        return false;
-    }
-
-    int32_t GetID() const {
-        return this->m_id;
-    }
-
-    void SetID(int32_t id) {
-        STORM_ASSERT(0);
+    static consteval auto StockColumns() {
+        return Formats::StockList(
+            Formats::Id(&WorldStateUIRec::m_id),
+            &WorldStateUIRec::m_mapID,
+            &WorldStateUIRec::m_areaID,
+            &WorldStateUIRec::m_phaseShift,
+            &WorldStateUIRec::m_icon,
+            Formats::Localised(&WorldStateUIRec::m_string),
+            Formats::Localised(&WorldStateUIRec::m_tooltip),
+            &WorldStateUIRec::m_stateVariable,
+            &WorldStateUIRec::m_type,
+            &WorldStateUIRec::m_dynamicIcon,
+            Formats::Localised(&WorldStateUIRec::m_dynamicTooltip),
+            &WorldStateUIRec::m_extendedUi,
+            &WorldStateUIRec::m_extendedUistateVariable);
     }
 };

@@ -1,10 +1,7 @@
 #pragma once
 
-#include <cstddef>
 #include <cstdint>
-#include "engine/storm/storm.h"
-
-class SFileImpl;
+#include "engine/formats/tables/StockRows.h"
 
 class ChrRacesRec {
     public:
@@ -36,28 +33,29 @@ class ChrRacesRec {
     const char* m_hairCustomization;
     int32_t m_requiredExpansion;
 
-    ChrRacesRec();
-    ~ChrRacesRec();
-    static const char* GetFilename();
-    bool Read(SFileImpl* file, const char* stringBuffer);
+    static constexpr const char* STOCK_FILE = "DBFilesClient\\ChrRaces.dbc";
 
-    static int32_t GetNumColumns() {
-        return 69;
-    }
-
-    static int32_t GetRowSize() {
-        return 276;
-    }
-
-    static bool NeedIDAssigned() {
-        return false;
-    }
-
-    int32_t GetID() const {
-        return this->m_ID;
-    }
-
-    void SetID(int32_t id) {
-        STORM_ASSERT(0);
+    static consteval auto StockColumns() {
+        return Formats::StockList(
+            Formats::Id(&ChrRacesRec::m_ID),
+            &ChrRacesRec::m_flags,
+            &ChrRacesRec::m_factionID,
+            &ChrRacesRec::m_explorationSoundID,
+            &ChrRacesRec::m_MaleDisplayId,
+            &ChrRacesRec::m_FemaleDisplayId,
+            &ChrRacesRec::m_ClientPrefix,
+            &ChrRacesRec::m_BaseLanguage,
+            &ChrRacesRec::m_creatureType,
+            &ChrRacesRec::m_ResSicknessSpellID,
+            &ChrRacesRec::m_SplashSoundID,
+            &ChrRacesRec::m_clientFileString,
+            &ChrRacesRec::m_cinematicSequenceID,
+            &ChrRacesRec::m_alliance,
+            Formats::Localised(&ChrRacesRec::m_name_lang),
+            Formats::Localised(&ChrRacesRec::m_nameFemale),
+            Formats::Localised(&ChrRacesRec::m_nameMale),
+            &ChrRacesRec::m_facialHairCustomization,
+            &ChrRacesRec::m_hairCustomization,
+            &ChrRacesRec::m_requiredExpansion);
     }
 };

@@ -1,10 +1,7 @@
 #pragma once
 
-#include <cstddef>
 #include <cstdint>
-#include "engine/storm/storm.h"
-
-class SFileImpl;
+#include "engine/formats/tables/StockRows.h"
 
 // SkillRaceClassInfo.dbc flags tested by the client; names describe that behavior.
 enum SKILL_RACE_CLASS_FLAGS : int32_t {
@@ -36,28 +33,17 @@ class SkillRaceClassInfoRec {
     int32_t m_skillTierID;
     int32_t m_skillCostIndex;
 
-    SkillRaceClassInfoRec();
-    ~SkillRaceClassInfoRec();
-    static const char* GetFilename();
-    bool Read(SFileImpl* file, const char* stringBuffer);
+    static constexpr const char* STOCK_FILE = "DBFilesClient\\SkillRaceClassInfo.dbc";
 
-    static int32_t GetNumColumns() {
-        return 8;
-    }
-
-    static int32_t GetRowSize() {
-        return 32;
-    }
-
-    static bool NeedIDAssigned() {
-        return false;
-    }
-
-    int32_t GetID() const {
-        return this->m_id;
-    }
-
-    void SetID(int32_t id) {
-        STORM_ASSERT(0);
+    static consteval auto StockColumns() {
+        return Formats::StockList(
+            Formats::Id(&SkillRaceClassInfoRec::m_id),
+            &SkillRaceClassInfoRec::m_skillID,
+            &SkillRaceClassInfoRec::m_raceMask,
+            &SkillRaceClassInfoRec::m_classMask,
+            &SkillRaceClassInfoRec::m_flags,
+            &SkillRaceClassInfoRec::m_minLevel,
+            &SkillRaceClassInfoRec::m_skillTierID,
+            &SkillRaceClassInfoRec::m_skillCostIndex);
     }
 };

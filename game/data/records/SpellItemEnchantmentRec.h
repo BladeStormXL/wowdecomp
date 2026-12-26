@@ -1,12 +1,9 @@
 #pragma once
 
-#include <cstddef>
 #include <cstdint>
-#include "engine/storm/storm.h"
+#include "engine/formats/tables/StockRows.h"
 
-class SFileImpl;
-
-// Inferred name: effect slots of a SpellItemEnchantment.dbc record.
+// Effect slots of a SpellItemEnchantment.dbc record.
 constexpr int32_t NUM_SPELL_ITEM_ENCHANTMENT_EFFECTS = 3;
 
 // Effect kinds in the 3.3.5 SpellItemEnchantment.dbc three-slot effect array.
@@ -49,28 +46,23 @@ class SpellItemEnchantmentRec {
     int32_t m_requiredSkillRank;
     int32_t m_minLevel;
 
-    SpellItemEnchantmentRec();
-    ~SpellItemEnchantmentRec();
-    static const char* GetFilename();
-    bool Read(SFileImpl* file, const char* stringBuffer);
+    static constexpr const char* STOCK_FILE = "DBFilesClient\\SpellItemEnchantment.dbc";
 
-    static int32_t GetNumColumns() {
-        return 38;
-    }
-
-    static int32_t GetRowSize() {
-        return 152;
-    }
-
-    static bool NeedIDAssigned() {
-        return false;
-    }
-
-    int32_t GetID() const {
-        return this->m_ID;
-    }
-
-    void SetID(int32_t id) {
-        STORM_ASSERT(0);
+    static consteval auto StockColumns() {
+        return Formats::StockList(
+            Formats::Id(&SpellItemEnchantmentRec::m_ID),
+            &SpellItemEnchantmentRec::m_charges,
+            &SpellItemEnchantmentRec::m_effect,
+            &SpellItemEnchantmentRec::m_effectPointsMin,
+            &SpellItemEnchantmentRec::m_effectPointsMax,
+            &SpellItemEnchantmentRec::m_effectArg,
+            Formats::Localised(&SpellItemEnchantmentRec::m_name_lang),
+            &SpellItemEnchantmentRec::m_itemVisual,
+            &SpellItemEnchantmentRec::m_flags,
+            &SpellItemEnchantmentRec::m_srcItemID,
+            &SpellItemEnchantmentRec::m_conditionID,
+            &SpellItemEnchantmentRec::m_requiredSkillID,
+            &SpellItemEnchantmentRec::m_requiredSkillRank,
+            &SpellItemEnchantmentRec::m_minLevel);
     }
 };

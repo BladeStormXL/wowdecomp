@@ -1,10 +1,7 @@
 #pragma once
 
-#include <cstddef>
 #include <cstdint>
-#include "engine/storm/storm.h"
-
-class SFileImpl;
+#include "engine/formats/tables/StockRows.h"
 
 class WorldMapContinentRec {
     public:
@@ -20,28 +17,20 @@ class WorldMapContinentRec {
     float m_taxiMax [2];
     int32_t m_worldMapID;
 
-    WorldMapContinentRec();
-    ~WorldMapContinentRec();
-    static const char* GetFilename();
-    bool Read(SFileImpl* file, const char* stringBuffer);
+    static constexpr const char* STOCK_FILE = "DBFilesClient\\WorldMapContinent.dbc";
 
-    static int32_t GetNumColumns() {
-        return 14;
-    }
-
-    static int32_t GetRowSize() {
-        return 56;
-    }
-
-    static bool NeedIDAssigned() {
-        return false;
-    }
-
-    int32_t GetID() const {
-        return this->m_ID;
-    }
-
-    void SetID(int32_t id) {
-        STORM_ASSERT(0);
+    static consteval auto StockColumns() {
+        return Formats::StockList(
+            Formats::Id(&WorldMapContinentRec::m_ID),
+            &WorldMapContinentRec::m_mapID,
+            &WorldMapContinentRec::m_leftBoundary,
+            &WorldMapContinentRec::m_rightBoundary,
+            &WorldMapContinentRec::m_topBoundary,
+            &WorldMapContinentRec::m_bottomBoundary,
+            &WorldMapContinentRec::m_continentOffset,
+            &WorldMapContinentRec::m_scale,
+            &WorldMapContinentRec::m_taxiMin,
+            &WorldMapContinentRec::m_taxiMax,
+            &WorldMapContinentRec::m_worldMapID);
     }
 };

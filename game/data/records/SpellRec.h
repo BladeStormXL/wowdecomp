@@ -1,14 +1,11 @@
 #pragma once
 
-#include <cstddef>
 #include <cstdint>
-#include "engine/storm/storm.h"
+#include "engine/formats/tables/StockRows.h"
 #include <windows.h>
 #include "game/spells/SpellEnums.h"
 
-class SFileImpl;
-
-// Inferred names: array lengths of SpellRec::m_spellVisualID and m_requiredTotemCategoryID.
+// Array lengths of SpellRec::m_spellVisualID and m_requiredTotemCategoryID.
 constexpr int32_t NUM_SPELL_VISUALS = 2;
 constexpr int32_t NUM_SPELL_REQUIRED_TOTEM_CATEGORIES = 2;
 
@@ -18,13 +15,12 @@ class SpellRec {
     // Added reference names follow the user-supplied later-version EnumeratedString labels;
     // they do not establish identical 3.3.5 semantics. Channel DELAY is a guessed TC 3.3.5 name.
     // Existing client-verified names/values and raw signed32 fields remain unchanged.
-    // m_procTypeMask; the only bit the client tests. Name inferred from the fixed period the
-    // tooltip and math parsers show for it.
+    // m_procTypeMask; the only bit the client tests.
     enum ProcTypeFlags : int32_t {
         PROC_HEARTBEAT = 0x00000001,
     };
 
-    // Period the tooltip and math parsers show for PROC_HEARTBEAT spells (inferred name).
+    // Period the tooltip and math parsers show for PROC_HEARTBEAT spells.
     static const int32_t HEARTBEAT_PROC_PERIOD_MS = 5000;
 
     enum InterruptFlags : int32_t {
@@ -208,9 +204,6 @@ class SpellRec {
     int32_t m_descriptionVariablesID;
     int32_t m_difficulty;
 
-    SpellRec();
-    ~SpellRec();
-    static const char* GetFilename();
     static bool HasAura(const SpellRec* spell, int32_t aura);
     static int32_t IsHelpfulOrHarmful(const SpellRec* srec);
     static bool WillSummonCritter(const SpellRec* spell);
@@ -223,25 +216,115 @@ class SpellRec {
     static bool IsMinimumRange(const SpellRec* spell);
     static void GetMinRange(const SpellRec* spell, float* range);
     static bool HasModifier(const SpellRec* spell, SPELL_MOD_OP modifier);
-    bool Read(SFileImpl* file, const char* stringBuffer);
 
-    static int32_t GetNumColumns() {
-        return 234;
-    }
+    static constexpr const char* STOCK_FILE = "DBFilesClient\\Spell.dbc";
 
-    static int32_t GetRowSize() {
-        return 936;
-    }
-
-    static bool NeedIDAssigned() {
-        return false;
-    }
-
-    int32_t GetID() const {
-        return this->m_ID;
-    }
-
-    void SetID(int32_t id) {
-        STORM_ASSERT(0);
+    static consteval auto StockColumns() {
+        return Formats::StockList(
+            Formats::Id(&SpellRec::m_ID),
+            &SpellRec::m_category,
+            &SpellRec::m_dispelType,
+            &SpellRec::m_mechanic,
+            &SpellRec::m_attributes,
+            &SpellRec::m_attributesEx,
+            &SpellRec::m_attributesExB,
+            &SpellRec::m_attributesExC,
+            &SpellRec::m_attributesExD,
+            &SpellRec::m_attributesExE,
+            &SpellRec::m_attributesExF,
+            &SpellRec::m_attributesExG,
+            &SpellRec::m_shapeshiftMask,
+            &SpellRec::m_shapeshiftExclude,
+            &SpellRec::m_targets,
+            &SpellRec::m_targetCreatureType,
+            &SpellRec::m_requiresSpellFocus,
+            &SpellRec::m_facingCasterFlags,
+            &SpellRec::m_casterAuraState,
+            &SpellRec::m_targetAuraState,
+            &SpellRec::m_excludeCasterAuraState,
+            &SpellRec::m_excludeTargetAuraState,
+            &SpellRec::m_casterAuraSpell,
+            &SpellRec::m_targetAuraSpell,
+            &SpellRec::m_excludeCasterAuraSpell,
+            &SpellRec::m_excludeTargetAuraSpell,
+            &SpellRec::m_castingTimeIndex,
+            &SpellRec::m_recoveryTime,
+            &SpellRec::m_categoryRecoveryTime,
+            &SpellRec::m_interruptFlags,
+            &SpellRec::m_auraInterruptFlags,
+            &SpellRec::m_channelInterruptFlags,
+            &SpellRec::m_procTypeMask,
+            &SpellRec::m_procChance,
+            &SpellRec::m_procCharges,
+            &SpellRec::m_maxLevel,
+            &SpellRec::m_baseLevel,
+            &SpellRec::m_spellLevel,
+            &SpellRec::m_durationIndex,
+            &SpellRec::m_powerType,
+            &SpellRec::m_manaCost,
+            &SpellRec::m_manaCostPerLevel,
+            &SpellRec::m_manaPerSecond,
+            &SpellRec::m_manaPerSecondPerLevel,
+            &SpellRec::m_rangeIndex,
+            &SpellRec::m_speed,
+            &SpellRec::m_modalNextSpell,
+            &SpellRec::m_cumulativeAura,
+            &SpellRec::m_totem,
+            &SpellRec::m_reagent,
+            &SpellRec::m_reagentCount,
+            &SpellRec::m_equippedItemClass,
+            &SpellRec::m_equippedItemSubclass,
+            &SpellRec::m_equippedItemInvTypes,
+            &SpellRec::m_effect,
+            &SpellRec::m_effectDieSides,
+            &SpellRec::m_effectRealPointsPerLevel,
+            &SpellRec::m_effectBasePoints,
+            &SpellRec::m_effectMechanic,
+            &SpellRec::m_implicitTargetA,
+            &SpellRec::m_implicitTargetB,
+            &SpellRec::m_effectRadiusIndex,
+            &SpellRec::m_effectAura,
+            &SpellRec::m_effectAuraPeriod,
+            &SpellRec::m_effectAmplitude,
+            &SpellRec::m_effectChainTargets,
+            &SpellRec::m_effectItemType,
+            &SpellRec::m_effectMiscValue,
+            &SpellRec::m_effectMiscValueB,
+            &SpellRec::m_effectTriggerSpell,
+            &SpellRec::m_effectPointsPerCombo,
+            &SpellRec::m_effectSpellClassMaskA,
+            &SpellRec::m_effectSpellClassMaskB,
+            &SpellRec::m_effectSpellClassMaskC,
+            &SpellRec::m_spellVisualID,
+            &SpellRec::m_spellIconID,
+            &SpellRec::m_activeIconID,
+            &SpellRec::m_spellPriority,
+            Formats::Localised(&SpellRec::m_name_lang),
+            Formats::Localised(&SpellRec::m_nameSubtext_lang),
+            Formats::Localised(&SpellRec::m_description_lang),
+            Formats::Localised(&SpellRec::m_auraDescription),
+            &SpellRec::m_manaCostPct,
+            &SpellRec::m_startRecoveryCategory,
+            &SpellRec::m_startRecoveryTime,
+            &SpellRec::m_maxTargetLevel,
+            &SpellRec::m_spellClassSet,
+            &SpellRec::m_spellClassMask,
+            &SpellRec::m_maxTargets,
+            &SpellRec::m_defenseType,
+            &SpellRec::m_preventionType,
+            &SpellRec::m_stanceBarOrder,
+            &SpellRec::m_effectChainAmplitude,
+            &SpellRec::m_minFactionID,
+            &SpellRec::m_minReputation,
+            &SpellRec::m_requiredAuraVision,
+            &SpellRec::m_requiredTotemCategoryID,
+            &SpellRec::m_requiredAreasID,
+            &SpellRec::m_schoolMask,
+            &SpellRec::m_runeCostID,
+            &SpellRec::m_spellMissileID,
+            &SpellRec::m_powerDisplayID,
+            &SpellRec::m_effectBonusCoefficient,
+            &SpellRec::m_descriptionVariablesID,
+            &SpellRec::m_difficulty);
     }
 };

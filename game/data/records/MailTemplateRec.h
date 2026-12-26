@@ -1,10 +1,7 @@
 #pragma once
 
-#include <cstddef>
 #include <cstdint>
-#include "engine/storm/storm.h"
-
-class SFileImpl;
+#include "engine/formats/tables/StockRows.h"
 
 class MailTemplateRec {
     public:
@@ -12,28 +9,12 @@ class MailTemplateRec {
     const char* m_subject;
     const char* m_body;
 
-    MailTemplateRec();
-    ~MailTemplateRec();
-    static const char* GetFilename();
-    bool Read(SFileImpl* file, const char* stringBuffer);
+    static constexpr const char* STOCK_FILE = "DBFilesClient\\MailTemplate.dbc";
 
-    static int32_t GetNumColumns() {
-        return 35;
-    }
-
-    static int32_t GetRowSize() {
-        return 140;
-    }
-
-    static bool NeedIDAssigned() {
-        return false;
-    }
-
-    int32_t GetID() const {
-        return this->m_id;
-    }
-
-    void SetID(int32_t id) {
-        STORM_ASSERT(0);
+    static consteval auto StockColumns() {
+        return Formats::StockList(
+            Formats::Id(&MailTemplateRec::m_id),
+            Formats::Localised(&MailTemplateRec::m_subject),
+            Formats::Localised(&MailTemplateRec::m_body));
     }
 };

@@ -1,10 +1,7 @@
 #pragma once
 
-#include <cstddef>
 #include <cstdint>
-#include "engine/storm/storm.h"
-
-class SFileImpl;
+#include "engine/formats/tables/StockRows.h"
 
 class ScalingStatValuesRec {
     public:
@@ -33,28 +30,33 @@ class ScalingStatValuesRec {
     int32_t m_mailChestArmor;
     int32_t m_plateChestArmor;
 
-    ScalingStatValuesRec();
-    ~ScalingStatValuesRec();
-    static const char* GetFilename();
-    bool Read(SFileImpl* file, const char* stringBuffer);
+    static constexpr const char* STOCK_FILE = "DBFilesClient\\ScalingStatValues.dbc";
 
-    static int32_t GetNumColumns() {
-        return 24;
-    }
-
-    static int32_t GetRowSize() {
-        return 96;
-    }
-
-    static bool NeedIDAssigned() {
-        return false;
-    }
-
-    int32_t GetID() const {
-        return this->m_id;
-    }
-
-    void SetID(int32_t id) {
-        STORM_ASSERT(0);
+    static consteval auto StockColumns() {
+        return Formats::StockList(
+            Formats::Id(&ScalingStatValuesRec::m_id),
+            &ScalingStatValuesRec::m_charlevel,
+            &ScalingStatValuesRec::m_shoulderBudget,
+            &ScalingStatValuesRec::m_trinketBudget,
+            &ScalingStatValuesRec::m_weaponBudget1h,
+            &ScalingStatValuesRec::m_rangedBudget,
+            &ScalingStatValuesRec::m_clothShoulderArmor,
+            &ScalingStatValuesRec::m_leatherShoulderArmor,
+            &ScalingStatValuesRec::m_mailShoulderArmor,
+            &ScalingStatValuesRec::m_plateShoulderArmor,
+            &ScalingStatValuesRec::m_weaponDps1h,
+            &ScalingStatValuesRec::m_weaponDps2h,
+            &ScalingStatValuesRec::m_spellcasterDps1h,
+            &ScalingStatValuesRec::m_spellcasterDps2h,
+            &ScalingStatValuesRec::m_rangedDps,
+            &ScalingStatValuesRec::m_wandDps,
+            &ScalingStatValuesRec::m_spellPower,
+            &ScalingStatValuesRec::m_primaryBudget,
+            &ScalingStatValuesRec::m_tertiaryBudget,
+            &ScalingStatValuesRec::m_clothCloakArmor,
+            &ScalingStatValuesRec::m_clothChestArmor,
+            &ScalingStatValuesRec::m_leatherChestArmor,
+            &ScalingStatValuesRec::m_mailChestArmor,
+            &ScalingStatValuesRec::m_plateChestArmor);
     }
 };

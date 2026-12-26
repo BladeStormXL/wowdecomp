@@ -1,12 +1,9 @@
 #pragma once
 
-#include <cstddef>
 #include <cstdint>
-#include "engine/storm/storm.h"
+#include "engine/formats/tables/StockRows.h"
 
-class SFileImpl;
-
-// Inferred name: items of a CharStartOutfit.dbc record.
+// Items of a CharStartOutfit.dbc record.
 constexpr int32_t NUM_CHAR_START_OUTFIT_ITEMS = 24;
 
 class CharStartOutfitRec {
@@ -20,28 +17,17 @@ class CharStartOutfitRec {
     int32_t m_DisplayItemID [NUM_CHAR_START_OUTFIT_ITEMS];
     int32_t m_InventoryType [NUM_CHAR_START_OUTFIT_ITEMS];
 
-    CharStartOutfitRec();
-    ~CharStartOutfitRec();
-    static const char* GetFilename();
-    bool Read(SFileImpl* file, const char* stringBuffer);
+    static constexpr const char* STOCK_FILE = "DBFilesClient\\CharStartOutfit.dbc";
 
-    static int32_t GetNumColumns() {
-        return 77;
-    }
-
-    static int32_t GetRowSize() {
-        return 296;
-    }
-
-    static bool NeedIDAssigned() {
-        return false;
-    }
-
-    int32_t GetID() const {
-        return this->m_ID;
-    }
-
-    void SetID(int32_t id) {
-        STORM_ASSERT(0);
+    static consteval auto StockColumns() {
+        return Formats::StockList(
+            Formats::Id(&CharStartOutfitRec::m_ID),
+            &CharStartOutfitRec::m_raceID,
+            &CharStartOutfitRec::m_classID,
+            &CharStartOutfitRec::m_sexID,
+            &CharStartOutfitRec::m_outfitID,
+            &CharStartOutfitRec::m_ItemID,
+            &CharStartOutfitRec::m_DisplayItemID,
+            &CharStartOutfitRec::m_InventoryType);
     }
 };

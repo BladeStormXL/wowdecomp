@@ -5,11 +5,19 @@
 #include <windows.h>
 #include <cstring>
 #include <new>
-#include "engine/blizzard-core/files/SFile2-Core.h"
+#include <vector>
+#include "engine/formats/tables/StockRows.h"
 #include "engine/storm/storm.h"
 #include "engine/base/RLECompress.h"
 
 extern int32_t g_clientDbPerformCompress;
+
+// Reads the file of a table whole. The client ends with a message when there is no such file.
+std::vector<std::byte> ReadStockFile(const char* name);
+// Ends the client: the file of a table is damaged or is not one of this client.
+void RefuseStockFile(const Formats::ReadReport& fault);
+// The column of the language of the client in a localised text.
+uint32_t StockLanguage();
 
 // Hierarchy and names confirmed by the 12213 Mac RTTI: WowClientDB<T> : WowClientDB_Common<T>, IDatabase<T> (at +0x18);
 // WowClientDB_RLE<T> : WowClientDB_Common<T>; WowClientDB_Common<T> : WowClientDB_Base.
@@ -24,7 +32,7 @@ class WowClientDB_Base {
     int32_t m_minID;
 
     public:
-    const char* m_strings;
+    std::vector<char> m_texts; // the rows point into it
 
     virtual ~WowClientDB_Base();
     virtual void Load(const char* file, int32_t line) = 0;
@@ -41,10 +49,7 @@ class WowClientDB_Base {
     WowClientDB_Base();
 };
 
-// T is a generated record class (<Name>Rec.h): GetFilename, GetNumColumns, GetRowSize, NeedIDAssigned, GetID,
-// SetID and Read. Names from the 0.9.1 Mac symbols; tables without an ID column use m_generatedID.
-// Read checks every column with '|' rather than '||', so all columns are read even after a failure; it relies on
-// MSVC evaluating the operands left to right to keep the file order.
+// T is a record class: its file and its columns (see engine/formats/tables/StockRows.h).
 template <class T>
 class IDatabase {
     public:
@@ -57,7 +62,7 @@ class WowClientDB_Common : public WowClientDB_Base {
     public:
     void Load(const char* file, int32_t line) override;
     void Dump(int32_t unknown1) override;
-    virtual void LoadRecords(SFileImpl* f, const char* file, int32_t line) = 0;
+    virtual void LoadRecords(std::vector<T> rows, const char* file, int32_t line) = 0;
     virtual int32_t GetRecordByIndex(int32_t index, void* rec) const = 0;
     virtual void Free() = 0;
     virtual void Reset() = 0;
@@ -67,11 +72,12 @@ class WowClientDB_Common : public WowClientDB_Base {
 template <class T>
 class WowClientDB : public WowClientDB_Common<T>, public IDatabase<T> {
     public:
-    T* m_records;
+    std::vector<T> m_rows;
+    T* m_records; // the first of m_rows
     T** m_recordsById;
 
     ~WowClientDB() override;
-    void LoadRecords(SFileImpl* f, const char* file, int32_t line) override;
+    void LoadRecords(std::vector<T> rows, const char* file, int32_t line) override;
     int32_t GetRecordByIndex(int32_t index, void* rec) const override;
     void Free() override;
     void Reset() override;
@@ -90,7 +96,7 @@ class WowClientDB_RLE : public WowClientDB_Common<T> {
     T** m_papRLErecordsByID;
 
     ~WowClientDB_RLE() override;
-    void LoadRecords(SFileImpl* f, const char* file, int32_t line) override;
+    void LoadRecords(std::vector<T> rows, const char* file, int32_t line) override;
     int32_t GetRecordByIndex(int32_t index, void* rec) const override;
     void Free() override;
     void Reset() override;
@@ -108,73 +114,27 @@ IDatabase<T>::~IDatabase() = default;
 template <class T>
 void WowClientDB_Common<T>::Load(const char* file, int32_t line) {
     if (this->m_loaded) {
-        DebugLog("%s already loaded! Aborting to prevent memory leak!", T::GetFilename());
+        DebugLog("%s already loaded! Aborting to prevent memory leak!", T::STOCK_FILE);
         return;
     }
 
-    SFileImpl* f;
+    Formats::StockRows<T> read;
+    Formats::ReadReport fault;
 
-    if (!SFile::OpenEx(nullptr, T::GetFilename(), 0x20000, &f)) {
-        SErrDisplayAppFatalCustom(0x85100079, "Unable to open %s", T::GetFilename());
+    if (!Formats::ReadStockRows(ReadStockFile(T::STOCK_FILE), StockLanguage(), read, fault)) {
+        RefuseStockFile(fault);
     }
 
-    uint32_t signature;
-
-    if (!SFileReadTyped(f, &signature)) {
-        SErrDisplayAppFatalCustom(0x85100079, "Unable to read signature from %s", T::GetFilename());
-    }
-
-    if (signature != 'CBDW') {
-        SErrDisplayAppFatalCustom(0x85100079, "Invalid signature 0x%x from %s", signature, T::GetFilename());
-    }
-
-    if (!SFileReadTyped(f, &this->m_nNumRecords)) {
-        SErrDisplayAppFatalCustom(0x85100079, "Unable to read record count from %s", T::GetFilename());
-    }
-
-    if (!this->m_nNumRecords) {
-        SFileCloseFile(f);
+    if (read.rows.empty()) {
         return;
     }
 
-    int32_t numColumns;
-
-    if (!SFileReadTyped(f, &numColumns)) {
-        SErrDisplayAppFatalCustom(0x85100079, "Unable to read column count from %s", T::GetFilename());
-    }
-
-    if (numColumns != T::GetNumColumns()) {
-        SErrDisplayAppFatalCustom(0x85100079, "%s has wrong number of columns (found %i, expected %i)", T::GetFilename(), numColumns, T::GetNumColumns());
-    }
-
-    int32_t rowSize;
-
-    if (!SFileReadTyped(f, &rowSize)) {
-        SErrDisplayAppFatalCustom(0x85100079, "Unable to read row size from %s", T::GetFilename());
-    }
-
-    if (rowSize != T::GetRowSize()) {
-        SErrDisplayAppFatalCustom(0x85100079, "%s has wrong row size (found %i, expected %i)", T::GetFilename(), rowSize, T::GetRowSize());
-    }
-
-    uint32_t stringSize;
-
-    if (!SFileReadTyped(f, &stringSize)) {
-        SErrDisplayAppFatalCustom(0x85100079, "Unable to read string size from %s", T::GetFilename());
-    }
-
-    char* strings = static_cast<char*>(SMemAlloc(stringSize, file, line, 0));
-    this->m_strings = strings;
+    this->m_nNumRecords = static_cast<int32_t>(read.rows.size());
+    this->m_texts = std::move(read.texts);
     this->m_maxID = 0;
     this->m_minID = 0xFFFFFFF;
 
-    this->LoadRecords(f, file, line);
-
-    if (!SFileReadFile(f, strings, stringSize, nullptr, nullptr, 0)) {
-        SErrDisplayAppFatal("%s: Cannot read string table", T::GetFilename());
-    }
-
-    SFileCloseFile(f);
+    this->LoadRecords(std::move(read.rows), file, line);
     this->m_loaded = 1;
 }
 
@@ -197,18 +157,12 @@ WowClientDB<T>::~WowClientDB() {
 }
 
 template <class T>
-void WowClientDB<T>::LoadRecords(SFileImpl* f, const char* file, int32_t line) {
-    this->m_records = static_cast<T*>(SMemAlloc(sizeof(T) * this->m_nNumRecords, file, line, 0));
+void WowClientDB<T>::LoadRecords(std::vector<T> rows, const char* file, int32_t line) {
+    this->m_rows = std::move(rows);
+    this->m_records = this->m_rows.data();
 
     for (int32_t i = 0; i < this->m_nNumRecords; i++) {
-        new (&this->m_records[i]) T();
-        this->m_records[i].Read(f, this->m_strings);
-
-        if (T::NeedIDAssigned()) {
-            this->m_records[i].SetID(i);
-        }
-
-        int32_t id = this->m_records[i].GetID();
+        int32_t id = Formats::StockIdOf(this->m_records[i]);
         if (id > this->m_maxID) {
             this->m_maxID = id;
         }
@@ -222,7 +176,7 @@ void WowClientDB<T>::LoadRecords(SFileImpl* f, const char* file, int32_t line) {
     memset(this->m_recordsById, 0, sizeof(T*) * (this->m_maxID - this->m_minID + 1));
 
     for (int32_t i = 0; i < this->m_nNumRecords; i++) {
-        this->m_recordsById[this->m_records[i].GetID() - this->m_minID] = &this->m_records[i];
+        this->m_recordsById[Formats::StockIdOf(this->m_records[i]) - this->m_minID] = &this->m_records[i];
     }
 }
 
@@ -239,11 +193,7 @@ int32_t WowClientDB<T>::GetRecordByIndex(int32_t index, void* rec) const {
 
 template <class T>
 void WowClientDB<T>::Free() {
-    for (int32_t i = 0; i < this->m_nNumRecords; i++) {
-        this->m_records[i].~T();
-    }
-
-    SMemFree(this->m_records, __FILE__, __LINE__, 0);
+    this->m_rows.clear();
     this->m_records = nullptr;
 
     if (this->m_recordsById) {
@@ -252,17 +202,14 @@ void WowClientDB<T>::Free() {
 
     this->m_recordsById = nullptr;
 
-    if (this->m_strings) {
-        SMemFree(const_cast<char*>(this->m_strings), nullptr, 0, 0);
-        this->m_strings = nullptr;
-    }
+    this->m_texts.clear();
 }
 
 template <class T>
 void WowClientDB<T>::Reset() {
     this->m_records = nullptr;
     this->m_recordsById = nullptr;
-    this->m_strings = nullptr;
+    this->m_texts.clear();
     this->m_loaded = 0;
     this->m_nNumRecords = 0;
     this->m_maxID = -1;
@@ -298,36 +245,22 @@ WowClientDB_RLE<T>::~WowClientDB_RLE() {
 }
 
 template <class T>
-void WowClientDB_RLE<T>::LoadRecords(SFileImpl* f, const char* file, int32_t line) {
-    T rec;
+void WowClientDB_RLE<T>::LoadRecords(std::vector<T> rows, const char* file, int32_t line) {
     uint32_t compressedSize = 0;
 
-    if (!g_clientDbPerformCompress) {
-        this->m_data = static_cast<T*>(SMemAlloc(sizeof(T) * this->m_nNumRecords, file, line, 0));
-    }
-
-    for (int32_t i = 0; i < this->m_nNumRecords; i++) {
+    for (const T& row : rows) {
         if (g_clientDbPerformCompress) {
-            rec.Read(f, this->m_strings);
-            compressedSize += CompressRow(reinterpret_cast<const uint8_t*>(&rec), sizeof(T), nullptr);
+            compressedSize += CompressRow(reinterpret_cast<const uint8_t*>(&row), sizeof(T), nullptr);
+        }
 
-            if (rec.GetID() > this->m_maxID) {
-                this->m_maxID = rec.GetID();
-            }
+        const int32_t id = Formats::StockIdOf(row);
 
-            if (rec.GetID() < this->m_minID) {
-                this->m_minID = rec.GetID();
-            }
-        } else {
-            this->m_data[i].Read(f, this->m_strings);
+        if (id > this->m_maxID) {
+            this->m_maxID = id;
+        }
 
-            if (this->m_data[i].GetID() > this->m_maxID) {
-                this->m_maxID = this->m_data[i].GetID();
-            }
-
-            if (this->m_data[i].GetID() < this->m_minID) {
-                this->m_minID = this->m_data[i].GetID();
-            }
+        if (id < this->m_minID) {
+            this->m_minID = id;
         }
     }
 
@@ -340,20 +273,22 @@ void WowClientDB_RLE<T>::LoadRecords(SFileImpl* f, const char* file, int32_t lin
 
     if (g_clientDbPerformCompress) {
         this->m_data = static_cast<T*>(SMemAlloc(compressedSize, file, line, 0));
-        SFile::SetFilePointer(f, 20, nullptr, 0);
 
         uint8_t* dst = reinterpret_cast<uint8_t*>(this->m_data);
 
         for (int32_t i = 0; i < this->m_nNumRecords; i++) {
-            rec.Read(f, this->m_strings);
+            const T& row = rows[i];
             this->m_records[i] = reinterpret_cast<T*>(dst);
-            this->m_papRLErecordsByID[rec.GetID() - this->m_minID] = reinterpret_cast<T*>(dst);
-            dst += CompressRow(reinterpret_cast<const uint8_t*>(&rec), sizeof(T), dst);
+            this->m_papRLErecordsByID[Formats::StockIdOf(row) - this->m_minID] = reinterpret_cast<T*>(dst);
+            dst += CompressRow(reinterpret_cast<const uint8_t*>(&row), sizeof(T), dst);
         }
     } else {
+        this->m_data = static_cast<T*>(SMemAlloc(sizeof(T) * this->m_nNumRecords, file, line, 0));
+        memcpy(this->m_data, rows.data(), sizeof(T) * this->m_nNumRecords);
+
         for (int32_t i = 0; i < this->m_nNumRecords; i++) {
             this->m_records[i] = &this->m_data[i];
-            this->m_papRLErecordsByID[this->m_data[i].GetID() - this->m_minID] = &this->m_data[i];
+            this->m_papRLErecordsByID[Formats::StockIdOf(rows[i]) - this->m_minID] = &this->m_data[i];
         }
     }
 }
@@ -375,10 +310,7 @@ void WowClientDB_RLE<T>::Free() {
         this->m_data = nullptr;
     }
 
-    if (this->m_strings) {
-        SMemFree(const_cast<char*>(this->m_strings), nullptr, 0, 0);
-        this->m_strings = nullptr;
-    }
+    this->m_texts.clear();
 }
 
 template <class T>
@@ -386,7 +318,7 @@ void WowClientDB_RLE<T>::Reset() {
     this->m_data = nullptr;
     this->m_records = nullptr;
     this->m_papRLErecordsByID = nullptr;
-    this->m_strings = nullptr;
+    this->m_texts.clear();
     this->m_loaded = 0;
     this->m_nNumRecords = 0;
     this->m_maxID = -1;

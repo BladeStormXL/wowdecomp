@@ -1,14 +1,11 @@
 #pragma once
 
-#include <cstddef>
 #include <cstdint>
-#include "engine/storm/storm.h"
-
-class SFileImpl;
+#include "engine/formats/tables/StockRows.h"
 
 // Achievement_Category.dbc rows the client tests directly.
 enum ACHIEVEMENT_CATEGORY_ID : int32_t {
-    // Lua-only pseudo categories: every achievement, every statistic (inferred names).
+    // Lua-only pseudo categories: every achievement, every statistic.
     ACHIEVEMENT_CATEGORY_ALL_STATISTICS = -2,
     ACHIEVEMENT_CATEGORY_ALL_ACHIEVEMENTS = -1,
     // Root of the statistics tree (DBC name "Statistics").
@@ -24,28 +21,13 @@ class Achievement_CategoryRec {
     const char* m_name;
     int32_t m_uiOrder;
 
-    Achievement_CategoryRec();
-    ~Achievement_CategoryRec();
-    static const char* GetFilename();
-    bool Read(SFileImpl* file, const char* stringBuffer);
+    static constexpr const char* STOCK_FILE = "DBFilesClient\\Achievement_Category.dbc";
 
-    static int32_t GetNumColumns() {
-        return 20;
-    }
-
-    static int32_t GetRowSize() {
-        return 80;
-    }
-
-    static bool NeedIDAssigned() {
-        return false;
-    }
-
-    int32_t GetID() const {
-        return this->m_id;
-    }
-
-    void SetID(int32_t id) {
-        STORM_ASSERT(0);
+    static consteval auto StockColumns() {
+        return Formats::StockList(
+            Formats::Id(&Achievement_CategoryRec::m_id),
+            &Achievement_CategoryRec::m_parent,
+            Formats::Localised(&Achievement_CategoryRec::m_name),
+            &Achievement_CategoryRec::m_uiOrder);
     }
 };

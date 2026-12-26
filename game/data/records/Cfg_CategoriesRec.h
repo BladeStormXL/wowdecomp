@@ -1,10 +1,7 @@
 #pragma once
 
-#include <cstddef>
 #include <cstdint>
-#include "engine/storm/storm.h"
-
-class SFileImpl;
+#include "engine/formats/tables/StockRows.h"
 
 // Cfg_Categories.dbc flags tested by the client.
 enum CFG_CATEGORY_FLAGS : int32_t {
@@ -21,28 +18,14 @@ class Cfg_CategoriesRec {
     int32_t m_flags; // CFG_CATEGORY_FLAGS
     const char* m_name;
 
-    Cfg_CategoriesRec();
-    ~Cfg_CategoriesRec();
-    static const char* GetFilename();
-    bool Read(SFileImpl* file, const char* stringBuffer);
+    static constexpr const char* STOCK_FILE = "DBFilesClient\\Cfg_Categories.dbc";
 
-    static int32_t GetNumColumns() {
-        return 21;
-    }
-
-    static int32_t GetRowSize() {
-        return 84;
-    }
-
-    static bool NeedIDAssigned() {
-        return false;
-    }
-
-    int32_t GetID() const {
-        return this->m_id;
-    }
-
-    void SetID(int32_t id) {
-        STORM_ASSERT(0);
+    static consteval auto StockColumns() {
+        return Formats::StockList(
+            Formats::Id(&Cfg_CategoriesRec::m_id),
+            &Cfg_CategoriesRec::m_localeMask,
+            &Cfg_CategoriesRec::m_createCharsetMask,
+            &Cfg_CategoriesRec::m_flags,
+            Formats::Localised(&Cfg_CategoriesRec::m_name));
     }
 };

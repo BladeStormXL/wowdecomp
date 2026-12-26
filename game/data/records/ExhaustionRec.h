@@ -1,10 +1,7 @@
 #pragma once
 
-#include <cstddef>
 #include <cstdint>
-#include "engine/storm/storm.h"
-
-class SFileImpl;
+#include "engine/formats/tables/StockRows.h"
 
 // Exhaustion.dbc record IDs, also the PLAYER_BYTES_2 rest state; named after
 // each record's m_name (3 and 4 are both "XXXTired").
@@ -28,28 +25,16 @@ class ExhaustionRec {
     const char* m_name;
     float m_threshold;
 
-    ExhaustionRec();
-    ~ExhaustionRec();
-    static const char* GetFilename();
-    bool Read(SFileImpl* file, const char* stringBuffer);
+    static constexpr const char* STOCK_FILE = "DBFilesClient\\Exhaustion.dbc";
 
-    static int32_t GetNumColumns() {
-        return 23;
-    }
-
-    static int32_t GetRowSize() {
-        return 92;
-    }
-
-    static bool NeedIDAssigned() {
-        return false;
-    }
-
-    int32_t GetID() const {
-        return this->m_id;
-    }
-
-    void SetID(int32_t id) {
-        STORM_ASSERT(0);
+    static consteval auto StockColumns() {
+        return Formats::StockList(
+            Formats::Id(&ExhaustionRec::m_id),
+            &ExhaustionRec::m_xp,
+            &ExhaustionRec::m_factor,
+            &ExhaustionRec::m_outdoorHours,
+            &ExhaustionRec::m_innHours,
+            Formats::Localised(&ExhaustionRec::m_name),
+            &ExhaustionRec::m_threshold);
     }
 };

@@ -1,10 +1,8 @@
 #pragma once
 
-#include <cstddef>
 #include <cstdint>
-#include "engine/storm/storm.h"
+#include "engine/formats/tables/StockRows.h"
 
-class SFileImpl;
 enum COMPONENT_VARIATIONS : int32_t;
 
 class CharSectionsRec {
@@ -44,28 +42,17 @@ class CharSectionsRec {
     int32_t m_variationIndex;
     int32_t m_colorIndex;
 
-    CharSectionsRec();
-    ~CharSectionsRec();
-    static const char* GetFilename();
-    bool Read(SFileImpl* file, const char* stringBuffer);
+    static constexpr const char* STOCK_FILE = "DBFilesClient\\CharSections.dbc";
 
-    static int32_t GetNumColumns() {
-        return 10;
-    }
-
-    static int32_t GetRowSize() {
-        return 40;
-    }
-
-    static bool NeedIDAssigned() {
-        return false;
-    }
-
-    int32_t GetID() const {
-        return this->m_id;
-    }
-
-    void SetID(int32_t id) {
-        STORM_ASSERT(0);
+    static consteval auto StockColumns() {
+        return Formats::StockList(
+            Formats::Id(&CharSectionsRec::m_id),
+            &CharSectionsRec::m_raceID,
+            &CharSectionsRec::m_sexID,
+            &CharSectionsRec::m_baseSection,
+            &CharSectionsRec::m_textureName,
+            &CharSectionsRec::m_flags,
+            &CharSectionsRec::m_variationIndex,
+            &CharSectionsRec::m_colorIndex);
     }
 };

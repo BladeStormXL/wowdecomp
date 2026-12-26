@@ -1,10 +1,7 @@
 #pragma once
 
-#include <cstddef>
 #include <cstdint>
-#include "engine/storm/storm.h"
-
-class SFileImpl;
+#include "engine/formats/tables/StockRows.h"
 
 // Resistances.dbc flags tested by the client.
 enum RESISTANCE_FLAGS : int32_t {
@@ -19,28 +16,13 @@ class ResistancesRec {
     int32_t m_FizzleSoundID;
     const char* m_name_lang;
 
-    ResistancesRec();
-    ~ResistancesRec();
-    static const char* GetFilename();
-    bool Read(SFileImpl* file, const char* stringBuffer);
+    static constexpr const char* STOCK_FILE = "DBFilesClient\\Resistances.dbc";
 
-    static int32_t GetNumColumns() {
-        return 20;
-    }
-
-    static int32_t GetRowSize() {
-        return 80;
-    }
-
-    static bool NeedIDAssigned() {
-        return false;
-    }
-
-    int32_t GetID() const {
-        return this->m_ID;
-    }
-
-    void SetID(int32_t id) {
-        STORM_ASSERT(0);
+    static consteval auto StockColumns() {
+        return Formats::StockList(
+            Formats::Id(&ResistancesRec::m_ID),
+            &ResistancesRec::m_flags,
+            &ResistancesRec::m_FizzleSoundID,
+            Formats::Localised(&ResistancesRec::m_name_lang));
     }
 };

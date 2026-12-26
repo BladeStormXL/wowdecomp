@@ -1,38 +1,18 @@
 #pragma once
 
-#include <cstddef>
 #include <cstdint>
-#include "engine/storm/storm.h"
-
-class SFileImpl;
+#include "engine/formats/tables/StockRows.h"
 
 class GMSurveyQuestionsRec {
     public:
     int32_t m_id;
     const char* m_question;
 
-    GMSurveyQuestionsRec();
-    ~GMSurveyQuestionsRec();
-    static const char* GetFilename();
-    bool Read(SFileImpl* file, const char* stringBuffer);
+    static constexpr const char* STOCK_FILE = "DBFilesClient\\GMSurveyQuestions.dbc";
 
-    static int32_t GetNumColumns() {
-        return 18;
-    }
-
-    static int32_t GetRowSize() {
-        return 72;
-    }
-
-    static bool NeedIDAssigned() {
-        return false;
-    }
-
-    int32_t GetID() const {
-        return this->m_id;
-    }
-
-    void SetID(int32_t id) {
-        STORM_ASSERT(0);
+    static consteval auto StockColumns() {
+        return Formats::StockList(
+            Formats::Id(&GMSurveyQuestionsRec::m_id),
+            Formats::Localised(&GMSurveyQuestionsRec::m_question));
     }
 };

@@ -71,11 +71,7 @@ target_include_directories(ConsoleDevice
 
 # ---- DB
 
-file(GLOB DB_SOURCES CONFIGURE_DEPENDS
-    "data/records/*.cpp"
-)
 add_library(DB STATIC
-    ${DB_SOURCES}
     data/cache/CreatureStats_C.cpp
     data/cache/DBCache.cpp
     data/cache/DBCacheInstances.cpp

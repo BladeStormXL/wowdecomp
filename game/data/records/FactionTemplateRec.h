@@ -1,12 +1,9 @@
 #pragma once
 
-#include <cstddef>
 #include <cstdint>
-#include "engine/storm/storm.h"
+#include "engine/formats/tables/StockRows.h"
 
-class SFileImpl;
-
-// Inferred name: explicit enemy and friend factions of a FactionTemplate.dbc record.
+// Explicit enemy and friend factions of a FactionTemplate.dbc record.
 constexpr int32_t NUM_FACTION_TEMPLATE_RELATIONS = 4;
 
 // FactionTemplate.dbc flags tested by the client; names follow EnumeratedString FactionTemplate::Flags.
@@ -36,28 +33,17 @@ class FactionTemplateRec {
     int32_t m_enemies [NUM_FACTION_TEMPLATE_RELATIONS];
     int32_t m_friend [NUM_FACTION_TEMPLATE_RELATIONS];
 
-    FactionTemplateRec();
-    ~FactionTemplateRec();
-    static const char* GetFilename();
-    bool Read(SFileImpl* file, const char* stringBuffer);
+    static constexpr const char* STOCK_FILE = "DBFilesClient\\FactionTemplate.dbc";
 
-    static int32_t GetNumColumns() {
-        return 14;
-    }
-
-    static int32_t GetRowSize() {
-        return 56;
-    }
-
-    static bool NeedIDAssigned() {
-        return false;
-    }
-
-    int32_t GetID() const {
-        return this->m_ID;
-    }
-
-    void SetID(int32_t id) {
-        STORM_ASSERT(0);
+    static consteval auto StockColumns() {
+        return Formats::StockList(
+            Formats::Id(&FactionTemplateRec::m_ID),
+            &FactionTemplateRec::m_faction,
+            &FactionTemplateRec::m_flags,
+            &FactionTemplateRec::m_factionGroup,
+            &FactionTemplateRec::m_friendGroup,
+            &FactionTemplateRec::m_enemyGroup,
+            &FactionTemplateRec::m_enemies,
+            &FactionTemplateRec::m_friend);
     }
 };

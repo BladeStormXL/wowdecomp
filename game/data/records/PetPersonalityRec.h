@@ -1,10 +1,7 @@
 #pragma once
 
-#include <cstddef>
 #include <cstdint>
-#include "engine/storm/storm.h"
-
-class SFileImpl;
+#include "engine/formats/tables/StockRows.h"
 
 // PetPersonality.dbc record IDs the client selects directly, named from their m_name.
 enum PET_PERSONALITY_ID : int32_t {
@@ -18,28 +15,13 @@ class PetPersonalityRec {
     int32_t m_happinessThreshold [3];
     float m_happinessDamage [3];
 
-    PetPersonalityRec();
-    ~PetPersonalityRec();
-    static const char* GetFilename();
-    bool Read(SFileImpl* file, const char* stringBuffer);
+    static constexpr const char* STOCK_FILE = "DBFilesClient\\PetPersonality.dbc";
 
-    static int32_t GetNumColumns() {
-        return 24;
-    }
-
-    static int32_t GetRowSize() {
-        return 96;
-    }
-
-    static bool NeedIDAssigned() {
-        return false;
-    }
-
-    int32_t GetID() const {
-        return this->m_id;
-    }
-
-    void SetID(int32_t id) {
-        STORM_ASSERT(0);
+    static consteval auto StockColumns() {
+        return Formats::StockList(
+            Formats::Id(&PetPersonalityRec::m_id),
+            Formats::Localised(&PetPersonalityRec::m_name),
+            &PetPersonalityRec::m_happinessThreshold,
+            &PetPersonalityRec::m_happinessDamage);
     }
 };
