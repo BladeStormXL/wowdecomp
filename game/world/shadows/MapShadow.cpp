@@ -44,7 +44,11 @@
 #include "engine/models/M2Scene.h"
 #include "engine/math/cmath.h"
 #include "game/world/liquid/Liquid.h"
-#include "game/entities/units/Unit_C.h"
+#include <cstdint>
+#include <windows.h>
+#include "engine/math/C3Vector.h"
+#include "engine/math/CImVector.h"
+#include "engine/models/M2Model.h"
 #include "game/ui/input/Cursor.h"
 #include "game/world/lighting/DayNight.h"
 #include "game/world/doodads/DetailDoodad.h"

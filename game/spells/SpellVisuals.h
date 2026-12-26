@@ -19,7 +19,7 @@ class SpellVisualKitModelAttachRec;
 class CM2Model;
 struct CMapEntity;
 class SpellRec;
-class CGUnit_C;
+class Unit;
 
 struct Shard : public TSLinkedNode<Shard> {
     public:
@@ -84,7 +84,7 @@ struct LightningObject : public TSLinkedNode<LightningObject> {
         int32_t attachment;
     };
 
-    static void CreateFromSpell(CGObject_C* caster, CEffect* effect, uint32_t chainEffectsId, const WOWGUID* targets, uint32_t count, uint32_t spellId, bool persist, bool reverse, LightningObject** lightning, uint32_t maxLightning, const C3Vector* location, int32_t attachment);
+    static void CreateFromSpell(Unit caster, CEffect* effect, uint32_t chainEffectsId, const WOWGUID* targets, uint32_t count, uint32_t spellId, bool persist, bool reverse, LightningObject** lightning, uint32_t maxLightning, const C3Vector* location, int32_t attachment);
     LightningObject();
     ~LightningObject();
 
@@ -92,8 +92,8 @@ struct LightningObject : public TSLinkedNode<LightningObject> {
     friend void SpellVisualClearLightning(LightningObject* object);
     friend void SpellVisualsTick();
 
-    static C3Vector GetCasterPosition(CGUnit_C* unit, uint32_t attachment, const C3Vector& offset, int32_t raw);
-    static C3Vector GetImpactPosition(CGUnit_C* unit, uint32_t spellId);
+    static C3Vector GetCasterPosition(Unit unit, uint32_t attachment, const C3Vector& offset, int32_t raw);
+    static C3Vector GetImpactPosition(Unit unit, uint32_t spellId);
 
     TSGrowableArray<uint64_t> targets;
     TSGrowableArray<Bolt> bolts;
@@ -173,7 +173,7 @@ void SpellVisualsBlizzardSetFrameOfReference(BlizzardObject* blizard, const C44M
 void SpellVisualsComputeMountTransitionJumpVec(const MountTransitionObject* mountTransObj, C3Vector* jump);
 uint32_t SpellVisualsGetModelAttachRecCount(uint32_t spellVisualKitRecID);
 const SpellVisualKitModelAttachRec* SpellVisualsGetModelAttachRec(uint32_t spellVisualKitRecID, uint32_t index);
-MountTransitionObject* SpellVisualsStartMountTransition(CGUnit_C* unit);
+MountTransitionObject* SpellVisualsStartMountTransition(Unit unit);
 void SpellVisualsCancelMountTransition(MountTransitionObject* transition);
-void SpellVisualsCreateChainLightning(CGUnit_C* caster, CEffect* effect, uint32_t chainEffectsId, bool persist, bool reverse, uint32_t spellId, const WOWGUID* targets, uint32_t count, LightningObject** lightning, uint32_t maxLightning, const C3Vector* location, int32_t attachment);
+void SpellVisualsCreateChainLightning(Unit caster, CEffect* effect, uint32_t chainEffectsId, bool persist, bool reverse, uint32_t spellId, const WOWGUID* targets, uint32_t count, LightningObject** lightning, uint32_t maxLightning, const C3Vector* location, int32_t attachment);
 void SpellVisualsHandleEclipse(const CImVector& color, float fadeRatio, const SpellRec* spell);

@@ -24,7 +24,8 @@
 #include "game/data/records/ResistancesRec.h"
 #include "game/data/records/SpellRec.h"
 #include "game/entities/objects/Object_C.h"
-#include "game/entities/units/Unit_C.h"
+#include "engine/storm/stpl.h"
+#include "game/entities/units/Unit.h"
 #include "game/entities/manager/ObjectMgrClient.h"
 #include "game/sound/SoundInterface2AdvancedKitProperties.h"
 #include "game/sound/SoundInterface2Internal.h"
@@ -91,12 +92,12 @@ SI2DspChainHead::SI2DspChainHead() {
     this->m_expireTime = 0.1f;
 }
 
-void SI2::DK_GetPlayerFilterName(const CGUnit_C* pUnit, char* pszFilterName, uint32_t size) {
+void SI2::DK_GetPlayerFilterName(Unit pUnit, char* pszFilterName, uint32_t size) {
     STORM_ASSERT(pUnit);
     STORM_ASSERT(pszFilterName);
 
-    uint8_t race = pUnit->m_unit->raceID;
-    SStrPrintf(pszFilterName, size, "Death Knight %s %s", s_raceFileNames[race], pUnit->m_unit->sex ? "Female" : "Male");
+    uint8_t race = pUnit.Fields().raceID;
+    SStrPrintf(pszFilterName, size, "Death Knight %s %s", s_raceFileNames[race], pUnit.Fields().sex ? "Female" : "Male");
 }
 
 void SI2::DSP_MakeDSPsExpire(float elapsed) {

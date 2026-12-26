@@ -25,7 +25,15 @@
 #include "engine/math/C2Vector.h"
 #include "engine/math/C3Vector.h"
 #include "engine/math/C44Matrix.h"
-#include "game/entities/units/Unit_C.h"
+#include <cstdint>
+#include <windows.h>
+#include "engine/base/Types.h"
+#include "engine/math/CImVector.h"
+#include "game/entities/units/Unit.h"
+#include "game/entities/units/UnitLook.h"
+#include "game/entities/units/UnitNamePlate.h"
+#include "game/entities/units/UnitState.h"
+#include "game/entities/units/Units.h"
 #include "game/ui/framework/GameUI.h"
 #include "game/ui/framework/WorldFrame.h"
 #include "game/world/camera/Camera.h"
@@ -238,8 +246,8 @@ BOOL PLAYERNAMEDESC::ShouldRender(CGObject_C* object, uint32_t raidTarget) {
     int32_t show = 1;
 
     if (object && (object->m_obj->m_type & TYPE_UNIT)) {
-        CGUnit_C* unit = static_cast<CGUnit_C*>(object);
-        show = !unit->IsDeadOrGhost() && !unit->m_namePlate;
+        Unit unit = Unit::From(object);
+        show = !Units::IsDeadOrGhost(unit) && !unit.State().m_namePlate;
     }
 
     return CGGameUI::m_visible && raidTarget < CGRaidInfo::NUM_RAID_ICONS && show;
@@ -251,7 +259,7 @@ float PlayerNameComputeScale(CGObject_C* objPtr) {
     float height;
 
     if (objPtr->m_obj->m_type & TYPE_UNIT) {
-        height = static_cast<CGUnit_C*>(objPtr)->GetStandHeight();
+        height = Units::GetStandHeight(Unit::From(objPtr));
     } else if (objPtr->m_worldModel && objPtr->m_worldModel->IsLoaded(0, 0) && objPtr->m_worldModel->HasAttachment(MODEL_ATTACHMENT_ID::ATTACH_PLAYERNAME)) {
         CM2Model* model = objPtr->m_worldModel;
         float attachZ = model->GetAttachmentPosition(MODEL_ATTACHMENT_ID::ATTACH_PLAYERNAME).z;

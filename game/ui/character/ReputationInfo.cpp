@@ -1,4 +1,5 @@
 #include "game/ui/character/ReputationInfo.h"
+#include "game/entities/units/UnitFieldChanges.h"
 #include "engine/base/CDataStore.h"
 #include "game/network/client-services/ClientServices.h"
 #include <iterator>
@@ -289,7 +290,7 @@ void CGReputationInfo::SetAtWar(int32_t faction, bool atWar) {
         return;
     }
 
-    if (!atWar && player && (player->m_unit->unitFieldFlags & UNIT_FLAGS::UNIT_FLAG_IN_COMBAT)) {
+    if (!atWar && player && (player->Fields().unitFieldFlags & UNIT_FLAGS::UNIT_FLAG_IN_COMBAT)) {
         CGGameUI::DisplayError(ERR_NOT_IN_COMBAT);
         return;
     }
@@ -304,7 +305,7 @@ void CGReputationInfo::SetAtWar(int32_t faction, bool atWar) {
     ClientServices::Send2(&msg);
 
     if (player) {
-        player->UpdateReaction(false);
+        Units::UpdateReaction(player, false);
     }
 }
 
@@ -336,8 +337,8 @@ static bool FactionHasReputationForPlayer(const FactionRec* faction) {
         return false;
     }
 
-    uint8_t classId = player->m_unit->classId;
-    uint8_t race = player->m_unit->raceID;
+    uint8_t classId = player->Fields().classId;
+    uint8_t race = player->Fields().raceID;
 
     for (uint32_t i = 0; i < NUM_FACTION_REPUTATION_ENTRIES; i++) {
         int32_t raceMask = faction->m_reputationRaceMask[i];
@@ -669,8 +670,8 @@ void CGReputationInfo::EnterWorld() {
     }
 
     CGReputationInfo::m_factions.InternalClear(0);
-    uint8_t race = player->m_unit->raceID;
-    uint8_t classId = player->m_unit->classId;
+    uint8_t race = player->Fields().raceID;
+    uint8_t classId = player->Fields().classId;
     CGReputationInfo::m_collapsedHeaders = 0xFFFFFFFF;
     CGReputationInfo::m_numFactions = 0;
     CGReputationInfo::m_numShownFactions = 0;
@@ -789,7 +790,7 @@ int32_t CGReputationInfo::Packet_SMSG_SET_FACTION_ATWAR(void* param, NETMESSAGE 
     CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
 
     if (player) {
-        player->UpdateReaction(false);
+        Units::UpdateReaction(player, false);
     }
 
     return 1;
@@ -825,7 +826,7 @@ int32_t CGReputationInfo::Packet_SMSG_SET_FORCED_REACTIONS(void* param, NETMESSA
     CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
 
     if (player) {
-        player->UpdateReaction(false);
+        Units::UpdateReaction(player, false);
     }
 
     return 1;
@@ -968,7 +969,7 @@ int32_t CGReputationInfo::Packet_SMSG_SET_FACTION_STANDING(void* param, NETMESSA
     }
 
     if (updateReaction && player) {
-        player->UpdateReaction(false);
+        Units::UpdateReaction(player, false);
     }
 
     if (improved && showEffect && player) {
@@ -980,7 +981,7 @@ int32_t CGReputationInfo::Packet_SMSG_SET_FACTION_STANDING(void* param, NETMESSA
         effect->Release();
     }
 
-    if (player && static_cast<int32_t>(player->m_unit->unitFieldLevel) >= 10) {
+    if (player && static_cast<int32_t>(player->Fields().unitFieldLevel) >= 10) {
         CGTutorial::TriggerTutorial(TUTORIAL::TUTORIAL_REPUTATION);
     }
 

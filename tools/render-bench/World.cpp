@@ -719,7 +719,7 @@ static void DrawFootprints() {
     CMap::RenderFootprints();
 }
 
-/** The circle under a selected unit (CGObject_C::SetCircleRenderStates and CGUnit_C), of several sizes. */
+/** The circle under a selected unit (CGObject_C::SetCircleRenderStates), of several sizes. */
 static void DrawCircles() {
     if (!s_circleTexture) {
         CStatus status;

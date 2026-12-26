@@ -16,7 +16,15 @@
 #include "game/data/records/SpellIconRec.h"
 #include "game/data/records/SpellRec.h"
 #include "game/entities/players/Player_C.h"
-#include "game/entities/units/Unit_C.h"
+#include <cstdint>
+#include "engine/math/CImVector.h"
+#include "game/entities/units/Types.h"
+#include "game/entities/units/Unit.h"
+#include "game/entities/units/UnitNamePlate.h"
+#include "game/entities/units/UnitNames.h"
+#include "game/entities/units/UnitReactions.h"
+#include "game/entities/units/UnitThreats.h"
+#include "game/spells/SpellEnums.h"
 #include "game/entities/manager/ObjectMgrClient.h"
 #include "game/ui/tooltips/Tooltip.h"
 #include "game/ui/framework/GameUI.h"
@@ -64,11 +72,11 @@ void CGNamePlateFrame::operator delete(void* ptr) {
 }
 
 CGNamePlateFrame* CGNamePlateFrame::GetNamePlateFocus() {
-    return CGUnit_C::s_namePlateFocus;
+    return Units::s_namePlateFocus;
 }
 
-void CGNamePlateFrame::UpdateNameDisplay(const CGUnit_C* unit) {
-    this->m_unitNameText->SetText(const_cast<CGUnit_C*>(unit)->GetUnitName(nullptr, 1), 1);
+void CGNamePlateFrame::UpdateNameDisplay(Unit unit) {
+    this->m_unitNameText->SetText(Units::GetUnitName(unit, nullptr, 1), 1);
 }
 
 void CGNamePlateFrame::TriggerDamageFeedback() {
@@ -113,10 +121,10 @@ static const CImVector* GetDifficultyColor(int32_t level, int32_t playerLevel) {
     return &s_difficultyColors[4];
 }
 
-void CGNamePlateFrame::UpdateEliteIcon(CGUnit_C* unit) {
-    uint32_t classification = unit->GetCreatureClassification();
+void CGNamePlateFrame::UpdateEliteIcon(Unit unit) {
+    uint32_t classification = Units::GetCreatureClassification(unit);
 
-    if (unit->IsBossMob() || classification == CREATURE_CLASSIFICATION_RARE_ELITE || classification == CREATURE_CLASSIFICATION_ELITE) {
+    if (Units::IsBossMob(unit) || classification == CREATURE_CLASSIFICATION_RARE_ELITE || classification == CREATURE_CLASSIFICATION_ELITE) {
         this->m_eliteNameplateIcon->m_shown = 1;
         this->m_eliteNameplateIcon->ShowThis();
     } else {
@@ -161,8 +169,8 @@ void CGNamePlateFrame::HideCastBar() {
     this->m_castFadeTime = 0.0f;
 }
 
-static int32_t GetAdjustedLevel(CGPlayer_C* player, CGUnit_C* unit) {
-    int32_t level = static_cast<int32_t>(unit->m_unit->unitFieldLevel);
+static int32_t GetAdjustedLevel(CGPlayer_C* player, Unit unit) {
+    int32_t level = static_cast<int32_t>(unit.Fields().unitFieldLevel);
 
     if (level <= 0 || !player) {
         return level;
@@ -172,7 +180,7 @@ static int32_t GetAdjustedLevel(CGPlayer_C* player, CGUnit_C* unit) {
         return level;
     }
 
-    if (!player->CanAttack(unit)) {
+    if (!Units::CanAttack(player, unit)) {
         return level;
     }
 
@@ -228,7 +236,7 @@ void CGNamePlateFrame::OnLayerUpdate(float elapsedSec) {
         }
     }
 
-    CGUnit_C* unit = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(this->m_guid, TYPE_UNIT, __FILE__, __LINE__));
+    Unit unit = Unit::Find(this->m_guid);
 
     if (unit && (!CGGameUI::m_lockedTarget || CGGameUI::m_lockedTarget == unit->m_obj->m_guid)) {
         this->SetFrameAlpha(0xFF);
@@ -242,7 +250,7 @@ void CGNamePlateFrame::OnLayerUpdate(float elapsedSec) {
 
     if (unit && CGGameUI::m_threatWarningEnabled) {
         WOWGUID player = ClntObjMgrGetActivePlayer();
-        unit->CalculateThreat(player, &threatStatus, nullptr, nullptr, nullptr);
+        Units::CalculateThreat(unit, player, &threatStatus, nullptr, nullptr, nullptr);
     }
 
     if (threatStatus > 1) {
@@ -323,16 +331,16 @@ void CGNamePlateFrame::OnLayerUpdate(float elapsedSec) {
     this->m_castBar->SetValue(value);
 }
 
-void CGNamePlateFrame::UpdateColorDisplay(CGUnit_C* unit) {
-    CGUnit_C* player = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
+void CGNamePlateFrame::UpdateColorDisplay(Unit unit) {
+    Unit player = Unit::From(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
 
-    if (g_ShowClassColorInNameplateCVar->m_intValue && (unit->m_obj->m_type & TYPE_PLAYER) && unit->IsHatedTowards(player)) {
-        this->m_healthBarColor = s_classColors[unit->m_unit->classId];
-    } else if (unit->IsHatedTowards(player)) {
+    if (g_ShowClassColorInNameplateCVar->m_intValue && (unit->m_obj->m_type & TYPE_PLAYER) && Units::IsHatedTowards(unit, player)) {
+        this->m_healthBarColor = s_classColors[unit.Fields().classId];
+    } else if (Units::IsHatedTowards(unit, player)) {
         this->m_healthBarColor = s_hostileColor;
     } else if (unit->m_obj->m_type & TYPE_PLAYER) {
         this->m_healthBarColor = s_friendlyPlayerColor;
-    } else if (player && unit->IsFriendly(player)) {
+    } else if (player && Units::IsFriendly(unit, player)) {
         this->m_healthBarColor = s_friendlyColor;
     } else {
         this->m_healthBarColor = s_neutralColor;
@@ -341,7 +349,7 @@ void CGNamePlateFrame::UpdateColorDisplay(CGUnit_C* unit) {
     this->m_healthBar->SetStatusBarColor(this->m_healthBarColor);
 }
 
-void CGNamePlateFrame::UpdateLevelDisplay(CGUnit_C* unit) {
+void CGNamePlateFrame::UpdateLevelDisplay(Unit unit) {
     CGPlayer_C* player = static_cast<CGPlayer_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
 
     if (!player) {
@@ -350,7 +358,7 @@ void CGNamePlateFrame::UpdateLevelDisplay(CGUnit_C* unit) {
 
     int32_t level = GetAdjustedLevel(player, unit);
 
-    if (unit->IsBossMob() || ((unit->UnitReaction(player) > UNIT_REACTION_HOSTILE || !CGPlayer_C::UnitIsTrivial(unit)) && unit->IsHatedTowards(player) && static_cast<int32_t>(player->m_unit->unitFieldLevel) <= level - 10)) {
+    if (Units::IsBossMob(unit) || ((Units::UnitReaction(unit, player) > UNIT_REACTION_HOSTILE || !CGPlayer_C::UnitIsTrivial(unit)) && Units::IsHatedTowards(unit, player) && static_cast<int32_t>(player->Fields().unitFieldLevel) <= level - 10)) {
         this->m_levelText->m_shown = 0;
         this->m_levelText->HideThis();
         this->m_targetingFrameSkull->m_shown = 1;
@@ -366,7 +374,7 @@ void CGNamePlateFrame::UpdateLevelDisplay(CGUnit_C* unit) {
         return;
     }
 
-    this->m_levelText->SetVertexColor(*GetDifficultyColor(level, player->m_unit->unitFieldLevel));
+    this->m_levelText->SetVertexColor(*GetDifficultyColor(level, player->Fields().unitFieldLevel));
 
     char text[32];
     SStrPrintf(text, sizeof(text), "%d", level);
@@ -440,7 +448,7 @@ void CGNamePlateFrame::SetCastBarValues(float minValue, float maxValue, float va
     }
 }
 
-void CGNamePlateFrame::Initialize(CGUnit_C* unit) {
+void CGNamePlateFrame::Initialize(Unit unit) {
     this->m_guid = unit->m_obj->m_guid;
     this->m_unitNameText->SetVertexColor(CImVector(COLOR_WHITE_BGRA));
     this->SetWidth(s_namePlateWidth);
@@ -478,7 +486,7 @@ void CGNamePlateFrame::Initialize(CGUnit_C* unit) {
     this->m_namePlateGlow->SetAllPoints(this, 1);
 
     this->m_damageFeedbackTime = 0;
-    this->m_unitNameText->SetText(unit->GetUnitName(nullptr, 1), 1);
+    this->m_unitNameText->SetText(Units::GetUnitName(unit, nullptr, 1), 1);
     this->UpdateColorDisplay(unit);
     this->UpdateLevelDisplay(unit);
     this->UpdateEliteIcon(unit);

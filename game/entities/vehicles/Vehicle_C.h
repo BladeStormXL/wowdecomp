@@ -4,13 +4,13 @@
 #include <cstdint>
 #include <windows.h>
 #include "game/entities/objects/WGUID.h"
+#include "game/entities/units/Unit.h"
 #include "engine/storm/stpl.h"
 #include "engine/math/C44Matrix.h"
 #include "game/entities/movement/Passenger.h"
 
 class CM2Model;
 struct CClientObjCreate;
-class CGUnit_C;
 class CVehiclePassenger_C;
 class VehicleRec;
 class VehicleSeatRec;
@@ -33,7 +33,7 @@ class CVehicle_C {
     struct BoneAnimListener {
         WOWGUID m_guid;
         uint32_t m_boneId;
-        void (*m_callback)(CGUnit_C* unit, BOOL& keepListening, TSGrowableArray<CVehiclePassenger_C*>& passengers);
+        void (*m_callback)(Unit unit, BOOL& keepListening, TSGrowableArray<CVehiclePassenger_C*>& passengers);
     };
 
     // Runtime vehicle state; reconstructed names.
@@ -48,10 +48,10 @@ class CVehicle_C {
     static void InitSystem();
     static void UninitSystem();
     static void EjectPassenger(WOWGUID guid);
-    static CVehicle_C* Create(const CClientObjCreate* create, CGUnit_C* unit, int32_t vehicleId);
+    static CVehicle_C* Create(const CClientObjCreate* create, Unit unit, int32_t vehicleId);
 
     uint32_t m_memHandle;
-    CGUnit_C* m_unit;
+    Unit m_unit;
     uint32_t m_flags; // FLAGS
     VehicleRec* m_vehicleRec;
     C44Matrix m_worldMatrix;
@@ -73,7 +73,7 @@ class CVehicle_C {
     CVehicle_C();
     VehicleSeatRec* GetVehicleSeatRec(uint8_t seat) const;
     uint32_t IsRootBoneAnimPlaying() const;
-    int32_t InstallBoneAnimListener(WOWGUID guid, uint32_t boneId, void (*callback)(CGUnit_C* unit, BOOL& keepListening, TSGrowableArray<CVehiclePassenger_C*>& passengers));
+    int32_t InstallBoneAnimListener(WOWGUID guid, uint32_t boneId, void (*callback)(Unit unit, BOOL& keepListening, TSGrowableArray<CVehiclePassenger_C*>& passengers));
     void UninstallBoneAnimListener(WOWGUID guid);
     void RemoveBoneAnimListener(uint32_t boneId, WOWGUID guid);
     BOOL CanPlayBoneAnim(uint32_t animId) const;
@@ -103,7 +103,7 @@ class CVehicle_C {
     BOOL HasHighPriorityAnim() const;
     int32_t GetVirtualSeatCount() const;
     int32_t GetVehicleAndSeatFromVirtualSeatsRemaining(int32_t& remaining, const CVehicle_C*& vehicle, uint8_t& seat) const;
-    CGUnit_C* FindPassengerUnit(uint8_t seat);
+    Unit FindPassengerUnit(uint8_t seat);
     void BuildWorldMatrix(const C44Matrix* parent);
     void UpdateLargestPassengerBoundsRadius();
     void UpdateFreeSeatMask();

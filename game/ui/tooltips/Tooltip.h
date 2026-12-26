@@ -61,7 +61,7 @@ class CGTooltip;
 class TalentRec;
 class CAaRect;
 class Item;
-class CGUnit_C;
+class Unit;
 enum ITEM_ENCHANTMENT_EFFECT : int32_t;
 
 class CImVector;
@@ -228,9 +228,9 @@ class CGTooltip : public CSimpleFrame {
     int32_t SetMacro(uint32_t macroId);
     int32_t SetEquipmentSet(uint32_t setId);
     void AddTexture(const char* texture, const CAaRect& coords, const CImVector& color);
-    void AddEmpathyText(CGUnit_C* unit, char* buffer, uint32_t size);
-    void AddSkinnableText(CGUnit_C* unit, char* buffer, uint32_t size);
-    static void GetSummonedByString(CGUnit_C* unit, char* buffer, uint32_t size);
+    void AddEmpathyText(Unit unit, char* buffer, uint32_t size);
+    void AddSkinnableText(Unit unit, char* buffer, uint32_t size);
+    static void GetSummonedByString(Unit unit, char* buffer, uint32_t size);
     static void GetDurationString(char* buffer, uint32_t size, uint64_t time, const char* token, const char* prefix, int32_t roundUp, int32_t seconds);
     static void GetItemDurationString(char* buffer, uint32_t size, uint64_t time, const char* token);
     static void __stdcall FormatStringForXML(const char* text, char* buffer);

@@ -8,7 +8,7 @@
 #include "engine/ui/widgets/CSimpleStatusBar.h"
 #include "game/entities/objects/WGUID.h"
 
-class CGUnit_C;
+class Unit;
 class CImVector;
 class CSimpleFrame;
 
@@ -30,7 +30,7 @@ class CGSimpleHealthBar : public CSimpleStatusBar {
     void SetStatusBarColor(const CImVector& color) override;
 
     CGSimpleHealthBar(CSimpleFrame* parent);
-    void SetUnit(CGUnit_C* unit);
+    void SetUnit(Unit unit);
 
     private:
     void InstallMirrorHandlers();

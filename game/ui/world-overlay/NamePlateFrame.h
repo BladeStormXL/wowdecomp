@@ -12,7 +12,7 @@
 #include "game/entities/objects/WGUID.h"
 
 class CGSimpleHealthBar;
-class CGUnit_C;
+class Unit;
 class CSimpleFontString;
 class CSimpleStatusBar;
 class CSimpleTexture;
@@ -56,14 +56,14 @@ class CGNamePlateFrame : public TSLinkedNode<CGNamePlateFrame>, public CSimpleFr
 
     CGNamePlateFrame(CSimpleFrame* parent);
     void HideCastBar();
-    void Initialize(CGUnit_C* unit);
+    void Initialize(Unit unit);
     void OnGainFocus();
     void OnLoseFocus();
     void SetCastBarValues(float minValue, float maxValue, float value, int32_t spellId, bool channel, bool notInterruptible);
     void TriggerDamageFeedback();
-    void UpdateColorDisplay(CGUnit_C* unit);
-    void UpdateEliteIcon(CGUnit_C* unit);
-    void UpdateLevelDisplay(CGUnit_C* unit);
-    void UpdateNameDisplay(const CGUnit_C* unit);
+    void UpdateColorDisplay(Unit unit);
+    void UpdateEliteIcon(Unit unit);
+    void UpdateLevelDisplay(Unit unit);
+    void UpdateNameDisplay(Unit unit);
     void UpdateRaidTargetDisplay(uint32_t raidTarget);
 };

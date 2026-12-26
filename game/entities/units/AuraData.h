@@ -5,9 +5,9 @@
 #include "game/entities/objects/WGUID.h"
 
 class CDataStore;
-class CGUnit_C;
+class Unit;
 
-// Aura packet bits. Names describe the native reader and client consumers;
+// Bits of an aura in the packets, named after what the client does with them;
 // 0x10 is the client cancellation/filter gate, distinct from the harmful bit.
 enum AURA_FLAGS : uint8_t {
     AURA_FLAG_EFFECT_0 = 0x1,
@@ -35,7 +35,7 @@ struct AuraData {
     int32_t m_duration;
     int32_t m_endTime;
 
-    void Unpack(CGUnit_C* unit, uint32_t time, CDataStore* msg);
+    void Unpack(Unit unit, uint32_t time, CDataStore* msg);
 };
 
 struct SortedAuraInfo {

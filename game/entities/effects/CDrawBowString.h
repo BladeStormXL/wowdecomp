@@ -3,13 +3,13 @@
 #include <cstdint>
 #include "game/entities/objects/WGUID.h"
 
-class CGUnit_C;
+class Unit;
 class CM2Lighting;
 class CM2Model;
 
 class CDrawBowString {
     public:
-    static void DrawBowString(CM2Model* model, const CM2Lighting* lighting, CGUnit_C* unit);
+    static void DrawBowString(CM2Model* model, const CM2Lighting* lighting, Unit unit);
     static void GlueDrawBowStringCB(CM2Model* model, const CM2Lighting* lighting, void* arg);
     static void UnitDrawBowStringCB(CM2Model* model, const CM2Lighting* lighting, void* arg);
 };

@@ -30,7 +30,19 @@
 #include "game/entities/manager/ObjectMgrClient.h"
 #include "game/entities/objects/Types.h"
 #include "game/entities/players/Player_C.h"
-#include "game/entities/units/Unit_C.h"
+#include <cstdint>
+#include <windows.h>
+#include "engine/base/Types.h"
+#include "engine/math/C3Vector.h"
+#include "engine/math/geometry/CAaBox.h"
+#include "game/data/cache/CreatureStats.h"
+#include "game/entities/objects/Object_C.h"
+#include "game/entities/units/Types.h"
+#include "game/entities/units/Unit.h"
+#include "game/entities/units/UnitReactions.h"
+#include "game/entities/units/UnitState.h"
+#include "game/network/Types.h"
+#include "game/sound/SoundInterface2.h"
 #include "game/network/client-services/ClientServices.h"
 #include "game/spells/SpellEnums.h"
 #include "game/spells/Spell_C.h"
@@ -1197,16 +1209,16 @@ bool GameObjects::IsLocked(GameObject object, int32_t* spellId, int32_t* skillVa
 
 // ---- Its use
 
-UNIT_REACTION GameObjects::GetReaction(GameObject object, const CGUnit_C* unit) {
+UNIT_REACTION GameObjects::GetReaction(GameObject object, Unit unit) {
     const CGGameObjectData& fields = object.Fields();
-    CGUnit_C* creator = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(fields.m_createdBy, TYPE_UNIT, __FILE__, __LINE__));
+    Unit creator = Unit::Find(fields.m_createdBy);
 
     if (creator) {
-        return creator->UnitReaction(unit);
+        return Units::UnitReaction(creator, unit);
     }
 
     if (fields.m_faction) {
-        return CGUnit_C::UnitReaction(fields.m_faction, unit);
+        return Units::UnitReaction(fields.m_faction, unit);
     }
 
     return UNIT_REACTION_NEUTRAL;

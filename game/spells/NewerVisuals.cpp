@@ -25,7 +25,16 @@
 #include "game/entities/manager/ObjectMgrClient.h"
 #include "game/entities/objects/Object_C.h"
 #include "game/entities/units/UnitCombatLog_C.h"
-#include "game/entities/units/Unit_C.h"
+#include <cstdint>
+#include "engine/math/C3Vector.h"
+#include "game/entities/units/Types.h"
+#include "game/entities/units/Unit.h"
+#include "game/entities/units/UnitAnimation.h"
+#include "game/entities/units/UnitCast.h"
+#include "game/entities/units/UnitFight.h"
+#include "game/entities/units/UnitMotion.h"
+#include "game/entities/units/UnitSpellRules.h"
+#include "game/spells/SpellEnums.h"
 #include "game/sound/SoundInterface2.h"
 #include "game/ui/framework/GameUI.h"
 
@@ -268,8 +277,8 @@ CGObject_C* ObjectOf(WOWGUID guid) {
     return guid ? ClntObjMgrObjectPtr(guid, TYPE_OBJECT, __FILE__, __LINE__) : nullptr;
 }
 
-CGUnit_C* UnitOf(CGObject_C* object) {
-    return object && (object->m_obj->m_type & TYPE_UNIT) ? static_cast<CGUnit_C*>(object) : nullptr;
+Unit UnitOf(CGObject_C* object) {
+    return object && (object->m_obj->m_type & TYPE_UNIT) ? Unit::From(object) : nullptr;
 }
 
 /// An area: its object updates no effect, so its effects are among those no object holds.
@@ -278,8 +287,8 @@ bool IsArea(const CGObject_C* object) {
 }
 
 float FacingOf(CGObject_C* object) {
-    CGUnit_C* unit = UnitOf(object);
-    return unit ? unit->GetSmoothFacing() : object->GetFacing();
+    Unit unit = UnitOf(object);
+    return unit ? Units::GetSmoothFacing(unit) : object->GetFacing();
 }
 
 RunningNewerVisuals* BoxOf(CGObject_C* object, bool make) {
@@ -414,7 +423,7 @@ void ShowModel(const NewerVisuals::Moment& moment, const SpellVisualEventRow& ro
     what.spellId = moment.spellId;
     what.starter = StarterOf(moment, row, where);
     what.caster = OwnerOf(row, moment.caster);
-    CGUnit_C* unit = UnitOf(where.holder);
+    Unit unit = UnitOf(where.holder);
 
     if (OneShot(row)) {
         what.callback = &CGObject_C::EffectOnceHandler;
@@ -514,7 +523,7 @@ void PlayAnimation(const NewerVisuals::Moment& moment, const SpellVisualEventRow
         return;
     }
 
-    CGUnit_C* unit = where.inWorld ? nullptr : UnitOf(where.holder);
+    Unit unit = where.inWorld ? nullptr : UnitOf(where.holder);
 
     if (!unit) {
         return;
@@ -537,11 +546,11 @@ void PlayAnimation(const NewerVisuals::Moment& moment, const SpellVisualEventRow
 
             // The unit asks CastingAnim for it while it casts. A spell without cast time goes to the animation of its
             // cast at once.
-            unit->SetCastingAnim(true);
+            Units::SetCastingAnim(unit, true);
             SpellRec spell;
 
-            if (g_spellDB.GetRecord(static_cast<int32_t>(moment.spellId), &spell) && unit->GetSpellCastingTime(&spell) > 0) {
-                unit->UpdateBaseAnimation(ANIM_PLAY_FLAGS::PLAY_NONE, ANIM_SELECTION_FLAGS::ALL);
+            if (g_spellDB.GetRecord(static_cast<int32_t>(moment.spellId), &spell) && Units::GetSpellCastingTime(unit, &spell) > 0) {
+                Units::UpdateBaseAnimation(unit, ANIM_PLAY_FLAGS::PLAY_NONE, ANIM_SELECTION_FLAGS::ALL);
             }
 
             break;
@@ -549,7 +558,7 @@ void PlayAnimation(const NewerVisuals::Moment& moment, const SpellVisualEventRow
 
         case Event::EVENT_CHANNEL_START:
             // The same while it channels.
-            unit->UpdateBaseAnimation(ANIM_PLAY_FLAGS::PLAY_NONE, ANIM_SELECTION_FLAGS::ALL);
+            Units::UpdateBaseAnimation(unit, ANIM_PLAY_FLAGS::PLAY_NONE, ANIM_SELECTION_FLAGS::ALL);
             break;
 
         case Event::EVENT_AURA_START:
@@ -557,7 +566,7 @@ void PlayAnimation(const NewerVisuals::Moment& moment, const SpellVisualEventRow
             return;
 
         default:
-            unit->PlayAnimationOfVisual(static_cast<uint32_t>(Animation(anim->loopAnimId) ? anim->loopAnimId : anim->initialAnimId), row.startEvent == Event::EVENT_CAST);
+            Units::PlayAnimationOfVisual(unit, static_cast<uint32_t>(Animation(anim->loopAnimId) ? anim->loopAnimId : anim->initialAnimId), row.startEvent == Event::EVENT_CAST);
             break;
     }
 
@@ -814,10 +823,10 @@ void Arrive(CGObject_C* caster, const RunningNewerVisuals::Flight& flight);
  *
  * @param plan  what the flight does for the cast, whom it follows, whom it strikes, and the place when it follows nobody
  */
-void Launch(CGUnit_C* caster, const SpellVisualRow& visual, const SpellRec& spell, const RunningNewerVisuals::Flight& plan) {
+void Launch(Unit caster, const SpellVisualRow& visual, const SpellRec& spell, const RunningNewerVisuals::Flight& plan) {
     const std::span<const SpellVisualMissileRow* const> missiles = MissilesOf(visual.missileSetId);
     CGObject_C* target = ObjectOf(plan.target);
-    RunningNewerVisuals* box = BoxOf(caster, true);
+    RunningNewerVisuals* box = BoxOf(caster.Object(), true);
     const float none[3] = {};
     const uint32_t now = OsGetAsyncTimeMs();
 
@@ -827,7 +836,7 @@ void Launch(CGUnit_C* caster, const SpellVisualRow& visual, const SpellRec& spel
         flight.visual = &visual;
         flight.missile = missile;
         flight.spellId = static_cast<uint32_t>(spell.m_ID);
-        flight.from = PointOf(caster, missile ? (missile->attachment >= 0 ? missile->attachment : visual.missileAttachment) : -1, missile ? missile->castOffset : none);
+        flight.from = PointOf(caster.Object(), missile ? (missile->attachment >= 0 ? missile->attachment : visual.missileAttachment) : -1, missile ? missile->castOffset : none);
 
         if (target) {
             flight.to = PointOf(target, missile ? missile->destinationAttachment : -1, missile ? missile->impactOffset : none);
@@ -858,7 +867,7 @@ void Launch(CGUnit_C* caster, const SpellVisualRow& visual, const SpellRec& spel
                 }
 
                 CEffect* effect = new (SMemAlloc(sizeof(CEffect), __FILE__, __LINE__, 0)) CEffect();
-                effect->AddNewerInWorld(caster, what, flight.from, Heading(flight.from, flight.to), WOWGUID());
+                effect->AddNewerInWorld(caster.Object(), what, flight.from, Heading(flight.from, flight.to), WOWGUID());
                 effect->Release();
                 s_counts.missiles++;
 
@@ -868,7 +877,7 @@ void Launch(CGUnit_C* caster, const SpellVisualRow& visual, const SpellRec& spel
 
                 if (missile->soundId && SI2::SoundKitExists(static_cast<int32_t>(missile->soundId)) && !SI2::IsSoundKitLooping(static_cast<int32_t>(missile->soundId))) {
                     CEffect* sound = new (SMemAlloc(sizeof(CEffect), __FILE__, __LINE__, 0)) CEffect();
-                    sound->AddSoundEffect(static_cast<int32_t>(missile->soundId), 0, static_cast<int32_t>(flight.spellId), &flight.from, caster, 0);
+                    sound->AddSoundEffect(static_cast<int32_t>(missile->soundId), 0, static_cast<int32_t>(flight.spellId), &flight.from, caster.Object(), 0);
                     sound->Release();
                     s_counts.sounds++;
                 } else if (missile->soundId) {
@@ -892,7 +901,7 @@ void Launch(CGUnit_C* caster, const SpellVisualRow& visual, const SpellRec& spel
         if (box && flight.duration) {
             box->flights.push_back(flight);
         } else {
-            Arrive(caster, flight);
+            Arrive(caster.Object(), flight);
         }
     }
 }
@@ -900,7 +909,7 @@ void Launch(CGUnit_C* caster, const SpellVisualRow& visual, const SpellRec& spel
 /// The spell flew to a target it missed: what the client says of it then, as when a 3.3.5 missile arrives. For a spell
 /// without speed the packet of the cast said it.
 void Missed(CGObject_C* caster, uint32_t spellId, const Struck& struck) {
-    CGUnit_C* target = UnitOf(ObjectOf(struck.guid));
+    Unit target = UnitOf(ObjectOf(struck.guid));
     SpellRec spell;
 
     if (!target || !g_spellDB.GetRecord(static_cast<int32_t>(spellId), &spell) || spell.m_speed == 0.0f) {
@@ -910,12 +919,12 @@ void Missed(CGObject_C* caster, uint32_t spellId, const Struck& struck) {
     const MISS_REASON reason = static_cast<MISS_REASON>(struck.reason);
 
     if (!(spell.m_attributes & SPELL_ATTR0::SPELL_ATTR0_DO_NOT_LOG)) {
-        target->AddWorldText(caster->m_obj->m_guid, reason, &spell, false);
+        Units::AddWorldText(target, caster->m_obj->m_guid, reason, &spell, false);
         CGGameUI::ShowSpellMissFeedback(struck.guid, reason);
         UnitCombatLogSpellMissed(caster->m_obj->m_guid, struck.guid, spell.m_ID, reason, false, false, 0);
     }
 
-    target->PlayCombatSpellMissEffects(static_cast<uint32_t>(reason), caster->m_obj->m_guid);
+    Units::PlayCombatSpellMissEffects(target, static_cast<uint32_t>(reason), caster->m_obj->m_guid);
 }
 
 void Arrive(CGObject_C* caster, const RunningNewerVisuals::Flight& flight) {
@@ -1107,13 +1116,13 @@ void NewerVisuals::End(const Moment& moment) {
     }
 }
 
-void NewerVisuals::PrecastStart(CGUnit_C* caster, const SpellRec* spell, WOWGUID target) {
+void NewerVisuals::PrecastStart(Unit caster, const SpellRec* spell, WOWGUID target) {
     if (const SpellVisualRow* visual = Of(spell)) {
         Start(MomentOf(visual, static_cast<uint32_t>(spell->m_ID), Event::EVENT_PRECAST_START, caster->m_obj->m_guid, target));
     }
 }
 
-void NewerVisuals::PrecastEnd(CGUnit_C* caster, int32_t spellId, WOWGUID target, bool failed) {
+void NewerVisuals::PrecastEnd(Unit caster, int32_t spellId, WOWGUID target, bool failed) {
     const SpellVisualRow* visual = OfId(spellId);
 
     if (!visual) {
@@ -1132,11 +1141,11 @@ void NewerVisuals::PrecastEnd(CGUnit_C* caster, int32_t spellId, WOWGUID target,
     uint32_t anim;
 
     if (g_spellDB.GetRecord(spellId, &spell) && CastingAnim(&spell, true, &anim)) {
-        caster->UpdateBaseAnimation(ANIM_PLAY_FLAGS::PLAY_NONE, ANIM_SELECTION_FLAGS::ALL);
+        Units::UpdateBaseAnimation(caster, ANIM_PLAY_FLAGS::PLAY_NONE, ANIM_SELECTION_FLAGS::ALL);
     }
 }
 
-void NewerVisuals::Go(CGUnit_C* caster, const SpellRec* spell, const GoTargets& targets) {
+void NewerVisuals::Go(Unit caster, const SpellRec* spell, const GoTargets& targets) {
     const SpellVisualRow* visual = Of(spell);
 
     if (!visual) {
@@ -1199,13 +1208,13 @@ void NewerVisuals::Go(CGUnit_C* caster, const SpellRec* spell, const GoTargets& 
     }
 }
 
-void NewerVisuals::AuraStart(CGUnit_C* unit, const SpellRec* spell, WOWGUID caster) {
+void NewerVisuals::AuraStart(Unit unit, const SpellRec* spell, WOWGUID caster) {
     if (const SpellVisualRow* visual = Of(spell)) {
         Start(MomentOf(visual, static_cast<uint32_t>(spell->m_ID), Event::EVENT_AURA_START, caster ? caster : unit->m_obj->m_guid, unit->m_obj->m_guid));
     }
 }
 
-void NewerVisuals::AuraEnd(CGUnit_C* unit, const SpellRec* spell, WOWGUID caster, bool last) {
+void NewerVisuals::AuraEnd(Unit unit, const SpellRec* spell, WOWGUID caster, bool last) {
     if (const SpellVisualRow* visual = Of(spell)) {
         const Moment moment = MomentOf(visual, static_cast<uint32_t>(spell->m_ID), Event::EVENT_AURA_END, caster ? caster : unit->m_obj->m_guid, unit->m_obj->m_guid);
 
@@ -1217,7 +1226,7 @@ void NewerVisuals::AuraEnd(CGUnit_C* unit, const SpellRec* spell, WOWGUID caster
     }
 }
 
-void NewerVisuals::ChannelStart(CGUnit_C* caster, const SpellRec* spell, WOWGUID target) {
+void NewerVisuals::ChannelStart(Unit caster, const SpellRec* spell, WOWGUID target) {
     const SpellVisualRow* visual = Of(spell);
 
     if (!visual) {
@@ -1226,7 +1235,7 @@ void NewerVisuals::ChannelStart(CGUnit_C* caster, const SpellRec* spell, WOWGUID
 
     const uint32_t spellId = static_cast<uint32_t>(spell->m_ID);
 
-    if (RunningNewerVisuals* box = BoxOf(caster, true)) {
+    if (RunningNewerVisuals* box = BoxOf(caster.Object(), true)) {
         std::erase_if(box->channels, [&](const RunningNewerVisuals::Channel& channel) { return channel.spellId == spellId; });
         box->channels.push_back({ spellId, target });
     }
@@ -1234,7 +1243,7 @@ void NewerVisuals::ChannelStart(CGUnit_C* caster, const SpellRec* spell, WOWGUID
     Start(MomentOf(visual, spellId, Event::EVENT_CHANNEL_START, caster->m_obj->m_guid, target));
 }
 
-void NewerVisuals::ChannelEnd(CGUnit_C* caster, int32_t spellId) {
+void NewerVisuals::ChannelEnd(Unit caster, int32_t spellId) {
     const SpellVisualRow* visual = OfId(spellId);
 
     if (!visual) {
@@ -1244,7 +1253,7 @@ void NewerVisuals::ChannelEnd(CGUnit_C* caster, int32_t spellId) {
     // The unit no longer says whom it channelled on: the box kept it.
     WOWGUID target{};
 
-    if (RunningNewerVisuals* box = BoxOf(caster, false)) {
+    if (RunningNewerVisuals* box = BoxOf(caster.Object(), false)) {
         for (const RunningNewerVisuals::Channel& channel : box->channels) {
             if (channel.spellId == static_cast<uint32_t>(spellId)) {
                 target = channel.target;

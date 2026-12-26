@@ -17,7 +17,15 @@
 #include "engine/models/M2Model.h"
 #include "engine/platform/TimeManager.h"
 #include "game/entities/objects/Object_C.h"
-#include "game/entities/units/Unit_C.h"
+#include <cstdint>
+#include "engine/math/C3Vector.h"
+#include "engine/storm/stpl.h"
+#include "game/entities/units/Unit.h"
+#include "game/entities/units/UnitMotion.h"
+#include "game/entities/units/UnitMount.h"
+#include "game/entities/units/UnitNamePlate.h"
+#include "game/entities/units/UnitSound.h"
+#include "game/entities/units/UnitState.h"
 #include "game/entities/vehicles/VehiclePassenger_C.h"
 #include "game/entities/manager/ObjectMgrClient.h"
 #include "game/world/camera/Camera.h"
@@ -133,7 +141,7 @@ void CGChatBubbleFrame::Render(CGWorldFrame* worldFrame) {
     }
 }
 
-bool CGChatBubbleFrame::Update(CGUnit_C* player, CGUnit_C* unit) {
+bool CGChatBubbleFrame::Update(Unit player, Unit unit) {
     if (!player) {
         return false;
     }
@@ -155,7 +163,7 @@ bool CGChatBubbleFrame::Update(CGUnit_C* player, CGUnit_C* unit) {
         this->Hide();
     }
 
-    C3Vector position = unit->IsInVehicle() ? unit->m_vehiclePassenger->ComputeInterpolatedUnitPosition() : unit->GetPosition();
+    C3Vector position = Units::IsInVehicle(unit) ? unit.State().m_vehiclePassenger->ComputeInterpolatedUnitPosition() : unit->GetPosition();
     C3Vector delta = player->GetPosition() - position;
 
     if (World::QueryObjectVisible(entity) && delta.y * delta.y + delta.x * delta.x + delta.z * delta.z < 625.0f) {
@@ -205,10 +213,10 @@ bool CGChatBubbleFrame::Update(CGUnit_C* player, CGUnit_C* unit) {
 
     C3Vector attachment;
 
-    if (unit->IsMounted()) {
-        attachment = unit->GetAttachmentPosition(MODEL_ATTACHMENT_ID::ATTACH_PLAYERNAMEMOUNTED, nullptr);
+    if (Units::IsMounted(unit)) {
+        attachment = Units::GetAttachmentPosition(unit, MODEL_ATTACHMENT_ID::ATTACH_PLAYERNAMEMOUNTED, nullptr);
     } else {
-        attachment = unit->GetAttachmentPosition(MODEL_ATTACHMENT_ID::ATTACH_PLAYERNAME, nullptr);
+        attachment = Units::GetAttachmentPosition(unit, MODEL_ATTACHMENT_ID::ATTACH_PLAYERNAME, nullptr);
     }
 
     this->m_height = attachment.z - unit->GetModelPosition().z;
@@ -343,10 +351,10 @@ void CGChatBubbleFrame::ClearAll() {
 
     for (CGChatBubbleFrame* bubble = s_chatBubbles.Head(); bubble; bubble = next) {
         next = s_chatBubbles.Next(bubble);
-        CGUnit_C* unit = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(bubble->m_unit, TYPE_UNIT, __FILE__, __LINE__));
+        Unit unit = Unit::Find(bubble->m_unit);
 
         if (unit) {
-            unit->ChatBubbleRemove();
+            Units::ChatBubbleRemove(unit);
         } else {
             CGChatBubbleFrame::Remove(bubble);
         }
@@ -368,12 +376,12 @@ void CGChatBubbleFrame::OnWorldLayerUpdate() {
     }
 
     TSList<CGChatBubbleFrame> moved;
-    CGUnit_C* player = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
+    Unit player = Unit::From(ClntObjMgrObjectPtr(ClntObjMgrGetActivePlayer(), TYPE_PLAYER, __FILE__, __LINE__));
     CGChatBubbleFrame* next;
 
     for (CGChatBubbleFrame* bubble = s_chatBubbles.Head(); bubble; bubble = next) {
         next = s_chatBubbles.Next(bubble);
-        CGUnit_C* unit = static_cast<CGUnit_C*>(ClntObjMgrObjectPtr(bubble->m_unit, TYPE_UNIT, __FILE__, __LINE__));
+        Unit unit = Unit::Find(bubble->m_unit);
 
         if (!unit) {
             CGChatBubbleFrame::Remove(bubble);
@@ -381,7 +389,7 @@ void CGChatBubbleFrame::OnWorldLayerUpdate() {
         }
 
         if (!bubble->Update(player, unit)) {
-            unit->ChatBubbleRemove();
+            Units::ChatBubbleRemove(unit);
             continue;
         }
 

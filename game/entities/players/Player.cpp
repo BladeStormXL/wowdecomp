@@ -1052,7 +1052,7 @@ const uint32_t CGPlayer::s_localMirrorFields[CGPlayer::NUM_LOCAL_MIRROR_FIELDS] 
 };
 
 uint32_t CGPlayer::DescriptorToMirrorOffset(uint32_t offset, uint32_t size, int32_t local, uint32_t base) {
-    int32_t total = CGUnit::TotalFieldsSaved();
+    int32_t total = UnitFields::TotalFieldsSaved();
 
     return (offset & 3) + 4 * (total + CGPlayer::GetSavedIndexFromDataIndex((offset - base) >> 2, (size + 3) >> 2, local));
 }
@@ -1113,11 +1113,11 @@ BOOL CGPlayer::HasZoneExplored(int32_t zone) {
 }
 
 int32_t CGPlayer::TotalFieldsSaved() {
-    return CGUnit::TotalFieldsSaved() + (CGPlayer::NUM_REMOTE_MIRROR_FIELDS + CGPlayer::NUM_LOCAL_MIRROR_FIELDS);
+    return UnitFields::TotalFieldsSaved() + (CGPlayer::NUM_REMOTE_MIRROR_FIELDS + CGPlayer::NUM_LOCAL_MIRROR_FIELDS);
 }
 
 int32_t CGPlayer::TotalRemoteFieldsSaved() {
-    return CGUnit::TotalFieldsSaved() + sizeof(CGPlayer::s_mirrorFields) / sizeof(CGPlayer::s_mirrorFields[0]);
+    return UnitFields::TotalFieldsSaved() + sizeof(CGPlayer::s_mirrorFields) / sizeof(CGPlayer::s_mirrorFields[0]);
 }
 
 bool CGPlayer::IsDrunk() {
