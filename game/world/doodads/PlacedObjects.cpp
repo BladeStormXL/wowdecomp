@@ -5,6 +5,7 @@
 #include <vector>
 #include "engine/console/ConsoleVar.h"
 #include "engine/console/IConsole.h"
+#include "engine/graphics/device/Gx.h"
 #include "engine/math/C44Matrix.h"
 #include "engine/math/geometry/CAaBox.h"
 #include "engine/storm/storm.h"
@@ -125,8 +126,7 @@ void PlacedObjects::LoadMap(int32_t mapId) {
     }
 
     if (rows) {
-        ConsoleWriteA("Objects placed by the table on %s: %u of %u; left out: %u for their phase, %u that are no props, %u whose display names no model", DEFAULT_COLOR, CMap::mapName,
-            static_cast<uint32_t>(s_props.size()), rows, otherPhase, notProps, withoutModel);
+        GxLog("Objects placed by the table on %s: %u of %u; left out: %u for their phase, %u that are no props, %u whose display names no model", CMap::mapName, static_cast<uint32_t>(s_props.size()), rows, otherPhase, notProps, withoutModel);
     }
 }
 
