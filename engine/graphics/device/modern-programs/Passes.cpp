@@ -27,7 +27,7 @@ constexpr std::string_view MASK_CONTAINER = "shadowmask";
 constexpr std::string_view LAMP_VERTEX = "lightbuffer";
 constexpr std::string_view LAMP_PIXEL = "lightbufferomni";
 /// The files of the prepass that have an entry with motion one further, in both stages.
-constexpr std::string_view WITH_MOTION[] = { "prepassterrain", "prepassmapobj", "prepassmodel2" };
+constexpr std::string_view WITH_MOTION[] = { "prepassterrain", "prepassterrainlow", "prepassmapobj", "prepassmodel2" };
 
 constexpr uint32_t SSAO_LEVELS = 4;
 constexpr uint32_t SSAO_ADAPTIVE = 4;

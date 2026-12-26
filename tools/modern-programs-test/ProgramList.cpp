@@ -18,6 +18,7 @@
 #include "engine/graphics/device/modern-programs/Building.h"
 #include "engine/graphics/device/modern-programs/Container.h"
 #include "engine/graphics/device/modern-programs/EdgeSmoothing.h"
+#include "engine/graphics/device/modern-programs/FarGround.h"
 #include "engine/graphics/device/modern-programs/Grass.h"
 #include "engine/graphics/device/modern-programs/Ground.h"
 #include "engine/graphics/device/modern-programs/Model.h"
@@ -169,6 +170,12 @@ void AskGround(Names& names) {
                 }
             }
         }
+    }
+}
+
+void AskFarGround(Names& names) {
+    for (uint32_t bits = 0; bits < 1u << 2; bits++) {
+        names.AddWithMotion(ChooseFarGroundPrograms({ Bit(bits, 0), Bit(bits, 1) }), NO_BONES);
     }
 }
 
@@ -987,6 +994,7 @@ uint32_t RunListChecks() {
     start = std::chrono::steady_clock::now();
     g_names = {};
     AskGround(g_names);
+    AskFarGround(g_names);
     AskBuildings(g_names);
     AskModels(g_names);
     AskSunCasters(g_names);

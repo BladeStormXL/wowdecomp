@@ -3,10 +3,10 @@
 // Every program the library can ever name, so that a caller translates them all before the first picture, and the options
 // each of them is translated with. Nothing here opens a file or knows a graphics device.
 //
-// The list is made by asking the functions that choose: ChooseGroundPrograms, ChooseBuildingPrograms, ChooseModelPrograms,
-// ChooseSunCasterPrograms, PlanOcclusion, ShadowMaskPrograms, LightImagePrograms, NameMotionPrograms, PlanFog,
-// FogScreenPrograms, SkyPrograms, ChooseGrassPrograms, PlanGrassLamps, ChooseWater and PlanSmoothing, over their inputs.
-// So it holds nothing they cannot give.
+// The list is made by asking the functions that choose: ChooseGroundPrograms, ChooseFarGroundPrograms,
+// ChooseBuildingPrograms, ChooseModelPrograms, ChooseSunCasterPrograms, PlanOcclusion, ShadowMaskPrograms,
+// LightImagePrograms, NameMotionPrograms, PlanFog, FogScreenPrograms, SkyPrograms, ChooseGrassPrograms, PlanGrassLamps,
+// ChooseWater and PlanSmoothing, over their inputs. So it holds nothing they cannot give.
 //
 // The first call of any function here asks them once, about 5 ms on a fast processor, and other threads that call meanwhile
 // wait for it. The first call with a set of choices then makes its list; both are kept, and every later call only looks its
